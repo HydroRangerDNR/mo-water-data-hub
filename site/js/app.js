@@ -97,7 +97,8 @@ fetch("data/manifest.json", { cache: "no-store" })
   .then((manifest) => {
     const when = new Date(manifest.refreshed_utc);
     document.getElementById("refresh-status").textContent =
-      `Data last refreshed ${when.toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" })}.`;
+      // Always shown in Missouri's own time zone, whatever the visitor's clock says.
+      `Data last refreshed ${when.toLocaleString("en-US", { dateStyle: "long", timeStyle: "short", timeZone: "America/Chicago" })} Central time.`;
 
     const body = document.querySelector("#data-table tbody");
     body.innerHTML = "";
