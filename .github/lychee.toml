@@ -42,4 +42,23 @@ exclude = [
   # Sign-in pages, which only work inside a person's web browser session.
   '^https://(login\.microsoftonline\.com|login\.live\.com|accounts\.google\.com)/',
   '^https://github\.com/login',
+  # Data service addresses listed in docs/DATA_SOURCES.md. They are not web
+  # pages: they answer only properly formed data requests, so a plain visit
+  # can return an error even when the service is working. The nightly data
+  # job is what checks these services every night.
+  '^https://api\.water\.noaa\.gov/',
+  '^https://api\.water\.usgs\.gov/',
+  '^https://api\.waterdata\.usgs\.gov/',
+  '^https://usdmdataservices\.unl\.edu/',
+  '^https://cwms-data\.usace\.army\.mil/',
+  '^https://[a-z.]*arcgis[a-z.]*/.*/(MapServer|FeatureServer)',
+  '^https://gis\.dnr\.mo\.gov/host/rest/',
+  '^https://tigerweb\.geo\.census\.gov/arcgis/',
+  '^https://data\.epa\.gov/efservice/',
+  '^https://www\.eia\.gov/electricity/data/',
+  '^https://geospatial\.sec\.usace\.army\.mil/',
+  '^https://hydro\.nationalmap\.gov/arcgis/',
+  '^https://www\.usgs\.gov/apps/ngwmn/geoserver/',
+  '^https://streamstats\.usgs\.gov/',
+  '^https://droughtmonitor\.unl\.edu/data/',
 ]

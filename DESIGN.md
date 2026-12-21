@@ -1,7 +1,7 @@
 # Design
 
-Extends the incumbent MoDNR dashboard look (point query mockup, Dec 2026).
-Mode: Operate (the query page) and Read (the printable report).
+Follows the Missouri Department of Natural Resources dashboard look.
+The query page is a working tool; the printable report is for reading.
 
 ## Tokens (site/css/style.css)
 | Token | Value | Use |
@@ -22,7 +22,7 @@ Type: system sans (Segoe UI, Helvetica Neue, Arial); fixed rem scale 0.875 /
 
 ## Signature move
 The river trace: upstream drawn solid blue, downstream dashed navy, with the
-radius as a faint navy disc, carried from the mockup. Feature symbols differ
+radius as a faint navy disc. Feature symbols differ
 by shape (triangle gage, square dam, diamond power plant, circle observation
 well) so color is never the only cue.
 

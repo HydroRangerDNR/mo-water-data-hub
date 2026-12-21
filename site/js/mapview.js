@@ -3,7 +3,8 @@
 
   The map is a picture of the results. Every feature drawn here is also
   listed in the report tables, so nobody needs the map to get an answer.
-  Feature types differ by shape as well as color.
+  Feature types differ by shape as well as color. Names open in a popup on
+  click (not on hover), so they stay until closed (Escape or the close button).
 */
 "use strict";
 
@@ -40,7 +41,7 @@ function makeMap(elementId, options = {}) {
 function drawSite(map, layerGroup, lat, lon) {
   layerGroup.clearLayers();
   L.circleMarker([lat, lon], { radius: 8, color: COLORS.red, weight: 3, fillColor: "#fff", fillOpacity: 1 })
-    .bindTooltip("Site").addTo(layerGroup);
+    .bindPopup("Site").addTo(layerGroup);
 }
 
 /* Draw a finished report's map layers and zoom to them. */
@@ -64,11 +65,11 @@ function drawResults(map, layerGroup, mapData) {
   }
   for (const point of mapData.points) {
     L.marker([point.lat, point.lon], { icon: shapeIcon(point.layer), keyboard: false, title: point.name || "" })
-      .bindTooltip(`${escapeHtml(point.name || "Unnamed")} (${LAYER_NAMES[point.layer] || point.layer}, ${escapeHtml(point.where)})`)
+      .bindPopup(`${escapeHtml(point.name || "Unnamed")} (${LAYER_NAMES[point.layer] || point.layer}, ${escapeHtml(point.where)})`)
       .addTo(layerGroup);
   }
   L.circleMarker([lat, lon], { radius: 8, color: COLORS.red, weight: 3, fillColor: "#fff", fillOpacity: 1 })
-    .bindTooltip("Site").addTo(layerGroup);
+    .bindPopup("Site").addTo(layerGroup);
   // Make sure the whole radius circle is in view too.
   extent.extend(L.latLng(lat, lon).toBounds(mapData.radius_mi * 2 * 1609.344));
   map.fitBounds(extent.pad(0.08), { animate: false });

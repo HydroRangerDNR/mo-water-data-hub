@@ -134,6 +134,14 @@ jobs:
 
       # Keeps the full results, even when the scan fails, as a download named
       # "accessibility-report" on the run's Summary page.
+      # Runs a whole survey with the keyboard only (Tab, typing, Enter) and
+      # checks the focus order. See .github/a11y/keyboard.mjs.
+      - name: Keyboard-only survey test
+        working-directory: .github/a11y
+        env:
+          SITE_URL: http://127.0.0.1:8000/
+        run: node keyboard.mjs
+
       - name: Save the full results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -234,7 +242,7 @@ jobs:
           python-version: "3.12"
 
       # Runs the point query on the saved data and a recorded river trace, and
-      # checks the Sugar Creek sample site against the design mockup.
+      # checks the Sugar Creek sample site against its reference values.
       - name: Run the analysis tests
         run: python -m unittest discover -s analysis/tests -t . -v
 

@@ -55,7 +55,13 @@ function headlineHtml(report) {
 
 /* All tables as one CSV file (spreadsheet), with section and table names. */
 function reportCsv(report) {
-  const quote = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  // Text starting with = + - or @ could be read as a formula by a
+  // spreadsheet; a leading apostrophe keeps it as plain text. Numbers are left alone.
+  const quote = (v) => {
+    let text = String(v);
+    if (/^[=+\-@]/.test(text) && Number.isNaN(Number(text.replace(/,/g, "")))) text = "'" + text;
+    return `"${text.replace(/"/g, '""')}"`;
+  };
   const lines = [quote("MoDNR Water Resources Center public-data pilot: site report"),
     quote(`Site ${report.request.lat}, ${report.request.lon}; radius ${report.request.radius_mi} mi; trace ${report.request.trace_mi} mi`)];
   for (const section of report.sections) {

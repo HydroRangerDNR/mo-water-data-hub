@@ -28,9 +28,15 @@ DROUGHT_NAMES = {
 
 
 def percent(part, whole):
-    """part as a percent of whole (to 3 significant figures), or None if either is missing or whole is zero."""
-    if part is None or whole in (None, 0):
+    """
+    part as a percent of whole (to 3 significant figures). None if either is
+    missing. When whole is zero (a dry stream or a 7Q10 of zero), any
+    request is more than all of it, which the report says in words.
+    """
+    if part is None or whole is None:
         return None
+    if whole == 0:
+        return "more than all of it (value is 0)" if part > 0 else None
     value = 100.0 * part / whole
     return float(f"{value:.3g}")
 
@@ -71,9 +77,13 @@ def step5_surface_water(req, trace, near, data, live):
     river_name = (trace.get("river_name") or "").lower()
     on_missouri_mainstem = "missouri river" in river_name
     for lake in reservoirs:
-        miles = distance_miles(req["lat"], req["lon"], lake["lat"], lake["lon"])
-        if (lake.get("mainstem") and on_missouri_mainstem) or miles <= req["trace_mi"]:
-            corps.append({**lake, "dist_mi": miles})
+        if lake.get("mainstem") and on_missouri_mainstem:
+            corps.append(lake)
+            continue
+        if lake.get("lat") is None or lake.get("lon") is None:
+            continue  # location not published this time; cannot tell if it is near
+        if distance_miles(req["lat"], req["lon"], lake["lat"], lake["lon"]) <= req["trace_mi"]:
+            corps.append(lake)
     return {"gages": rows, "model": model, "corps": corps,
             "on_missouri_mainstem": on_missouri_mainstem}
 
@@ -200,7 +210,7 @@ def build_report(req, place, trace, near, data, live):
         "ok": True,
         "request": {k: req[k] for k in ("lat", "lon", "radius_mi", "trace_mi", "gpd", "cfs")},
         "title": _title(place, trace),
-        "headline": _headline(req, place, trace, surface, drought, private),
+        "headline": _headline(req, place, trace, near, surface, drought, private),
         "sections": sections,
         "map": _map_layers(req, trace, near),
         "placeholders": [
@@ -211,6 +221,7 @@ def build_report(req, place, trace, near, data, live):
 
 
 def _title(place, trace):
+    """Report title: river and county, or the county alone."""
     county = (place.get("county") or {}).get("name")
     river = trace.get("river_name")
     if river and county:
@@ -218,16 +229,19 @@ def _title(place, trace):
     return county or "Site in Missouri"
 
 
-def _headline(req, place, trace, surface, drought, private):
+def _headline(req, place, trace, near, surface, drought, private):
     """Four or five plain sentences that answer "what is here" at a glance."""
     lines = []
     if req["gpd"] is not None:
         lines.append(f"Request: {show(req['gpd'])} gallons per day ({show(req['cfs'], 2)} cubic feet per second).")
     if trace.get("available"):
         gage_count = len([r for r in trace["rows"] if r["layer"] == "gage"])
-        lines.append(f"River traced: {trace.get('river_name') or 'unnamed stream'}, with "
-                     f"{gage_count} active streamgage{'' if gage_count == 1 else 's'} "
-                     f"within {show(req['trace_mi'])} river miles.")
+        if trace.get("gages_known"):
+            gage_text = f"{gage_count} active streamgage{'' if gage_count == 1 else 's'}"
+        else:
+            gage_text = "streamgages not available"
+        lines.append(f"River traced: {trace.get('river_name') or NOT_AVAILABLE}, with "
+                     f"{gage_text} within {show(req['trace_mi'])} river miles.")
     else:
         lines.append("River trace: not available. " + (trace.get("reason") or ""))
     for gage in surface["gages"]:
@@ -237,10 +251,26 @@ def _headline(req, place, trace, surface, drought, private):
     if private["people"] is not None:
         lines.append(f"About {show(private['people'])} people live within {show(req['radius_mi'], 1)} miles; "
                      f"an estimated {show(private['private'])} rely on private wells.")
+    note = state_line_note(near)
+    if note:
+        lines.append(note)
     return lines
 
 
+def state_line_note(near):
+    """A plain warning when part of the search circle is outside Missouri, else None."""
+    share = near.get("missouri_share")
+    if share is None or share >= 0.995:
+        return None
+    return (f"About {round(share * 100)}% of the search radius is in Missouri. People, well records, "
+            f"karst features and service areas are counted for the Missouri part only.")
+
+
+# Each _..._section function below builds one report section: a short
+# summary, its tables (columns and rows), notes, and the sources it used.
+
 def _site_section(req, place, trace, data):
+    """Site location: county, watersheds, river, aquifer, alluvium, service area."""
     county = place.get("county") or {}
     huc8 = place.get("huc8") or {}
     huc12 = place.get("huc12") or {}
@@ -268,13 +298,16 @@ def _site_section(req, place, trace, data):
 
 
 def _surface_section(req, trace, surface, data):
+    """Surface water: nearest gages on the river, modeled flow, Corps reservoirs."""
     gage_table = table(
         "gages", "Nearest active streamgages on the same river",
         [("name", "Gage"), ("id", "Site ID"), ("where", "Where"), ("river_mi", "River miles"),
          ("flow_cfs", "Daily mean flow (cfs)"), ("flow_date", "Date"), ("latest_cfs", "Latest reading (cfs)"),
          ("condition", "Flow for the date"), ("q7_10_cfs", "7Q10 low flow (cfs)"),
-         ("request_pct_of_low_flow", "Request as % of 7Q10"), ("request_pct_of_flow", "Request as % of today's flow")],
-        surface["gages"], "No active streamgage on the traced river.")
+         ("request_pct_of_low_flow", "Request as % of 7Q10"), ("request_pct_of_flow", "Request as % of latest daily mean flow")],
+        surface["gages"],
+        "No active streamgage on the traced river." if trace.get("gages_known", False)
+        else "not available (the river trace or its list of gages did not load).")
     model = surface["model"]
     model_rows = [{"item": "Modeled flow at the site now (National Water Model)",
                    "value": show(model.get("flow_cfs"), 0, "cfs"), "time": model.get("time") or NOT_AVAILABLE},
@@ -283,7 +316,9 @@ def _surface_section(req, trace, surface, data):
     corps_rows = [{"name": c["name"], "outflow_cfs": c.get("outflow_cfs"), "pool_elev_ft": c.get("pool_elev_ft"),
                    "storage_pct": c.get("storage_pct"), "value_date": c.get("value_date")} for c in surface["corps"]]
     summary = []
-    if surface["gages"]:
+    if not trace.get("gages_known", False):
+        summary.append("Streamgages on the river: not available (the river trace or its list of gages did not load).")
+    elif surface["gages"]:
         g = surface["gages"][0]
         summary.append(f"Nearest gage: {g['name']}, {show(g['river_mi'], 1)} river miles {g['where'].lower()}, "
                        f"flow {show(g['flow_cfs'])} cfs ({(g['condition'] or NOT_AVAILABLE).lower()} for the date).")
@@ -314,6 +349,7 @@ def _surface_section(req, trace, surface, data):
 
 
 def _groundwater_section(req, place, near, ground, data):
+    """Groundwater: observation wells, well records summary, karst."""
     obs = table("obs_wells", ground["obs_note"],
                 [("name", "Well"), ("id", "Site ID"), ("dist_mi", "Miles away"), ("level_ft", "Depth to water (ft)"),
                  ("level_date", "Date"), ("change_30d_ft", "30-day change (ft)"), ("trend", "Trend"),
@@ -344,6 +380,7 @@ def _groundwater_section(req, place, near, ground, data):
 
 
 def _drought_section(drought, data):
+    """Drought: category at the site and the county's shares."""
     stats = drought["county_stats"] or {}
     labels = [("none", "No drought"), ("d0", "D0 to D4 (abnormally dry or worse)"),
               ("d1", "D1 to D4 (moderate drought or worse)"), ("d2", "D2 to D4 (severe or worse)"),
@@ -361,6 +398,7 @@ def _drought_section(drought, data):
 
 
 def _uses_section(req, trace, near, county, pws, public_wells, private, data):
+    """Existing uses: power plants, public water systems (counts), people and private wells."""
     plants = []
     seen = set()
     for row in trace.get("rows", []):
@@ -401,8 +439,10 @@ def _uses_section(req, trace, near, county, pws, public_wells, private, data):
             table("pending", "Data not yet in this pilot", [("item", "Data"), ("value", "Status")],
                   [{"item": "Registered major water users", "value": "Pending data agreement"}], ""),
         ],
-        "notes": ["Public water system locations are not shown. County population figures are system totals, and systems serving several counties are counted in each.",
-                  "People are counted by Census block interior points inside the radius."],
+        "notes": [n for n in [
+            state_line_note(near),
+            "Public water system locations are not shown. County population figures are system totals, and systems serving several counties are counted in each.",
+            "People are counted by Census block interior points inside the radius. A block counts as on public water when its interior point is inside a mapped service area."] if n],
         "sources": [source_line(data, "power_plants.geojson"), source_line(data, "pws_by_county.json"),
                     source_line(data, "water_wells_public_by_county.json"),
                     source_line(data, "population_blocks/index.json"), source_line(data, "service_areas.geojson")],
@@ -410,6 +450,7 @@ def _uses_section(req, trace, near, county, pws, public_wells, private, data):
 
 
 def _plant_row(props, where, river_mi, dist_mi):
+    """One row of the power plant table."""
     return {"name": props.get("name"), "where": where,
             "river_mi": round(river_mi, 1) if river_mi is not None else None,
             "dist_mi": round(dist_mi, 1), "primary_fuel": props.get("primary_fuel"),
@@ -419,15 +460,18 @@ def _plant_row(props, where, river_mi, dist_mi):
 
 
 def _search_section(req, trace, near):
-    """Every record found, by layer and search area, like the mockup's "Found in the search areas"."""
+    """Every record found, by layer and search area: counts first, then each record by name."""
+    active_gages_in_radius = [(m, f) for m, f in near["gages"] if f["properties"].get("active")]
     def count(layer, where):
-        # No trace means the count is unknown, not zero.
+        # No trace (or no gage list) means the count is unknown, not zero.
         if not trace.get("available"):
+            return None
+        if layer == "gage" and not trace.get("gages_known"):
             return None
         return len([r for r in trace.get("rows", []) if r["layer"] == layer and r["where"] == where])
 
     rows = [
-        {"layer": "Active streamgages", "radius": len(near["gages"]), "up": count("gage", "Upstream"), "down": count("gage", "Downstream")},
+        {"layer": "Active streamgages", "radius": len(active_gages_in_radius), "up": count("gage", "Upstream"), "down": count("gage", "Downstream")},
         {"layer": "Dams", "radius": len(near["dams"]), "up": count("dam", "Upstream"), "down": count("dam", "Downstream")},
         {"layer": "Power plants", "radius": len(near["plants"]), "up": count("plant", "Upstream"), "down": count("plant", "Downstream")},
         # These layers are searched by radius only, so up and down do not apply.
@@ -454,6 +498,13 @@ def _search_section(req, trace, near):
                   [("layer", "Type"), ("name", "Name"), ("id", "ID"), ("where", "Where"),
                    ("river_mi", "River miles from site"), ("dist_mi", "Straight-line miles")],
                   trace_rows, "Nothing found along the traced river." if trace.get("available") else "River trace not available."),
+            table("radius_gages", "Active streamgages in the radius",
+                  [("name", "Gage"), ("id", "Site ID"), ("dist_mi", "Miles away"), ("flow_cfs", "Daily mean flow (cfs)"),
+                   ("flow_date", "Date"), ("percentile_class", "Flow for the date")],
+                  [{"name": f["properties"]["name"], "id": f["properties"]["id"], "dist_mi": round(m, 1),
+                    "flow_cfs": f["properties"].get("flow_cfs"), "flow_date": f["properties"].get("flow_date"),
+                    "percentile_class": f["properties"].get("percentile_class")} for m, f in active_gages_in_radius],
+                  "No active streamgage in the radius."),
             table("radius_dams", "Dams in the radius",
                   [("name", "Dam"), ("nid", "Inventory ID"), ("dist_mi", "Miles away"), ("hazard", "Hazard class"),
                    ("height_ft", "Height (ft)"), ("normal_storage_acft", "Normal storage (acre-ft)"), ("purposes", "Purposes")],

@@ -16,7 +16,7 @@ if (saved) {
     <h2 class="report-title">${escapeHtml(report.title)}</h2>
     <table class="request-table"><caption>Survey settings</caption><tbody>
       <tr><th scope="row">Site</th><td>${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}</td></tr>
-      <tr><th scope="row">Requested amount</th><td>${r.gpd === null ? NOT_AVAILABLE : `${r.gpd.toLocaleString("en-US")} gallons per day (${r.cfs.toFixed(2)} cubic feet per second)`}</td></tr>
+      <tr><th scope="row">Requested amount</th><td>${r.gpd === null ? "not entered" : `${r.gpd.toLocaleString("en-US")} gallons per day (${r.cfs.toFixed(2)} cubic feet per second)`}</td></tr>
       <tr><th scope="row">Search radius</th><td>${r.radius_mi} miles</td></tr>
       <tr><th scope="row">River trace</th><td>${r.trace_mi} miles upstream and downstream</td></tr>
       <tr><th scope="row">Report created</th><td>${escapeHtml(when)} Central</td></tr>

@@ -107,3 +107,23 @@ def split_line_at_site(river_line, site_lat, site_lon):
         if best_distance is None or away < best_distance:
             best_index, best_distance = index, away
     return coords[: best_index + 1], coords[best_index:]
+
+
+def trim_line(coords, max_miles):
+    """
+    The first max_miles of a line (measured from its first point), for the
+    map, so the drawn river matches the trace distance in the report.
+    """
+    if not coords:
+        return coords
+    kept = [coords[0]]
+    walked = 0.0
+    for a, b in zip(coords, coords[1:]):
+        step = distance_miles(a[1], a[0], b[1], b[0])
+        if walked + step >= max_miles:
+            share = (max_miles - walked) / step if step else 0
+            kept.append([a[0] + share * (b[0] - a[0]), a[1] + share * (b[1] - a[1])])
+            return kept
+        kept.append(b)
+        walked += step
+    return kept

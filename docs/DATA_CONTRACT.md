@@ -36,8 +36,11 @@ Large point layers are split into quarter-degree grid squares (see
 | `drought.geojson` | polygons | `dm` (0 to 4; D0 to D4), with `data_date` = map date | 1 day |
 | `drought_by_county.json` | table | `data`: {county geoid: {`none`, `d0`, `d1`, `d2`, `d3`, `d4` (percent of area, D0 to D4 cumulative as the Drought Monitor publishes), `map_date`}} | 1 day |
 
-Points and lines cover Missouri plus about 30 miles past the state line,
-so a downstream trace that crosses the border still finds them.
+Streamgages, observation wells, dams and power plants cover Missouri plus
+about 30 miles past the state line, so a trace that crosses the border still
+finds them. Population blocks, well records, karst and service areas are
+Missouri only; near the state line the report says what share of the radius
+is in Missouri and that those counts cover the Missouri part only.
 
 ## Never published
 Owner names and addresses, business names, site addresses, contractor and

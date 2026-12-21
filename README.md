@@ -37,9 +37,8 @@ a printable PDF report and a CSV of every table. See
 ## Sample site
 The Missouri River near Sugar Creek (39.13274, -94.43694), 1,000,000 gallons
 per day, 2-mile radius, 30 river miles. The automated test
-`analysis/tests/test_sugar_creek.py` checks that the query finds the same
-streamgages, dams and observation wells, at the same distances, as the
-design mockup.
+`analysis/tests/test_sugar_creek.py` checks that the query finds the reference
+streamgages, dams and observation wells, at the reference distances.
 
 ## Rules this project follows
 - Public data only. No private well owner names or addresses.

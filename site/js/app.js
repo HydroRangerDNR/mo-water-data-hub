@@ -12,6 +12,7 @@
 "use strict";
 
 const SAMPLE_SITE = { lat: "39.13274", lon: "-94.43694" };
+// Must match GRID_LAYERS in analysis/query.py.
 const GRID_LAYERS = ["water_wells", "population_blocks", "karst"];
 const $ = (id) => document.getElementById(id);
 
@@ -27,7 +28,8 @@ fetch("data/missouri_counties.geojson").then((r) => r.json()).then((counties) =>
   L.geoJSON(counties, { style: { color: "#8A97A8", weight: 1, fill: false }, interactive: false }).addTo(map);
 }).catch(() => {});
 
-/* "Place on map": the next map click (or Enter key on the map) sets the site. */
+/* "Place on map": the next map click sets the site. Keyboard users can use
+   "Use map center" or type the coordinates instead. */
 function setPicking(on) {
   picking = on;
   $("pick").setAttribute("aria-pressed", String(on));
@@ -108,6 +110,10 @@ $("site-form").addEventListener("submit", async (event) => {
   if (request.error) { showFormError(request.error, request.field); return; }
   showFormError("", null);
   drawSite(map, siteLayer, request.lat, request.lon);
+  // Clear the previous site's results so they are never shown under a new site.
+  resultLayer.clearLayers();
+  $("report").hidden = true;
+  $("findings-body").innerHTML = '<p class="empty-state">Running the survey...</p>';
   $("run").disabled = true;
   try {
     announce("Starting the analysis engine...");
@@ -119,9 +125,9 @@ $("site-form").addEventListener("submit", async (event) => {
     const data = await siteFiles(files);
     for (const layer of GRID_LAYERS) data[`${layer}/index.json`] = indexes[layer];
 
-    announce("Tracing the river and reading live gages. This can take up to 30 seconds...");
+    announce("Tracing the river and reading live gages. This usually takes under a minute...");
     const nldi = await liveRiverTrace(request.lat, request.lon, engine.traceKm(request.trace_mi));
-    const nwm = await liveModeledFlow(nldi.comid);
+    const nwm = await liveModeledFlow(nldi.comid || nldi.comid_only);
     if (nwm) nldi.reach_name = nwm.reach_name;
     // Live readings only for active streamgages (the ones in the nightly gage file).
     const activeGages = new Set((data["streamgages.geojson"]?.features || [])
@@ -132,7 +138,12 @@ $("site-form").addEventListener("submit", async (event) => {
 
     announce("Running the analysis...");
     const report = engine.runQuery(request, data, { nldi, nwm, gage_latest: gageLatest });
-    if (!report.ok) { showFormError(report.problems.join(" "), "lat"); announce("Ready."); return; }
+    if (!report.ok) {
+      showFormError(report.problems.join(" "), "lat");
+      $("findings-body").innerHTML = '<p class="empty-state">No results. Fix the site and run the survey again.</p>';
+      announce("Ready.");
+      return;
+    }
     showReport(report);
     announce(`Survey finished: ${report.title}.`);
   } catch (error) {
@@ -146,7 +157,11 @@ $("site-form").addEventListener("submit", async (event) => {
 // ---- Show the results ------------------------------------------------------------------
 function showReport(report) {
   lastReport = report;
-  sessionStorage.setItem("wdh-last-report", JSON.stringify(report));
+  try {
+    sessionStorage.setItem("wdh-last-report", JSON.stringify(report));  // for the printable report page
+  } catch (error) {
+    console.warn("Could not keep the report for the printable page:", error);
+  }
   siteLayer.clearLayers();
   drawResults(map, resultLayer, report.map);
 

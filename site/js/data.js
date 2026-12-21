@@ -58,19 +58,25 @@ async function liveJson(url) {
   and downstream for traceKm kilometers, and list the USGS sites along it.
 */
 async function liveRiverTrace(lat, lon, traceKm) {
+  let comid = null;
   try {
     const position = await liveJson(`${NLDI}/comid/position?coords=POINT(${lon}%20${lat})`);
-    const comid = position.features[0].properties.comid;
+    comid = position.features[0].properties.comid;
     const nav = `${NLDI}/comid/${comid}/navigation`;
+    // The site lists can fail on their own; remember that, so the report
+    // says the gage count is "not available" instead of zero.
+    let sitesFailed = false;
+    const siteList = (url) => liveJson(url).catch(() => { sitesFailed = true; return { features: [] }; });
     const [umFlowlines, dmFlowlines, umSites, dmSites] = await Promise.all([
       liveJson(`${nav}/UM/flowlines?distance=${traceKm}`),
       liveJson(`${nav}/DM/flowlines?distance=${traceKm}`),
-      liveJson(`${nav}/UM/nwissite?distance=${traceKm}`).catch(() => ({ features: [] })),
-      liveJson(`${nav}/DM/nwissite?distance=${traceKm}`).catch(() => ({ features: [] })),
+      siteList(`${nav}/UM/nwissite?distance=${traceKm}`),
+      siteList(`${nav}/DM/nwissite?distance=${traceKm}`),
     ]);
-    return { comid, um_flowlines: umFlowlines, dm_flowlines: dmFlowlines, um_sites: umSites, dm_sites: dmSites };
+    return { comid, um_flowlines: umFlowlines, dm_flowlines: dmFlowlines, um_sites: umSites, dm_sites: dmSites, sites_failed: sitesFailed };
   } catch (error) {
-    return { error: "The national stream network service (USGS NLDI) did not answer." };
+    // Keep the reach id if it was found, so the modeled flow can still be asked for.
+    return { comid_only: comid, error: "The national stream network service (USGS NLDI) did not answer." };
   }
 }
 
@@ -94,7 +100,10 @@ async function liveGageReadings(gageIds) {
     try {
       const answer = await liveJson(`${WATER_DATA}/collections/latest-continuous/items?f=json&monitoring_location_id=${encodeURIComponent(id)}&parameter_code=00060`);
       const feature = (answer.features || [])[0];
-      if (feature) readings[id] = { flow_cfs: Number(feature.properties.value), time: feature.properties.time };
+      // A blank reading must stay blank ("not available"), never become 0.
+      const raw = feature ? feature.properties.value : null;
+      const value = raw === null || raw === undefined || raw === "" ? null : Number(raw);
+      if (feature && Number.isFinite(value)) readings[id] = { flow_cfs: value, time: feature.properties.time };
     } catch (error) { /* left out: shown as "not available" */ }
   }));
   return readings;

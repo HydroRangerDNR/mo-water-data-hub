@@ -39,4 +39,7 @@ bash "$(dirname "$0")/install_syft.sh"
   --output table \
   --output "cyclonedx-json=${out}"
 
+# Add the self-hosted browser libraries, which the scan cannot see.
+python3 "$(dirname "$0")/add_vendored_to_sbom.py" "${out}"
+
 echo "Saved the SBOM to ${out}"

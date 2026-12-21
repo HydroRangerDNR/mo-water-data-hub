@@ -15,6 +15,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Security policy: the browser may load code only from this site, and may
+       contact only the three public data services the survey uses. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://api.water.usgs.gov https://api.water.noaa.gov https://api.waterdata.usgs.gov; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Missouri Water Data Hub: site survey (MoDNR Water Resources Center public-data pilot)</title>
   <meta name="description" content="Check available water, existing uses and site location for a point in Missouri, from public data. A Missouri Department of Natural Resources Water Resources Center public-data pilot.">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
