@@ -22,3 +22,5 @@ accessibility-report.json
 pipeline/cache/
 # Python analysis files are copied into the site when it is published
 site/py/
+# Local hook tools downloaded by .githooks/setup.sh
+.githooks/bin/

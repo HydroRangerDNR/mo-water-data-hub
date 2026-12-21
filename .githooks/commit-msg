@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Runs on your computer after you write a commit message, before the commit
+# is saved. Commit messages are public too, so the message gets the same
+# internal-terms check as the files. Git passes the message file as $1.
+set -euo pipefail
+hooks_dir="$(git rev-parse --show-toplevel)/.githooks"
+if ! bash "$hooks_dir/check_internal_terms.sh" message "$1"; then
+  echo "Commit stopped. Reword the commit message and commit again."
+  exit 1
+fi

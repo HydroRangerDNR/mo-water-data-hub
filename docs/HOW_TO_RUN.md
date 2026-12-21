@@ -35,6 +35,22 @@ python -m http.server --directory site 8000
 Then open http://localhost:8000 in a browser. The background map does not
 show with this simple server (it needs "range requests"); everything else works.
 
+## Safety checks before each commit (git hooks)
+Three checks run on your own computer every time you commit, and stop the
+commit if they find a problem, so it never reaches the public repository:
+
+1. **Secrets**: passwords, keys or tokens (gitleaks).
+2. **Internal terms**: words that must never be published, in files and in
+   the commit message.
+3. **Notebooks**: Jupyter notebooks must be saved with outputs cleared.
+
+Set up once on each computer: `bash .githooks/setup.sh`. Then save the
+internal-terms list (the same list as the `INTERNAL_TERMS` secret, one term
+per line) to `~/.config/mo-water-data-hub/internal-terms.txt`. The list is
+never kept in this repository. The same secret and internal-terms checks run
+again on GitHub (`checks.yml`), and GitHub push protection blocks known
+secret formats.
+
 ## Moving the repository to another GitHub organization
 1. Transfer the repository in GitHub settings.
 2. Update `public_url` and `repository` in `site/config.json`. Nothing else

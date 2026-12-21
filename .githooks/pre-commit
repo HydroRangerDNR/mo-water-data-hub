@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Runs on your computer every time you commit, before the commit is saved.
+# It checks only the changes you are about to commit (the "staged" changes).
+# If any check fails, the commit is stopped and nothing is saved, so nothing
+# can be pushed to the public repository by mistake.
+#
+# Three checks:
+#   1. Secrets        passwords, keys or tokens (gitleaks)
+#   2. Internal terms words that must never be published
+#   3. Notebooks      Jupyter notebooks must be saved without cell outputs
+#
+# The same secret and internal-terms checks run again on GitHub
+# (.github/workflows/checks.yml) as a backup.
+# Set up once with: bash .githooks/setup.sh
+set -euo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+hooks_dir="$repo_root/.githooks"
+failed=0
+
+# 1. Secrets ---------------------------------------------------------------
+gitleaks_bin="$hooks_dir/bin/gitleaks"
+if [ ! -x "$gitleaks_bin" ]; then
+  echo "Secret check: gitleaks is not installed. Run: bash .githooks/setup.sh"
+  failed=1
+elif ! "$gitleaks_bin" git --pre-commit --staged --redact --verbose --no-banner "$repo_root"; then
+  echo "Secret check: a password, key or token was found in your changes (shown above, hidden)."
+  failed=1
+else
+  echo "Secret check: clean."
+fi
+
+# 2. Internal terms ----------------------------------------------------------
+if ! bash "$hooks_dir/check_internal_terms.sh" staged; then
+  failed=1
+fi
+
+# 3. Notebooks ---------------------------------------------------------------
+if ! python3 "$hooks_dir/check_notebooks.py"; then
+  failed=1
+fi
+
+if [ "$failed" -eq 1 ]; then
+  echo
+  echo "Commit stopped. Fix the items above, stage the fix, and commit again."
+  exit 1
+fi
