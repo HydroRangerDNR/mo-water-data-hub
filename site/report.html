@@ -1,7 +1,8 @@
 <!doctype html>
 <!--
-  Printable site report. Shows the last survey run on the query page (kept in
-  this browser tab's session storage), laid out for paper. "Save as PDF" opens
+  Printable site report. Shows the last survey run on the Site survey tab
+  (index.html#/survey), kept in this browser tab's session storage, laid out
+  for paper. "Save as PDF" opens
   the browser's print dialog, where "Save as PDF" (or "Microsoft Print to PDF")
   creates the PDF file. Nothing is sent anywhere.
 -->
@@ -19,18 +20,18 @@
 <body class="print-page">
   <header class="site-header">
     <div class="site-header__inner">
-      <p class="pilot-label">MoDNR Water Resources Center public-data pilot</p>
       <h1>Missouri Water Data Hub <span class="h1-sub">Site report</span></h1>
+      <p class="pilot-label">MoDNR Water Resources Center public-data pilot</p>
     </div>
   </header>
   <main id="main" class="print-main">
     <div class="button-row no-print">
       <button type="button" id="print" class="button button--primary">Save as PDF or print</button>
-      <a class="button button--secondary" href="index.html">Back to the site survey</a>
+      <a class="button button--secondary" href="index.html#/survey">Back to the site survey</a>
     </div>
     <p class="help no-print">In the print dialog, choose "Save as PDF" (or "Microsoft Print to PDF") as the printer.</p>
     <div id="report-root">
-      <p class="empty-state">No survey to show yet. <a href="index.html">Run a site survey</a> first; the report opens here.</p>
+      <p class="empty-state">No survey to show yet. <a href="index.html#/survey">Run a site survey</a> first; the report opens here.</p>
     </div>
   </main>
   <footer class="site-footer">

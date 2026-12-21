@@ -35,6 +35,20 @@ Privacy screening built into the pipeline:
 - Each well, dam, plant and water system test fails if a field name suggests
   an owner, address or contact.
 
+## Added for the hub tabs
+| Data | Publisher | Source address | Used for |
+|---|---|---|---|
+| Corps lake levels, storage and conservation pools | U.S. Army Corps of Engineers | https://cwms-data.usace.army.mil/cwms-data/ (timeseries, levels) | Lakes and Lake groups tabs: percent full, lookbacks, one-year history |
+| River basin (HUC-4) names | USGS Watershed Boundary Dataset | https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer (layer 2) | River basin labels on lakes, gages and wells |
+| National aquifer names | USGS Water Data API | https://api.waterdata.usgs.gov/ (national-aquifer-codes) | Aquifer of each observation well |
+| Daily flows and water levels, last 400 days | USGS Water Data API | https://api.waterdata.usgs.gov/ (daily, field-measurements) | Lookbacks and history charts |
+| Missouri drought by category, last 104 weeks | U.S. Drought Monitor | https://usdmdataservices.unl.edu/api/ (StateStatistics, CountyStatistics) | Drought tab chart and county categories |
+| County to climate division list | NOAA National Centers for Environmental Information | https://www.ncei.noaa.gov/pub/data/cirs/climdiv/ | Drought tab climate division filter |
+
+The chart histories (`site/data/history/`) are rebuilt every night and passed
+to the publishing job through GitHub's cache; they are not saved in the
+repository.
+
 ## Called live from the visitor's browser
 | Service | Publisher | Used for |
 |---|---|---|

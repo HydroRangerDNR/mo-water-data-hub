@@ -22,13 +22,30 @@ observation wells near a site with
     (deeper than usual), matching how USGS states well percentiles. Empty
     when the well has fewer than 10 years of daily records.
 
+The hub's Groundwater tab also uses
+  - aquifer: the national aquifer USGS records for the well (for example
+    "Ozark Plateaus aquifer system"); empty when USGS records none.
+  - lb_today, lb_1wk, lb_1mo, lb_3mo, lb_6mo, lb_1yr: depth to water (ft)
+    "today" and 7, 30, 91, 182 and 365 days earlier. "Today" is the file's
+    data date: the latest full day most recorder wells have reported
+    (normally yesterday, as a day's mean is complete only after midnight).
+    Each is the reading nearest its date within 3 days, else empty.
+  - data_status: "Current" when the latest reading is at most 14 days old,
+    otherwise "Stale". Wells measured by hand once or twice a year are
+    therefore usually "Stale" between visits.
+  - river_basin and huc8: the river basin (name and 4-digit code) and the
+    8-digit watershed the well is in.
+  - site/data/history/wells/<id>.json: the daily depth to water for the
+    last 400 days, for every listed well with a recorder.
+
 Which wells are listed: wells with a continuous recorder that reported in
 the last 30 days, and wells measured by hand (often once or twice a year)
 with a reading in the last 13 months, so a well measured each spring stays
 listed until its next measurement.
 
 Where it comes from: USGS Water Data API (api.waterdata.usgs.gov) and the
-USGS Water Data Statistics API. Public, no key or account needed.
+USGS Water Data Statistics API; river basin names from the USGS Watershed
+Boundary Dataset. Public, no key or account needed.
 """
 
 import time
@@ -36,10 +53,12 @@ from collections import Counter
 from datetime import date, timedelta
 
 from pipeline.common import write_geojson
+from pipeline.hub_tabs import (HISTORY_DAYS, cached_table, empty_lookbacks, load_watersheds,
+                               lookback_values, watershed_labels, write_history_files)
 from pipeline.source_tools import RATE_LIMIT_PAUSES, add_data_date, central_today
-from pipeline.usgs_water_data import (STATE_ABBREVIATIONS, bbox_text, collection_items,
-                                      day_of_year_normals, monitoring_locations,
-                                      number_or_none, percentile_class,
+from pipeline.usgs_water_data import (bbox_text, collection_items, county_label,
+                                      daily_values_with_history, day_of_year_normals,
+                                      monitoring_locations, number_or_none, percentile_class,
                                       percentile_for_day, pick_normals)
 
 SOURCE = {
@@ -58,6 +77,9 @@ REFRESH_DAYS = 1
 DEPTH_TO_WATER = "72019"
 DAILY_MEAN = "00003"
 
+# What each USGS daily statistic code means, for the history file labels.
+STATISTIC_NAMES = {"00001": "daily maximum", "00002": "daily minimum", "00003": "daily mean"}
+
 # Networks included: Missouri Geological Survey (MO005) and USGS.
 AGENCIES = ("MO005", "USGS")
 
@@ -74,6 +96,13 @@ HAND_SLACK_DAYS = 7
 # Movement smaller than this over 30 days counts as steady.
 STEADY_FEET = 0.1
 
+# A well whose latest reading is older than this is "Stale" on the
+# Groundwater tab (gray on its map).
+CURRENT_WITHIN_DAYS = 14
+
+# National aquifer names change rarely; look them up again twice a year.
+AQUIFER_NAMES_MAX_AGE_DAYS = 180
+
 # The well the checks always expect to see (Independence, Jackson County).
 SANITY_WELL = "MO005-390945094234001"
 
@@ -84,26 +113,30 @@ def build():
     today = central_today()
     print(f"Observation wells: downloading water levels (today in Missouri is {today})")
 
-    recorder = recorder_levels(today)
+    daily = daily_depths(today)
+    recorder = recorder_levels(daily, today)
     print(f"  {len(recorder)} recorder wells with daily levels")
-    hand = hand_measured_levels(today)
+    hand, measurements = hand_measured_levels(today)
     print(f"  {len(hand)} wells with a hand measurement in the last 13 months")
 
     # For each well, use whichever reading is newer; on a near tie, the
     # recorder (it has a daily history for the 30-day change).
     readings = {}
     for well in set(recorder) | set(hand):
-        daily, measured = recorder.get(well), hand.get(well)
-        if daily and (not measured or daily["date"] >= measured["date"] - timedelta(days=1)):
-            readings[well] = daily
+        recorded, measured = recorder.get(well), hand.get(well)
+        if recorded and (not measured or recorded["date"] >= measured["date"] - timedelta(days=1)):
+            readings[well] = recorded
         else:
             readings[well] = measured
 
     places = monitoring_locations(readings, ["monitoring_location_name", "state_code",
-                                             "county_name", "site_type_code"])
+                                             "county_name", "site_type_code",
+                                             "national_aquifer_code", "hydrologic_unit_code"])
     print(f"  names and counties for {len(places)} wells")
 
     normals = day_of_year_normals(list(readings), DEPTH_TO_WATER, "well_normals", today)
+    aquifer_names = national_aquifer_names(today)
+    watersheds = load_watersheds(today)
 
     features = []
     for well in sorted(readings):
@@ -122,6 +155,7 @@ def build():
         if percentile is not None:
             percentile = round(percentile)
         lon, lat = place["geometry"]["coordinates"][:2]
+        current = reading["date"] >= today - timedelta(days=CURRENT_WITHIN_DAYS)
         features.append({
             "type": "Feature",
             "properties": {
@@ -134,6 +168,11 @@ def build():
                 "trend": trend_word(change),
                 "percentile": percentile,
                 "percentile_class": percentile_class(percentile),
+                # Added for the hub's Groundwater tab.
+                "aquifer": aquifer_names.get(props.get("national_aquifer_code")),
+                **empty_lookbacks(),  # filled in below, once the data date is known
+                "data_status": "Current" if current else "Stale",
+                **watershed_labels(lon, lat, watersheds, props.get("hydrologic_unit_code")),
             },
             "geometry": {"type": "Point", "coordinates": [round(lon, 5), round(lat, 5)]},
         })
@@ -141,59 +180,108 @@ def build():
     if len(features) < 50:
         raise RuntimeError(f"Only {len(features)} observation wells found; expected about 300")
 
-    path = write_geojson(OUTPUT_FILE, features, SOURCE)
     # The data date is the latest day the recorder wells describe.
     recorder_dates = Counter(f["properties"]["level_date"] for f in features
                              if f["properties"]["id"] in recorder)
     data_date = max(recorder_dates, key=lambda d: (recorder_dates[d], d))
+
+    # Lookbacks count back from the data date. A well's readings are its
+    # daily values plus, on days without one, its hand measurements.
+    histories, labels = {}, {}
+    for feature in features:
+        props = feature["properties"]
+        well = props["id"]
+        by_day = dict(measurements.get(well, {}))
+        statistic, values = history_series(daily.get(well), today)
+        if values:
+            by_day.update(values)
+            histories[well] = {day: round(value, 2) for day, value in values.items()}
+            labels[well] = (f"{props['name']}: depth to water below land surface, feet "
+                            f"({STATISTIC_NAMES.get(statistic, 'daily value')})")
+        props.update(lookback_values(by_day, date.fromisoformat(data_date), lambda v: round(v, 2)))
+
+    path = write_geojson(OUTPUT_FILE, features, SOURCE)
     add_data_date(path, data_date)
+    history_count, history_bytes = write_history_files("wells", histories, labels, SOURCE, "ft", today)
 
     with_pct = sum(1 for f in features if f["properties"]["percentile"] is not None)
     with_trend = sum(1 for f in features if f["properties"]["change_30d_ft"] is not None)
+    with_aquifer = sum(1 for f in features if f["properties"]["aquifer"])
+    with_today = sum(1 for f in features if f["properties"]["lb_today"] is not None)
+    with_year = sum(1 for f in features if f["properties"]["lb_1yr"] is not None)
+    with_huc8 = sum(1 for f in features if f["properties"]["huc8"])
     seconds = time.monotonic() - started
     print(f"Observation wells: saved {len(features)} wells to {path.name} (data date {data_date}); "
-          f"{with_trend} with a 30-day change, {with_pct} with a percentile; "
+          f"{with_trend} with a 30-day change, {with_pct} with a percentile, "
+          f"{with_aquifer} with an aquifer, {with_huc8} with a watershed, "
+          f"{with_today} with a value today and {with_year} a year ago; "
+          f"{history_count} history files ({history_bytes / 1e6:.1f} MB); "
           f"{RATE_LIMIT_PAUSES['count']} slow-down requests from servers; {seconds:.0f} s")
     return {"file": OUTPUT_FILE, "records": len(features), **SOURCE}
 
 
-def recorder_levels(today):
+def daily_depths(today):
     """
-    Latest complete day's depth to water for every recorder well in the area,
-    and its change from about 30 days earlier.
+    Daily depth to water of every recorder well in the area for the last
+    400 days, as {well: {statistic: {"time_series_id", "values": {date: ft}}}}.
+    Kept in pipeline/cache/well_daily_values.json between runs, so a normal
+    night downloads only the period recorder_levels needs.
     """
-    first_day = today - timedelta(days=RECORDER_WITHIN_DAYS + CHANGE_DAYS + RECORDER_SLACK_DAYS)
-    records = collection_items("daily", {
-        "bbox": bbox_text(),
-        "parameter_code": DEPTH_TO_WATER,
-        "datetime": f"{first_day.isoformat()}/{today.isoformat()}",
-        "properties": "monitoring_location_id,time_series_id,statistic_id,time,value",
-        "skipGeometry": "true",
-    })
-    # Group each well's values by statistic (daily mean, minimum or maximum).
-    by_well = {}
-    for record in records:
-        props = record["properties"]
-        well = props["monitoring_location_id"]
-        if not well.startswith(AGENCIES):
-            continue
-        value = number_or_none(props.get("value"))
-        day = date.fromisoformat(props["time"][:10])
-        if value is None or day >= today:
-            continue  # skip blanks, and today's still-unfinished day
-        series = by_well.setdefault(well, {}).setdefault(props.get("statistic_id"), {
-            "time_series_id": props.get("time_series_id"), "values": {}})
-        series["values"][day] = value
+    history = daily_values_with_history(
+        "well_daily_values",
+        {"bbox": bbox_text(), "parameter_code": DEPTH_TO_WATER},
+        today,
+        recent_days=RECORDER_WITHIN_DAYS + CHANGE_DAYS + RECORDER_SLACK_DAYS,
+        keep_days=HISTORY_DAYS + 5,
+    )
+    return {well: statistics for well, statistics in history.items() if well.startswith(AGENCIES)}
 
+
+def choose_daily_series(statistics, oldest_day):
+    """
+    Which of a well's daily series to use: the daily mean if it has a value
+    on or after oldest_day; otherwise whichever other series (some wells
+    publish only a daily minimum or maximum) has the newest value.
+    Returns (statistic code, series) or (None, None) if none is recent enough.
+    """
+    recent = {code: series for code, series in (statistics or {}).items()
+              if series["values"] and max(series["values"]) >= oldest_day}
+    if not recent:
+        return None, None
+    if DAILY_MEAN in recent:
+        return DAILY_MEAN, recent[DAILY_MEAN]
+    code = max(recent, key=lambda c: (max(recent[c]["values"]), c))
+    return code, recent[code]
+
+
+def history_series(statistics, today):
+    """
+    (statistic code, {date: depth}) to chart and to use for the lookbacks:
+    the series recorder_levels uses for the latest level or, for a well
+    whose recorder stopped more than 30 days ago, its newest series of the
+    last 400 days. (None, None) if the well has no daily values.
+    """
+    for days_back in (RECORDER_WITHIN_DAYS, HISTORY_DAYS):
+        code, series = choose_daily_series(statistics, today - timedelta(days=days_back))
+        if series:
+            return code, series["values"]
+    return None, None
+
+
+def recorder_levels(daily, today):
+    """
+    Latest complete day's depth to water for every recorder well in the area
+    that reported in the last 30 days, and its change from about 30 days
+    earlier.
+    """
     oldest_listed = today - timedelta(days=RECORDER_WITHIN_DAYS)
     latest = {}
-    for well, statistics in by_well.items():
-        # Prefer the daily mean; some wells publish only a daily minimum or maximum.
-        chosen = statistics.get(DAILY_MEAN) or next(iter(statistics.values()))
+    for well, statistics in daily.items():
+        _, chosen = choose_daily_series(statistics, oldest_listed)
+        if chosen is None:
+            continue
         values = chosen["values"]
         last_day = max(values)
-        if last_day < oldest_listed:
-            continue
         earlier = value_near(values, last_day - timedelta(days=CHANGE_DAYS), RECORDER_SLACK_DAYS)
         latest[well] = {
             "value": values[last_day],
@@ -208,6 +296,10 @@ def hand_measured_levels(today):
     """
     Latest hand measurement of depth to water for every well in the area,
     and its change from a measurement about 30 days earlier, if there is one.
+
+    Returns (latest, measurements): measurements holds every hand
+    measurement of the last 400 days, {well: {date: depth}}, which also
+    feed the lookbacks.
     """
     since = today - timedelta(days=HAND_MEASURED_WITHIN_DAYS)
     latest_records = collection_items("latest-field-measurements", {
@@ -228,29 +320,44 @@ def hand_measured_levels(today):
         if well not in latest or day > latest[well]["date"]:
             latest[well] = {"value": value, "date": day, "time_series_id": None, "change": None}
 
-    # Earlier hand measurements, for wells measured about monthly.
+    # Every hand measurement of the last 400 days, in one request (about a
+    # thousand values).
+    first_day = today - timedelta(days=HISTORY_DAYS + 5)
+    measurements = {}
+    for record in collection_items("field-measurements", {
+        "bbox": bbox_text(),
+        "parameter_code": DEPTH_TO_WATER,
+        "datetime": f"{first_day.isoformat()}T00:00:00Z/..",
+        "properties": "monitoring_location_id,time,value",
+        "skipGeometry": "true",
+    }):
+        props = record["properties"]
+        value = number_or_none(props.get("value"))
+        well = props["monitoring_location_id"]
+        if well.startswith(AGENCIES) and value is not None:
+            measurements.setdefault(well, {})[date.fromisoformat(props["time"][:10])] = value
+
+    # The 30-day change, for wells measured about monthly.
     window_start = today - timedelta(days=RECORDER_WITHIN_DAYS + CHANGE_DAYS + HAND_SLACK_DAYS)
     recent_wells = {w for w, r in latest.items() if r["date"] >= window_start + timedelta(days=CHANGE_DAYS)}
-    if recent_wells:
-        history = {}
-        for record in collection_items("field-measurements", {
-            "bbox": bbox_text(),
-            "parameter_code": DEPTH_TO_WATER,
-            "datetime": f"{window_start.isoformat()}T00:00:00Z/..",
-            "properties": "monitoring_location_id,time,value",
-            "skipGeometry": "true",
-        }):
-            props = record["properties"]
-            value = number_or_none(props.get("value"))
-            if props["monitoring_location_id"] in recent_wells and value is not None:
-                history.setdefault(props["monitoring_location_id"], {})[
-                    date.fromisoformat(props["time"][:10])] = value
-        for well in recent_wells:
-            earlier = value_near(history.get(well, {}),
-                                 latest[well]["date"] - timedelta(days=CHANGE_DAYS), HAND_SLACK_DAYS)
-            if earlier is not None:
-                latest[well]["change"] = earlier - latest[well]["value"]
-    return latest
+    for well in recent_wells:
+        earlier = value_near(measurements.get(well, {}),
+                             latest[well]["date"] - timedelta(days=CHANGE_DAYS), HAND_SLACK_DAYS)
+        if earlier is not None:
+            latest[well]["change"] = earlier - latest[well]["value"]
+    return latest, measurements
+
+
+def national_aquifer_names(today):
+    """
+    {national aquifer code: name} from the USGS national-aquifer-codes list
+    (about 70 entries, one request), kept in pipeline/cache/ for 180 days.
+    """
+    def download():
+        return {record["id"]: record["properties"].get("national_aquifer_name")
+                for record in collection_items("national-aquifer-codes", {"skipGeometry": "true"})
+                if record.get("id")}
+    return cached_table("national_aquifer_names", today, AQUIFER_NAMES_MAX_AGE_DAYS, download)
 
 
 def value_near(values, target_day, slack_days):
@@ -270,14 +377,3 @@ def trend_word(change):
     if abs(change) < STEADY_FEET:
         return "Steady"
     return "Rising" if change > 0 else "Falling"
-
-
-def county_label(props):
-    """'Jackson County' for Missouri wells; 'Johnson County, KS' for wells next door."""
-    county = props.get("county_name")
-    if not county:
-        return None
-    state = STATE_ABBREVIATIONS.get(str(props.get("state_code") or ""))
-    if state == "MO":
-        return county
-    return f"{county}, {state}" if state else county

@@ -6,19 +6,29 @@ and the new data is not saved, so the website keeps the last good copy.
   fields - each gage has exactly the contract's fields, with sensible values
   dates  - the flows are recent
   known gages - two Missouri River gages that must always be there
+  Streamflow tab - county, river basin, watershed and lookbacks are filled
+           in for most gages, and most gages have a 400-day history file
 """
 
+import json
 import re
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from pipeline.common import DATA_DIR
+from pipeline.hub_tabs import HISTORY_DAYS, HISTORY_DIR, LOOKBACK_FIELDS
 from pipeline.sources import streamgages
 from pipeline.tests.helpers import age_days, load
 from pipeline.usgs_water_data import MISSOURI_AREA_BBOX, percentile_class
 
 FIELDS = {"id", "name", "drainage_sqmi", "flow_cfs", "flow_date", "percentile",
-          "percentile_class", "q7_10_cfs", "active"}
+          "percentile_class", "q7_10_cfs", "active",
+          # Added for the hub's Streamflow tab.
+          "county", "river_basin", "huc8", *LOOKBACK_FIELDS}
+HISTORY_FOLDER = HISTORY_DIR / "gages"
+# The history files of all tabs must stay under 15 MB together; the gages'
+# share is 8 MB (about 3.9 MB in December 2026).
+MAX_HISTORY_BYTES = 8_000_000
 
 
 class TestStreamgages(unittest.TestCase):
@@ -89,6 +99,108 @@ class TestStreamgages(unittest.TestCase):
 
     def test_file_size(self):
         self.assertLess((DATA_DIR / streamgages.OUTPUT_FILE).stat().st_size, 5_000_000)
+
+
+class TestStreamgagesStreamflowTab(unittest.TestCase):
+    """The fields and files added for the hub's Streamflow tab."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = load(streamgages.OUTPUT_FILE)
+        cls.features = cls.data["features"]
+        cls.data_date = cls.data["metadata"]["data_date"]
+        cls.retrieved = datetime.strptime(cls.data["metadata"]["retrieved_utc"],
+                                          "%Y-%m-%dT%H:%M:%SZ").date()
+
+    def test_field_values(self):
+        for feature in self.features:
+            p = feature["properties"]
+            if p["county"] is not None:
+                # "Jackson County" in Missouri, "Johnson County, KS" next door.
+                self.assertRegex(p["county"], r"^[^,]+(, [A-Z]{2})?$", p)
+            if p["huc8"] is not None:
+                self.assertRegex(p["huc8"], r"^\d{8}$", p)
+            if p["river_basin"] is not None:
+                match = re.fullmatch(r".+ \((\d{4})\)", p["river_basin"])
+                self.assertIsNotNone(match, p)
+                self.assertEqual(match.group(1), p["huc8"][:4], p)
+            for field in LOOKBACK_FIELDS:
+                if p[field] is not None:
+                    # A flow; a missing one is null, never 0 in its place.
+                    self.assertTrue(plausible_daily_flow(p[field]), p)
+
+    def test_coverage(self):
+        # In December 2026 all 493 gages had a county and a watershed, and
+        # 479 a flow "today".
+        count = len(self.features)
+        for field in ("county", "huc8", "river_basin"):
+            filled = sum(1 for f in self.features if f["properties"][field])
+            self.assertGreaterEqual(filled, count * 0.9, field)
+        for field in LOOKBACK_FIELDS:
+            filled = sum(1 for f in self.features if f["properties"][field] is not None)
+            self.assertGreaterEqual(filled, count * 0.8, field)
+
+    def test_today_matches_latest_flow(self):
+        # "Today" is the data date, so a gage whose latest daily mean is from
+        # that day shows the same flow in flow_cfs and lb_today. (A few gages
+        # publish no daily mean; their flow is a recent reading instead.)
+        on_date = [f["properties"] for f in self.features
+                   if f["properties"]["flow_date"] == self.data_date]
+        same = sum(1 for p in on_date if p["lb_today"] == p["flow_cfs"])
+        self.assertGreaterEqual(same, len(on_date) * 0.9)
+
+    def test_history_files(self):
+        listed = {f["properties"]["id"]: f["properties"] for f in self.features}
+        files = {path.stem: path for path in HISTORY_FOLDER.glob("*.json")}
+        # Most gages have one; no file is left for a gage no longer listed.
+        self.assertGreaterEqual(len(files), len(listed) * 0.9)
+        self.assertTrue(set(files) <= set(listed), set(files) - set(listed))
+
+        oldest = self.retrieved - timedelta(days=HISTORY_DAYS + 1)
+        total_bytes = 0
+        for gage, path in files.items():
+            total_bytes += path.stat().st_size
+            with open(path, encoding="utf-8") as f:
+                document = json.load(f)
+            metadata = document["metadata"]
+            for key in ("source", "publisher", "source_url", "retrieved_utc", "record_count",
+                        "data_date", "unit", "label"):
+                self.assertIn(key, metadata, gage)
+            self.assertEqual(metadata["unit"], "cfs", gage)
+            series = document["series"]
+            self.assertEqual(metadata["record_count"], len(series), gage)
+            self.assertTrue(series, gage)
+            days = [date.fromisoformat(day) for day, _ in series]
+            self.assertEqual(days, sorted(set(days)), gage)  # one value per day, in order
+            self.assertGreaterEqual(days[0], oldest, gage)
+            self.assertLessEqual(days[-1], self.retrieved, gage)
+            self.assertEqual(metadata["data_date"], series[-1][0], gage)
+            for _, value in series:
+                self.assertTrue(plausible_daily_flow(value), (gage, value))
+        self.assertLess(total_bytes, MAX_HISTORY_BYTES)
+
+    def test_known_gages_history(self):
+        for gage in streamgages.SANITY_GAGES:
+            path = HISTORY_FOLDER / f"{gage}.json"
+            self.assertTrue(path.exists(), gage)
+            with open(path, encoding="utf-8") as f:
+                series = json.load(f)["series"]
+            # Nearly a full 400 days, ending on the latest daily mean.
+            self.assertGreater(len(series), 350, gage)
+            p = next(f["properties"] for f in self.features if f["properties"]["id"] == gage)
+            if p["flow_date"] == series[-1][0]:
+                self.assertEqual(series[-1][1], p["flow_cfs"], gage)
+
+
+def plausible_daily_flow(value):
+    """
+    A number between -100,000 and 2,000,000 cfs. Past daily means can be
+    negative: USGS publishes a negative mean on days water flowed backward,
+    for example where the Mississippi backs up a smaller river (Big Muddy,
+    Kaskaskia) or below a dam. The Mississippi's record flows are about
+    1,000,000 cfs.
+    """
+    return isinstance(value, (int, float)) and -100_000 < value < 2_000_000
 
 
 class TestSevenQTenReader(unittest.TestCase):

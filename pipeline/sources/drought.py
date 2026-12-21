@@ -19,15 +19,34 @@ It writes two files:
     publishes it: d1 is the percent in D1 or worse, d0 in D0 or worse, and
     none + d0 = 100.
 
-The map is dated each Tuesday and released on Thursday. Both files carry
-that map date as data_date, and both come from the same week's map.
+For the hub's Drought tab, each county in drought_by_county.json also has
+  - county_name, and climate_division: the NOAA climate division the
+    county belongs to, such as "West Ozarks (4)" (NOAA's county list).
+  - cat_none, cat_d0 ... cat_d4: the percent of the county in each level
+    ALONE (cat_d1 is D1 only), so the six add up to 100.
+  - d1_d4_pct: the percent in moderate drought or worse (D1 to D4).
+  - dm_class and dm_label: the level with the largest share of the county
+    among D0 to D4, with ties going to the worse level; -1 ("None") when
+    no part of the county is D0 or worse.
+  - change_4wk and change_12wk: how many percentage points d1_d4_pct has
+    changed since the maps 4 and 12 weeks earlier (positive = more drought),
+    and trend_4wk: "Worse" or "Better" when the 4-week change is more than
+    half a point, otherwise "No change".
+  - headline: one plain sentence.
+and a third file, drought_state.json, lists Missouri's weekly percent of
+area in each level alone, for the last 104 weekly maps (two years).
+
+The map is dated each Tuesday and released on Thursday. All three files
+carry that map date as data_date, and all come from the same week's map.
 No key or account is needed.
 """
 
+import json
 import time
-from datetime import timedelta
+from datetime import date, timedelta
 
-from pipeline.common import write_geojson, write_json
+from pipeline.common import DATA_DIR, fetch_bytes, write_geojson, write_json
+from pipeline.hub_tabs import cached_table
 from pipeline.source_tools import add_data_date, central_today, fetch_json_polite
 
 SOURCE = {
@@ -44,9 +63,41 @@ MAP_SOURCE = {
     "url": "https://droughtmonitor.unl.edu/data/json/",
 }
 
+# Missouri's weekly statistics, for the two-year chart on the Drought tab.
+STATE_URL = "https://usdmdataservices.unl.edu/api/StateStatistics/GetDroughtSeverityStatisticsByAreaPercent"
+STATE_SOURCE = {
+    "name": "U.S. Drought Monitor: Missouri weekly drought statistics",
+    "publisher": SOURCE["publisher"],
+    "url": STATE_URL,
+}
+STATE_WEEKS = 104
+
+# NOAA's list of the climate division each county belongs to (matched by
+# the county's center point). It almost never changes; checked yearly.
+CLIMATE_DIVISIONS_URL = "https://www.ncei.noaa.gov/pub/data/cirs/climdiv/county-to-climdivs.txt"
+CLIMATE_DIVISIONS_MAX_AGE_DAYS = 365
+# NOAA's names for Missouri's six climate divisions (NOAA numbers Missouri
+# as state 23, so division 4 is "2304"), as NOAA's Climate at a Glance
+# lists them.
+CLIMATE_DIVISION_NAMES = {
+    "2301": "Northwest Prairie", "2302": "Northeast Prairie", "2303": "West Central Plains",
+    "2304": "West Ozarks", "2305": "East Ozarks", "2306": "Bootheel",
+}
+
+# The Drought tab's map classes.
+DM_LABELS = {-1: "None", 0: "D0 Abnormally dry", 1: "D1 Moderate drought",
+             2: "D2 Severe drought", 3: "D3 Extreme drought", 4: "D4 Exceptional drought"}
+LEVELS = ("none", "d0", "d1", "d2", "d3", "d4")
+
+# A 4-week change in d1_d4_pct of more than this many percentage points
+# counts as "Worse" or "Better"; a smaller one as "No change".
+TREND_POINTS = 0.5
+
 MAP_FILE = "drought.geojson"
 COUNTY_FILE = "drought_by_county.json"
-# Written last, so its date shows that both files were refreshed.
+STATE_FILE = "drought_state.json"
+COUNTY_NAMES_FILE = "missouri_counties.geojson"
+# Written last, so its date shows that all three files were refreshed.
 CHECK_FILE = COUNTY_FILE
 
 # The map changes weekly, but is checked every night so a new week's map
@@ -67,6 +118,12 @@ def build():
     print("Drought: downloading county statistics for Missouri")
     counties, map_date = county_statistics(today)
     print(f"  {len(counties)} counties for the map dated {map_date}")
+    add_hub_fields(counties, map_date, today)
+    weeks = state_statistics(today)
+    if weeks[-1]["map_date"] != map_date:
+        raise RuntimeError(f"Missouri's statistics end on {weeks[-1]['map_date']}, "
+                           f"but the county statistics on {map_date}")
+    print(f"  Missouri statistics for {len(weeks)} weeks, {weeks[0]['map_date']} to {map_date}")
 
     print(f"Drought: downloading the national map for {map_date}")
     national = fetch_json_polite(MAP_URL.format(yyyymmdd=map_date.replace("-", "")),
@@ -89,11 +146,18 @@ def build():
 
     map_path = write_geojson(MAP_FILE, features, MAP_SOURCE)
     add_data_date(map_path, map_date)
+    state_path = write_json(STATE_FILE, weeks, STATE_SOURCE, record_count=len(weeks))
+    add_data_date(state_path, map_date)
     county_path = write_json(COUNTY_FILE, counties, SOURCE, record_count=len(counties))
     add_data_date(county_path, map_date)
 
-    print(f"Drought: saved {len(features)} drought levels to {map_path.name} and "
+    classes = {label: sum(1 for c in counties.values() if c["dm_label"] == label)
+               for label in DM_LABELS.values()}
+    with_division = sum(1 for c in counties.values() if c["climate_division"])
+    print(f"Drought: saved {len(features)} drought levels to {map_path.name}, "
+          f"{len(weeks)} weeks to {state_path.name} and "
           f"{len(counties)} counties to {county_path.name} (map date {map_date}); "
+          f"counties by largest level {classes}; {with_division} with a climate division; "
           f"{time.monotonic() - started:.0f} s")
     return {"file": COUNTY_FILE, "records": len(counties), **SOURCE}
 
@@ -129,6 +193,161 @@ def county_statistics(today):
             "map_date": map_date,
         }
     return dict(sorted(counties.items())), map_date
+
+
+# ---------------------------------------------------------------------------
+# The Drought tab: each level alone, largest level, changes, climate division
+# ---------------------------------------------------------------------------
+
+def add_hub_fields(counties, map_date, today):
+    """
+    Add the Drought tab's fields (see the top of this file) to each county
+    in counties, which holds the cumulative statistics of the map dated
+    map_date.
+    """
+    weeks = categorical_county_statistics(today)
+    if map_date not in weeks or len(weeks[map_date]) < len(counties):
+        raise RuntimeError(f"The per-level county statistics for {map_date} are missing or incomplete")
+    names = county_names()
+    divisions = climate_divisions(today)
+
+    def d1_to_d4(week, fips):
+        """D1 to D4 percent of a county on an earlier map, or None if not available."""
+        shares = weeks.get(week, {}).get(fips)
+        return None if shares is None else sum(shares[level] for level in ("d1", "d2", "d3", "d4"))
+
+    map_day = date.fromisoformat(map_date)
+    four_weeks_back = (map_day - timedelta(weeks=4)).isoformat()
+    twelve_weeks_back = (map_day - timedelta(weeks=12)).isoformat()
+
+    for fips, row in counties.items():
+        shares = weeks[map_date][fips]
+        name = names.get(fips) or shares.get("county")
+        division = divisions.get(fips)
+        level = largest_level(shares)
+        now = sum(shares[key] for key in ("d1", "d2", "d3", "d4"))
+        change_4wk = change_since(now, d1_to_d4(four_weeks_back, fips))
+        row.update({
+            "county_name": name,
+            "climate_division": (f"{CLIMATE_DIVISION_NAMES[division]} ({division[-1]})"
+                                 if division in CLIMATE_DIVISION_NAMES else None),
+            **{"cat_" + key: shares[key] for key in LEVELS},
+            "d1_d4_pct": round(now, 2),
+            "dm_class": level,
+            "dm_label": DM_LABELS[level],
+            "change_4wk": change_4wk,
+            "change_12wk": change_since(now, d1_to_d4(twelve_weeks_back, fips)),
+            "trend_4wk": trend_word(change_4wk),
+            "headline": county_headline(name, level, now, map_date),
+        })
+
+
+def categorical_county_statistics(today):
+    """
+    Percent of each Missouri county in each drought level alone, for the
+    maps of the last 14 weeks (enough for the 12-week change):
+    {map date: {county code: {"county", "none", "d0", ..., "d4"}}}.
+    """
+    start = today - timedelta(weeks=14)
+    rows = fetch_json_polite(SOURCE["url"], {
+        "aoi": "MO",
+        "startdate": f"{start.month}/{start.day}/{start.year}",
+        "enddate": f"{today.month}/{today.day}/{today.year}",
+        "statisticsType": "2",  # 2 = percent of area in each level alone
+    }, headers={"Accept": "application/json"})
+    if not rows:
+        raise RuntimeError("The Drought Monitor per-level county statistics came back empty")
+    weeks = {}
+    for row in rows:
+        weeks.setdefault(row["mapDate"][:10], {})[row["fips"]] = {
+            "county": row.get("county"), **{key: row.get(key) for key in LEVELS}}
+    return weeks
+
+
+def largest_level(shares):
+    """
+    The drought level (0 to 4 for D0 to D4) with the largest share of the
+    county; on a tie the worse level wins. -1 when no part of the county is
+    D0 or worse.
+    """
+    levels = [shares["d0"], shares["d1"], shares["d2"], shares["d3"], shares["d4"]]
+    if max(levels) <= 0:
+        return -1
+    return max(range(5), key=lambda level: (levels[level], level))
+
+
+def change_since(now, earlier):
+    """Percentage points of change from earlier to now, or None if earlier is missing."""
+    return None if earlier is None else round(now - earlier, 2)
+
+
+def trend_word(change):
+    """Worse, Better or No change from the 4-week change; None if unknown."""
+    if change is None:
+        return None
+    if change > TREND_POINTS:
+        return "Worse"
+    if change < -TREND_POINTS:
+        return "Better"
+    return "No change"
+
+
+def county_headline(name, level, d1_d4, map_date):
+    """One plain sentence about a county's drought."""
+    if level == -1:
+        return f"{name}: no drought or abnormal dryness on the Drought Monitor map of {map_date}."
+    return (f"{name}: {DM_LABELS[level]} is the largest category; {d1_d4:.1f}% of the county "
+            f"is in moderate drought or worse (Drought Monitor map of {map_date}).")
+
+
+def county_names():
+    """{county code: name} from the Census county file, if it has been built."""
+    path = DATA_DIR / COUNTY_NAMES_FILE
+    if not path.exists():
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return {feature["properties"]["geoid"]: feature["properties"]["name"]
+                for feature in json.load(f).get("features", [])}
+
+
+def climate_divisions(today):
+    """
+    {county code: NOAA climate division code such as "2304"} for Missouri,
+    from NOAA's county list, kept in pipeline/cache/ for a year. Empty (and
+    climate_division left null) if NOAA cannot be reached and no copy is kept.
+    """
+    def download():
+        text = fetch_bytes(CLIMATE_DIVISIONS_URL, tries=2, wait_seconds=5).decode("utf-8", "replace")
+        divisions = {}
+        for line in text.splitlines():
+            # Lines read: county code, NOAA's own county code, division code.
+            parts = line.split()
+            if len(parts) == 3 and parts[0].startswith("29") and parts[2].startswith("23"):
+                divisions[parts[0]] = parts[2]
+        return divisions
+    return cached_table("climate_divisions", today, CLIMATE_DIVISIONS_MAX_AGE_DAYS, download)
+
+
+def state_statistics(today):
+    """
+    Missouri's percent of area in each drought level alone, one entry per
+    weekly map for the last 104 maps, oldest first:
+    [{"map_date", "none", "d0", ..., "d4"}, ...].
+    """
+    start = today - timedelta(weeks=STATE_WEEKS + 2)
+    rows = fetch_json_polite(STATE_URL, {
+        "aoi": "29",  # Missouri's state code (this service does not take "MO")
+        "startdate": f"{start.month}/{start.day}/{start.year}",
+        "enddate": f"{today.month}/{today.day}/{today.year}",
+        "statisticsType": "2",  # 2 = percent of area in each level alone
+    }, headers={"Accept": "application/json"})
+    if not rows:
+        raise RuntimeError("The Drought Monitor statistics for Missouri came back empty")
+    weeks = {}
+    for row in rows:
+        weeks[row["mapDate"][:10]] = {"map_date": row["mapDate"][:10],
+                                      **{key: row.get(key) for key in LEVELS}}
+    return [weeks[day] for day in sorted(weeks)][-STATE_WEEKS:]
 
 
 # ---------------------------------------------------------------------------

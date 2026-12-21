@@ -34,6 +34,10 @@ exclude_all_private = true
 
 # Do not check these links (each line is a pattern):
 exclude = [
+  # Tab addresses inside the web app, such as index.html#/lakes. The part
+  # after "#/" is read by the page's own code (site/js/shell.js), not an
+  # anchor in the page, so there is no fragment to find.
+  '^file://[^#]*\.html#/',
   # This computer, by name (also covered by the setting above).
   '^https?://localhost([:/]|$)',
   # GitHub pages that work only for a signed-in person with access to the

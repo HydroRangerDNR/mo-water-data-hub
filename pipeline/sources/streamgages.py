@@ -24,6 +24,25 @@ Which gages are listed: every gage in the area that reported a flow in the
 last 30 days. "active" is true when it reported within the last 7 days;
 false means the gage is temporarily not reporting (ice, equipment, repairs)
 and the flow shown is its last one, with its date.
+
+The hub's Streamflow tab also uses
+  - county: the county USGS records for the gage ("Jackson County" in
+    Missouri, "Johnson County, KS" next door).
+  - river_basin and huc8: the river basin (name and 4-digit code) and the
+    8-digit watershed the gage is in.
+  - lb_today, lb_1wk, lb_1mo, lb_3mo, lb_6mo, lb_1yr: daily mean flow (cfs)
+    "today" and 7, 30, 91, 182 and 365 days earlier. "Today" is the file's
+    data date: the latest full day most gages have reported (normally
+    yesterday). Each is the daily mean nearest its date within 3 days,
+    else empty.
+  - site/data/history/gages/<id>.json: the daily mean flow for the last
+    400 days, for every listed gage that publishes daily means.
+
+The 400 days of daily means are kept in pipeline/cache/ between nightly
+runs, so a normal night downloads only the last 30 days (the same request
+the latest-flow list has always needed); the full 400 days (about 200,000
+values in four requests, under a minute) are downloaded on a first run,
+after a lost cache, and every 30 days to pick up USGS corrections.
 """
 
 import json
@@ -32,11 +51,13 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 
 from pipeline.common import DATA_DIR, write_geojson
+from pipeline.hub_tabs import (HISTORY_DAYS, empty_lookbacks, load_watersheds, lookback_values,
+                               watershed_labels, write_history_files)
 from pipeline.source_tools import (RATE_LIMIT_PAUSES, add_data_date, central_today,
                                    fetch_json_polite, to_central_date)
-from pipeline.usgs_water_data import (CACHE_DIR, bbox_text, collection_items,
-                                      day_of_year_normals, monitoring_locations,
-                                      number_or_none, percentile_class,
+from pipeline.usgs_water_data import (CACHE_DIR, bbox_text, collection_items, county_label,
+                                      daily_values_with_history, day_of_year_normals,
+                                      monitoring_locations, number_or_none, percentile_class,
                                       percentile_for_day, pick_normals)
 
 SOURCE = {
@@ -80,7 +101,8 @@ def build():
     today = central_today()
     print(f"Streamgages: downloading flows (today in Missouri is {today})")
 
-    daily = latest_daily_flows(today)
+    history = daily_flow_history(today)
+    daily = latest_daily_flows(history, today)
     print(f"  {len(daily)} gages with a daily mean flow in the last "
           f"{LISTED_IF_REPORTED_WITHIN_DAYS} days")
     readings = latest_continuous_flows(today)
@@ -97,11 +119,13 @@ def build():
         else:
             flows[site] = reading
 
-    places = monitoring_locations(flows, ["monitoring_location_name", "drainage_area"])
+    places = monitoring_locations(flows, ["monitoring_location_name", "drainage_area",
+                                          "county_name", "state_code", "hydrologic_unit_code"])
     print(f"  names and drainage areas for {len(places)} gages")
 
     normals = day_of_year_normals(list(flows), DISCHARGE, "streamgage_normals", today)
     low_flows = seven_day_ten_year_low_flows(sorted(flows), today)
+    watersheds = load_watersheds(today)
 
     features = []
     for site in sorted(flows):
@@ -128,6 +152,10 @@ def build():
                 "percentile_class": percentile_class(percentile),
                 "q7_10_cfs": low_flows.get(site),
                 "active": flow["date"] >= today - timedelta(days=ACTIVE_IF_REPORTED_WITHIN_DAYS),
+                # Added for the hub's Streamflow tab.
+                "county": county_label(props),
+                **watershed_labels(lon, lat, watersheds, props.get("hydrologic_unit_code")),
+                **empty_lookbacks(),  # filled in below, once the data date is known
             },
             "geometry": {"type": "Point", "coordinates": [round(lon, 5), round(lat, 5)]},
         })
@@ -136,46 +164,72 @@ def build():
     if len(features) < 100:
         raise RuntimeError(f"Only {len(features)} streamgages found; expected about 500")
 
-    path = write_geojson(OUTPUT_FILE, features, SOURCE)
     # The data date is the day most gages' flows describe.
     dates = Counter(f["properties"]["flow_date"] for f in features)
     data_date = max(dates, key=lambda d: (dates[d], d))
+
+    # Lookbacks count back from the data date, using each gage's daily means.
+    histories, labels = {}, {}
+    for feature in features:
+        props = feature["properties"]
+        values = history.get(props["id"], {}).get(DAILY_MEAN, {}).get("values", {})
+        props.update(lookback_values(values, date.fromisoformat(data_date), tidy_number))
+        if values:
+            histories[props["id"]] = {day: tidy_number(value) for day, value in values.items()}
+            labels[props["id"]] = f"{props['name']}: daily mean flow, cubic feet per second"
+
+    path = write_geojson(OUTPUT_FILE, features, SOURCE)
     add_data_date(path, data_date)
+    history_count, history_bytes = write_history_files("gages", histories, labels, SOURCE, "cfs", today)
 
     with_pct = sum(1 for f in features if f["properties"]["percentile"] is not None)
     with_7q10 = sum(1 for f in features if f["properties"]["q7_10_cfs"] is not None)
+    with_county = sum(1 for f in features if f["properties"]["county"])
+    with_huc8 = sum(1 for f in features if f["properties"]["huc8"])
+    with_today = sum(1 for f in features if f["properties"]["lb_today"] is not None)
+    with_year = sum(1 for f in features if f["properties"]["lb_1yr"] is not None)
     seconds = time.monotonic() - started
     print(f"Streamgages: saved {len(features)} gages to {path.name} (data date {data_date}); "
-          f"{with_pct} with a percentile, {with_7q10} with a 7Q10; "
+          f"{with_pct} with a percentile, {with_7q10} with a 7Q10, {with_county} with a county, "
+          f"{with_huc8} with a watershed, {with_today} with a flow today and {with_year} a year ago; "
+          f"{history_count} history files ({history_bytes / 1e6:.1f} MB); "
           f"{RATE_LIMIT_PAUSES['count']} slow-down requests from servers; {seconds:.0f} s")
     return {"file": OUTPUT_FILE, "records": len(features), **SOURCE}
 
 
-def latest_daily_flows(today):
+def daily_flow_history(today):
     """
-    The most recent complete day's mean flow for every gage in the area.
-    A day still in progress is skipped: its mean covers only part of the day.
+    Daily mean flow of every gage in the area for the last 400 days, as
+    {gage: {"00003": {"time_series_id": ..., "values": {date: cfs}}}}.
+    Kept in pipeline/cache/streamgage_daily_values.json between runs, so a
+    normal night downloads only the last 30 days.
+    """
+    return daily_values_with_history(
+        "streamgage_daily_values",
+        {"bbox": bbox_text(), "parameter_code": DISCHARGE, "statistic_id": DAILY_MEAN},
+        today,
+        recent_days=LISTED_IF_REPORTED_WITHIN_DAYS,
+        keep_days=HISTORY_DAYS + 5,
+    )
+
+
+def latest_daily_flows(history, today):
+    """
+    The most recent complete day's mean flow, within the last 30 days, for
+    every gage in the area. A day still in progress is never included: its
+    mean covers only part of the day.
     """
     first_day = today - timedelta(days=LISTED_IF_REPORTED_WITHIN_DAYS)
-    records = collection_items("daily", {
-        "bbox": bbox_text(),
-        "parameter_code": DISCHARGE,
-        "statistic_id": DAILY_MEAN,
-        "datetime": f"{first_day.isoformat()}/{today.isoformat()}",
-        "properties": "monitoring_location_id,time_series_id,time,value",
-        "skipGeometry": "true",
-    })
     latest = {}
-    for record in records:
-        props = record["properties"]
-        value = number_or_none(props.get("value"))
-        day = date.fromisoformat(props["time"][:10])
-        if value is None or day >= today:
+    for site, statistics in history.items():
+        series = statistics.get(DAILY_MEAN)
+        if not series:
             continue
-        site = props["monitoring_location_id"]
-        if site not in latest or day > latest[site]["date"]:
-            latest[site] = {"value": value, "date": day,
-                            "time_series_id": props.get("time_series_id")}
+        recent_days = [day for day in series["values"] if first_day <= day < today]
+        if recent_days:
+            day = max(recent_days)
+            latest[site] = {"value": series["values"][day], "date": day,
+                            "time_series_id": series["time_series_id"]}
     return latest
 
 

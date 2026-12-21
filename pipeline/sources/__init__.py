@@ -18,6 +18,7 @@ from pipeline.sources import (
     dams,
     drought,
     karst,
+    lakes,
     obs_wells,
     population_blocks,
     power_plants,
@@ -45,5 +46,6 @@ ALL_SOURCES = [
     streamgages,
     obs_wells,
     corps_reservoirs,
+    lakes,
     drought,
 ]

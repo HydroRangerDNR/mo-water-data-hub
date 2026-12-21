@@ -1,0 +1,158 @@
+"""
+Checks on the shared pieces behind the hub's data tabs (pipeline/hub_tabs.py)
+and on the 400-day daily-value cache (pipeline/usgs_water_data.py).
+
+These use small made-up records, so they check the rules themselves
+(which reading a lookback picks, how a watershed is found, how the cache
+merges a night's download) whatever the real data look like tonight. No
+web requests are made.
+"""
+
+import json
+import tempfile
+import unittest
+from datetime import date, timedelta
+from pathlib import Path
+from unittest import mock
+
+from pipeline import hub_tabs, usgs_water_data
+
+
+class TestLookbacks(unittest.TestCase):
+
+    def setUp(self):
+        self.today = date(2026, 12, 20)
+
+    def test_exact_day_wins(self):
+        values = {date(2026, 12, 13): 5.0, date(2026, 12, 12): 4.0, date(2026, 12, 14): 6.0}
+        self.assertEqual(hub_tabs.reading_near(values, date(2026, 12, 13)), 5.0)
+
+    def test_nearest_within_three_days_later_day_on_a_tie(self):
+        values = {date(2026, 12, 11): 1.0, date(2026, 12, 15): 2.0}
+        # Both are 2 days from the 13th: the later one is used.
+        self.assertEqual(hub_tabs.reading_near(values, date(2026, 12, 13)), 2.0)
+        values = {date(2026, 12, 10): 1.0}
+        self.assertEqual(hub_tabs.reading_near(values, date(2026, 12, 13)), 1.0)  # 3 days: counts
+
+    def test_nothing_close_enough_is_null(self):
+        values = {date(2026, 12, 9): 1.0, date(2026, 12, 17): 2.0}  # 4 days either side
+        self.assertIsNone(hub_tabs.reading_near(values, date(2026, 12, 13)))
+
+    def test_all_six_lookbacks(self):
+        values = {self.today - timedelta(days=days): float(days) for days in range(0, 400)}
+        found = hub_tabs.lookback_values(values, self.today, lambda v: round(v, 2))
+        self.assertEqual(found, {"lb_today": 0.0, "lb_1wk": 7.0, "lb_1mo": 30.0,
+                                 "lb_3mo": 91.0, "lb_6mo": 182.0, "lb_1yr": 365.0})
+        self.assertEqual(hub_tabs.lookback_values({}, self.today, round),
+                         hub_tabs.empty_lookbacks())
+
+
+class TestWatershedLabels(unittest.TestCase):
+
+    def setUp(self):
+        square = {"type": "Polygon", "coordinates": [[[-93, 38], [-92, 38], [-92, 39],
+                                                      [-93, 39], [-93, 38]]]}
+        self.watersheds = {
+            "outlines": [{"type": "Feature", "properties": {"huc8": "10290109"}, "geometry": square}],
+            "basin_names": {"1029": "Gasconade-Osage", "1027": "Kansas"},
+        }
+
+    def test_inside_an_outline(self):
+        self.assertEqual(hub_tabs.watershed_labels(-92.5, 38.5, self.watersheds, "10270104"),
+                         {"river_basin": "Gasconade-Osage (1029)", "huc8": "10290109"})
+
+    def test_outside_uses_the_usgs_code(self):
+        self.assertEqual(hub_tabs.watershed_labels(-96.0, 39.0, self.watersheds, "102701040305"),
+                         {"river_basin": "Kansas (1027)", "huc8": "10270104"})
+
+    def test_unknown_is_null(self):
+        self.assertEqual(hub_tabs.watershed_labels(-96.0, 39.0, self.watersheds, None),
+                         {"river_basin": None, "huc8": None})
+
+
+class TestDailyValueCache(unittest.TestCase):
+    """daily_values_with_history: first download, nightly merge, trimming."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.patch_dir = mock.patch.object(usgs_water_data, "CACHE_DIR", Path(self.folder.name))
+        self.patch_dir.start()
+        self.params = {"bbox": "0,0,1,1", "parameter_code": "00060"}
+
+    def tearDown(self):
+        self.patch_dir.stop()
+        self.folder.cleanup()
+
+    def run_night(self, today, records):
+        """Run the cache for one night, with records as the download; return (result, query)."""
+        asked = {}
+
+        def fake_download(collection, params):
+            asked.update(params)
+            return [{"properties": {"monitoring_location_id": site, "statistic_id": "00003",
+                                    "time_series_id": "ts1", "time": day, "value": value}}
+                    for site, day, value in records]
+
+        with mock.patch.object(usgs_water_data, "collection_items", fake_download), \
+                mock.patch("builtins.print"):
+            result = usgs_water_data.daily_values_with_history(
+                "test_cache", self.params, today, recent_days=30, keep_days=405)
+        return result, asked
+
+    def test_first_run_then_only_recent_days(self):
+        first = date(2026, 12, 20)
+        result, asked = self.run_night(first, [
+            ("USGS-1", "2025-12-01", "10"),
+            ("USGS-1", "2026-12-19", "20"),
+            ("USGS-1", "2026-12-20", "99"),  # today: not finished, so left out
+            ("USGS-1", "2026-12-18", None),  # a blank is left out
+        ])
+        self.assertTrue(asked["datetime"].startswith((first - timedelta(days=405)).isoformat()))
+        self.assertEqual(result["USGS-1"]["00003"]["values"],
+                         {date(2025, 12, 1): 10.0, date(2026, 12, 19): 20.0})
+
+        # Next night: only the last 30 days are asked for, and they replace
+        # the saved copy of those days (the 19th was revised to 21).
+        second = date(2026, 12, 21)
+        result, asked = self.run_night(second, [
+            ("USGS-1", "2026-12-19", "21"),
+            ("USGS-1", "2026-12-20", "22"),
+        ])
+        self.assertTrue(asked["datetime"].startswith((second - timedelta(days=30)).isoformat()))
+        self.assertEqual(result["USGS-1"]["00003"]["values"],
+                         {date(2025, 12, 1): 10.0, date(2026, 12, 19): 21.0,
+                          date(2026, 12, 20): 22.0})
+
+    def test_old_values_dropped_and_whole_period_reloaded_monthly(self):
+        self.run_night(date(2026, 12, 20), [("USGS-1", "2025-11-12", "5"),
+                                            ("USGS-1", "2026-12-19", "6")])
+        later = date(2026, 12, 20) + timedelta(days=usgs_water_data.FULL_RELOAD_DAYS + 1)
+        result, asked = self.run_night(later, [("USGS-1", "2026-12-19", "6"),
+                                               ("USGS-1", "2027-01-19", "7")])
+        # A month on, the whole period is downloaded again rather than only
+        # the recent days, and values older than 405 days are gone.
+        self.assertTrue(asked["datetime"].startswith((later - timedelta(days=405)).isoformat()))
+        self.assertEqual(result["USGS-1"]["00003"]["values"],
+                         {date(2026, 12, 19): 6.0, date(2027, 1, 19): 7.0})
+        with open(Path(self.folder.name) / "test_cache.json", encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["full_download"], later.isoformat())
+
+
+class TestCachedTable(unittest.TestCase):
+
+    def test_failed_download_uses_saved_copy(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(hub_tabs, "CACHE_DIR", Path(folder)), \
+                mock.patch("builtins.print"):
+            today = date(2026, 12, 21)
+            self.assertEqual(hub_tabs.cached_table("names", today, 30, lambda: {"a": "A"}), {"a": "A"})
+
+            def broken():
+                raise RuntimeError("no answer")
+            later = today + timedelta(days=60)
+            self.assertEqual(hub_tabs.cached_table("names", later, 30, broken), {"a": "A"})
+            self.assertEqual(hub_tabs.cached_table("other", later, 30, broken), {})
+
+
+if __name__ == "__main__":
+    unittest.main()

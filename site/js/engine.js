@@ -1,9 +1,14 @@
 /*
   The analysis engine: Python running inside this web page (Pyodide).
 
-  Loads Pyodide from this site's own vendor/pyodide folder (no outside
-  websites), copies the analysis/*.py files into Python's file system, and
-  offers three calls to the rest of the page:
+  Pyodide is large (about 13 MB), so it is downloaded only when it is
+  needed: the first time the visitor opens the Site survey tab. The other
+  tabs never download it.
+
+  engine.load() starts it (once) and returns a promise that resolves when
+  Python is ready. It loads Pyodide from this site's own vendor/pyodide
+  folder (no outside websites), copies the analysis/*.py files into
+  Python's file system, and then offers three calls to the rest of the page:
     filesNeeded(lat, lon, radiusMi, gridIndexes) -> list of data files
     traceKm(traceMi)                              -> trace distance to request
     runQuery(request, data, live)                 -> the report
@@ -13,16 +18,39 @@
 // The Python files, copied next to the site when it is published.
 const PYTHON_FOLDER = "py/analysis/";
 const PYTHON_FILES = ["__init__.py", "grid.py", "geo.py", "trace.py", "query.py", "report.py"];
+// Pyodide's own loader, kept on this site.
+const PYODIDE_LOADER = "vendor/pyodide/pyodide.js";
 
 const engine = {
-  ready: null,  // a promise that resolves when Python is ready
+  ready: null,  // a promise that resolves when Python is ready (set by engine.load)
   python: null,
 };
 
-engine.ready = (async () => {
-  // The full address of vendor/pyodide/, so Pyodide never looks elsewhere.
+/* Start Python, once. If starting fails (for example the network dropped),
+   the next call tries again. */
+engine.load = function load() {
+  if (!engine.ready) {
+    engine.ready = startPython();
+    engine.ready.catch(() => { engine.ready = null; });
+  }
+  return engine.ready;
+};
+
+async function startPython() {
+  // 1. Pyodide's loader script, added to the page only now.
+  if (typeof loadPyodide !== "function") {
+    await new Promise((resolve, reject) => {
+      const tag = document.createElement("script");
+      tag.src = PYODIDE_LOADER;
+      tag.onload = resolve;
+      tag.onerror = () => { tag.remove(); reject(new Error(`Could not load ${PYODIDE_LOADER}`)); };
+      document.head.appendChild(tag);
+    });
+  }
+  // 2. Python itself. The full address of vendor/pyodide/, so Pyodide never looks elsewhere.
   const folder = new URL("vendor/pyodide/", document.baseURI).href;
   const pyodide = await loadPyodide({ indexURL: folder, packageBaseUrl: folder });
+  // 3. The analysis code.
   pyodide.FS.mkdirTree("/home/pyodide/analysis");
   for (const name of PYTHON_FILES) {
     const response = await fetch(PYTHON_FOLDER + name);
@@ -32,7 +60,7 @@ engine.ready = (async () => {
   pyodide.runPython("import sys; sys.path.insert(0, '/home/pyodide'); from analysis import query");
   engine.python = pyodide;
   return pyodide;
-})();
+}
 
 /* Call a Python function in analysis.query with JSON in and JSON out. */
 function callPython(functionName, ...args) {

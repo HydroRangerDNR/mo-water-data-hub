@@ -1,12 +1,16 @@
 <!doctype html>
 <!--
-  Missouri Water Data Hub: point query page.
+  Missouri Water Data Hub: the whole web app, in tabs.
 
-  A visitor places a site (by typing coordinates or using the map), sets a
-  search radius and a downstream distance, and runs the query. The analysis
-  runs as Python inside the visitor's browser. Results appear as a summary,
-  a map and tables, followed by the full site report, which can be printed
-  or saved as a PDF from report.html.
+  The tab bar below lists the eight tabs. The part of the address after "#"
+  picks the tab and its settings (for example #/lakes?id=HAST), so every tab
+  can be bookmarked and the browser's Back button works. js/shell.js reads
+  the address, shows the right tab and builds it the first time it is opened.
+  Each tab's code is in js/views/ (the Site survey tab is js/survey.js).
+  See docs/FRONTEND.md.
+
+  The Site survey's analysis runs as Python inside the visitor's browser.
+  Python (Pyodide) is downloaded only when the Site survey tab is opened.
 
   All addresses inside the site are relative, so it keeps working if the
   repository moves to another GitHub organization.
@@ -18,116 +22,77 @@
   <!-- Security policy: the browser may load code only from this site, and may
        contact only the three public data services the survey uses. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://api.water.usgs.gov https://api.water.noaa.gov https://api.waterdata.usgs.gov; object-src 'none'; base-uri 'self'; form-action 'self'">
-  <title>Missouri Water Data Hub: site survey (MoDNR Water Resources Center public-data pilot)</title>
-  <meta name="description" content="Check available water, existing uses and site location for a point in Missouri, from public data. A Missouri Department of Natural Resources Water Resources Center public-data pilot.">
+  <title>Missouri Water Data Hub (MoDNR Water Resources Center public-data pilot)</title>
+  <meta name="description" content="Missouri lakes, streamflow, groundwater and drought from public data, and a site survey for water available near a point. A Missouri Department of Natural Resources Water Resources Center public-data pilot.">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/views.css">
 </head>
 <body>
-  <a class="skip-link" href="#site-form">Skip to the site form</a>
-  <a class="skip-link" href="#results">Skip to results</a>
+  <a class="skip-link" href="#main">Skip to main content</a>
 
-  <header class="site-header">
-    <div class="site-header__inner">
-      <p class="pilot-label">MoDNR Water Resources Center public-data pilot</p>
-      <h1>Missouri Water Data Hub <span class="h1-sub">Site survey</span></h1>
+  <header class="hub-header">
+    <div class="site-header">
+      <div class="site-header__inner">
+        <div class="site-header__titles">
+          <h1>Missouri Water Data Hub</h1>
+          <p class="pilot-label">MoDNR Water Resources Center public-data pilot</p>
+        </div>
+        <p id="data-status" class="data-status">Data refresh date loading...</p>
+      </div>
     </div>
+    <!-- The tabs. Each is an ordinary link; js/shell.js marks the open one. -->
+    <nav class="tabs" aria-label="Hub sections">
+      <ul class="tabs__list">
+        <li><a class="tabs__link" href="#/overview">Overview</a></li>
+        <li><a class="tabs__link" href="#/lakes">Lakes</a></li>
+        <li><a class="tabs__link" href="#/groups">Lake groups</a></li>
+        <li><a class="tabs__link" href="#/streamflow">Streamflow</a></li>
+        <li><a class="tabs__link" href="#/groundwater">Groundwater</a></li>
+        <li><a class="tabs__link" href="#/drought">Drought</a></li>
+        <li><a class="tabs__link" href="#/survey">Site survey</a></li>
+        <li><a class="tabs__link" href="#/about">About</a></li>
+      </ul>
+    </nav>
   </header>
 
-  <main id="main" class="workspace">
-    <!-- 1. The site form: every map action can also be done here. -->
-    <section class="panel panel--form" aria-labelledby="form-title">
-      <h2 id="form-title">Site</h2>
-      <form id="site-form" novalidate>
-        <div class="field">
-          <label for="lat">Latitude</label>
-          <input id="lat" name="lat" inputmode="decimal" autocomplete="off" aria-describedby="coord-help" required>
-        </div>
-        <div class="field">
-          <label for="lon">Longitude</label>
-          <input id="lon" name="lon" inputmode="decimal" autocomplete="off" aria-describedby="coord-help" required>
-        </div>
-        <p id="coord-help" class="help">Decimal degrees, such as 39.13274 and -94.43694. You can paste both into Latitude.</p>
-        <div class="button-row">
-          <button type="button" id="pick" class="button button--secondary" aria-pressed="false">Place on map</button>
-          <button type="button" id="use-center" class="button button--secondary">Use map center</button>
-        </div>
-        <p class="help"><button type="button" id="sample" class="link-button">Fill in the sample site (Missouri River near Sugar Creek)</button></p>
-
-        <div class="field">
-          <label for="gpd">Requested amount <span class="unit">(gallons per day, optional)</span></label>
-          <input id="gpd" name="gpd" inputmode="numeric" autocomplete="off" value="1,000,000">
-        </div>
-        <div class="field-pair">
-          <div class="field">
-            <label for="radius">Search radius <span class="unit">(miles)</span></label>
-            <input id="radius" name="radius" type="number" min="0.5" max="5" step="0.5" value="2" aria-describedby="radius-help">
-            <p id="radius-help" class="help">0.5 to 5</p>
-          </div>
-          <div class="field">
-            <label for="trace">River trace <span class="unit">(miles up and down)</span></label>
-            <input id="trace" name="trace" type="number" min="5" max="100" step="5" value="30" aria-describedby="trace-help">
-            <p id="trace-help" class="help">5 to 100</p>
-          </div>
-        </div>
-        <button type="submit" id="run" class="button button--primary">Run site survey</button>
-        <p id="form-error" class="message message--error" role="alert"></p>
-      </form>
-      <p id="engine-status" class="engine-status" role="status">Starting the analysis engine...</p>
-    </section>
-
-    <!-- 2. The map: a picture of the results. Everything on it is also in the tables. -->
-    <section class="panel panel--map" aria-labelledby="map-title">
-      <h2 id="map-title" class="visually-hidden">Map</h2>
-      <div id="map" class="map" role="region" aria-label="Map. Arrow keys pan, plus and minus zoom. Every feature on the map is also listed in the results tables."></div>
-      <ul class="legend" aria-label="Map legend">
-        <li><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="#fff" stroke="#A91E23" stroke-width="3"/></svg>Site</li>
-        <li><svg aria-hidden="true" viewBox="0 0 20 20"><line x1="2" y1="10" x2="18" y2="10" stroke="#005A92" stroke-width="4"/></svg>River upstream</li>
-        <li><svg aria-hidden="true" viewBox="0 0 20 20"><line x1="2" y1="10" x2="18" y2="10" stroke="#1E3A62" stroke-width="4" stroke-dasharray="5 3"/></svg>River downstream</li>
-        <li><svg aria-hidden="true" viewBox="0 0 20 20"><polygon points="10,3 17,16 3,16" fill="#F2A900" stroke="#1E3A62" stroke-width="1.5"/></svg>Streamgage</li>
-        <li><svg aria-hidden="true" viewBox="0 0 20 20"><rect x="4" y="4" width="12" height="12" fill="#F2A900" stroke="#1E3A62" stroke-width="1.5"/></svg>Dam</li>
-        <li><svg aria-hidden="true" viewBox="0 0 20 20"><polygon points="10,2 18,10 10,18 2,10" fill="#F2A900" stroke="#1E3A62" stroke-width="1.5"/></svg>Power plant</li>
-        <li><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="#F2A900" stroke="#1E3A62" stroke-width="1.5"/></svg>Observation well</li>
-      </ul>
-    </section>
-
-    <!-- 3. Findings at a glance. -->
-    <section class="panel panel--findings" aria-labelledby="results" id="findings">
-      <h2 id="results" tabindex="-1">Findings</h2>
-      <div id="findings-body">
-        <p class="empty-state">Place a site and choose <strong>Run site survey</strong>. You will get the river trace, what is within the radius, current flow and drought, and a full report you can save as a PDF.</p>
-      </div>
-    </section>
+  <!-- Each tab gets its own <section> in here the first time it is opened. -->
+  <main id="main" class="views" tabindex="-1">
+    <noscript>
+      <p class="load-error">This site needs JavaScript turned on to show its data and run the site survey.</p>
+    </noscript>
   </main>
 
-  <!-- 4. The full on-screen report. -->
-  <section id="report" class="report" aria-labelledby="report-title" hidden>
-    <div class="report__inner">
-      <div class="report__head">
-        <h2 id="report-title">Site report</h2>
-        <div class="button-row">
-          <a id="open-print" class="button button--primary" href="report.html">Open printable report (PDF)</a>
-          <button type="button" id="download-csv" class="button button--secondary">Download tables (CSV)</button>
-        </div>
-      </div>
-      <div id="report-body"></div>
-    </div>
-  </section>
+  <!-- Short messages for screen reader users (Hub.announce). -->
+  <div id="hub-announcer" class="visually-hidden" role="status" aria-live="polite"></div>
 
   <footer class="site-footer">
-    <p>Public data only. Each value lists its source and date. Registered major water users: pending data agreement. Missouri Mesonet soil moisture: future.</p>
-    <p id="data-status">Data refresh date loading...</p>
+    <p>Public data only. Each value lists its source and date. Missing values say "not available"; they are never shown as zero.</p>
+    <p><a href="#/about">About the data, methods and accessibility</a></p>
   </footer>
 
+  <!-- Map library and the shared helpers. -->
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/protomaps-leaflet/protomaps-leaflet.js"></script>
-  <script src="vendor/pyodide/pyodide.js"></script>
   <script src="js/basemap.js"></script>
   <script src="js/format.js"></script>
+  <script src="js/mapview.js"></script>
+  <!-- The shell: defines window.Hub; starts showing tabs once every script below has run. -->
+  <script src="js/shell.js"></script>
+  <!-- The data tabs. -->
+  <script src="js/components.js"></script>
+  <script src="js/views/overview.js"></script>
+  <script src="js/views/lakes.js"></script>
+  <script src="js/views/groups.js"></script>
+  <script src="js/views/streamflow.js"></script>
+  <script src="js/views/groundwater.js"></script>
+  <script src="js/views/drought.js"></script>
+  <!-- The Site survey tab (Python itself is loaded only when the tab opens). -->
   <script src="js/data.js"></script>
   <script src="js/engine.js"></script>
-  <script src="js/mapview.js"></script>
   <script src="js/render.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/survey.js"></script>
+  <!-- The About tab. -->
+  <script src="js/views/about.js"></script>
 </body>
 </html>

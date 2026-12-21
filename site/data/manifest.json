@@ -1,5 +1,5 @@
 {
-  "refreshed_utc": "2026-12-22T00:00:07Z",
+  "refreshed_utc": "2026-12-21T23:56:29Z",
   "site_label": "MoDNR Water Resources Center public-data pilot",
   "datasets": [
     {
@@ -119,7 +119,7 @@
       "publisher": "U.S. Geological Survey",
       "url": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily",
       "records": 493,
-      "retrieved_utc": "2026-12-21T21:48:22Z",
+      "retrieved_utc": "2026-12-21T23:29:32Z",
       "data_date": "2026-12-20",
       "refresh_days": 1
     },
@@ -130,7 +130,7 @@
       "publisher": "U.S. Geological Survey and Missouri Geological Survey",
       "url": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily",
       "records": 427,
-      "retrieved_utc": "2026-12-21T21:49:09Z",
+      "retrieved_utc": "2026-12-21T23:29:49Z",
       "data_date": "2026-12-20",
       "refresh_days": 1
     },
@@ -146,13 +146,24 @@
       "refresh_days": 1
     },
     {
+      "id": "lakes",
+      "file": "lakes.geojson",
+      "name": "Lake levels, storage and percent full (Corps of Engineers CWMS Data API)",
+      "publisher": "U.S. Army Corps of Engineers",
+      "url": "https://cwms-data.usace.army.mil/cwms-data/",
+      "records": 15,
+      "retrieved_utc": "2026-12-21T23:18:30Z",
+      "data_date": "2026-12-21",
+      "refresh_days": 1
+    },
+    {
       "id": "drought",
       "file": "drought_by_county.json",
       "name": "U.S. Drought Monitor: county drought statistics and drought map",
       "publisher": "National Drought Mitigation Center (University of Nebraska-Lincoln), USDA and NOAA",
       "url": "https://usdmdataservices.unl.edu/api/CountyStatistics/GetDroughtSeverityStatisticsByAreaPercent",
       "records": 115,
-      "retrieved_utc": "2026-12-21T21:49:31Z",
+      "retrieved_utc": "2026-12-21T23:29:53Z",
       "data_date": "2026-12-15",
       "refresh_days": 1
     }

@@ -1,6 +1,7 @@
 /*
   The printable report page: reads the last survey from this tab's session
-  storage and lays it out for paper, with a map, the summary and every table.
+  storage (saved by the Site survey tab, js/survey.js) and lays it out for
+  paper, with a map, the summary and every table.
 */
 "use strict";
 
@@ -31,4 +32,13 @@ if (saved) {
   document.querySelectorAll("details.sources").forEach((d) => { d.open = true; });
   const map = makeMap("report-map", { zoomControl: false, keyboard: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, touchZoom: false });
   drawResults(map, L.layerGroup().addTo(map), report.map);
+}
+
+// Marks the page as drawn, for the automated accessibility checks
+// (.github/a11y/scan.mjs waits for it).
+{
+  const readyMarker = document.createElement("span");
+  readyMarker.id = "app-ready";
+  readyMarker.hidden = true;
+  document.body.appendChild(readyMarker);
 }

@@ -9,16 +9,43 @@ Lake groups (`#/groups`), Streamflow (`#/streamflow`), Groundwater
 (`#/groundwater`), Drought (`#/drought`), Site survey (`#/survey`, the
 geoprocessing tool), About (`#/about`).
 
+The tab list is written once, as the links in the tab bar of `index.html`
+(`<nav aria-label="Hub sections">`). The shell and the automated checks
+read it from there. To add a tab: add its link there and its script tag
+below, and write its view file.
+
+## Files and script order (site/index.html)
+
+    vendor/leaflet, vendor/protomaps-leaflet   map libraries
+    js/basemap.js, js/format.js, js/mapview.js shared helpers
+    js/shell.js                                 window.Hub and the router
+    js/components.js                            window.HubUI (Hub.ui)
+    js/views/overview.js ... drought.js         the data tabs
+    js/data.js, js/engine.js, js/render.js      Site survey helpers
+    js/survey.js                                Hub.views.survey
+    js/views/about.js                           Hub.views.about
+
+Styles: `css/style.css` (tokens, header and tab bar, forms, tables, Site
+survey, About, printable report) and `css/views.css` (the data tabs).
+`report.html` is the printable site report; its "Back" link opens
+`index.html#/survey`.
+
 ## The shared `Hub` object (site/js/shell.js)
 
     window.Hub = {
       views: {},                 // each view file adds itself: Hub.views.lakes = { ... }
-      file(name),                // Promise of a site/data file as JSON (cached)
+      file(name),                // Promise of a site/data file as JSON (cached for the visit)
       go(route, params),         // open a view, e.g. Hub.go("lakes", { id: "HAST" })
-      makeMap(element, options), // a Leaflet map with the basemap (site/js/mapview.js)
-      ui,                        // shared building blocks (site/js/components.js)
+      makeMap(element, options), // a Leaflet map with the basemap (makeMap in site/js/mapview.js)
+      ui,                        // shared building blocks (window.HubUI, site/js/components.js)
       announce(text),            // a polite screen-reader message
     };
+
+`Hub.go` adds a step to the browser history. To change only the address
+of the open tab (no history step, no update call), use
+`history.replaceState`. A failed `Hub.file` download is not kept, so the
+next call tries again. `data/manifest.json` is fetched fresh (no browser
+cache) on each page load for the "Data last refreshed" line in the header.
 
 ## A view (site/js/views/<name>.js)
 
@@ -30,10 +57,44 @@ geoprocessing tool), About (`#/about`).
       shown() {},                     // the tab became visible (resize maps here)
     };
 
-The shell creates one `<section>` per view, hides the others, moves focus
-to the view's first heading when the tab changes, and loads the Python
-engine only when the Site survey tab is first opened.
+What the shell does:
+- Creates one `<section id="view-<id>" class="view">` inside `<main>` the
+  first time a tab opens, shows it, then calls `mount(section, params)`.
+  The section is visible during `mount`, so maps get their real size.
+  `mount` may return a promise; `shown()` is called after it settles.
+- Hides the other tabs' sections (their contents stay).
+- On later visits, and when the address changes while the tab is open,
+  calls `update(params)`. `shown()` is called whenever the tab becomes
+  visible again.
+- Marks the open tab link with `aria-current="page"` and sets the browser
+  title to "<label>: Missouri Water Data Hub (...)".
+- When the tab changes (not on the first page load), scrolls to the top and
+  moves focus to the view's first heading, adding `tabindex="-1"` if it is
+  missing. The section is labelled by that heading. So each view should
+  start with one `<h2>`, with `<h3>` and below inside it.
+- If the view file is missing, or `mount` throws or rejects, the tab shows
+  "This section could not load" and the other tabs keep working. Errors
+  from `update` and `shown` are logged and do not stop the shell.
+- Unknown addresses open the Overview. In-page links such as `href="#main"`
+  move focus to their target and do not change the tab or the address.
+- Adds `<span id="app-ready">` once the first tab has been drawn (the
+  accessibility checks wait for it).
+
+The Site survey tab starts the Python engine (Pyodide, about 13 MB) with
+`engine.load()` the first time it opens; no other tab downloads it. Its
+address can carry a site to fill in: `#/survey?lat=39.13274&lon=-94.43694`
+(the survey still runs only when the visitor chooses "Run site survey").
 
 Rules for every view: a map is never the only way to see something (each
 map has a table with the same records), missing values read "not
 available", and every number shows its source date.
+
+## Automated checks (.github/a11y/)
+
+- `scan.mjs`: axe-core (WCAG 2.2 AA plus 4.1.1) on every tab in the tab
+  bar and every other page, at 1280 px and 390 px; then the Site survey
+  after the sample survey, and the printable report. A tab other than Site
+  survey that downloads Pyodide or the Python files fails the scan.
+- `keyboard.mjs`: with the keyboard only, tabs through the tab bar, opens
+  Site survey with Enter, runs the sample survey, reaches and opens the
+  printable report link.

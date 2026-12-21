@@ -62,6 +62,16 @@ jobs:
           REFRESH_ALL: ${{ inputs.refresh_all && '--all' || '' }}
         run: python -m pipeline.build_all $REFRESH_ALL
 
+      # The chart histories (site/data/history/) change every day, so they are
+      # not saved to the repository. They go to GitHub's cache instead, where
+      # the publish job picks up the newest copy.
+      - name: Hand the chart histories to the publish job
+        if: success()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: site/data/history
+          key: chart-history-${{ github.run_id }}
+
       - name: Keep the look-up tables for the next run
         if: always()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

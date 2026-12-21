@@ -24,17 +24,96 @@ function shapeIcon(layer) {
   return L.divIcon({ html: svg, className: "map-symbol", iconSize: [20, 20], iconAnchor: [10, 10] });
 }
 
-/* Make a map in the element with this id, fitted to Missouri. */
+/* Make a map in the element (or the element with this id), fitted to Missouri.
+   Pass { scrollWheelZoom: false } to turn mouse-wheel zoom off completely
+   (the printable report does). Otherwise the mouse wheel zooms the map only
+   after the visitor clicks the map; see zoomWithWheelOnlyAfterClick. */
 function makeMap(elementId, options = {}) {
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const wheelZoomWanted = options.scrollWheelZoom !== false;
   const map = L.map(elementId, {
     keyboard: true, zoomAnimation: !reduceMotion, fadeAnimation: !reduceMotion,
     markerZoomAnimation: !reduceMotion, ...options,
+    // Always start with mouse-wheel zoom off, so scrolling the page past the
+    // map scrolls the page. A click on the map turns it on (see below).
+    scrollWheelZoom: false,
   }).fitBounds([[35.99, -95.78], [40.62, -89.09]]);
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   L.control.scale({ imperial: true, metric: false }).addTo(map);
+  if (wheelZoomWanted) zoomWithWheelOnlyAfterClick(map);
   addBasemap(map);
   return map;
+}
+
+/*
+  The mouse wheel zooms the map only after the visitor clicks the map, and
+  stops again when the pointer leaves the map or the visitor moves on to
+  another part of the page.
+
+  Why: the map fills most of the screen in the middle of a long page. When
+  the mouse wheel always zoomed the map, a visitor scrolling the page with
+  the pointer over the map zoomed the map instead: the page stopped moving,
+  and every wheel step threw away the background map and drew it again at
+  a new zoom level. Seen on screen, that is the whole middle of the screen
+  flashing while scrolling.
+
+  Nothing else changes: the + and - buttons, the + and - keys, the arrow
+  keys (when the map has keyboard focus), double-click, dragging and
+  two-finger pinch on touch screens all work as before. Keyboard focus
+  alone does not turn the wheel on, because keyboard users zoom with
+  + and -, and the resting mouse pointer may happen to be over the map.
+*/
+const WHEEL_HINT_OFF = "Click the map to zoom with the mouse wheel, or use + and −";
+const WHEEL_HINT_ON = "Mouse wheel zooms the map until the pointer leaves it";
+
+function zoomWithWheelOnlyAfterClick(map) {
+  const container = map.getContainer();
+  const hint = addWheelHint(map);
+
+  function turnOn() {
+    if (map.scrollWheelZoom.enabled()) return;
+    map.scrollWheelZoom.enable();
+    if (hint) hint.textContent = WHEEL_HINT_ON;
+  }
+  function turnOff() {
+    if (!map.scrollWheelZoom.enabled()) return;
+    map.scrollWheelZoom.disable();
+    if (hint) hint.textContent = WHEEL_HINT_OFF;
+  }
+
+  // A press of the mouse button (or pen, or finger) anywhere on the map.
+  container.addEventListener("pointerdown", turnOn);
+  // The pointer moved off the map: the wheel scrolls the page again.
+  container.addEventListener("pointerleave", turnOff);
+  // Keyboard focus moved to something outside the map (for example the form).
+  container.addEventListener("focusout", (event) => {
+    if (!container.contains(event.relatedTarget)) turnOff();
+  });
+}
+
+/* A short line of text in the top right corner of the map that says how to
+   zoom. It changes wording when the wheel is turned on or off; it does not
+   move or fade. It is only shown on devices with a mouse or touchpad, since
+   phones and tablets have no mouse wheel. Returns the text box, or null. */
+function addWheelHint(map) {
+  if (!window.matchMedia("(any-pointer: fine)").matches) return null;
+  const Hint = L.Control.extend({
+    options: { position: "topright" },
+    onAdd() {
+      // "no-print" hides it on paper (see the print styles in css/style.css).
+      const box = L.DomUtil.create("div", "leaflet-bar map-wheel-hint no-print");
+      // Dark text on white: well above the 4.5 to 1 contrast needed for text.
+      Object.assign(box.style, {
+        background: "#FFFFFF", color: "#1F2F45", fontSize: "0.875rem", lineHeight: "1.35",
+        padding: "0.25rem 0.5rem", maxWidth: "16rem",
+      });
+      box.textContent = WHEEL_HINT_OFF;
+      // A click on the hint is not a click on the map (so it never places a site).
+      L.DomEvent.disableClickPropagation(box);
+      return box;
+    },
+  });
+  return new Hint().addTo(map).getContainer();
 }
 
 /* Draw (or redraw) the site marker on its own. */

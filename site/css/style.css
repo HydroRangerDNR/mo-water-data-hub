@@ -4,6 +4,10 @@
   rule, light blue-gray ground, white panels.
   Every text color meets WCAG 2.2 AA contrast (4.5 to 1 for text, 3 to 1 for
   borders of form fields and for focus rings).
+
+  This file holds the shared look: the header and tab bar, type, forms,
+  buttons, tables, the Site survey and About tabs, and the printable report.
+  Styles for the data tabs are in views.css.
 */
 :root {
   --navy: #1E3A62;
@@ -13,6 +17,7 @@
   --red: #A91E23;
   --ink: #1F2F45;
   --ink-soft: #4C5868;
+  --on-navy-soft: #D5DEEA;  /* secondary text on the navy header */
   --ground: #E6EAEE;
   --panel: #FFFFFF;
   --tint: #E3EAF2;
@@ -20,10 +25,13 @@
   --field: #6B7787;
   --radius: 4px;
   --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem; --space-6: 1.5rem; --space-8: 2rem;
+  --page-width: 100rem;
 }
 
 * { box-sizing: border-box; }
-html { color-scheme: light; }
+/* "hidden" always hides, even where a rule below sets display. */
+[hidden] { display: none !important; }
+html { color-scheme: light; accent-color: var(--navy); -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
@@ -36,38 +44,68 @@ body {
 a { color: var(--blue); text-underline-offset: 0.15em; }
 a:hover { color: var(--navy); }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+/* Headings and regions that receive focus only from the page itself (when a
+   tab opens or results arrive) are not controls, so they get no ring. */
+[tabindex="-1"]:focus { outline: none; }
 h2 { font-size: 1.25rem; line-height: 1.3; color: var(--navy); margin: 0 0 var(--space-3); }
 h3 { font-size: 1.125rem; line-height: 1.3; color: var(--navy); margin: var(--space-8) 0 var(--space-2); }
+h4 { font-size: 1rem; line-height: 1.4; color: var(--navy); margin: var(--space-6) 0 var(--space-2); }
+p { margin: 0 0 var(--space-3); }
 
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.skip-link { position: absolute; left: -999px; top: 0; z-index: 2000; background: var(--panel); color: var(--blue); padding: var(--space-2) var(--space-4); }
+.skip-link { position: absolute; left: -999px; top: 0; z-index: 2000; background: var(--panel); color: var(--blue); padding: var(--space-2) var(--space-4); font-weight: 600; }
 .skip-link:focus { left: var(--space-4); top: var(--space-4); }
 
-/* ---- Header ---- */
+/* ---- Header: navy band with the gold rule ---- */
 .site-header { background: var(--navy); color: #fff; border-bottom: 4px solid var(--gold); }
-.site-header__inner { max-width: 100rem; margin: 0 auto; padding: var(--space-3) var(--space-6); }
-.pilot-label { margin: 0; font-size: 0.875rem; letter-spacing: 0.01em; }
-.site-header h1 { margin: 0; font-size: 1.5rem; line-height: 1.25; }
-.h1-sub { font-weight: 400; color: #D5DEEA; margin-left: var(--space-2); }
+.site-header__inner {
+  max-width: var(--page-width); margin: 0 auto; padding: var(--space-3) var(--space-6);
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-1) var(--space-6);
+}
+.site-header h1 { margin: 0; font-size: 1.5rem; line-height: 1.25; color: #fff; }
+.pilot-label { margin: 0; font-size: 0.875rem; color: var(--on-navy-soft); }
+.h1-sub { font-weight: 400; color: var(--on-navy-soft); margin-left: var(--space-2); }
+.data-status { margin: 0; font-size: 0.875rem; color: var(--on-navy-soft); font-variant-numeric: tabular-nums; }
 
-/* ---- Three work areas ---- */
-.workspace {
-  max-width: 100rem; margin: 0 auto; padding: var(--space-4) var(--space-6);
-  display: grid; gap: var(--space-4);
-  grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr) minmax(18rem, 24rem);
-  align-items: start;
+/* ---- Tab bar: white strip under the header ---- */
+.tabs { background: var(--panel); border-bottom: 1px solid var(--rule); }
+.tabs__list {
+  list-style: none; margin: 0 auto; padding: 0 var(--space-4); max-width: var(--page-width);
+  display: flex; flex-wrap: wrap; column-gap: var(--space-1);
+}
+.tabs__link {
+  display: flex; align-items: center; min-height: 2.75rem; padding: var(--space-2) var(--space-3);
+  color: var(--ink-soft); font-weight: 600; text-decoration: none;
+  border-bottom: 3px solid transparent; margin-bottom: -1px;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.tabs__link:hover { color: var(--navy); background: var(--tint); }
+.tabs__link[aria-current="page"] { color: var(--navy); border-bottom-color: var(--navy); }
+.tabs__link:focus-visible { outline-offset: -3px; }
+
+/* ---- The open tab ---- */
+.views { display: block; max-width: var(--page-width); margin: 0 auto; padding: var(--space-6) var(--space-6) var(--space-8); }
+/* A tab's title and its opening line (same spacing as the data tabs in views.css).
+   :where() keeps this easy for views.css to change. */
+:where(.view > h2:first-child) { margin: 0 0 var(--space-1); }
+.view-intro { max-width: 72ch; margin: 0 0 var(--space-4); }
+.load-error {
+  max-width: 60ch; margin: 0; padding: var(--space-4);
+  background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius);
 }
 .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); padding: var(--space-4); }
-.panel--map { padding: 0; overflow: hidden; }
+.panel > h3:first-child { margin-top: 0; }
 
 /* ---- Form ---- */
 .field { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-3); }
-.field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-.field-pair .field { margin-bottom: var(--space-2); }
+.field-pair { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-3); row-gap: var(--space-1); margin-bottom: var(--space-2); }
+/* Label, box and hint line up across the pair even when one label wraps. */
+.field-pair .field { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-items: end; margin-bottom: 0; }
+.field-pair .field .help { align-self: start; }
 label { font-weight: 600; font-size: 0.9375rem; }
 .unit { font-weight: 400; color: var(--ink-soft); }
 input {
-  font: inherit; color: var(--ink); background: #fff; width: 100%;
+  font: inherit; color: var(--ink); background: #fff; width: 100%; caret-color: var(--navy);
   min-height: 2.5rem; padding: var(--space-2); border: 1px solid var(--field); border-radius: var(--radius);
   font-variant-numeric: tabular-nums;
 }
@@ -88,10 +126,19 @@ input[aria-invalid="true"] { border: 2px solid var(--red); }
 .button--secondary[aria-pressed="true"] { background: var(--navy); color: #fff; }
 #run { width: 100%; margin-top: var(--space-2); }
 .link-button { font: inherit; font-size: 0.875rem; background: none; border: 0; padding: 0; color: var(--blue); text-decoration: underline; text-underline-offset: 0.15em; cursor: pointer; text-align: left; min-height: 1.5rem; }
+.link-button:hover { color: var(--navy); }
 .message { margin: var(--space-2) 0 0; font-weight: 600; }
 .message--error { color: var(--red); }
 .message--error:empty { display: none; }
 .engine-status { margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--rule); font-size: 0.875rem; color: var(--ink-soft); }
+
+/* ---- Site survey: three work areas ---- */
+.workspace {
+  display: grid; gap: var(--space-4);
+  grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr) minmax(18rem, 24rem);
+  align-items: start;
+}
+.panel--map { padding: 0; overflow: hidden; }
 
 /* ---- Map ---- */
 .map { height: min(70vh, 40rem); min-height: 22rem; background: #F7F9FB; }
@@ -106,10 +153,9 @@ input[aria-invalid="true"] { border: 2px solid var(--red); }
 .headline { margin: 0 0 var(--space-4); padding-left: 1.1rem; }
 .headline li { margin-bottom: var(--space-1); }
 .empty-state { color: var(--ink-soft); margin: 0; }
-#results:focus { outline: none; }
 
 /* ---- Tables ---- */
-.table-wrap { overflow-x: auto; margin: 0 0 var(--space-4); }
+.table-wrap { overflow-x: auto; margin: 0 0 var(--space-4); scrollbar-color: var(--field) var(--tint); }
 table { border-collapse: collapse; width: 100%; background: #fff; font-size: 0.9375rem; }
 caption { text-align: left; font-weight: 600; padding: 0 0 var(--space-1); color: var(--ink); }
 th, td { border: 1px solid var(--rule); padding: var(--space-1) var(--space-2); text-align: left; vertical-align: top; }
@@ -119,18 +165,34 @@ tbody th { font-weight: 400; }
 .na { color: var(--ink-soft); font-style: italic; }
 .table-empty { margin: 0 0 var(--space-4); }
 
-/* ---- Full report ---- */
-.report { background: var(--panel); border-top: 1px solid var(--rule); }
-.report__inner { max-width: 80rem; margin: 0 auto; padding: var(--space-6); }
+/* ---- The survey's full report (and the printable report page) ---- */
+.survey-report { margin-top: var(--space-4); padding: var(--space-6); }
 .report__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.report__head h3 { margin: 0; }
+.report__head .button-row { margin-bottom: 0; }
 .report-section { border-top: 1px solid var(--rule); margin-top: var(--space-6); }
+.survey-report .report-section > h4 { font-size: 1.125rem; line-height: 1.3; }
 .section-summary { max-width: 72ch; margin: 0 0 var(--space-3); }
 .notes { color: var(--ink-soft); font-size: 0.875rem; max-width: 80ch; padding-left: 1.1rem; }
 .sources { font-size: 0.875rem; margin-bottom: var(--space-4); }
 .sources summary { cursor: pointer; color: var(--blue); font-weight: 600; min-height: 1.5rem; }
 
+/* ---- About ---- */
+.prose { max-width: 64rem; padding: var(--space-6); }
+.prose > p, .prose > ul { max-width: 72ch; }
+.prose > h3:first-child { margin-top: 0; }
+.nowrap { white-space: nowrap; }
+.prose ul { padding-left: 1.25rem; margin: 0 0 var(--space-4); }
+.prose li { margin-bottom: var(--space-1); }
+.prose .table-wrap { margin-top: var(--space-3); }
+.definitions { margin: 0; }
+.definitions dt { font-weight: 600; color: var(--navy); margin-top: var(--space-4); }
+.definitions dt:first-child { margin-top: 0; }
+.definitions dd { margin: var(--space-1) 0 0; max-width: 72ch; }
+.definitions table { width: auto; min-width: 20rem; }
+
 /* ---- Footer ---- */
-.site-footer { max-width: 100rem; margin: 0 auto; padding: var(--space-4) var(--space-6) var(--space-8); font-size: 0.875rem; color: var(--ink-soft); }
+.site-footer { max-width: var(--page-width); margin: 0 auto; padding: var(--space-4) var(--space-6) var(--space-8); font-size: 0.875rem; color: var(--ink-soft); border-top: 1px solid var(--rule); }
 .site-footer p { margin: 0 0 var(--space-1); }
 
 /* ---- Printable report page ---- */
@@ -141,16 +203,24 @@ tbody th { font-weight: 400; }
 .report-figure figcaption { font-size: 0.875rem; color: var(--ink-soft); margin-top: var(--space-1); }
 .map--print { height: 24rem; border: 1px solid var(--rule); }
 
-/* ---- Narrow screens: stack the work areas ---- */
+/* ---- Narrower screens: stack the work areas ---- */
 @media (max-width: 1100px) {
   .workspace { grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr); }
   .panel--findings { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) {
-  .workspace { grid-template-columns: minmax(0, 1fr); padding: var(--space-3); }
-  .site-header__inner, .report__inner, .site-footer { padding-left: var(--space-3); padding-right: var(--space-3); }
-  .map { height: 22rem; }
+  .site-header__inner { padding: var(--space-3); }
+  .site-header h1 { font-size: 1.25rem; }
   .h1-sub { display: block; margin-left: 0; }
+  /* The tabs wrap onto a second row, so every tab stays in view. */
+  .tabs__list { padding: 0 var(--space-2); column-gap: 0; }
+  .tabs__link { padding: var(--space-2) var(--space-2); font-size: 0.875rem; }
+  .views { padding: var(--space-4) var(--space-3) var(--space-6); }
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .map { height: 22rem; }
+  .survey-report, .prose { padding: var(--space-4); }
+  .site-footer, .print-main { padding-left: var(--space-3); padding-right: var(--space-3); }
+  .definitions table { min-width: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -161,13 +231,13 @@ tbody th { font-weight: 400; }
 @media print {
   @page { margin: 0.6in; }
   body { background: #fff; font-size: 10pt; }
-  .no-print, .skip-link, .leaflet-control-zoom { display: none !important; }
+  .no-print, .skip-link, .tabs, .leaflet-control-zoom { display: none !important; }
   .site-header { background: #fff; color: var(--navy); border-bottom: 3px solid var(--navy); }
-  .site-header h1, .pilot-label, .h1-sub { color: var(--navy); }
+  .site-header h1, .pilot-label, .h1-sub, .data-status { color: var(--navy); }
   .print-main { padding: 0; }
   .report-section, .table-wrap, table { break-inside: auto; }
   tr, caption, .section-summary { break-inside: avoid; }
-  h2, h3 { break-after: avoid; }
+  h2, h3, h4 { break-after: avoid; }
   .table-wrap { overflow: visible; }
   a { color: var(--ink); }
 }

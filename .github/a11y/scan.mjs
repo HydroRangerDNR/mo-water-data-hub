@@ -3,16 +3,21 @@
 
   What it does, in order:
     1. Finds every web page (.html file) in the site/ folder, except the
-       third-party libraries kept in site/vendor/.
-    2. Opens each page in a real web browser (Chromium, with no window on
-       screen) twice: at desktop width (1280 pixels) and at phone width
-       (390 pixels).
+       third-party libraries kept in site/vendor/. The main page,
+       index.html, has tabs, each with its own address (index.html#/lakes
+       and so on); every tab listed in its tab bar is tested as a page of
+       its own.
+    2. Opens each page or tab in a real web browser (Chromium, with no
+       window on screen) twice: at desktop width (1280 pixels) and at phone
+       width (390 pixels).
     3. Waits until the page has finished loading its data, or 60 seconds,
        whichever comes first (details at step 3 below).
     4. Tests the page with axe-core, a widely used free accessibility testing
        engine, against the WCAG 2.2 Level AA success criteria (these include
        the WCAG 2.0 and 2.1 Level A and AA criteria) and the WCAG 2.1
        criterion 4.1.1 (Parsing).
+       It also runs the sample site survey and tests the Site survey tab
+       with its results, and then the printable report (report.html).
     5. Prints every problem found, saves the full results to a file
        (accessibility-report.json), and ends with an error if there is any
        problem, so the check shows red on the Actions tab.
@@ -39,7 +44,7 @@
       READY_TIMEOUT_SECONDS  longest wait for a page to get ready (default 60)
 */
 
-import { readdirSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -95,6 +100,21 @@ function findPages(folder) {
   return pages.sort();
 }
 
+// The tabs of index.html, read from its tab bar (<nav aria-label="Hub
+// sections">), so a new tab is tested without changing this file.
+// Returns addresses such as "index.html#/overview".
+function tabAddresses() {
+  const html = readFileSync(join(SITE_DIR, "index.html"), "utf8");
+  const nav = html.match(/<nav[^>]*aria-label="Hub sections"[^>]*>([\s\S]*?)<\/nav>/);
+  if (!nav) return [];
+  return [...nav[1].matchAll(/href="(#\/[^"?]+)"/g)].map((m) => `index.html${m[1]}`);
+}
+
+// Pyodide (the Python engine, about 13 MB) must be downloaded only by the
+// Site survey tab. Any other tab that downloads it fails this check.
+const PYTHON_TAB = "index.html#/survey";
+const PYTHON_FILES = /\/vendor\/pyodide\/|\/py\/analysis\//;
+
 // Turn an axe-core criterion name such as "wcag143" into "1.4.3".
 function criteriaOf(tags) {
   return tags
@@ -120,6 +140,10 @@ async function scanPage(browser, pagePath, size) {
   page.on("requestfailed", (request) => notes.push(`Could not load ${request.url()}`));
   page.on("response", (response) => {
     if (response.status() >= 400) notes.push(`HTTP ${response.status()} for ${response.url()}`);
+  });
+  const pythonRequests = [];
+  page.on("request", (request) => {
+    if (PYTHON_FILES.test(new URL(request.url()).pathname)) pythonRequests.push(request.url());
   });
 
   const result = { page: pagePath, url, screen: size.name, width: size.options.viewport.width };
@@ -149,6 +173,13 @@ async function scanPage(browser, pagePath, size) {
     if (!result.app_ready) {
       notes.push(`No element with id="app-ready" within ${READY_TIMEOUT_MS / 1000} seconds; tested the page as it was.`);
     }
+    // The Site survey tab: also wait for the Python engine to finish starting.
+    if (pagePath === PYTHON_TAB) {
+      await page.waitForFunction(
+        () => !/^Starting/.test(document.getElementById("engine-status")?.textContent || "Starting"),
+        null, { timeout: timeLeft() },
+      ).catch(() => notes.push("The analysis engine had not finished starting; tested the tab as it was."));
+    }
 
     // Step 4: run axe-core.
     const axe = await new AxeBuilder({ page })
@@ -159,6 +190,9 @@ async function scanPage(browser, pagePath, size) {
     result.needs_review = axe.incomplete; // axe could not decide: a person should look
     result.rules_passed = axe.passes.map((rule) => rule.id);
     result.rules_not_applicable = axe.inapplicable.map((rule) => rule.id);
+    if (pagePath !== PYTHON_TAB && pythonRequests.length > 0) {
+      result.error = `downloaded the Python engine, which only the Site survey tab may load (${pythonRequests[0]})`;
+    }
   } catch (error) {
     // A page that cannot be opened or tested counts as a failure.
     result.error = String(error.message || error);
@@ -170,11 +204,11 @@ async function scanPage(browser, pagePath, size) {
 }
 
 
-// ---- 4b. The page with results ------------------------------------------------
-// Most tables only appear after a survey runs. This opens the query page,
-// fills in the sample site, runs the survey (which calls the live public data
-// services), scans the page with its results, then opens the printable report
-// in the same browser tab and scans that too.
+// ---- 4b. The Site survey with results -------------------------------------------
+// Most survey tables only appear after a survey runs. This opens the Site
+// survey tab, fills in the sample site, runs the survey (which calls the live
+// public data services), scans the tab with its results, then opens the
+// printable report in the same browser tab and scans that too.
 
 const SURVEY_TIMEOUT_MS = 120000;
 
@@ -197,11 +231,11 @@ async function scanSurveyResults(browser, size) {
   const notes = [];
   page.on("pageerror", (error) => notes.push(`Script error: ${error.message}`));
   const results = [];
-  for (const [label, path] of [["index.html (after the sample survey)", "index.html"], ["report.html (with the sample report)", "report.html"]]) {
+  for (const [label, path] of [[`${PYTHON_TAB} (after the sample survey)`, PYTHON_TAB], ["report.html (with the sample report)", "report.html"]]) {
     results.push({ page: label, url: new URL(path, SITE_URL).href, screen: size.name, width: size.options.viewport.width, notes });
   }
   try {
-    await page.goto(new URL("index.html", SITE_URL).href, { waitUntil: "load", timeout: READY_TIMEOUT_MS });
+    await page.goto(new URL(PYTHON_TAB, SITE_URL).href, { waitUntil: "load", timeout: READY_TIMEOUT_MS });
     await page.waitForSelector("text=Ready. The analysis runs in your browser.", { timeout: READY_TIMEOUT_MS });
     await page.click("#sample");
     await page.click("#run");
@@ -245,12 +279,19 @@ function printResult(r) {
 }
 
 async function main() {
-  const pages = findPages(SITE_DIR);
-  if (pages.length === 0) {
+  const files = findPages(SITE_DIR);
+  if (files.length === 0) {
     console.log(`No .html pages found in ${SITE_DIR}.`);
     process.exit(1);
   }
-  console.log(`Testing ${pages.length} page(s) at ${SCREEN_SIZES.length} screen sizes against ${SITE_URL}`);
+  // index.html is tested once per tab; the other pages as they are.
+  const tabs = tabAddresses();
+  if (files.includes("index.html") && tabs.length === 0) {
+    console.log("Could not find the tab bar (<nav aria-label=\"Hub sections\">) in site/index.html.");
+    process.exit(1);
+  }
+  const pages = files.flatMap((file) => (file === "index.html" ? tabs : [file]));
+  console.log(`Testing ${pages.length} page(s) and tab(s) at ${SCREEN_SIZES.length} screen sizes against ${SITE_URL}`);
   console.log(`Rule groups: ${RULE_GROUPS.join(", ")}\n`);
 
   const browser = await chromium.launch();

@@ -1,0 +1,343 @@
+/*
+  The Site survey tab: connects the form, the map, the analysis engine and
+  the report. (This was app.js when the site was a single page.)
+
+  Order of a site survey:
+    1. Check the form (the site must be a Missouri latitude and longitude).
+    2. Ask Python which data files are needed, and download them.
+    3. Ask the live services for the river trace and current readings.
+    4. Run query steps 1 to 8 in Python.
+    5. Show the findings, the map and the full report, and keep a copy for
+       the printable report page (report.html).
+
+  The Python engine is started the first time this tab is opened, never
+  before (see engine.js).
+
+  The address can carry a site to fill in, for example
+  #/survey?lat=39.13274&lon=-94.43694. The survey still runs only when the
+  visitor chooses "Run site survey".
+*/
+"use strict";
+
+(function () {
+  const SAMPLE_SITE = { lat: "39.13274", lon: "-94.43694" };
+  // Must match GRID_LAYERS in analysis/query.py.
+  const GRID_LAYERS = ["water_wells", "population_blocks", "karst"];
+  // Missouri's extent, used to check typed coordinates.
+  const MISSOURI = { south: 35.99, north: 40.62, west: -95.78, east: -89.09 };
+
+  let root = null;        // this tab's <section>
+  let map = null;
+  let siteLayer = null;
+  let resultLayer = null;
+  let lastReport = null;
+  let picking = false;
+
+  // Every element of this tab is looked up inside its own section.
+  const $ = (id) => root.querySelector(`#${id}`);
+
+  // ---- The tab's contents -----------------------------------------------------------
+  const LEGEND = [
+    ['<circle cx="10" cy="10" r="6" fill="#fff" stroke="#A91E23" stroke-width="3"/>', "Site"],
+    ['<line x1="2" y1="10" x2="18" y2="10" stroke="#005A92" stroke-width="4"/>', "River upstream"],
+    ['<line x1="2" y1="10" x2="18" y2="10" stroke="#1E3A62" stroke-width="4" stroke-dasharray="5 3"/>', "River downstream"],
+    ['<polygon points="10,3 17,16 3,16" fill="#F2A900" stroke="#1E3A62" stroke-width="1.5"/>', "Streamgage"],
+    ['<rect x="4" y="4" width="12" height="12" fill="#F2A900" stroke="#1E3A62" stroke-width="1.5"/>', "Dam"],
+    ['<polygon points="10,2 18,10 10,18 2,10" fill="#F2A900" stroke="#1E3A62" stroke-width="1.5"/>', "Power plant"],
+    ['<circle cx="10" cy="10" r="6" fill="#F2A900" stroke="#1E3A62" stroke-width="1.5"/>', "Observation well"],
+  ];
+
+  const TEMPLATE = `
+    <h2 id="survey-title">Site survey</h2>
+    <p class="view-intro">Place a point in Missouri, set a search radius and a river trace distance, and get a report on
+      available water, existing uses and the site's location. The analysis runs in your browser. Only the site's
+      location leaves it, sent to the public USGS and NOAA services that trace the river and read current flows.</p>
+
+    <div class="workspace">
+      <!-- 1. The site form: every map action can also be done here. -->
+      <section class="panel panel--form" aria-labelledby="form-title">
+        <h3 id="form-title">Site</h3>
+        <form id="site-form" novalidate>
+          <div class="field">
+            <label for="lat">Latitude</label>
+            <input id="lat" name="lat" inputmode="decimal" autocomplete="off" aria-describedby="coord-help" required>
+          </div>
+          <div class="field">
+            <label for="lon">Longitude</label>
+            <input id="lon" name="lon" inputmode="decimal" autocomplete="off" aria-describedby="coord-help" required>
+          </div>
+          <p id="coord-help" class="help">Decimal degrees, such as 39.13274 and -94.43694. You can paste both into Latitude.</p>
+          <div class="button-row">
+            <button type="button" id="pick" class="button button--secondary" aria-pressed="false">Place on map</button>
+            <button type="button" id="use-center" class="button button--secondary">Use map center</button>
+          </div>
+          <p class="help"><button type="button" id="sample" class="link-button">Fill in the sample site (Missouri River near Sugar Creek)</button></p>
+
+          <div class="field">
+            <label for="gpd">Requested amount <span class="unit">(gallons per day, optional)</span></label>
+            <input id="gpd" name="gpd" inputmode="numeric" autocomplete="off" value="1,000,000">
+          </div>
+          <div class="field-pair">
+            <div class="field">
+              <label for="radius">Search radius <span class="unit">(miles)</span></label>
+              <input id="radius" name="radius" type="number" min="0.5" max="5" step="0.5" value="2" aria-describedby="radius-help">
+              <p id="radius-help" class="help">0.5 to 5</p>
+            </div>
+            <div class="field">
+              <label for="trace">River trace <span class="unit">(miles up and down)</span></label>
+              <input id="trace" name="trace" type="number" min="5" max="100" step="5" value="30" aria-describedby="trace-help">
+              <p id="trace-help" class="help">5 to 100</p>
+            </div>
+          </div>
+          <button type="submit" id="run" class="button button--primary">Run site survey</button>
+          <p id="form-error" class="message message--error" role="alert"></p>
+        </form>
+        <p id="engine-status" class="engine-status" role="status">Starting the analysis engine...</p>
+      </section>
+
+      <!-- 2. The map: a picture of the results. Everything on it is also in the tables. -->
+      <section class="panel panel--map" aria-labelledby="map-title">
+        <h3 id="map-title" class="visually-hidden">Map</h3>
+        <div id="map" class="map" role="region" aria-label="Map. Arrow keys pan, plus and minus zoom. Every feature on the map is also listed in the results tables."></div>
+        <ul class="legend" aria-label="Map legend">
+          ${LEGEND.map(([shape, name]) => `<li><svg aria-hidden="true" viewBox="0 0 20 20">${shape}</svg>${name}</li>`).join("")}
+        </ul>
+      </section>
+
+      <!-- 3. Findings at a glance. -->
+      <section class="panel panel--findings" aria-labelledby="results" id="findings">
+        <h3 id="results" tabindex="-1">Findings</h3>
+        <div id="findings-body">
+          <p class="empty-state">Place a site and choose <strong>Run site survey</strong>. You will get the river trace, what is within the radius, current flow and drought, and a full report you can save as a PDF.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- 4. The full on-screen report. -->
+    <section id="report" class="panel survey-report" aria-labelledby="report-title" hidden>
+      <div class="report__head">
+        <h3 id="report-title" tabindex="-1">Site report</h3>
+        <div class="button-row">
+          <a id="open-print" class="button button--primary" href="report.html">Open printable report (PDF)</a>
+          <button type="button" id="download-csv" class="button button--secondary">Download tables (CSV)</button>
+        </div>
+      </div>
+      <div id="report-body"></div>
+    </section>`;
+
+  // ---- Status messages ------------------------------------------------------------------
+  function setStatus(text) { $("engine-status").textContent = text; }
+
+  function showFormError(text, field) {
+    $("form-error").textContent = text;
+    for (const id of ["lat", "lon", "gpd", "radius", "trace"]) $(id).setAttribute("aria-invalid", String(id === field));
+    if (field) $(field).focus();
+  }
+
+  function startEngine() {
+    setStatus("Starting the analysis engine...");
+    engine.load()
+      .then(() => setStatus("Ready. The analysis runs in your browser."))
+      .catch((error) => {
+        console.error(error);
+        setStatus("The analysis engine could not start in this browser. Try a current version of Edge, Chrome, Firefox or Safari.");
+      });
+  }
+
+  // ---- Map -----------------------------------------------------------------------------
+  function setUpMap() {
+    map = Hub.makeMap($("map"));
+    siteLayer = L.layerGroup().addTo(map);
+    resultLayer = L.layerGroup().addTo(map);
+    Hub.file("missouri_counties.geojson").then((counties) => {
+      L.geoJSON(counties, { style: { color: "#8A97A8", weight: 1, fill: false }, interactive: false }).addTo(map);
+    }).catch(() => {});
+
+    // "Place on map": the next map click sets the site.
+    map.on("click", (event) => {
+      if (!picking) return;
+      fillSite(event.latlng.lat, event.latlng.lng);
+      setPicking(false);
+      $("run").focus();
+    });
+  }
+
+  /* "Place on map": the next map click sets the site. Keyboard users can use
+     "Use map center" or type the coordinates instead. */
+  function setPicking(on) {
+    picking = on;
+    $("pick").setAttribute("aria-pressed", String(on));
+    $("pick").textContent = on ? "Click the map to place the site" : "Place on map";
+    $("map").classList.toggle("is-picking", on);
+  }
+
+  function fillSite(lat, lon) {
+    $("lat").value = Number(lat).toFixed(5);
+    $("lon").value = Number(lon).toFixed(5);
+    drawSite(map, siteLayer, Number(lat), Number(lon));
+    setStatus(`Site set to ${$("lat").value}, ${$("lon").value}.`);
+  }
+
+  /* A site passed in the address (#/survey?lat=...&lon=...) is filled in,
+     once per address, so coming back to the tab never overwrites what the
+     visitor has typed since. */
+  let addressSite = "";
+  function fillFromAddress(params) {
+    const lat = Number(params && params.lat);
+    const lon = Number(params && params.lon);
+    if (!(lat >= MISSOURI.south && lat <= MISSOURI.north && lon >= MISSOURI.west && lon <= MISSOURI.east)) return;
+    if (`${lat},${lon}` === addressSite) return;
+    addressSite = `${lat},${lon}`;
+    fillSite(lat, lon);
+    map.setView([lat, lon], 10, { animate: false });
+  }
+
+  // ---- The form's buttons ---------------------------------------------------------------
+  function wireForm() {
+    $("pick").addEventListener("click", () => setPicking(!picking));
+
+    /* "Use map center": a keyboard way to place the site with the map. */
+    $("use-center").addEventListener("click", () => {
+      const center = map.getCenter();
+      fillSite(center.lat, center.lng);
+    });
+
+    $("sample").addEventListener("click", () => {
+      fillSite(SAMPLE_SITE.lat, SAMPLE_SITE.lon);
+      $("gpd").value = "1,000,000"; $("radius").value = "2"; $("trace").value = "30";
+      map.setView([Number(SAMPLE_SITE.lat), Number(SAMPLE_SITE.lon)], 10, { animate: false });
+    });
+
+    // Pasting "39.13274, -94.43694" into Latitude fills both boxes.
+    $("lat").addEventListener("paste", (event) => {
+      const parts = (event.clipboardData.getData("text") || "").split(/[\s,;]+/).filter(Boolean);
+      if (parts.length === 2 && parts.every((p) => /^[-+]?\d+(\.\d+)?$/.test(p))) {
+        event.preventDefault();
+        $("lat").value = parts[0]; $("lon").value = parts[1];
+      }
+    });
+
+    $("site-form").addEventListener("submit", runSurvey);
+
+    $("download-csv").addEventListener("click", () => {
+      if (!lastReport) return;
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([reportCsv(lastReport)], { type: "text/csv" }));
+      link.download = "site-report.csv";
+      link.click();
+      URL.revokeObjectURL(link.href);
+    });
+  }
+
+  // ---- Run a survey ---------------------------------------------------------------------
+  function readForm() {
+    const number = (id) => Number(String($(id).value).replace(/,/g, "").trim());
+    const lat = number("lat"), lon = number("lon");
+    if (!$("lat").value.trim() || !(lat >= MISSOURI.south && lat <= MISSOURI.north)) return { error: "Enter a Missouri latitude between 35.99 and 40.62.", field: "lat" };
+    if (!$("lon").value.trim() || !(lon >= MISSOURI.west && lon <= MISSOURI.east)) return { error: "Enter a Missouri longitude between -95.78 and -89.09 (negative means west).", field: "lon" };
+    const gpdText = $("gpd").value.trim();
+    const gpd = gpdText ? number("gpd") : null;
+    if (gpdText && !(gpd >= 0)) return { error: "Enter the requested amount in gallons per day, or leave it blank.", field: "gpd" };
+    const radius = number("radius");
+    if (!(radius >= 0.5 && radius <= 5)) return { error: "Enter a search radius from 0.5 to 5 miles.", field: "radius" };
+    const trace = number("trace");
+    if (!(trace >= 5 && trace <= 100)) return { error: "Enter a river trace from 5 to 100 miles.", field: "trace" };
+    return { lat, lon, gpd, radius_mi: radius, trace_mi: trace };
+  }
+
+  async function runSurvey(event) {
+    event.preventDefault();
+    const request = readForm();
+    if (request.error) { showFormError(request.error, request.field); return; }
+    showFormError("", null);
+    drawSite(map, siteLayer, request.lat, request.lon);
+    // Clear the previous site's results so they are never shown under a new site.
+    resultLayer.clearLayers();
+    $("report").hidden = true;
+    $("findings-body").innerHTML = '<p class="empty-state">Running the survey...</p>';
+    $("run").disabled = true;
+    try {
+      setStatus("Starting the analysis engine...");
+      await engine.load();
+      setStatus("Downloading data for this site...");
+      const indexes = {};
+      for (const layer of GRID_LAYERS) indexes[layer] = await siteFile(`${layer}/index.json`).catch(() => ({}));
+      const files = engine.filesNeeded(request.lat, request.lon, request.radius_mi, indexes);
+      const data = await siteFiles(files);
+      for (const layer of GRID_LAYERS) data[`${layer}/index.json`] = indexes[layer];
+
+      setStatus("Tracing the river and reading live gages. This usually takes under a minute...");
+      const nldi = await liveRiverTrace(request.lat, request.lon, engine.traceKm(request.trace_mi));
+      const nwm = await liveModeledFlow(nldi.comid || nldi.comid_only);
+      if (nwm) nldi.reach_name = nwm.reach_name;
+      // Live readings only for active streamgages (the ones in the nightly gage file).
+      const activeGages = new Set((data["streamgages.geojson"]?.features || [])
+        .filter((f) => f.properties.active).map((f) => f.properties.id));
+      const traceGageIds = [...(nldi.um_sites?.features || []), ...(nldi.dm_sites?.features || [])]
+        .map((f) => f.properties.identifier).filter((id) => activeGages.has(id));
+      const gageLatest = await liveGageReadings(traceGageIds);
+
+      setStatus("Running the analysis...");
+      const report = engine.runQuery(request, data, { nldi, nwm, gage_latest: gageLatest });
+      if (!report.ok) {
+        showFormError(report.problems.join(" "), "lat");
+        $("findings-body").innerHTML = '<p class="empty-state">No results. Fix the site and run the survey again.</p>';
+        setStatus("Ready.");
+        return;
+      }
+      showReport(report);
+      setStatus(`Survey finished: ${report.title}.`);
+    } catch (error) {
+      console.error(error);
+      $("findings-body").innerHTML = '<p class="empty-state">No results. Something went wrong running the survey; please try again.</p>';
+      setStatus("Something went wrong running the survey. Please try again.");
+    } finally {
+      $("run").disabled = false;
+    }
+  }
+
+  // ---- Show the results -------------------------------------------------------------------
+  function showReport(report) {
+    lastReport = report;
+    try {
+      sessionStorage.setItem("wdh-last-report", JSON.stringify(report));  // for the printable report page
+    } catch (error) {
+      console.warn("Could not keep the report for the printable page:", error);
+    }
+    siteLayer.clearLayers();
+    drawResults(map, resultLayer, report.map);
+
+    const found = report.sections.find((s) => s.id === "search").tables.find((t) => t.id === "found");
+    $("findings-body").innerHTML = `
+      <p class="findings-title">${escapeHtml(report.title)}</p>
+      ${headlineHtml(report)}
+      ${tableHtml(found, "findings-table-")}
+      <p><a href="#report-title">Read the full report</a></p>`;
+    // Report sections sit under the "Site report" heading (h3), so they are h4.
+    $("report-body").innerHTML = reportHtml(report, 4);
+    $("report").hidden = false;
+    // Move focus to the results, unless the visitor has gone to another tab meanwhile.
+    if (!root.hidden) $("results").focus();
+  }
+
+  // ---- The view, as the shell expects it (docs/FRONTEND.md) ---------------------------------
+  Hub.views.survey = {
+    id: "survey",
+    label: "Site survey",
+    mount(container, params) {
+      root = container;
+      root.innerHTML = TEMPLATE;
+      setUpMap();
+      wireForm();
+      startEngine();
+      fillFromAddress(params);
+    },
+    update(params) {
+      fillFromAddress(params);
+    },
+    shown() {
+      // The map may have been resized while this tab was hidden.
+      if (map) map.invalidateSize({ animate: false });
+    },
+  };
+})();

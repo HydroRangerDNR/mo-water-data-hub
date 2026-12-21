@@ -24,3 +24,6 @@ pipeline/cache/
 site/py/
 # Local hook tools downloaded by .githooks/setup.sh
 .githooks/bin/
+# Daily history series for the charts. Rebuilt in full every night and handed
+# to the publish job through GitHub's cache, so they never fill up the history.
+site/data/history/

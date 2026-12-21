@@ -22,6 +22,11 @@ so they are saved in pipeline/cache/ and re-downloaded only after 30 days.
 The nightly workflow keeps that folder between runs with GitHub's cache
 step. If the folder is lost, the next run simply downloads the normals again
 (about one to two minutes).
+
+The last 400 days of daily values (for the history charts and lookbacks on
+the hub's Streamflow and Groundwater tabs) are kept in the same folder, so
+each night downloads only the most recent days; see
+daily_values_with_history below.
 """
 
 import json
@@ -112,6 +117,129 @@ def monitoring_locations(ids, properties):
             found[feature["id"]] = feature
         time.sleep(PAUSE_SECONDS)
     return found
+
+
+def county_label(props):
+    """
+    The county of a USGS site, from its monitoring-location record:
+    'Jackson County' for Missouri sites, 'Johnson County, KS' for sites in a
+    neighboring state. None if USGS records no county.
+    """
+    county = props.get("county_name")
+    if not county:
+        return None
+    state = STATE_ABBREVIATIONS.get(str(props.get("state_code") or ""))
+    if state == "MO":
+        return county
+    return f"{county}, {state}" if state else county
+
+
+# ---------------------------------------------------------------------------
+# Daily values for the last 400 days, kept in a cache
+# ---------------------------------------------------------------------------
+
+# Every this many days the whole period is downloaded again, so that USGS
+# corrections to older values (provisional data being reviewed and
+# approved) reach the history charts too.
+FULL_RELOAD_DAYS = 30
+
+
+def daily_values_with_history(cache_name, params, today, recent_days, keep_days):
+    """
+    Daily values (the "daily" collection) for every site matching params,
+    for the last keep_days days, as
+        {site id: {statistic id: {"time_series_id": ..., "values": {date: value}}}}
+    Statistic ids: 00003 daily mean, 00001 daily maximum, 00002 daily minimum.
+    Today's day is left out: its value covers only part of the day.
+
+    Why a cache: the history charts need 400 days, but only a few days are
+    new each night. The values are kept in pipeline/cache/<cache_name>.json,
+    so a normal night downloads only the last recent_days days (the period
+    the latest-value list needs anyway). Those days are downloaded fresh and
+    replace the saved copy, because USGS fills in late readings and corrects
+    recent provisional values. The whole period is downloaded instead when
+    there is no usable saved copy (first run, lost cache, a gap of more than
+    recent_days since the last run, or a different query) and every
+    FULL_RELOAD_DAYS days.
+    """
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    path = CACHE_DIR / f"{cache_name}.json"
+    cache = None
+    if path.exists():
+        try:
+            with open(path, encoding="utf-8") as f:
+                cache = json.load(f)
+        except (OSError, ValueError):
+            print(f"  cache {path.name} unreadable; downloading the whole period again")
+
+    # The saved copy is usable if it answers the same query, its last full
+    # download is recent enough, and it was updated recently enough that the
+    # fresh download overlaps it (3 days of margin).
+    usable = (cache is not None
+              and cache.get("query") == params
+              and cache.get("full_download", "") >= (today - timedelta(days=FULL_RELOAD_DAYS)).isoformat()
+              and cache.get("updated", "") >= (today - timedelta(days=recent_days - 3)).isoformat())
+    if usable:
+        first_day = today - timedelta(days=recent_days)
+        sites = cache["sites"]
+    else:
+        first_day = today - timedelta(days=keep_days)
+        sites = {}
+        cache = {"query": params, "full_download": today.isoformat()}
+
+    records = collection_items("daily", {
+        **params,
+        "datetime": f"{first_day.isoformat()}/{today.isoformat()}",
+        "properties": "monitoring_location_id,time_series_id,statistic_id,time,value",
+        "skipGeometry": "true",
+    })
+
+    # The download replaces the saved values for the days it covers.
+    first_text, today_text = first_day.isoformat(), today.isoformat()
+    for statistics in sites.values():
+        for series in statistics.values():
+            series["values"] = {day: value for day, value in series["values"].items()
+                                if day < first_text}
+
+    newest_seen = {}
+    for record in records:
+        props = record["properties"]
+        value = number_or_none(props.get("value"))
+        day = props["time"][:10]
+        if value is None or day >= today_text:
+            continue  # skip blanks, and today's still-unfinished day
+        site, statistic = props["monitoring_location_id"], props.get("statistic_id")
+        series = sites.setdefault(site, {}).setdefault(statistic, {"time_series_id": None, "values": {}})
+        series["values"][day] = value
+        # Remember which USGS time series the newest value came from.
+        if day >= newest_seen.get((site, statistic), ""):
+            newest_seen[(site, statistic)] = day
+            series["time_series_id"] = props.get("time_series_id")
+
+    # Drop values older than the period kept, then sites left with none.
+    oldest_text = (today - timedelta(days=keep_days)).isoformat()
+    for site in list(sites):
+        for statistic in list(sites[site]):
+            series = sites[site][statistic]
+            series["values"] = {day: value for day, value in series["values"].items()
+                                if day >= oldest_text}
+            if not series["values"]:
+                del sites[site][statistic]
+        if not sites[site]:
+            del sites[site]
+
+    cache.update(updated=today_text, sites=sites)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(cache, f, separators=(",", ":"))
+    how = "the last" if usable else "all"
+    print(f"  daily values: downloaded {how} {(today - first_day).days} days "
+          f"({len(records):,} values); {len(sites)} sites kept in {path.name}")
+
+    return {site: {statistic: {"time_series_id": series["time_series_id"],
+                               "values": {date.fromisoformat(day): value
+                                          for day, value in series["values"].items()}}
+                   for statistic, series in statistics.items()}
+            for site, statistics in sites.items()}
 
 
 def number_or_none(text):

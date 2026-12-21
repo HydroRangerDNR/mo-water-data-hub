@@ -1,0 +1,242 @@
+"""
+Shared pieces for the hub's data tabs (Streamflow, Groundwater, Drought and
+the others), used by streamgages.py, obs_wells.py and drought.py:
+
+  1. Lookbacks. Each tab shows a value for "today" and for 1 week, 1 month,
+     3 months, 6 months and 1 year earlier (7, 30, 91, 182 and 365 days
+     back), as docs/DATA_CONTRACT.md sets out. A lookback is the reading
+     nearest the target date if there is one within 3 days of it; otherwise
+     it is left empty (null) rather than guessed.
+  2. History files. site/data/history/<kind>/<id>.json holds one value per
+     day for the last 400 days, for the charts on the tabs.
+  3. River basin and watershed labels for a point: the 8-digit watershed
+     (huc8) and the river basin it belongs to, written as name and 4-digit
+     code, for example "Gasconade-Osage (1029)".
+  4. Small look-up tables (names for codes) kept in pipeline/cache/ so they
+     are downloaded only every few months.
+
+Python's built-in standard library only; nothing extra to install.
+"""
+
+import json
+from datetime import timedelta
+
+from pipeline.common import DATA_DIR, now_utc_text
+from pipeline.source_tools import fetch_json_polite
+from pipeline.usgs_water_data import CACHE_DIR
+
+# The shared plain-Python point-in-shape test from the site's analysis code
+# (pipeline.common, imported above, makes the analysis folder importable).
+from analysis.geo import features_containing  # noqa: E402
+
+# ---------------------------------------------------------------------------
+# 1. Lookbacks
+# ---------------------------------------------------------------------------
+
+# (name used in the field "lb_<name>", days back from "today")
+LOOKBACKS = (("today", 0), ("1wk", 7), ("1mo", 30), ("3mo", 91), ("6mo", 182), ("1yr", 365))
+
+# A reading this many days either side of a lookback date still counts.
+LOOKBACK_SLACK_DAYS = 3
+
+LOOKBACK_FIELDS = tuple("lb_" + name for name, _ in LOOKBACKS)
+
+
+def reading_near(values, target_day, slack_days=LOOKBACK_SLACK_DAYS):
+    """
+    The value on target_day or, if there is none, on the nearest day within
+    slack_days of it. When two days are equally near, the later one is used
+    (it is closer to the present). None if no reading is close enough.
+
+    values: {date: value}
+    """
+    for gap in range(slack_days + 1):
+        for day in (target_day + timedelta(days=gap), target_day - timedelta(days=gap)):
+            if day in values:
+                return values[day]
+    return None
+
+
+def lookback_values(values, today, tidy):
+    """
+    {"lb_today": ..., "lb_1wk": ..., ..., "lb_1yr": ...} from a {date: value}
+    record. today is the day the lookbacks count back from; tidy rounds a
+    value for publishing (for example to 2 decimals).
+    """
+    found = {}
+    for name, days_back in LOOKBACKS:
+        value = reading_near(values, today - timedelta(days=days_back))
+        found["lb_" + name] = None if value is None else tidy(value)
+    return found
+
+
+def empty_lookbacks():
+    """All six lookback fields, empty. Filled in once the data date is known."""
+    return {field: None for field in LOOKBACK_FIELDS}
+
+
+# ---------------------------------------------------------------------------
+# 2. History files
+# ---------------------------------------------------------------------------
+
+HISTORY_DAYS = 400
+HISTORY_DIR = DATA_DIR / "history"
+
+
+def write_history_files(kind, series_by_id, labels, source, unit, today):
+    """
+    Save site/data/history/<kind>/<id>.json for each id in series_by_id,
+    holding its daily values for the last 400 days before today, oldest
+    first, as [YYYY-MM-DD, value] pairs. Files for ids no longer listed are
+    removed, so nothing out of date is left behind.
+
+    series_by_id: {id: {date: value}}, values already rounded for publishing
+    labels:       {id: one line saying what the values are}
+    source:       the source's name, publisher and web address
+    unit:         "ft", "cfs" and so on
+    Returns (number of files written, their total size in bytes).
+    """
+    folder = HISTORY_DIR / kind
+    folder.mkdir(parents=True, exist_ok=True)
+    first_day = today - timedelta(days=HISTORY_DAYS)
+    retrieved = now_utc_text()
+
+    written = set()
+    total_bytes = 0
+    for item_id in sorted(series_by_id):
+        series = [[day.isoformat(), value]
+                  for day, value in sorted(series_by_id[item_id].items())
+                  if first_day <= day < today and value is not None]
+        if not series:
+            continue
+        document = {
+            "metadata": {
+                "source": source["name"],
+                "publisher": source["publisher"],
+                "source_url": source["url"],
+                "retrieved_utc": retrieved,
+                "record_count": len(series),
+                "data_date": series[-1][0],
+                "unit": unit,
+                "label": labels.get(item_id),
+            },
+            "series": series,
+        }
+        path = folder / f"{item_id}.json"
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(document, f, separators=(",", ":"))
+        written.add(path.name)
+        total_bytes += path.stat().st_size
+
+    for old in folder.glob("*.json"):
+        if old.name not in written:
+            old.unlink()
+    return len(written), total_bytes
+
+
+# ---------------------------------------------------------------------------
+# 3. River basin and watershed of a point
+# ---------------------------------------------------------------------------
+
+# USGS Watershed Boundary Dataset, layer 2: the 4-digit "subregions", which
+# the hub calls river basins (for example 1029, Gasconade-Osage).
+RIVER_BASIN_LAYER = "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/2"
+WATERSHED_FILE = "watersheds_huc8.geojson"
+
+# River basin names almost never change; look them up again twice a year.
+RIVER_BASIN_NAMES_MAX_AGE_DAYS = 180
+
+
+def load_watersheds(today):
+    """
+    What watershed_labels needs: the 8-digit watershed outlines saved by
+    watersheds.py (site/data/watersheds_huc8.geojson, the watersheds that
+    touch Missouri) and the river basin names.
+    """
+    path = DATA_DIR / WATERSHED_FILE
+    outlines = []
+    if path.exists():
+        with open(path, encoding="utf-8") as f:
+            outlines = json.load(f).get("features", [])
+    else:
+        print(f"  {WATERSHED_FILE} not built yet; watersheds come from USGS site records only")
+    basin_names = cached_table("river_basin_names", today, RIVER_BASIN_NAMES_MAX_AGE_DAYS,
+                               download_river_basin_names)
+    return {"outlines": outlines, "basin_names": basin_names}
+
+
+def download_river_basin_names():
+    """{4-digit code: name} for every river basin in the country (about 245; one request)."""
+    reply = fetch_json_polite(RIVER_BASIN_LAYER + "/query", {
+        "where": "1=1",
+        "outFields": "huc4,name",
+        "returnGeometry": "false",
+        "f": "json",
+    }, timeout=60, tries=2, wait_seconds=5)
+    return {f["attributes"]["huc4"]: f["attributes"]["name"]
+            for f in (reply or {}).get("features", [])
+            if f.get("attributes", {}).get("huc4")}
+
+
+def watershed_labels(lon, lat, watersheds, site_huc=None):
+    """
+    {"river_basin": "Gasconade-Osage (1029)", "huc8": "10290109"} for a point.
+
+    The 8-digit watershed is the outline in watersheds_huc8.geojson that
+    contains the point. That file holds only the watersheds touching
+    Missouri, so for a point farther out the watershed code USGS records for
+    the site (site_huc, 8 or 12 digits) is used instead; where both exist
+    they agree for about 98% of sites. The river basin is named from the
+    first 4 digits of the watershed code. Either value is None if unknown.
+    """
+    huc8 = None
+    found = features_containing(lon, lat, watersheds["outlines"])
+    if found:
+        huc8 = found[0]["properties"].get("huc8")
+    elif site_huc and len(str(site_huc)) >= 8 and str(site_huc)[:8].isdigit():
+        huc8 = str(site_huc)[:8]
+    basin = None
+    if huc8:
+        name = watersheds["basin_names"].get(huc8[:4])
+        basin = f"{name} ({huc8[:4]})" if name else None
+    return {"river_basin": basin, "huc8": huc8}
+
+
+# ---------------------------------------------------------------------------
+# 4. Small look-up tables kept between runs
+# ---------------------------------------------------------------------------
+
+def cached_table(name, today, max_age_days, download):
+    """
+    A small look-up table (such as names for codes), kept in
+    pipeline/cache/<name>.json and downloaded again after max_age_days.
+
+    download: a function that returns the table as a dictionary.
+    If the download fails, the saved copy is used however old it is; if
+    there is none, an empty table is returned, so the fields it would fill
+    are left empty (null) rather than stopping the night's run.
+    """
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    path = CACHE_DIR / f"{name}.json"
+    saved = None
+    if path.exists():
+        try:
+            with open(path, encoding="utf-8") as f:
+                saved = json.load(f)
+        except (OSError, ValueError):
+            saved = None
+    if saved and saved.get("fetched", "") >= (today - timedelta(days=max_age_days)).isoformat():
+        return saved.get("table", {})
+
+    try:
+        table = download()
+        if not table:
+            raise RuntimeError("the reply was empty")
+    except (RuntimeError, ValueError, KeyError, TypeError) as error:
+        print(f"  {name}: download failed ({error}); "
+              + ("using the saved copy" if saved else "left empty this run"))
+        return saved.get("table", {}) if saved else {}
+
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"fetched": today.isoformat(), "table": table}, f, separators=(",", ":"))
+    return table

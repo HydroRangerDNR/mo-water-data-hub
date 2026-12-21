@@ -1,0 +1,233 @@
+/*
+  Styles for the Hub's data tabs (Overview, Lakes, Lake groups, Streamflow,
+  Groundwater, Drought) and their shared pieces (site/js/components.js).
+
+  Uses the colors, spacing and type sizes defined in style.css (the
+  "tokens", such as var(--navy)); it adds none of its own except the data
+  colors, which live in components.js next to their legends.
+  Everything here starts with "hub-" so it cannot change the site survey
+  page by accident.
+*/
+
+/* ---- A data tab: heading, summary, three work areas, table ---- */
+.hub-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.hub-view > *, .hub-grid > *, .hub-overview > * { min-width: 0; }
+.hub-head h2 { margin-bottom: var(--space-1); }
+/* The shell moves focus to this heading when the tab opens, so screen
+   readers start here. It is not a control, so it shows no focus ring. */
+.hub-head h2:focus, .hub-head h2:focus-visible { outline: none; }
+.hub-intro { margin: 0; max-width: 72ch; color: var(--ink); }
+.hub-panel-title { font-size: 1rem; margin: 0 0 var(--space-3); color: var(--navy); }
+.hub-panel-title:focus { outline: none; }
+.hub-lead { margin: 0 0 var(--space-3); font-size: 1.0625rem; max-width: 72ch; }
+.hub-help { margin: var(--space-2) 0 0; font-size: 0.875rem; color: var(--ink-soft); max-width: 80ch; }
+.hub-note { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); background: #FFF6DC; border: 1px solid #E5C46B; border-radius: var(--radius); font-size: 0.875rem; }
+
+/* Filters on the left, the map in the middle, details on the right. */
+.hub-grid {
+  display: grid; gap: var(--space-4); align-items: start;
+  grid-template-columns: minmax(14rem, 17rem) minmax(0, 1fr) minmax(18rem, 25rem);
+}
+.hub-map { height: min(62vh, 34rem); min-height: 20rem; background: #F7F9FB; }
+.hub-mapbox .legend { background: var(--panel); }
+.hub-legend li { color: var(--ink); }
+.hub-legend svg { width: auto; height: auto; flex: none; }
+.hub-symbol svg { display: block; }
+
+/* ---- Filters ---- */
+.hub-field select {
+  font: inherit; color: var(--ink); background: #fff; width: 100%;
+  min-height: 2.5rem; padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--field); border-radius: var(--radius);
+}
+.hub-field select:disabled { color: var(--ink-soft); background: var(--ground); cursor: not-allowed; }
+.hub-field input[type="search"] { min-height: 2.5rem; }
+.hub-count { margin: var(--space-1) 0 var(--space-3); font-size: 0.875rem; color: var(--ink-soft); }
+.hub-count:empty { display: none; }
+
+/* ---- Summary: a reading line of numbers, each with its date ---- */
+.hub-stats { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); margin: 0; }
+.hub-stat { min-width: 0; }
+.hub-stat dt { display: flex; align-items: center; gap: var(--space-1); font-size: 0.875rem; color: var(--ink-soft); font-weight: 400; }
+.hub-stat dt svg { flex: none; }
+.hub-stat dd { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); }
+.hub-stat__value { font-size: 1.125rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.hub-stat__note { font-size: 0.875rem; color: var(--ink-soft); }
+.hub-stat__value .na { font-size: 1rem; font-weight: 400; }
+.hub-asof { margin: var(--space-3) 0 0; font-size: 0.875rem; color: var(--ink-soft); }
+.hub-asof time { color: var(--ink); font-weight: 600; }
+.hub-details .hub-stats { gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
+.hub-details .hub-stat__value { font-size: 1rem; }
+
+/* ---- Details panel ---- */
+.hub-facts { display: grid; grid-template-columns: minmax(8rem, 40%) minmax(0, 1fr); gap: 0; margin: 0 0 var(--space-3); font-size: 0.9375rem; }
+.hub-facts .hub-with-symbol { white-space: normal; align-items: flex-start; }
+.hub-facts .hub-with-symbol svg { margin-top: 0.2em; }
+.hub-facts > div { display: contents; }
+.hub-facts dt, .hub-facts dd { padding: var(--space-1) 0; border-top: 1px solid var(--tint); }
+.hub-facts dt { color: var(--ink-soft); padding-right: var(--space-3); }
+.hub-facts dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.hub-links { margin: var(--space-3) 0 0; padding: 0; list-style: none; font-size: 0.9375rem; }
+.hub-links li { margin-bottom: var(--space-1); }
+.hub-links a { display: inline-block; min-height: 1.5rem; }
+
+/* ---- Words for status: never color alone ---- */
+.hub-status { display: inline-block; padding: 0 var(--space-2); border-radius: var(--radius); border: 1px solid var(--rule); font-size: 0.875rem; white-space: nowrap; }
+.hub-status--current { background: #EEF5EF; border-color: #A8C9AE; }
+.hub-status--stale { background: #FFF6DC; border-color: #E5C46B; }
+.hub-with-symbol { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.hub-with-symbol svg { flex: none; }
+
+/* ---- Loading and empty states ---- */
+.hub-loading { display: grid; gap: var(--space-2); }
+.hub-loading__text { margin: 0; color: var(--ink-soft); font-size: 0.9375rem; }
+.hub-skeleton { display: block; height: 0.75rem; border-radius: var(--radius); background: var(--tint); }
+.hub-empty { color: var(--ink); }
+.hub-empty p { margin: 0 0 var(--space-1); max-width: 60ch; }
+.hub-empty__title { font-weight: 600; color: var(--navy); }
+
+/* ---- Tables ---- */
+.hub-table-wrap { overflow: auto; max-height: 34rem; margin: 0; border: 1px solid var(--rule); border-radius: var(--radius); position: relative; }
+.hub-table-wrap--short { max-height: 18rem; }
+.hub-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.9375rem; }
+.hub-table caption { padding: var(--space-2) var(--space-3); background: var(--panel); text-align: left; }
+.hub-caption-count { font-weight: 400; color: var(--ink-soft); }
+.hub-table th, .hub-table td { border: 0; border-bottom: 1px solid var(--rule); border-right: 1px solid var(--tint); padding: var(--space-1) var(--space-2); vertical-align: middle; }
+/* Every row, and the header, is exactly 2.25rem tall. When the table
+   scrolls to a chosen row, the rows above it are then either fully under
+   the header or fully out of view, never half hidden. */
+.hub-table tbody th, .hub-table tbody td, .hub-table thead th { height: 2.25rem; }
+.hub-table thead th { position: sticky; top: 0; z-index: 2; background: var(--tint); padding: 0; border-bottom: 1px solid var(--field); white-space: nowrap; }
+.hub-table thead th:first-child { left: 0; z-index: 3; }
+/* The first column (the record's name) stays in view while the table
+   scrolls sideways, and does not wrap, so every row has the same height. */
+.hub-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--panel); font-weight: 400; white-space: nowrap; }
+.hub-table tbody tr:hover > * { background: #F3F6F9; }
+.hub-table tbody tr.is-selected > * { background: #FDF0CC; }
+.hub-table tbody tr.is-selected .hub-row-button { font-weight: 700; color: var(--navy); }
+.hub-table tbody tr { cursor: pointer; }
+.hub-table td { white-space: nowrap; }
+.hub-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Header buttons: the whole header is the sort control. */
+.hub-sort {
+  display: flex; align-items: center; gap: var(--space-1); width: 100%; min-height: calc(2.25rem - 1px);
+  padding: var(--space-1) var(--space-2); font: inherit; font-weight: 600; color: var(--ink);
+  background: none; border: 0; text-align: left; cursor: pointer;
+}
+.num .hub-sort { justify-content: flex-end; text-align: right; }
+.hub-sort:hover { background: #D5DFEA; }
+.hub-sort__icon { flex: none; color: var(--ink-soft); }
+.hub-sort.is-sorted .hub-sort__icon { color: var(--navy); }
+.hub-sort:focus-visible { outline-offset: -3px; }
+
+/* Row buttons: look like a link, act as a button (they select the row). */
+.hub-row-button {
+  font: inherit; color: var(--blue); background: none; border: 0; padding: 0; margin: 0;
+  text-align: left; text-decoration: underline; text-underline-offset: 0.15em; cursor: pointer;
+  min-height: 1.5rem; display: inline-flex; align-items: center; gap: var(--space-1);
+}
+.hub-row-button:hover { color: var(--navy); }
+.hub-table-empty { padding: var(--space-3); border: 1px dashed var(--field); border-radius: var(--radius); background: #FAFBFC; }
+
+/* ---- Small charts ---- */
+.hub-chart { margin: var(--space-4) 0 0; }
+.hub-chart__title { font-weight: 600; color: var(--navy); margin-bottom: var(--space-1); }
+.hub-chart__ylabel { margin: 0; font-size: 0.8125rem; color: var(--ink-soft); }
+.hub-chart__controls { margin: 0 0 var(--space-2); }
+.hub-small-button { min-height: 2rem; padding: var(--space-1) var(--space-3); font-size: 0.875rem; }
+.hub-chart__plot { border-radius: var(--radius); touch-action: pan-y; }
+.hub-chart__plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.hub-chart__grid { stroke: #E3EAF2; stroke-width: 1; }
+.hub-chart__axis { stroke: #6B7787; stroke-width: 1; }
+.hub-chart__tick { font-size: 12px; fill: #4C5868; font-family: inherit; font-variant-numeric: tabular-nums; }
+.hub-chart__line { fill: none; stroke: #1E3A62; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.hub-chart__cursor { stroke: #4C5868; stroke-width: 1; stroke-dasharray: 3 3; }
+.hub-chart__dot { fill: #F2A900; stroke: #1E3A62; stroke-width: 2; }
+.hub-chart__readout { margin: var(--space-1) 0 0; min-height: 1.5em; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.hub-chart__hint, .hub-chart__note { margin: var(--space-1) 0 0; font-size: 0.8125rem; color: var(--ink-soft); }
+.hub-chart__data { margin-top: var(--space-2); font-size: 0.875rem; }
+.hub-chart__data summary { cursor: pointer; color: var(--blue); font-weight: 600; min-height: 1.5rem; }
+.hub-chart__data .hub-table-wrap { margin-top: var(--space-2); }
+.hub-chart__data .hub-table tbody th { min-width: 7rem; }
+.hub-chart__data .hub-table tbody tr { cursor: default; }
+
+/* ---- Horizontal bars with their values written out ---- */
+.hub-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.hub-bar-row { display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(4rem, 1fr) minmax(4.5rem, auto); align-items: center; gap: var(--space-2); font-size: 0.9375rem; }
+.hub-bar-row__label { display: inline-flex; align-items: center; gap: var(--space-1); }
+.hub-bar-row__value { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hub-bar-track { position: relative; height: 0.875rem; background: var(--tint); border-radius: 2px; }
+.hub-bar-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--blue); border-radius: 2px; }
+.hub-bar-fill--outlined { box-shadow: inset 0 0 0 1px var(--ink); border-radius: 0; }
+.hub-bar-tick { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px solid var(--ink); }
+
+/* Lake group bars are buttons, so a group can be chosen from the chart. */
+.hub-group-list h4 { margin: var(--space-4) 0 var(--space-2); font-size: 0.9375rem; color: var(--ink-soft); font-weight: 600; }
+.hub-group-list h4:first-child { margin-top: 0; }
+.hub-bar-button {
+  display: grid; grid-template-columns: minmax(9rem, 15rem) minmax(4rem, 1fr) minmax(9.5rem, auto); align-items: center; gap: var(--space-3);
+  width: 100%; min-height: 2.5rem; padding: var(--space-1) var(--space-2); font: inherit; font-size: 0.9375rem; color: var(--ink);
+  background: #fff; border: 1px solid var(--rule); border-radius: var(--radius); text-align: left; cursor: pointer;
+}
+.hub-bar-button:hover { background: #F3F6F9; }
+.hub-bar-button[aria-pressed="true"] { background: #FDF0CC; border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+.hub-bar-button .hub-bar-row__label { font-weight: 600; }
+.hub-bar-key { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-3); padding: 0; list-style: none; font-size: 0.875rem; color: var(--ink-soft); }
+.hub-bar-key li { display: inline-flex; align-items: center; gap: var(--space-1); }
+
+/* ---- Lake groups and drought layout ---- */
+.hub-groups-grid { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1.4fr) minmax(18rem, 1fr); align-items: start; }
+.hub-groups-grid > * { min-width: 0; }
+.hub-groups-filter .hub-field { max-width: 20rem; }
+.hub-subtitle { font-size: 0.9375rem; color: var(--navy); margin: var(--space-4) 0 var(--space-2); }
+.hub-th { display: block; padding: var(--space-1) var(--space-2); font-weight: 600; }
+.hub-table--plain tbody tr { cursor: default; }
+.hub-table--plain thead th { white-space: normal; }
+.hub-table--plain tbody th { min-width: 9rem; }
+.hub-trendbox .hub-legend { border-top: 0; padding: 0 0 var(--space-2); }
+.hub-trendbox .hub-chart { margin-top: 0; max-width: 60rem; }
+
+/* ---- Overview ---- */
+.hub-overview { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); align-items: start; }
+.hub-conditions { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.hub-condition { display: grid; gap: var(--space-2); }
+.hub-condition__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2) var(--space-4); }
+.hub-condition__head h3 { margin: 0; font-size: 1.125rem; }
+.hub-condition__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.hub-condition__actions > a:not(.button) { display: inline-block; min-height: 1.5rem; }
+.hub-side__link { margin-bottom: 0 !important; }
+.hub-condition .hub-lead { margin: 0 0 var(--space-2); }
+.hub-condition .hub-asof { margin-top: var(--space-2); }
+.hub-side { display: grid; gap: var(--space-3); }
+.hub-side h3 { margin: 0 0 var(--space-2); font-size: 1.0625rem; }
+.hub-side p { margin: 0 0 var(--space-3); }
+.hub-side .button { width: 100%; }
+.hub-dates { width: 100%; font-size: 0.875rem; border-collapse: collapse; }
+.hub-dates th, .hub-dates td { border: 0; border-top: 1px solid var(--tint); padding: var(--space-1) var(--space-2) var(--space-1) 0; text-align: left; }
+.hub-dates thead th { background: none; color: var(--ink-soft); font-weight: 400; border-top: 0; }
+
+/* ---- Narrow screens ---- */
+@media (max-width: 1100px) {
+  .hub-grid { grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr); }
+  .hub-details { grid-column: 1 / -1; }
+  .hub-overview, .hub-groups-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .hub-grid { grid-template-columns: minmax(0, 1fr); }
+  .hub-map { height: 22rem; min-height: 16rem; }
+  .hub-table-wrap { max-height: 28rem; }
+  /* On a phone a frozen name column would cover the table, so it scrolls with the rest. */
+  .hub-table tbody th { position: static; }
+  .hub-table thead th:first-child { left: auto; }
+  .hub-bar-row, .hub-bar-button { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .hub-bar-row__value, .hub-bar-button .hub-bar-row__value { grid-column: 1 / -1; text-align: left; }
+  .hub-stats { gap: var(--space-2) var(--space-4); }
+  .hub-facts { grid-template-columns: minmax(7rem, 45%) minmax(0, 1fr); }
+}
+
+@media print {
+  .hub-map, .hub-mapbox, .hub-filters, .hub-chart__plot, .hub-chart__hint { display: none !important; }
+  .hub-table-wrap { max-height: none; overflow: visible; }
+  .hub-table thead th, .hub-table tbody th { position: static; }
+}

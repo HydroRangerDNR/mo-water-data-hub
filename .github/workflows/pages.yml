@@ -98,6 +98,16 @@ jobs:
         if: steps.basemap-build.outcome == 'failure'
         run: echo "::warning title=Basemap not rebuilt::The monthly background map build failed. The site was published with the previous map, or without one. It will try again on the next publish."
 
+      # The newest chart histories from the nightly refresh (see refresh.yml).
+      # If none are found, the site still publishes and the charts say
+      # "not available" until the next refresh.
+      - name: Get the newest chart histories
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: site/data/history
+          key: chart-history-latest
+          restore-keys: chart-history-
+
       # The Python analysis code is kept once, in analysis/, and shared by
       # the nightly job, the tests and the web page. Copy it into the site.
       - name: Copy the analysis code into the site
