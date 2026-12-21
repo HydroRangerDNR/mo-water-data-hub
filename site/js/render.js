@@ -42,7 +42,7 @@ function reportHtml(report, headingLevel = 3) {
     <section class="report-section" id="section-${escapeHtml(section.id)}" aria-labelledby="heading-${escapeHtml(section.id)}">
       <${h} id="heading-${escapeHtml(section.id)}">${escapeHtml(section.title)}</${h}>
       ${section.summary.map((line) => `<p class="section-summary">${escapeHtml(line)}</p>`).join("")}
-      ${section.tables.map(tableHtml).join("")}
+      ${section.tables.map((table) => tableHtml(table)).join("")}
       ${(section.notes || []).length ? `<ul class="notes">${section.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ul>` : ""}
       ${sourcesHtml(section.sources)}
     </section>`).join("");
