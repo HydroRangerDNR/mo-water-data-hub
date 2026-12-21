@@ -1,0 +1,13 @@
+{
+  "refreshed_utc": "2026-12-21T20:34:58Z",
+  "site_label": "MoDNR Water Resources Center public-data pilot",
+  "datasets": [
+    {
+      "file": "missouri_counties.geojson",
+      "records": 115,
+      "name": "Counties (TIGERweb, current vintage)",
+      "publisher": "U.S. Census Bureau",
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1"
+    }
+  ]
+}

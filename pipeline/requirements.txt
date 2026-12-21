@@ -1,0 +1,3 @@
+# The pipeline uses only Python's built-in standard library so far.
+# Any package added here must be pinned to an exact version, like:
+#   requests==2.32.3

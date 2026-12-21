@@ -1,0 +1,52 @@
+# Publish the website.
+#
+# Copies the site/ folder from the main branch to GitHub Pages. It runs:
+#   - whenever someone saves (pushes) a change to the main branch,
+#   - after each successful nightly data refresh, and
+#   - by hand from the Actions tab.
+
+name: Publish website
+
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ["Nightly data refresh"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write    # needed to publish to GitHub Pages
+  id-token: write # needed so GitHub Pages can confirm the request came from this repository
+
+# Only one publish at a time; a newer one waits for the current one.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # After a nightly refresh, publish only if the refresh succeeded.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Get the latest files on the main branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Set up GitHub Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Package the site folder
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

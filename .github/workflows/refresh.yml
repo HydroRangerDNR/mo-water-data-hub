@@ -1,0 +1,69 @@
+# Nightly data refresh.
+#
+# Every night GitHub runs this job on its own computers (not on any state
+# server). It downloads the public data, checks it, and saves any changes
+# to the repository. When it finishes, pages.yml publishes the website.
+#
+# If any check fails, the job stops, nothing is saved, and the run shows
+# red on the Actions tab, so the site keeps the last good data.
+
+name: Nightly data refresh
+
+on:
+  schedule:
+    # 08:17 UTC is 2:17 AM Central Standard Time (3:17 AM during daylight time).
+    # An odd minute avoids the busy top of the hour on GitHub's side.
+    - cron: "17 8 * * *"
+  workflow_dispatch: # lets a maintainer start a run by hand from the Actions tab
+
+# By default the job can only read the repository.
+permissions:
+  contents: read
+
+# Never run two refreshes at the same time.
+concurrency:
+  group: nightly-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write # needed to save the refreshed data files
+      actions: write  # needed by the keep-alive step below
+    steps:
+      - name: Get the repository files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Download and build the data files
+        run: python -m pipeline.build_all
+
+      - name: Check the data (counts, fields and dates)
+        run: python -m unittest discover -s pipeline/tests -t . -v
+
+      - name: Save changed data files to the repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data
+          if git diff --cached --quiet; then
+            echo "No data changed."
+          else
+            git commit -m "data: nightly refresh $(date -u +%Y-%m-%d)"
+            git push
+          fi
+
+      # GitHub pauses scheduled jobs in a public repository after 60 days with
+      # no activity. This step tells GitHub to keep this job switched on. It
+      # runs even if an earlier step failed.
+      - name: Keep the nightly schedule switched on
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/refresh.yml/enable"

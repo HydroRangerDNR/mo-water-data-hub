@@ -1,0 +1,87 @@
+/*
+  Styles for the Missouri Water Data Hub.
+  Colors follow the Department's dashboard look (navy, blue, gold).
+  Every text color here meets the WCAG 2.2 AA contrast ratio of 4.5 to 1
+  against the background it is used on.
+*/
+:root {
+  --navy: #1E3A62;      /* headings, header background */
+  --ink: #1F2F45;       /* body text */
+  --ink-soft: #4C5868;  /* help text (7.0 to 1 on white) */
+  --line: #C9D1DA;      /* borders */
+  --bg: #F4F6F8;        /* page background */
+  --blue: #005A92;      /* links and focus ring (darker than the mockup blue for contrast) */
+  --red: #A91E23;       /* error messages and the site marker */
+  --gold: #F2A900;      /* accent stripe */
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  line-height: 1.5;
+}
+
+/* The skip link is hidden until a keyboard user tabs to it. */
+.skip-link {
+  position: absolute; left: -999px; top: 0;
+  background: #fff; color: var(--blue); padding: .5rem 1rem; z-index: 2000;
+}
+.skip-link:focus { left: 1rem; top: 1rem; }
+
+/* A clear, thick focus outline on everything you can tab to. */
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+.site-header {
+  background: var(--navy); color: #fff;
+  padding: 1rem 1.5rem; border-bottom: 4px solid var(--gold);
+}
+.site-header h1 { margin: 0; font-size: 1.6rem; }
+.pilot-label { margin: 0 0 .25rem; font-size: .9rem; letter-spacing: .02em; }
+
+main { max-width: 72rem; margin: 0 auto; padding: 1rem 1.5rem 2rem; }
+h2 { color: var(--navy); font-size: 1.25rem; margin: 1.5rem 0 .5rem; }
+
+.go-form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; margin-bottom: .75rem; }
+.field { display: flex; flex-direction: column; }
+label { font-weight: 600; }
+input { font: inherit; padding: .4rem .5rem; border: 1px solid var(--ink-soft); border-radius: 4px; width: 11rem; }
+input[aria-invalid="true"] { border: 2px solid var(--red); }
+button {
+  font: inherit; font-weight: 600; padding: .45rem 1rem;
+  background: var(--navy); color: #fff; border: 0; border-radius: 4px; cursor: pointer;
+}
+button:hover { background: #2B4A75; }
+.help { color: var(--ink-soft); font-size: .9rem; margin: .25rem 0; width: 100%; }
+.message { width: 100%; margin: 0; font-weight: 600; }
+.message.error { color: var(--red); }
+
+.map { height: 28rem; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; background: #fff; min-width: 100%; }
+caption { text-align: left; font-weight: 600; padding: .25rem 0; }
+th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; }
+th { background: #E3EAF2; }
+
+details { margin-top: 1rem; }
+summary { cursor: pointer; font-weight: 600; color: var(--blue); }
+.county-list { columns: 3 12rem; padding-left: 1.25rem; }
+
+.site-footer { border-top: 1px solid var(--line); padding: 1rem 1.5rem; font-size: .9rem; color: var(--ink-soft); }
+.site-footer p { max-width: 72rem; margin: 0 auto; }
+
+/* Phone width: the map gets shorter and inputs fill the row. */
+@media (max-width: 600px) {
+  .map { height: 20rem; }
+  input { width: 100%; }
+  .field { flex: 1 1 100%; }
+}
+
+/* Respect people who ask their device for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

@@ -1,0 +1,54 @@
+# Safety checks on every change, and once a week.
+#
+# Phase 1 runs the two history scans below. Later phases add the link
+# check, the accessibility scan (axe), the software bill of materials and
+# the dependency scan.
+
+name: Checks
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "41 9 * * 1" # Mondays, 09:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: Secret scan (whole history)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the repository with its full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # gitleaks looks for passwords, keys and tokens in every saved version
+      # of every file. It is downloaded from its official release and its
+      # checksum is verified before it runs.
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: bash .github/scripts/install_gitleaks.sh
+
+      - name: Scan every commit for secrets
+        run: ./gitleaks git --redact --verbose --exit-code 1 .
+
+  internal-terms-scan:
+    name: Internal-terms scan (whole history)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the repository with its full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # The list of words that must never appear is kept in an encrypted
+      # repository secret (INTERNAL_TERMS), so the list itself is never public.
+      - name: Scan every commit for internal terms
+        env:
+          INTERNAL_TERMS: ${{ secrets.INTERNAL_TERMS }}
+        run: bash .github/scripts/scan_internal_terms.sh

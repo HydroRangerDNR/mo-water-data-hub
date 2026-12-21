@@ -1,0 +1,83 @@
+<!doctype html>
+<!--
+  Missouri Water Data Hub, phase 1 placeholder ("hello map").
+  This page proves the site is live and the nightly data refresh works.
+  The point query and site report replace it in later phases.
+  All links are relative (no "https://..." to this site), so the site keeps
+  working if the repository moves to another GitHub organization.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Missouri Water Data Hub (MoDNR Water Resources Center public-data pilot)</title>
+  <meta name="description" content="A public-data pilot from the Missouri Department of Natural Resources Water Resources Center.">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <p class="pilot-label">MoDNR Water Resources Center public-data pilot</p>
+    <h1>Missouri Water Data Hub</h1>
+  </header>
+
+  <main id="main">
+    <section class="intro" aria-labelledby="intro-title">
+      <h2 id="intro-title">Coming soon: a site report for any point in Missouri</h2>
+      <p>This placeholder shows that the site and its nightly data refresh are working.
+         The finished tool will let you place a site, set a search radius and a
+         downstream distance, and get a report on available water, existing uses and
+         the site's location, on screen and as a PDF.</p>
+      <p id="refresh-status" role="status">Checking when the data was last refreshed...</p>
+    </section>
+
+    <section class="map-section" aria-labelledby="map-title">
+      <h2 id="map-title">Map of Missouri counties</h2>
+
+      <!-- A way to place a point without using the map (keyboard and screen reader users). -->
+      <form id="go-form" class="go-form" novalidate>
+        <div class="field">
+          <label for="lat">Latitude</label>
+          <input id="lat" name="lat" inputmode="decimal" autocomplete="off" placeholder="39.13274" aria-describedby="go-help">
+        </div>
+        <div class="field">
+          <label for="lon">Longitude</label>
+          <input id="lon" name="lon" inputmode="decimal" autocomplete="off" placeholder="-94.43694" aria-describedby="go-help">
+        </div>
+        <button type="submit">Show on map</button>
+        <p id="go-help" class="help">Decimal degrees. Longitude is negative in Missouri.</p>
+        <p id="go-message" class="message" role="status"></p>
+      </form>
+
+      <div id="map" class="map" role="region" aria-label="Map of Missouri counties. Use the arrow keys to pan and the plus and minus keys to zoom."></div>
+      <p class="help">No background map yet. The basemap choice is pending.</p>
+    </section>
+
+    <section aria-labelledby="data-title">
+      <h2 id="data-title">Data on this site</h2>
+      <div class="table-wrap">
+        <table id="data-table">
+          <caption>Each data file, its source and its record count</caption>
+          <thead>
+            <tr><th scope="col">Data</th><th scope="col">Publisher</th><th scope="col">Records</th></tr>
+          </thead>
+          <tbody><tr><td colspan="3">Loading...</td></tr></tbody>
+        </table>
+      </div>
+      <details>
+        <summary>List of counties shown on the map</summary>
+        <ul id="county-list" class="county-list"></ul>
+      </details>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Public data only. Data come from federal and state public sources, each listed with its date.</p>
+  </footer>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
