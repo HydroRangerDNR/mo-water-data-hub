@@ -28,9 +28,18 @@ uses public data only.
 | `docs/` | This repository | Data sources, how to run it, and the review packet |
 
 ## Status
-Phase 1 of 7: the site is live as a placeholder map, and the nightly data
-refresh runs. See [docs/HOW_TO_RUN.md](docs/HOW_TO_RUN.md) and
-[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
+Working pilot. A visitor can run a site survey and get the on-screen report,
+a printable PDF report and a CSV of every table. See
+[docs/HOW_TO_RUN.md](docs/HOW_TO_RUN.md),
+[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) and
+[docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md).
+
+## Sample site
+The Missouri River near Sugar Creek (39.13274, -94.43694), 1,000,000 gallons
+per day, 2-mile radius, 30 river miles. The automated test
+`analysis/tests/test_sugar_creek.py` checks that the query finds the same
+streamgages, dams and observation wells, at the same distances, as the
+design mockup.
 
 ## Rules this project follows
 - Public data only. No private well owner names or addresses.

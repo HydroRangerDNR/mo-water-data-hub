@@ -1,0 +1,297 @@
+/*
+  Automatic accessibility scan of the Missouri Water Data Hub website.
+
+  What it does, in order:
+    1. Finds every web page (.html file) in the site/ folder, except the
+       third-party libraries kept in site/vendor/.
+    2. Opens each page in a real web browser (Chromium, with no window on
+       screen) twice: at desktop width (1280 pixels) and at phone width
+       (390 pixels).
+    3. Waits until the page has finished loading its data, or 60 seconds,
+       whichever comes first (details at step 3 below).
+    4. Tests the page with axe-core, a widely used free accessibility testing
+       engine, against the WCAG 2.2 Level AA success criteria (these include
+       the WCAG 2.0 and 2.1 Level A and AA criteria) and the WCAG 2.1
+       criterion 4.1.1 (Parsing).
+    5. Prints every problem found, saves the full results to a file
+       (accessibility-report.json), and ends with an error if there is any
+       problem, so the check shows red on the Actions tab.
+
+  Why: this project commits to WCAG 2.2 Level AA. An automatic scan catches
+  many problems (missing labels, low color contrast, small touch targets,
+  duplicate IDs and more) on every change. It cannot catch everything, so
+  testing by people (keyboard only, screen reader, zoom) is still needed.
+
+  The page must already be served by a local web server. To run it on your
+  own computer (optional), from the top folder of the repository:
+      python -m http.server 8000 --bind 127.0.0.1 --directory site
+  then, in a second window:
+      cd .github/a11y
+      npm ci --ignore-scripts
+      npx playwright install chromium
+      node scan.mjs
+
+  Optional settings (environment variables):
+      SITE_URL               web address of the local server
+                             (default http://127.0.0.1:8000/)
+      REPORT_FILE            where to save the results
+                             (default accessibility-report.json in this folder)
+      READY_TIMEOUT_SECONDS  longest wait for a page to get ready (default 60)
+*/
+
+import { readdirSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+import { AxeBuilder } from "@axe-core/playwright";
+
+// ---- Settings ---------------------------------------------------------------
+
+// This file lives in .github/a11y/, so the website folder is two levels up.
+const here = dirname(fileURLToPath(import.meta.url));
+const SITE_DIR = resolve(here, "..", "..", "site");
+const SITE_URL = (process.env.SITE_URL || "http://127.0.0.1:8000/").replace(/\/?$/, "/");
+const REPORT_FILE = resolve(process.env.REPORT_FILE || join(here, "accessibility-report.json"));
+const READY_TIMEOUT_MS = Number(process.env.READY_TIMEOUT_SECONDS || 60) * 1000;
+
+// The groups of rules to test, using axe-core's names for them.
+//   wcag2a, wcag2aa     WCAG 2.0 Level A and AA
+//   wcag21a, wcag21aa   criteria added in WCAG 2.1, Level A and AA
+//   wcag22aa            criteria added in WCAG 2.2, Level AA (target size)
+//   wcag411             WCAG 2.1 criterion 4.1.1 Parsing (duplicate IDs).
+const RULE_GROUPS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "wcag411"];
+
+// WCAG 2.2 removed criterion 4.1.1, so axe-core switches its two 4.1.1 rules
+// off by default. This project still checks 4.1.1, so it switches them on.
+const RULES_SWITCHED_ON = {
+  "duplicate-id": { enabled: true }, // two elements share the same id
+  "duplicate-id-active": { enabled: true }, // two buttons, links or fields share the same id
+};
+
+// The two screen sizes each page is tested at.
+const SCREEN_SIZES = [
+  { name: "desktop", options: { viewport: { width: 1280, height: 800 } } },
+  {
+    name: "phone",
+    options: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 },
+  },
+];
+
+// ---- 1. Find the pages ------------------------------------------------------
+
+// Every .html file under site/, in any sub-folder, except site/vendor/.
+function findPages(folder) {
+  const pages = [];
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    const fullPath = join(folder, entry.name);
+    if (entry.isDirectory()) {
+      if (fullPath === join(SITE_DIR, "vendor")) continue; // third-party code
+      pages.push(...findPages(fullPath));
+    } else if (entry.name.toLowerCase().endsWith(".html")) {
+      // Web addresses always use "/" between folder names.
+      pages.push(relative(SITE_DIR, fullPath).split(sep).join("/"));
+    }
+  }
+  return pages.sort();
+}
+
+// Turn an axe-core criterion name such as "wcag143" into "1.4.3".
+function criteriaOf(tags) {
+  return tags
+    .filter((tag) => /^wcag\d{3,}$/.test(tag))
+    .map((tag) => {
+      const digits = tag.slice(4);
+      return `${digits[0]}.${digits[1]}.${digits.slice(2)}`;
+    });
+}
+
+// ---- 2 to 4. Open, wait for and test one page at one screen size -------------
+
+async function scanPage(browser, pagePath, size) {
+  const url = new URL(pagePath, SITE_URL).href;
+  const context = await browser.newContext(size.options);
+  const page = await context.newPage();
+
+  // Notes about anything that went wrong while the page loaded (for example a
+  // missing data file). These do not fail the check by themselves, but they
+  // help explain the results.
+  const notes = [];
+  page.on("pageerror", (error) => notes.push(`Script error: ${error.message}`));
+  page.on("requestfailed", (request) => notes.push(`Could not load ${request.url()}`));
+  page.on("response", (response) => {
+    if (response.status() >= 400) notes.push(`HTTP ${response.status()} for ${response.url()}`);
+  });
+
+  const result = { page: pagePath, url, screen: size.name, width: size.options.viewport.width };
+  try {
+    // Step 3: the whole wait, from opening the page, is capped at
+    // READY_TIMEOUT_MS (60 seconds unless changed).
+    const deadline = Date.now() + READY_TIMEOUT_MS;
+    const timeLeft = () => Math.max(1, deadline - Date.now()); // 0 would mean "wait forever"
+
+    const response = await page.goto(url, { waitUntil: "load", timeout: READY_TIMEOUT_MS });
+    result.http_status = response ? response.status() : null;
+    if (!response || !response.ok()) {
+      throw new Error(`the page did not open (HTTP status ${result.http_status})`);
+    }
+
+    // Wait, at the same time, for both of these (each gives up at the deadline):
+    //   - "network idle": no downloads for half a second (data files,
+    //     Pyodide and its packages), and
+    //   - an element with id="app-ready", which the page adds when it has
+    //     finished setting itself up.
+    const [idle, ready] = await Promise.allSettled([
+      page.waitForLoadState("networkidle", { timeout: timeLeft() }),
+      page.waitForSelector("#app-ready", { state: "attached", timeout: timeLeft() }),
+    ]);
+    result.network_idle = idle.status === "fulfilled";
+    result.app_ready = ready.status === "fulfilled";
+    if (!result.app_ready) {
+      notes.push(`No element with id="app-ready" within ${READY_TIMEOUT_MS / 1000} seconds; tested the page as it was.`);
+    }
+
+    // Step 4: run axe-core.
+    const axe = await new AxeBuilder({ page })
+      .options({ runOnly: { type: "tag", values: RULE_GROUPS }, rules: RULES_SWITCHED_ON })
+      .analyze();
+    result.axe_version = axe.testEngine.version;
+    result.violations = axe.violations; // problems: these fail the check
+    result.needs_review = axe.incomplete; // axe could not decide: a person should look
+    result.rules_passed = axe.passes.map((rule) => rule.id);
+    result.rules_not_applicable = axe.inapplicable.map((rule) => rule.id);
+  } catch (error) {
+    // A page that cannot be opened or tested counts as a failure.
+    result.error = String(error.message || error);
+  } finally {
+    result.notes = notes;
+    await context.close();
+  }
+  return result;
+}
+
+
+// ---- 4b. The page with results ------------------------------------------------
+// Most tables only appear after a survey runs. This opens the query page,
+// fills in the sample site, runs the survey (which calls the live public data
+// services), scans the page with its results, then opens the printable report
+// in the same browser tab and scans that too.
+
+const SURVEY_TIMEOUT_MS = 120000;
+
+async function axeScan(page) {
+  const axe = await new AxeBuilder({ page })
+    .options({ runOnly: { type: "tag", values: RULE_GROUPS }, rules: RULES_SWITCHED_ON })
+    .analyze();
+  return {
+    axe_version: axe.testEngine.version,
+    violations: axe.violations,
+    needs_review: axe.incomplete,
+    rules_passed: axe.passes.map((rule) => rule.id),
+    rules_not_applicable: axe.inapplicable.map((rule) => rule.id),
+  };
+}
+
+async function scanSurveyResults(browser, size) {
+  const context = await browser.newContext(size.options);
+  const page = await context.newPage();
+  const notes = [];
+  page.on("pageerror", (error) => notes.push(`Script error: ${error.message}`));
+  const results = [];
+  for (const [label, path] of [["index.html (after the sample survey)", "index.html"], ["report.html (with the sample report)", "report.html"]]) {
+    results.push({ page: label, url: new URL(path, SITE_URL).href, screen: size.name, width: size.options.viewport.width, notes });
+  }
+  try {
+    await page.goto(new URL("index.html", SITE_URL).href, { waitUntil: "load", timeout: READY_TIMEOUT_MS });
+    await page.waitForSelector("text=Ready. The analysis runs in your browser.", { timeout: READY_TIMEOUT_MS });
+    await page.click("#sample");
+    await page.click("#run");
+    await page.waitForSelector("#report:not([hidden])", { timeout: SURVEY_TIMEOUT_MS });
+    Object.assign(results[0], await axeScan(page));
+    await page.click("#open-print");
+    await page.waitForSelector(".report-section", { timeout: READY_TIMEOUT_MS });
+    Object.assign(results[1], await axeScan(page));
+  } catch (error) {
+    for (const r of results) if (!r.violations) r.error = String(error.message || error);
+  } finally {
+    await context.close();
+  }
+  return results;
+}
+
+// ---- 5. Report --------------------------------------------------------------
+
+function printResult(r) {
+  const label = `${r.page} at ${r.screen} width (${r.width} px)`;
+  if (r.error) {
+    console.log(`FAIL  ${label}: could not be tested: ${r.error}`);
+  } else {
+    const places = r.violations.reduce((sum, v) => sum + v.nodes.length, 0);
+    const status = r.violations.length === 0 ? "PASS" : "FAIL";
+    console.log(
+      `${status}  ${label}: ${r.violations.length} problem(s) in ${places} place(s); ` +
+        `${r.rules_passed.length} rules passed; ${r.needs_review.length} item(s) for a person to review`,
+    );
+    for (const v of r.violations) {
+      const wcag = criteriaOf(v.tags).join(", ") || "see link";
+      console.log(`      [${v.impact}] ${v.id}: ${v.help} (WCAG ${wcag})`);
+      console.log(`        How to fix: ${v.helpUrl}`);
+      for (const node of v.nodes.slice(0, 10)) {
+        console.log(`        Where: ${node.target.join(" ")}`);
+      }
+      if (v.nodes.length > 10) console.log(`        ...and ${v.nodes.length - 10} more (see the saved report)`);
+    }
+  }
+  for (const note of r.notes) console.log(`      Note: ${note}`);
+}
+
+async function main() {
+  const pages = findPages(SITE_DIR);
+  if (pages.length === 0) {
+    console.log(`No .html pages found in ${SITE_DIR}.`);
+    process.exit(1);
+  }
+  console.log(`Testing ${pages.length} page(s) at ${SCREEN_SIZES.length} screen sizes against ${SITE_URL}`);
+  console.log(`Rule groups: ${RULE_GROUPS.join(", ")}\n`);
+
+  const browser = await chromium.launch();
+  const results = [];
+  for (const pagePath of pages) {
+    for (const size of SCREEN_SIZES) {
+      const r = await scanPage(browser, pagePath, size);
+      printResult(r);
+      results.push(r);
+    }
+  }
+  for (const size of SCREEN_SIZES) {
+    for (const r of await scanSurveyResults(browser, size)) {
+      printResult(r);
+      results.push(r);
+    }
+  }
+  await browser.close();
+
+  const failed = results.filter((r) => r.error || r.violations.length > 0);
+  const report = {
+    title: "Missouri Water Data Hub accessibility scan (axe-core)",
+    standard: "WCAG 2.2 Level AA, plus WCAG 2.1 criterion 4.1.1",
+    generated_utc: new Date().toISOString(),
+    site_url: SITE_URL,
+    rule_groups: RULE_GROUPS,
+    tests_run: results.length,
+    tests_failed: failed.length,
+    results,
+  };
+  writeFileSync(REPORT_FILE, JSON.stringify(report, null, 2) + "\n");
+  console.log(`\nSaved the full results to ${REPORT_FILE}`);
+
+  if (failed.length > 0) {
+    console.log(`${failed.length} of ${results.length} test(s) found problems. See the list above.`);
+    process.exit(1);
+  }
+  console.log(`All ${results.length} test(s) passed: no accessibility problems found by axe-core.`);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

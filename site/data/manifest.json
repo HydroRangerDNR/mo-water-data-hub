@@ -1,13 +1,160 @@
 {
-  "refreshed_utc": "2026-12-21T20:37:12Z",
+  "refreshed_utc": "2026-12-21T21:40:44Z",
   "site_label": "MoDNR Water Resources Center public-data pilot",
   "datasets": [
     {
+      "id": "census_counties",
       "file": "missouri_counties.geojson",
-      "records": 115,
       "name": "Counties (TIGERweb, current vintage)",
       "publisher": "U.S. Census Bureau",
-      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1"
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1",
+      "records": 115,
+      "retrieved_utc": "2026-12-21T20:37:12Z",
+      "data_date": null,
+      "refresh_days": 30
+    },
+    {
+      "id": "watersheds",
+      "file": "watersheds_huc12.geojson",
+      "name": "Watershed Boundary Dataset, 12-digit subwatersheds (HUC12)",
+      "publisher": "U.S. Geological Survey",
+      "url": "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/6",
+      "records": 2000,
+      "retrieved_utc": "2026-12-21T21:05:05Z",
+      "data_date": "2024-08-15",
+      "refresh_days": 90
+    },
+    {
+      "id": "aquifers",
+      "file": "aquifers.geojson",
+      "name": "Principal Aquifers of the United States (2003), Missouri area",
+      "publisher": "U.S. Geological Survey",
+      "url": "https://www.usgs.gov/apps/ngwmn/geoserver/wfs?service=WFS&request=GetFeature&typeName=ngwmn:aquifrp025",
+      "records": 91,
+      "retrieved_utc": "2026-12-21T21:05:06Z",
+      "data_date": null,
+      "refresh_days": 180
+    },
+    {
+      "id": "karst",
+      "file": "karst/index.json",
+      "name": "Springs (water/water_springs) and sinkholes (geology/sinkholes)",
+      "publisher": "Missouri Department of Natural Resources, Missouri Geological Survey",
+      "url": "https://gis.dnr.mo.gov/host/rest/services",
+      "records": 20456,
+      "retrieved_utc": "2026-12-21T21:05:33Z",
+      "data_date": "2026-06-02",
+      "refresh_days": 90
+    },
+    {
+      "id": "service_areas",
+      "file": "service_areas.geojson",
+      "name": "Community Water System Service Area Boundaries (Missouri systems)",
+      "publisher": "U.S. Environmental Protection Agency",
+      "url": "https://services.arcgis.com/cJ9YHowT8TU7DUyn/arcgis/rest/services/Water_System_Boundaries/FeatureServer/0",
+      "records": 1272,
+      "retrieved_utc": "2026-12-21T21:27:19Z",
+      "data_date": "2026-05-29",
+      "refresh_days": 90
+    },
+    {
+      "id": "population_blocks",
+      "file": "population_blocks/index.json",
+      "name": "2020 Census blocks, population (TIGERweb)",
+      "publisher": "U.S. Census Bureau",
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Tracts_Blocks/MapServer/2",
+      "records": 169004,
+      "retrieved_utc": "2026-12-21T21:03:12Z",
+      "data_date": "2020-04-01",
+      "refresh_days": 365
+    },
+    {
+      "id": "water_wells",
+      "file": "water_wells/index.json",
+      "name": "Water well records (Missouri Geological Survey), public fields only",
+      "publisher": "Missouri Department of Natural Resources, Missouri Geological Survey",
+      "url": "https://gis.dnr.mo.gov/host/rest/services/geology/water_wells/MapServer/1",
+      "records": 194934,
+      "retrieved_utc": "2026-12-21T21:17:39Z",
+      "data_date": null,
+      "refresh_days": 7
+    },
+    {
+      "id": "pws_by_county",
+      "file": "pws_by_county.json",
+      "name": "Public water systems by county (SDWIS, via Envirofacts)",
+      "publisher": "U.S. Environmental Protection Agency",
+      "url": "https://data.epa.gov/efservice/WATER_SYSTEM/PRIMACY_AGENCY_CODE/MO/PWS_ACTIVITY_CODE/A/JSON",
+      "records": 2835,
+      "retrieved_utc": "2026-12-21T21:03:02Z",
+      "data_date": null,
+      "refresh_days": 30
+    },
+    {
+      "id": "dams",
+      "file": "dams.geojson",
+      "name": "National Inventory of Dams",
+      "publisher": "U.S. Army Corps of Engineers",
+      "url": "https://geospatial.sec.usace.army.mil/dls/rest/services/NID/National_Inventory_of_Dams_Public_Service/FeatureServer/0",
+      "records": 12635,
+      "retrieved_utc": "2026-12-21T21:15:26Z",
+      "data_date": "2026-12-18",
+      "refresh_days": 30
+    },
+    {
+      "id": "power_plants",
+      "file": "power_plants.geojson",
+      "name": "Power plants (EIA-860M) with cooling water use (EIA thermoelectric cooling water data)",
+      "publisher": "U.S. Energy Information Administration",
+      "url": "https://www.eia.gov/electricity/data/eia860m/",
+      "records": 560,
+      "retrieved_utc": "2026-12-21T21:02:59Z",
+      "data_date": "2026-10-31",
+      "refresh_days": 30
+    },
+    {
+      "id": "streamgages",
+      "file": "streamgages.geojson",
+      "name": "Streamgage flows, flow percentiles and 7Q10 low flows",
+      "publisher": "U.S. Geological Survey",
+      "url": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily",
+      "records": 493,
+      "retrieved_utc": "2026-12-21T21:23:32Z",
+      "data_date": "2026-12-20",
+      "refresh_days": 1
+    },
+    {
+      "id": "obs_wells",
+      "file": "obs_wells.geojson",
+      "name": "Groundwater observation wells: latest water levels",
+      "publisher": "U.S. Geological Survey and Missouri Geological Survey",
+      "url": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily",
+      "records": 427,
+      "retrieved_utc": "2026-12-21T21:23:56Z",
+      "data_date": "2026-12-20",
+      "refresh_days": 1
+    },
+    {
+      "id": "corps_reservoirs",
+      "file": "corps_reservoirs.json",
+      "name": "Corps of Engineers reservoir releases, lake levels and storage (CWMS Data API)",
+      "publisher": "U.S. Army Corps of Engineers",
+      "url": "https://cwms-data.usace.army.mil/cwms-data/",
+      "records": 23,
+      "retrieved_utc": "2026-12-21T21:24:32Z",
+      "data_date": "2026-12-20",
+      "refresh_days": 1
+    },
+    {
+      "id": "drought",
+      "file": "drought_by_county.json",
+      "name": "U.S. Drought Monitor: county drought statistics and drought map",
+      "publisher": "National Drought Mitigation Center (University of Nebraska-Lincoln), USDA and NOAA",
+      "url": "https://usdmdataservices.unl.edu/api/CountyStatistics/GetDroughtSeverityStatisticsByAreaPercent",
+      "records": 115,
+      "retrieved_utc": "2026-12-21T21:24:34Z",
+      "data_date": "2026-12-15",
+      "refresh_days": 1
     }
   ]
 }

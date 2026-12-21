@@ -3,27 +3,65 @@
 Each data file in `site/data/` records its source, publisher, source address
 and retrieval date. The site shows the date beside every value.
 
-## In use now
+## Built nightly into static files
+
+The nightly job (`.github/workflows/refresh.yml`) downloads each source when
+its refresh interval has passed, checks it (counts, fields, dates), and saves
+it in `site/data/`. See `docs/DATA_CONTRACT.md` for each file's fields.
+
+| Data | Publisher | Source address | Refresh (days) | Records | Terms |
+|---|---|---|---|---|---|
+| Counties (TIGERweb, current vintage) | U.S. Census Bureau | https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1 | 30 | 115 | U.S. government work, public domain |
+| Watershed Boundary Dataset, 12-digit subwatersheds (HUC12) | U.S. Geological Survey | https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/6 | 90 | 2,000 | U.S. government work, public domain |
+| Principal Aquifers of the United States (2003), Missouri area | U.S. Geological Survey | https://www.usgs.gov/apps/ngwmn/geoserver/wfs?service=WFS&request=GetFeature&typeName=ngwmn:aquifrp025 | 180 | 91 | U.S. government work, public domain |
+| Springs (water/water_springs) and sinkholes (geology/sinkholes) | Missouri Department of Natural Resources, Missouri Geological Survey | https://gis.dnr.mo.gov/host/rest/services | 90 | 20,456 | Missouri public record, published by the state |
+| Community Water System Service Area Boundaries (Missouri systems) | U.S. Environmental Protection Agency | https://services.arcgis.com/cJ9YHowT8TU7DUyn/arcgis/rest/services/Water_System_Boundaries/FeatureServer/0 | 90 | 1,272 | U.S. government work, public domain |
+| 2020 Census blocks, population (TIGERweb) | U.S. Census Bureau | https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Tracts_Blocks/MapServer/2 | 365 | 169,004 | U.S. government work, public domain |
+| Water well records (Missouri Geological Survey), public fields only | Missouri Department of Natural Resources, Missouri Geological Survey | https://gis.dnr.mo.gov/host/rest/services/geology/water_wells/MapServer/1 | 7 | 194,934 | Missouri public record, published by the state |
+| Public water systems by county (SDWIS, via Envirofacts) | U.S. Environmental Protection Agency | https://data.epa.gov/efservice/WATER_SYSTEM/PRIMACY_AGENCY_CODE/MO/PWS_ACTIVITY_CODE/A/JSON | 30 | 2,835 | U.S. government work, public domain |
+| National Inventory of Dams | U.S. Army Corps of Engineers | https://geospatial.sec.usace.army.mil/dls/rest/services/NID/National_Inventory_of_Dams_Public_Service/FeatureServer/0 | 30 | 12,635 | U.S. government work, public domain |
+| Power plants (EIA-860M) with cooling water use (EIA thermoelectric cooling water data) | U.S. Energy Information Administration | https://www.eia.gov/electricity/data/eia860m/ | 30 | 560 | U.S. government work, public domain |
+| Streamgage flows, flow percentiles and 7Q10 low flows | U.S. Geological Survey | https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily | 1 | 493 | U.S. government work, public domain |
+| Groundwater observation wells: latest water levels | U.S. Geological Survey and Missouri Geological Survey | https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily | 1 | 427 | Missouri public record, published by the state |
+| Corps of Engineers reservoir releases, lake levels and storage (CWMS Data API) | U.S. Army Corps of Engineers | https://cwms-data.usace.army.mil/cwms-data/ | 1 | 23 | U.S. government work, public domain |
+| U.S. Drought Monitor: county drought statistics and drought map | National Drought Mitigation Center (University of Nebraska-Lincoln), USDA and NOAA | https://usdmdataservices.unl.edu/api/CountyStatistics/GetDroughtSeverityStatisticsByAreaPercent | 1 | 115 | Public; credit "U.S. Drought Monitor, produced by NDMC, USDA and NOAA" |
+
+Privacy screening built into the pipeline:
+- Well records: only well type, depth, water level, yield and year are
+  requested; owner, business, site address and driller fields are never
+  requested. Coordinates are rounded to 3 decimals (about 100 m). Public water
+  supply wells are counted by county only, never mapped.
+- Public water systems: counts and population served by county only.
+- Each well, dam, plant and water system test fails if a field name suggests
+  an owner, address or contact.
+
+## Called live from the visitor's browser
+| Service | Publisher | Used for |
+|---|---|---|
+| Network-Linked Data Index (https://api.water.usgs.gov/nldi/) | USGS | River trace up and down from the site; USGS sites along it |
+| National Water Prediction Service (https://api.water.noaa.gov/nwps/v1/) | NOAA | Modeled flow now at the site's river reach (National Water Model) |
+| Water Data API (https://api.waterdata.usgs.gov/) | USGS | Latest flow reading at the traced streamgages |
+
+StreamStats (ungaged low-flow estimates) is not yet connected; the report
+shows "not available" for it. If a live service does not answer, the report
+shows "not available" for that part only.
+
+## Placeholders
+- Registered major water users: pending data agreement.
+- Missouri Mesonet soil moisture: future.
+
+## Background map
 | Data | Publisher | Source | Refresh | Terms |
 |---|---|---|---|---|
-| Missouri county boundaries | U.S. Census Bureau | TIGERweb State_County service, layer 1 | Nightly | U.S. government work, public domain |
+| Streets, places, rivers and lakes (Missouri and a margin around it) | OpenStreetMap contributors, packaged daily by Protomaps | build.protomaps.com daily world file, cut to Missouri by `.github/scripts/build_basemap.sh` | Monthly, while publishing | Open Database License; credit shown on the map |
 
-## Planned (phase 2)
-Built nightly into static files:
-USGS groundwater observation wells; U.S. Army Corps of Engineers reservoirs (CWMS);
-National Inventory of Dams; U.S. Drought Monitor; EIA power plants and plant water use;
-Census population; public water service areas (MSDIS); watersheds; aquifers and alluvium;
-karst features; Missouri Geological Survey well records (public fields only, no owner
-names or addresses); public water systems as counts and population served only.
-
-Called live from the visitor's browser:
-USGS Water Data API (api.waterdata.usgs.gov); NOAA National Water Prediction Service;
-USGS NLDI and StreamStats.
-
-Shown as placeholders: registered major water users ("pending data agreement") and
-Missouri Mesonet soil moisture ("future").
+The file (`site/basemap/missouri.pmtiles`, about 180 MB) is built while the
+site is published and is never saved in the repository.
 
 ## Software
 | Library | Version | License | Where |
 |---|---|---|---|
 | Leaflet | 1.9.4 | BSD 2-Clause | `site/vendor/leaflet/` (self-hosted) |
+| protomaps-leaflet (draws the background map) | 5.1.0 | BSD 3-Clause | `site/vendor/protomaps-leaflet/` (self-hosted) |
+| Pyodide (runs Python in the browser), core only | 314.0.8 | Mozilla Public License 2.0 | `site/vendor/pyodide/` (self-hosted) |
+| pmtiles command-line tool (builds the background map; not part of the site) | 1.31.2 | BSD 3-Clause | Downloaded during publishing, checksum verified |

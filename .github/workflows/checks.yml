@@ -1,8 +1,19 @@
 # Safety checks on every change, and once a week.
 #
-# Phase 1 runs the two history scans below. Later phases add the link
-# check, the accessibility scan (axe), the software bill of materials and
-# the dependency scan.
+# Six checks run side by side. Each one shows green (passed) or red (failed)
+# on the repository's Actions tab:
+#   secret-scan          passwords, keys or tokens anywhere in the history
+#   internal-terms-scan  words that must never be published
+#   accessibility        automatic WCAG 2.2 Level AA scan of every web page
+#   link-check           broken links in README.md, docs/ and the web pages
+#   sbom                 software bill of materials (the outside software used)
+#   dependency-scan      known security problems in that outside software
+#
+# Every outside tool is fixed to one exact version, so a check cannot change
+# without a reviewed edit to this repository: GitHub Actions by the full
+# commit fingerprint (SHA) of their release, downloaded programs by the
+# SHA-256 checksum of their official release file (see .github/scripts/),
+# and Node.js packages by .github/a11y/package-lock.json.
 
 name: Checks
 
@@ -52,3 +63,178 @@ jobs:
         env:
           INTERNAL_TERMS: ${{ secrets.INTERNAL_TERMS }}
         run: bash .github/scripts/scan_internal_terms.sh
+
+  accessibility:
+    name: Accessibility scan (axe, WCAG 2.2 AA)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Get the repository files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python (used for a local web server)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js (used by the browser test tools)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      # "npm ci" installs exactly the versions listed in package-lock.json
+      # (Playwright, which drives a web browser, and axe-core, the
+      # accessibility testing engine) and checks each download against the
+      # fingerprint in that file. --ignore-scripts stops the packages from
+      # running any install programs of their own.
+      - name: Install the test tools
+        working-directory: .github/a11y
+        run: npm ci --ignore-scripts
+
+      # A copy of the Chromium web browser that runs without a window, plus
+      # the system files it needs.
+      - name: Install the Chromium web browser
+        working-directory: .github/a11y
+        run: npx playwright install --with-deps --only-shell chromium
+
+      # Serves the site/ folder, as saved in the repository, at
+      # http://127.0.0.1:8000/ on this runner only (nothing is published).
+      # It keeps running in the background for the next step.
+      # The page's Python analysis code lives in analysis/ and is copied into
+      # the site when it is published (see pages.yml). Do the same here.
+      - name: Copy the analysis code into the site folder
+        run: mkdir -p site/py/analysis && cp analysis/*.py site/py/analysis/
+
+      - name: Start a local web server for the site folder
+        run: |
+          python -m http.server 8000 --bind 127.0.0.1 --directory site > "$RUNNER_TEMP/web-server.log" 2>&1 &
+          # Ask for the home page once a second until the server answers
+          # (at most 30 tries). If it never answers, show its log and stop.
+          for try in $(seq 1 30); do
+            if curl --silent --fail --output /dev/null http://127.0.0.1:8000/; then
+              echo "The local web server is running (answered on try $try)."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "The local web server did not start. Its log:"
+          cat "$RUNNER_TEMP/web-server.log"
+          exit 1
+
+      # Opens every .html page in site/ (except site/vendor/) at desktop width
+      # and at 390 pixels (phone width), waits for the page to finish loading
+      # (at most 60 seconds), and tests it with axe-core. Any problem fails
+      # this check. See .github/a11y/scan.mjs for the details.
+      - name: Scan every page at desktop and phone widths
+        working-directory: .github/a11y
+        env:
+          SITE_URL: http://127.0.0.1:8000/
+          REPORT_FILE: ${{ github.workspace }}/accessibility-report.json
+        run: node scan.mjs
+
+      # Keeps the full results, even when the scan fails, as a download named
+      # "accessibility-report" on the run's Summary page.
+      - name: Save the full results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: accessibility-report
+          path: accessibility-report.json
+          if-no-files-found: warn
+
+  link-check:
+    name: Link check (README, docs and web pages)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Get the repository files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # lychee is downloaded from its official release and its checksum is
+      # verified before it runs (version and checksum are in the script).
+      - name: Install lychee
+        run: bash .github/scripts/install_lychee.sh
+
+      # Checks the links in README.md, docs/*.md and site/*.html: links to
+      # files must stay inside this repository and exist, and links to other
+      # websites must answer. Skipped: this computer (localhost) and pages
+      # that need a signed-in browser. A website that answers "too many
+      # requests" (429) is not counted as broken. Settings: .github/lychee.toml
+      - name: Check the links
+        env:
+          # Lets lychee check github.com links through GitHub's own interface,
+          # which allows more checks per hour. Read-only, and only for this run.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/check_links.sh
+
+  sbom:
+    name: Software bill of materials (SBOM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Get the repository files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Installs syft (official release, checksum verified) and lists the
+      # outside software the repository uses, in the CycloneDX format.
+      # The libraries copied into site/vendor/ are listed by hand in
+      # site/vendor/README.md, because syft cannot recognize them.
+      - name: Write the SBOM
+        run: bash .github/scripts/make_sbom.sh sbom.cdx.json
+
+      # Keeps the SBOM as a download named "sbom" on the run's Summary page.
+      # (A maintainer refreshes the saved copy, docs/sbom.cdx.json, by running
+      # the same script by hand.)
+      - name: Save the SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom.cdx.json
+          if-no-files-found: error
+
+  dependency-scan:
+    name: Dependency scan (known vulnerabilities)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Get the repository files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # osv-scanner is downloaded from its official release and its checksum
+      # is verified before it runs (version and checksum are in the script).
+      - name: Install osv-scanner
+        run: bash .github/scripts/install_osv_scanner.sh
+
+      # Finds every package list in the repository (such as
+      # pipeline/requirements.txt and .github/a11y/package-lock.json) and
+      # looks up each package in the public OSV.dev database of known
+      # security problems. Any known problem fails this check; the table in
+      # the log names the package, the problem and the first fixed version.
+      #
+      # --x-disable-plugins sbom: do not read docs/sbom.cdx.json. It is a
+      # copy made from the same package lists and may be out of date.
+      #
+      # If a reported problem does not affect this project, it can be
+      # recorded as accepted, with a reason and an end date, in an
+      # osv-scanner.toml file next to the package list (see the osv-scanner
+      # documentation, "Ignore vulnerabilities").
+      - name: Scan the package lists for known vulnerabilities
+        run: osv-scanner scan source --recursive --x-disable-plugins sbom .
+
+  analysis-tests:
+    name: Analysis and data tests (including the Sugar Creek sample site)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the repository files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # Runs the point query on the saved data and a recorded river trace, and
+      # checks the Sugar Creek sample site against the design mockup.
+      - name: Run the analysis tests
+        run: python -m unittest discover -s analysis/tests -t . -v
+

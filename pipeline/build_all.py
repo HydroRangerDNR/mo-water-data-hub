@@ -1,42 +1,76 @@
 """
-Run every data source in order, then write site/data/manifest.json.
+Run every data source, then write site/data/manifest.json.
 
-The manifest is a short list of each data file, how many records it holds,
-where it came from and when it was refreshed. The website reads it to show
-"data last refreshed" and the sources table.
+Each source file in pipeline/sources/ says how often it needs refreshing
+(REFRESH_DAYS). Fast-changing data, such as drought maps, refresh every night.
+Slow-changing data, such as watershed boundaries, refresh less often, which
+keeps the nightly job short and kind to the public servers.
+
+The manifest lists each data file, its record count, source and date. The
+website reads it to show "data last refreshed" and the sources table.
 
 Run from the top folder of the repository:
-    python -m pipeline.build_all
+    python -m pipeline.build_all            (normal nightly run)
+    python -m pipeline.build_all --all      (refresh everything now)
+    python -m pipeline.build_all drought    (refresh only sources named like this)
 """
 
 import json
+import sys
 
-from pipeline.common import DATA_DIR, now_utc_text, read_site_config
-from pipeline.sources import census_counties
-
-# The list of sources to build. Phase 2 adds one source at a time here.
-SOURCES = [
-    census_counties,
-]
+from pipeline.common import DATA_DIR, file_age_days, now_utc_text, read_site_config
+from pipeline.sources import ALL_SOURCES
 
 
-def main():
+def is_due(source, force):
+    """True if this source's data file is missing or older than its REFRESH_DAYS."""
+    if force:
+        return True
+    age = file_age_days(source.CHECK_FILE)
+    return age is None or age >= source.REFRESH_DAYS - 0.25
+
+
+def main(arguments):
     config = read_site_config()
+    force = "--all" in arguments
+    only = [a for a in arguments if not a.startswith("--")]
     print(f"Refreshing data for {config['site_label']}")
 
-    results = []
-    for source in SOURCES:
-        results.append(source.build())
+    for source in ALL_SOURCES:
+        short_name = source.__name__.split(".")[-1]
+        if only and not any(word in short_name for word in only):
+            continue
+        if is_due(source, force or bool(only)):
+            print(f"--- {short_name}: refreshing")
+            source.build()
+        else:
+            print(f"--- {short_name}: still current, skipped")
 
-    manifest = {
-        "refreshed_utc": now_utc_text(),
-        "site_label": config["site_label"],
-        "datasets": results,
-    }
+    # Rebuild the manifest from each source's own file metadata.
+    datasets = []
+    for source in ALL_SOURCES:
+        path = DATA_DIR / source.CHECK_FILE
+        if not path.exists():
+            continue
+        with open(path, encoding="utf-8") as f:
+            metadata = json.load(f)["metadata"]
+        datasets.append({
+            "id": source.__name__.split(".")[-1],
+            "file": source.CHECK_FILE,
+            "name": metadata["source"],
+            "publisher": metadata["publisher"],
+            "url": metadata["source_url"],
+            "records": metadata["record_count"],
+            "retrieved_utc": metadata["retrieved_utc"],
+            "data_date": metadata.get("data_date"),
+            "refresh_days": source.REFRESH_DAYS,
+        })
+
+    manifest = {"refreshed_utc": now_utc_text(), "site_label": config["site_label"], "datasets": datasets}
     with open(DATA_DIR / "manifest.json", "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)
-    print(f"Done: {len(results)} data source(s) refreshed.")
+    print(f"Done: {len(datasets)} data files listed in the manifest.")
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

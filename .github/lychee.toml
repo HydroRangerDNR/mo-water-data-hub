@@ -1,0 +1,45 @@
+# Settings for the link check (lychee) in the Checks workflow.
+#
+# The link check opens every link in README.md, docs/*.md and site/*.html.
+# Links to files in this repository are checked on disk; links to other
+# websites are checked over the internet. See .github/scripts/check_links.sh.
+
+# Do not show a moving progress bar (the output goes to a log).
+no_progress = true
+
+# Wait up to 20 seconds for a website, and try a failed link up to 3 more
+# times, a few seconds apart, before calling it broken.
+timeout = 20
+max_retries = 3
+retry_wait_time = 3
+
+# Status codes that count as "the link works":
+#   200 to 299  the normal "OK" answers;
+#   429         "Too Many Requests": the other website is limiting how often
+#               it can be checked. That says nothing about whether the link is
+#               broken, so it must not fail the check.
+accept = ["200..=299", "429"]
+
+# Also check links to a section of a page (the part after "#"), for example
+# the "Skip to main content" link to #main.
+include_fragments = "anchor-only"
+
+# Do not check web addresses inside code examples (text in back-ticks or code
+# blocks). They are commands to copy, not links to follow.
+include_verbatim = false
+
+# Do not check links to this computer or to private networks, such as
+# http://localhost:8000 in the instructions for running the site at home.
+exclude_all_private = true
+
+# Do not check these links (each line is a pattern):
+exclude = [
+  # This computer, by name (also covered by the setting above).
+  '^https?://localhost([:/]|$)',
+  # GitHub pages that work only for a signed-in person with access to the
+  # repository (settings, editing, new issues and pull requests).
+  '^https://github\.com/[^/]+/[^/]+/(settings|edit|new|compare|pulls/new|issues/new)([/?#]|$)',
+  # Sign-in pages, which only work inside a person's web browser session.
+  '^https://(login\.microsoftonline\.com|login\.live\.com|accounts\.google\.com)/',
+  '^https://github\.com/login',
+]

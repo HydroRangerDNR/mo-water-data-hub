@@ -15,6 +15,11 @@ on:
     # An odd minute avoids the busy top of the hour on GitHub's side.
     - cron: "17 8 * * *"
   workflow_dispatch: # lets a maintainer start a run by hand from the Actions tab
+    inputs:
+      refresh_all:
+        description: "Download every source now, even ones that are still current"
+        type: boolean
+        default: false
 
 # By default the job can only read the repository.
 permissions:
@@ -41,8 +46,28 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Some sources keep slow-to-build look-up tables (for example USGS
+      # flow statistics) in pipeline/cache/ between runs. GitHub keeps that
+      # folder in its cache; it is never saved to the repository. If the
+      # cache is lost, the next run just takes longer.
+      - name: Get the saved look-up tables
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: pipeline/cache
+          key: pipeline-cache-${{ github.run_id }}
+          restore-keys: pipeline-cache-
+
       - name: Download and build the data files
-        run: python -m pipeline.build_all
+        env:
+          REFRESH_ALL: ${{ inputs.refresh_all && '--all' || '' }}
+        run: python -m pipeline.build_all $REFRESH_ALL
+
+      - name: Keep the look-up tables for the next run
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: pipeline/cache
+          key: pipeline-cache-${{ github.run_id }}
 
       - name: Check the data (counts, fields and dates)
         run: python -m unittest discover -s pipeline/tests -t . -v

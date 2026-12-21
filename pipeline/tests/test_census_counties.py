@@ -45,7 +45,8 @@ class TestCensusCounties(unittest.TestCase):
         retrieved = datetime.strptime(
             self.data["metadata"]["retrieved_utc"], "%Y-%m-%dT%H:%M:%SZ"
         ).replace(tzinfo=timezone.utc)
-        self.assertLess(datetime.now(timezone.utc) - retrieved, timedelta(days=2))
+        # Refreshed every 30 days, plus 2 days of slack for a missed night.
+        self.assertLess(datetime.now(timezone.utc) - retrieved, timedelta(days=32))
 
 
 if __name__ == "__main__":

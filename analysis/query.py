@@ -1,0 +1,361 @@
+"""
+The point query: steps 1 to 8, turning a site and its search settings into
+a site report.
+
+How it is used
+  1. files_needed() lists which data files the web page should download.
+  2. The web page downloads them, plus the live river trace and readings,
+     and passes everything to run_query().
+  3. run_query() returns the report as plain data (sections, summaries,
+     tables, sources), which the page shows on screen and prints to PDF.
+
+Rule used throughout: a value that is missing stays None and is shown as
+"not available". It is never turned into zero.
+"""
+
+import json
+
+from analysis.geo import (distance_miles, features_containing, median)
+from analysis.grid import cells_near
+from analysis.trace import build_river_line, river_miles_from_site, split_line_at_site
+
+# ---- Settings (in one place so a reviewer can find them) ------------------
+
+GALLONS_PER_DAY_PER_CFS = 646_317      # 1 cubic foot per second = 646,317 gallons per day
+PRIVATE_WELL_GALLONS_PER_PERSON = 100  # household use per person per day (query step 7)
+RIVER_CORRIDOR_MILES = 0.5             # a 1-mile-wide corridor: half a mile each side of the traced river
+TRACE_REQUEST_MARGIN = 1.3             # ask the trace service for 30% extra river, then cut it at the exact distance
+NEAREST_OBS_WELLS_SHOWN = 3            # how many nearby observation wells to list when none is in the radius
+NEAREST_OBS_WELL_MAX_MILES = 25        # how far to look for an observation well if none is in the radius
+DEFAULT_RADIUS_MILES = 2
+DEFAULT_TRACE_MILES = 30
+RADIUS_LIMITS = (0.5, 5)
+TRACE_LIMITS = (5, 100)
+MISSOURI_BOX = {"south": 35.99, "north": 40.62, "west": -95.78, "east": -89.09}
+
+# Statewide files every query reads.
+STATEWIDE_FILES = [
+    "manifest.json",
+    "missouri_counties.geojson", "watersheds_huc8.geojson", "watersheds_huc12.geojson",
+    "aquifers.geojson", "alluvium.geojson", "service_areas.geojson",
+    "drought.geojson", "drought_by_county.json",
+    "streamgages.geojson", "obs_wells.geojson", "dams.geojson", "corps_reservoirs.json",
+    "power_plants.geojson", "pws_by_county.json", "water_wells_public_by_county.json",
+    "losing_streams.geojson",
+]
+# Large point layers split into grid squares (see analysis/grid.py).
+GRID_LAYERS = ["water_wells", "population_blocks", "karst"]
+
+NOT_AVAILABLE = "not available"
+
+
+# ---- Small formatting helpers ---------------------------------------------
+
+def show(value, decimals=0, unit=""):
+    """A number as text with commas, or "not available" when it is missing."""
+    if value is None:
+        return NOT_AVAILABLE
+    text = f"{value:,.{decimals}f}"
+    return f"{text} {unit}".strip()
+
+
+def table(table_id, caption, columns, rows, empty_text):
+    """
+    One results table. columns is a list of (key, label) pairs; each row is a
+    dictionary keyed the same way. empty_text is shown when there are no rows.
+    """
+    return {
+        "id": table_id,
+        "caption": caption,
+        "columns": [{"key": key, "label": label} for key, label in columns],
+        "rows": rows,
+        "empty": empty_text,
+    }
+
+
+def source_line(data, filename):
+    """Name, publisher and date of a data file, for the sources list."""
+    metadata = (data.get(filename) or {}).get("metadata", {})
+    return {
+        "name": metadata.get("source", filename),
+        "publisher": metadata.get("publisher"),
+        "data_date": metadata.get("data_date"),
+        "retrieved": (metadata.get("retrieved_utc") or "")[:10] or None,
+    }
+
+
+def features(data, filename):
+    """The list of map features in a GeoJSON data file (empty if the file is missing)."""
+    return (data.get(filename) or {}).get("features", [])
+
+
+def point_of(feature):
+    """(lat, lon) of a point feature."""
+    lon, lat = feature["geometry"]["coordinates"][:2]
+    return lat, lon
+
+
+# ---- Step 0: which files to download ----------------------------------------
+
+def trace_request_km(trace_mi):
+    """
+    How far (in kilometers) the web page should ask the river trace service to
+    follow the river. The site sits partway along its own river reach, so a
+    little extra is requested and the result is cut at exactly trace_mi river
+    miles in step 3.
+    """
+    return round(float(trace_mi) * 1.609344 * TRACE_REQUEST_MARGIN, 2)
+
+
+def files_needed(lat, lon, radius_mi, grid_indexes):
+    """
+    The data files the web page must download for this query.
+
+    grid_indexes: {layer name: that layer's index.json}, so only grid squares
+    that actually exist are requested. The radius is widened to the
+    observation-well search distance for nothing else; grid layers only need
+    the radius itself.
+    """
+    wanted = list(STATEWIDE_FILES)
+    for layer in GRID_LAYERS:
+        index = grid_indexes.get(layer) or {}
+        existing = index.get("cells", {})
+        for key in cells_near(lat, lon, radius_mi):
+            if key in existing:
+                wanted.append(f"{layer}/{key}.json")
+    return wanted
+
+
+def grid_rows(data, layer, lat, lon, radius_mi):
+    """Every row of a grid layer within radius_mi of the site, as dictionaries."""
+    index = data.get(f"{layer}/index.json") or {}
+    fields = index.get("fields", [])
+    found = []
+    for key in cells_near(lat, lon, radius_mi):
+        square = data.get(f"{layer}/{key}.json")
+        if not square:
+            continue
+        for row in square["rows"]:
+            record = dict(zip(fields, row))
+            miles = distance_miles(lat, lon, record["lat"], record["lon"])
+            if miles <= radius_mi:
+                record["dist_mi"] = miles
+                found.append(record)
+    return found
+
+
+# ---- Step 1: the request --------------------------------------------------
+
+def step1_request(request):
+    """Check the inputs and convert gallons per day to cubic feet per second."""
+    lat, lon = float(request["lat"]), float(request["lon"])
+    problems = []
+    if not (MISSOURI_BOX["south"] <= lat <= MISSOURI_BOX["north"]
+            and MISSOURI_BOX["west"] <= lon <= MISSOURI_BOX["east"]):
+        problems.append("The site must be inside Missouri.")
+    radius = float(request.get("radius_mi") or DEFAULT_RADIUS_MILES)
+    trace = float(request.get("trace_mi") or DEFAULT_TRACE_MILES)
+    radius = min(max(radius, RADIUS_LIMITS[0]), RADIUS_LIMITS[1])
+    trace = min(max(trace, TRACE_LIMITS[0]), TRACE_LIMITS[1])
+    gpd = request.get("gpd")
+    gpd = float(gpd) if gpd not in (None, "") else None
+    cfs = gpd / GALLONS_PER_DAY_PER_CFS if gpd is not None else None
+    return {"lat": lat, "lon": lon, "radius_mi": radius, "trace_mi": trace,
+            "gpd": gpd, "cfs": cfs, "problems": problems}
+
+
+# ---- Step 2: what the point sits in -------------------------------------
+
+def step2_locate(req, data):
+    """Point-in-polygon look-ups: county, watershed, aquifer, alluvium, public water, drought."""
+    lat, lon = req["lat"], req["lon"]
+
+    def first(filename):
+        hits = features_containing(lon, lat, features(data, filename))
+        return hits[0]["properties"] if hits else None
+
+    county = first("missouri_counties.geojson")
+    huc8 = first("watersheds_huc8.geojson")
+    huc12 = first("watersheds_huc12.geojson")
+    aquifer = first("aquifers.geojson")
+    in_alluvium = bool(features_containing(lon, lat, features(data, "alluvium.geojson")))
+    systems = [f["properties"] for f in features_containing(lon, lat, features(data, "service_areas.geojson"))]
+    drought_hit = first("drought.geojson")
+
+    aquifer_name = aquifer.get("aquifer") if aquifer else None
+    if aquifer_name and aquifer_name.lower().startswith("other rocks"):
+        aquifer_name = "No principal aquifer mapped at the surface"
+
+    return {
+        "county": county,
+        "huc8": huc8,
+        "huc12": huc12,
+        "aquifer": aquifer_name,
+        "rock_type": aquifer.get("rock_type") if aquifer else None,
+        "in_alluvium": in_alluvium,
+        "service_areas": systems,
+        # Drought categories D0 to D4. No polygon means no drought.
+        "drought_dm": drought_hit.get("dm") if drought_hit else None,
+        "drought_map_date": (data.get("drought.geojson") or {}).get("metadata", {}).get("data_date"),
+    }
+
+
+# ---- Step 3: trace the river --------------------------------------------
+
+def step3_trace(req, data, live):
+    """
+    Join the live river trace, then list active streamgages, dams, power
+    plants and Corps lakes along it, with river miles from the site.
+    """
+    nldi = (live or {}).get("nldi") or {}
+    if not nldi.get("comid") or nldi.get("error"):
+        return {"available": False, "reason": nldi.get("error") or "The river trace did not run.",
+                "rows": [], "river_name": None}
+
+    river = build_river_line(nldi.get("um_flowlines"), nldi.get("dm_flowlines"), nldi["comid"])
+    if river is None:
+        return {"available": False, "reason": "The river pieces could not be joined.",
+                "rows": [], "river_name": None}
+
+    lat, lon = req["lat"], req["lon"]
+    up_line, down_line = split_line_at_site(river, lat, lon)
+    rows = []
+
+    def add(layer, name, ident, flat, flon, extra, must_be_near=True):
+        miles, away = river_miles_from_site(river, lat, lon, flat, flon)
+        if must_be_near and away > RIVER_CORRIDOR_MILES:
+            return
+        if abs(miles) > req["trace_mi"] + 0.5:
+            return
+        rows.append({
+            "layer": layer, "name": name, "id": ident, "lat": flat, "lon": flon,
+            "where": "Upstream" if miles < 0 else "Downstream",
+            "river_mi": abs(miles),
+            "dist_mi": distance_miles(lat, lon, flat, flon),
+            **extra,
+        })
+
+    # Streamgages: the trace service lists every USGS site on the river; keep
+    # only active gages that measure flow (the ones in the nightly gage file).
+    gages = {f["properties"]["id"]: f for f in features(data, "streamgages.geojson")}
+    trace_site_ids = set()
+    for key in ("um_sites", "dm_sites"):
+        for site in (nldi.get(key) or {}).get("features", []):
+            trace_site_ids.add(site.get("properties", {}).get("identifier"))
+    for site_id in sorted(trace_site_ids):
+        gage = gages.get(site_id)
+        if gage and gage["properties"].get("active"):
+            glat, glon = point_of(gage)
+            add("gage", gage["properties"]["name"], site_id, glat, glon,
+                {"props": gage["properties"]}, must_be_near=False)
+
+    for dam in features(data, "dams.geojson"):
+        dlat, dlon = point_of(dam)
+        if distance_miles(lat, lon, dlat, dlon) <= req["trace_mi"] + RIVER_CORRIDOR_MILES:
+            add("dam", dam["properties"]["name"], dam["properties"]["nid"], dlat, dlon,
+                {"props": dam["properties"]})
+
+    for plant in features(data, "power_plants.geojson"):
+        plat, plon = point_of(plant)
+        if distance_miles(lat, lon, plat, plon) <= req["trace_mi"] + RIVER_CORRIDOR_MILES:
+            add("plant", plant["properties"]["name"], plant["properties"]["plant_id"], plat, plon,
+                {"props": plant["properties"]})
+
+    rows.sort(key=lambda r: (r["layer"], r["where"] != "Upstream", r["river_mi"]))
+    return {
+        "available": True,
+        "comid": nldi["comid"],
+        "river_name": _river_name(rows, nldi.get("reach_name")),
+        "length_mi": river["length_mi"],
+        "up_line": up_line,
+        "down_line": down_line,
+        "rows": rows,
+    }
+
+
+def _river_name(rows, reach_name):
+    """
+    Name of the traced river, taken from the streamgages on it (for example
+    "Missouri River at Kansas City, MO" gives "Missouri River"). The national
+    model's reach name is only a fallback, because it is sometimes the name of
+    a nearby place rather than the river.
+    """
+    names = []
+    for row in rows:
+        if row["layer"] != "gage":
+            continue
+        name = row["name"]
+        for word in (" at ", " near ", " above ", " below ", " nr ", " ab ", " bl "):
+            name = name.split(word)[0]
+        names.append(name.strip().title())
+    if names:
+        nearest = min((r for r in rows if r["layer"] == "gage"), key=lambda r: r["river_mi"])
+        return names[[r for r in rows if r["layer"] == "gage"].index(nearest)]
+    return reach_name
+
+
+# ---- Step 4: search the radius ----------------------------------------------
+
+def step4_radius(req, data):
+    """Everything inside the radius, with straight-line distances."""
+    lat, lon, radius = req["lat"], req["lon"], req["radius_mi"]
+
+    def points_within(filename, max_miles=radius):
+        found = []
+        for feature in features(data, filename):
+            flat, flon = point_of(feature)
+            miles = distance_miles(lat, lon, flat, flon)
+            if miles <= max_miles:
+                found.append((miles, feature))
+        return sorted(found, key=lambda pair: pair[0])
+
+    karst = grid_rows(data, "karst", lat, lon, radius)
+    return {
+        "blocks": grid_rows(data, "population_blocks", lat, lon, radius),
+        "wells": grid_rows(data, "water_wells", lat, lon, radius),
+        "springs": [k for k in karst if k["kind"] == "spring"],
+        "sinkholes": [k for k in karst if k["kind"] == "sinkhole"],
+        "losing_streams": [f for f in features(data, "losing_streams.geojson")
+                           if _line_within(f, lat, lon, radius)],
+        "gages": points_within("streamgages.geojson"),
+        "obs_wells": points_within("obs_wells.geojson"),
+        "obs_wells_wide": points_within("obs_wells.geojson", NEAREST_OBS_WELL_MAX_MILES),
+        "obs_wells_data_date": (data.get("obs_wells.geojson") or {}).get("metadata", {}).get("data_date"),
+        "dams": points_within("dams.geojson"),
+        "plants": points_within("power_plants.geojson"),
+    }
+
+
+def _line_within(feature, lat, lon, radius):
+    """True if any vertex of a line is within the radius."""
+    geometry = feature.get("geometry") or {}
+    coords = geometry.get("coordinates") or []
+    if geometry.get("type") == "MultiLineString":
+        coords = [p for part in coords for p in part]
+    return any(distance_miles(lat, lon, p[1], p[0]) <= radius for p in coords)
+
+
+# ---- Steps 5 to 8 and the report ---------------------------------------------
+
+def run_query(request_json, data_json, live_json):
+    """
+    Run steps 1 to 8 and build the report.
+
+    Takes and returns JSON text, so the browser can hand data in and out of
+    Python simply. Tests can call it with ordinary Python data too.
+    """
+    request = json.loads(request_json) if isinstance(request_json, str) else request_json
+    data = json.loads(data_json) if isinstance(data_json, str) else data_json
+    live = json.loads(live_json) if isinstance(live_json, str) else (live_json or {})
+
+    req = step1_request(request)
+    if req["problems"]:
+        return json.dumps({"ok": False, "problems": req["problems"]})
+
+    place = step2_locate(req, data)
+    trace = step3_trace(req, data, live)
+    near = step4_radius(req, data)
+
+    from analysis.report import build_report  # kept in its own file for readability
+    report = build_report(req, place, trace, near, data, live)
+    return json.dumps(report)

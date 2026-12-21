@@ -4,6 +4,8 @@
 #   - whenever someone saves (pushes) a change to the main branch,
 #   - after each successful nightly data refresh, and
 #   - by hand from the Actions tab.
+# Once a month it also rebuilds the background map file, which is too
+# large to keep in the repository (see the "Background map" steps below).
 
 name: Publish website
 
@@ -41,6 +43,60 @@ jobs:
 
       - name: Set up GitHub Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      # ---- Background map (basemap) ----------------------------------------
+      # The site's background map is one file, site/basemap/missouri.pmtiles
+      # (about 180 MB of OpenStreetMap data). It is too large for the
+      # repository, so it is built here, once a month, and kept in GitHub's
+      # cache in between. See .github/scripts/build_basemap.sh.
+      # If a monthly rebuild fails, the site is still published, using last
+      # month's map if there is one, or with no background map if not.
+
+      # The cache name holds the year and month, so a new month means a new
+      # name and one fresh build. It also holds a fingerprint of the build
+      # script, so changing the script (for example the zoom level) also
+      # triggers a fresh build.
+      - name: Name this month's basemap
+        id: basemap-name
+        run: echo "key=basemap-missouri-$(date -u +%Y-%m)-${{ hashFiles('.github/scripts/build_basemap.sh') }}" >> "$GITHUB_OUTPUT"
+
+      # Get this month's basemap from the cache. If there is none yet,
+      # get the most recent older one as a fallback.
+      - name: Get the saved basemap
+        id: basemap-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: site/basemap/missouri.pmtiles
+          key: ${{ steps.basemap-name.outputs.key }}
+          restore-keys: basemap-missouri-
+
+      # Runs only when this month's basemap is not in the cache yet.
+      # continue-on-error: a failed basemap build must not stop the
+      # nightly data from being published.
+      - name: Build this month's basemap
+        id: basemap-build
+        if: steps.basemap-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: bash .github/scripts/build_basemap.sh
+
+      # Save the new basemap so the rest of the month reuses it. Only a
+      # successful build is saved, so a failed month is retried next run.
+      - name: Save the new basemap for the rest of the month
+        if: steps.basemap-build.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: site/basemap/missouri.pmtiles
+          key: ${{ steps.basemap-name.outputs.key }}
+
+      # Show a yellow warning on the run's summary page if the build failed.
+      - name: Warn if the basemap was not rebuilt
+        if: steps.basemap-build.outcome == 'failure'
+        run: echo "::warning title=Basemap not rebuilt::The monthly background map build failed. The site was published with the previous map, or without one. It will try again on the next publish."
+
+      # The Python analysis code is kept once, in analysis/, and shared by
+      # the nightly job, the tests and the web page. Copy it into the site.
+      - name: Copy the analysis code into the site
+        run: mkdir -p site/py/analysis && cp analysis/*.py site/py/analysis/
 
       - name: Package the site folder
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

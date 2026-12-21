@@ -18,6 +18,10 @@ SOURCE = {
 }
 
 OUTPUT_FILE = "missouri_counties.geojson"
+CHECK_FILE = OUTPUT_FILE
+
+# County lines rarely change; download them again every 30 days.
+REFRESH_DAYS = 30
 
 # Missouri's state code in Census data is 29.
 MISSOURI_STATE_CODE = "29"

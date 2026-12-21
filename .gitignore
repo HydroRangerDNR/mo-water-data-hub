@@ -10,3 +10,15 @@ gitleaks_*.tar.gz
 checksums.txt
 # Large files built during publishing (never committed)
 site/basemap/*.pmtiles
+# Accessibility-check tools installed by "npm ci" and the scan's results
+node_modules/
+accessibility-report.json
+# Files made by the checks workflow and kept only as downloads. The saved
+# bill of materials is docs/sbom.cdx.json, which is not ignored.
+/sbom.cdx.json
+.lycheecache
+# Downloaded statistics kept between nightly runs by GitHub's cache step
+# (public USGS data, re-downloaded if missing; never published)
+pipeline/cache/
+# Python analysis files are copied into the site when it is published
+site/py/
