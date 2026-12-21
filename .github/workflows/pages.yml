@@ -16,6 +16,11 @@ on:
     workflows: ["Nightly data refresh"]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      rehearse_retry:
+        description: "Test only: make the first publish attempt fail on purpose, to prove the retry works"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,7 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
     steps:
       - name: Get the latest files on the main branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -103,6 +108,27 @@ jobs:
         with:
           path: site
 
+      # GitHub sometimes needs a moment before a just-uploaded site package
+      # shows up. If it does not, this first attempt fails with "No artifacts
+      # named github-pages were found" (seen on 2026-12-21). So the first
+      # attempt may fail without stopping the job, and the next steps wait
+      # 30 seconds and try once more. A second failure fails the job.
       - name: Publish to GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          # Normally "github-pages". The test-only rehearsal asks for a
+          # package name that does not exist, so this attempt fails on purpose.
+          artifact_name: ${{ inputs.rehearse_retry && 'missing-on-purpose' || 'github-pages' }}
+
+      - name: Wait before trying again
+        if: steps.deployment.outcome == 'failure'
+        run: |
+          echo "::warning title=Publish retried::The first publish attempt failed. Waiting 30 seconds and trying again."
+          sleep 30
+
+      - name: Publish to GitHub Pages (second try)
+        id: deployment-retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
