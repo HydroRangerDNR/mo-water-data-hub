@@ -1,5 +1,5 @@
 {
-  "refreshed_utc": "2026-12-21T21:40:44Z",
+  "refreshed_utc": "2026-12-21T21:49:31Z",
   "site_label": "MoDNR Water Resources Center public-data pilot",
   "datasets": [
     {
@@ -9,7 +9,7 @@
       "publisher": "U.S. Census Bureau",
       "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1",
       "records": 115,
-      "retrieved_utc": "2026-12-21T20:37:12Z",
+      "retrieved_utc": "2026-12-21T21:42:40Z",
       "data_date": null,
       "refresh_days": 30
     },
@@ -20,7 +20,7 @@
       "publisher": "U.S. Geological Survey",
       "url": "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/6",
       "records": 2000,
-      "retrieved_utc": "2026-12-21T21:05:05Z",
+      "retrieved_utc": "2026-12-21T21:42:49Z",
       "data_date": "2024-08-15",
       "refresh_days": 90
     },
@@ -31,7 +31,7 @@
       "publisher": "U.S. Geological Survey",
       "url": "https://www.usgs.gov/apps/ngwmn/geoserver/wfs?service=WFS&request=GetFeature&typeName=ngwmn:aquifrp025",
       "records": 91,
-      "retrieved_utc": "2026-12-21T21:05:06Z",
+      "retrieved_utc": "2026-12-21T21:42:50Z",
       "data_date": null,
       "refresh_days": 180
     },
@@ -42,7 +42,7 @@
       "publisher": "Missouri Department of Natural Resources, Missouri Geological Survey",
       "url": "https://gis.dnr.mo.gov/host/rest/services",
       "records": 20456,
-      "retrieved_utc": "2026-12-21T21:05:33Z",
+      "retrieved_utc": "2026-12-21T21:43:27Z",
       "data_date": "2026-06-02",
       "refresh_days": 90
     },
@@ -53,7 +53,7 @@
       "publisher": "U.S. Environmental Protection Agency",
       "url": "https://services.arcgis.com/cJ9YHowT8TU7DUyn/arcgis/rest/services/Water_System_Boundaries/FeatureServer/0",
       "records": 1272,
-      "retrieved_utc": "2026-12-21T21:27:19Z",
+      "retrieved_utc": "2026-12-21T21:43:41Z",
       "data_date": "2026-05-29",
       "refresh_days": 90
     },
@@ -64,7 +64,7 @@
       "publisher": "U.S. Census Bureau",
       "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Tracts_Blocks/MapServer/2",
       "records": 169004,
-      "retrieved_utc": "2026-12-21T21:03:12Z",
+      "retrieved_utc": "2026-12-21T21:44:12Z",
       "data_date": "2020-04-01",
       "refresh_days": 365
     },
@@ -75,7 +75,7 @@
       "publisher": "Missouri Department of Natural Resources, Missouri Geological Survey",
       "url": "https://gis.dnr.mo.gov/host/rest/services/geology/water_wells/MapServer/1",
       "records": 194934,
-      "retrieved_utc": "2026-12-21T21:17:39Z",
+      "retrieved_utc": "2026-12-21T21:46:26Z",
       "data_date": null,
       "refresh_days": 7
     },
@@ -86,7 +86,7 @@
       "publisher": "U.S. Environmental Protection Agency",
       "url": "https://data.epa.gov/efservice/WATER_SYSTEM/PRIMACY_AGENCY_CODE/MO/PWS_ACTIVITY_CODE/A/JSON",
       "records": 2835,
-      "retrieved_utc": "2026-12-21T21:03:02Z",
+      "retrieved_utc": "2026-12-21T21:46:31Z",
       "data_date": null,
       "refresh_days": 30
     },
@@ -97,7 +97,7 @@
       "publisher": "U.S. Army Corps of Engineers",
       "url": "https://geospatial.sec.usace.army.mil/dls/rest/services/NID/National_Inventory_of_Dams_Public_Service/FeatureServer/0",
       "records": 12635,
-      "retrieved_utc": "2026-12-21T21:15:26Z",
+      "retrieved_utc": "2026-12-21T21:46:34Z",
       "data_date": "2026-12-18",
       "refresh_days": 30
     },
@@ -108,7 +108,7 @@
       "publisher": "U.S. Energy Information Administration",
       "url": "https://www.eia.gov/electricity/data/eia860m/",
       "records": 560,
-      "retrieved_utc": "2026-12-21T21:02:59Z",
+      "retrieved_utc": "2026-12-21T21:46:41Z",
       "data_date": "2026-10-31",
       "refresh_days": 30
     },
@@ -119,7 +119,7 @@
       "publisher": "U.S. Geological Survey",
       "url": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily",
       "records": 493,
-      "retrieved_utc": "2026-12-21T21:23:32Z",
+      "retrieved_utc": "2026-12-21T21:48:22Z",
       "data_date": "2026-12-20",
       "refresh_days": 1
     },
@@ -130,7 +130,7 @@
       "publisher": "U.S. Geological Survey and Missouri Geological Survey",
       "url": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily",
       "records": 427,
-      "retrieved_utc": "2026-12-21T21:23:56Z",
+      "retrieved_utc": "2026-12-21T21:49:09Z",
       "data_date": "2026-12-20",
       "refresh_days": 1
     },
@@ -141,7 +141,7 @@
       "publisher": "U.S. Army Corps of Engineers",
       "url": "https://cwms-data.usace.army.mil/cwms-data/",
       "records": 23,
-      "retrieved_utc": "2026-12-21T21:24:32Z",
+      "retrieved_utc": "2026-12-21T21:49:29Z",
       "data_date": "2026-12-20",
       "refresh_days": 1
     },
@@ -152,7 +152,7 @@
       "publisher": "National Drought Mitigation Center (University of Nebraska-Lincoln), USDA and NOAA",
       "url": "https://usdmdataservices.unl.edu/api/CountyStatistics/GetDroughtSeverityStatisticsByAreaPercent",
       "records": 115,
-      "retrieved_utc": "2026-12-21T21:24:34Z",
+      "retrieved_utc": "2026-12-21T21:49:31Z",
       "data_date": "2026-12-15",
       "refresh_days": 1
     }
