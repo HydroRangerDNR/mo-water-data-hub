@@ -149,6 +149,15 @@ components:
   button-action-hover:
     backgroundColor: "{colors.gold-hover}"
     textColor: "{colors.navy}"
+  button-install:
+    backgroundColor: "{colors.navy-deep}"
+    textColor: "{colors.on-navy}"
+    rounded: "{rounded.sm}"
+    padding: "4px 12px"
+    height: "32px"
+  button-install-hover:
+    backgroundColor: "{colors.navy-hover}"
+    textColor: "{colors.on-navy}"
   tab:
     backgroundColor: "{colors.navy-deep}"
     textColor: "{colors.on-navy-soft}"
@@ -276,7 +285,7 @@ Numbers use tabular figures everywhere (set on the page body), so columns of num
 
 **One 8 px rhythm** with 4 px half steps (spacing tokens 1 to 12). More space above a heading than below it. The page is at most 100rem wide, with 24 px side margins (12 px on phones).
 
-**The shell** (every tab): masthead row (56 px: mark, title and pilot label at left, the data refresh line at right), then the tab bar (44 px tabs in one row; on phones, a grid of four columns and two rows, so all eight tabs stay in view), then the open tab, then the navy footer. Nothing focusable sits before the tabs except the skip link. The open tab's area is at least the window's height, so the footer starts below the fold.
+**The shell** (every tab): masthead row (56 px: mark, title and pilot label at left, the data refresh line at right; it reads "Offline: data as of" and the date when the data come from a saved copy), then the tab bar (44 px tabs in one row; on phones, a grid of four columns and two rows, so all eight tabs stay in view; at its right end, above 900 px, the quiet outlined "Install app" button, shown only when the browser offers to install the hub), then the open tab, then the navy footer. Nothing focusable sits before the tabs except the skip link. The open tab's area is at least the window's height, so the footer starts below the fold.
 
 **The Overview plate** (from 1101 px): the plate runs the full window width on the navy cloth. Across its top, one title row about 80 px tall: the title and the serif subtitle at left, the call to action (its line of text beside the gold button) at right, closed by a 2 px navy rule. Below, the map is the hero: the map frame takes 7 parts of the width and the key column 3 (at least 20rem), so the map is about 69% of the plate. The frame's height is the window's height less 15.25rem (28rem to 56rem): 656 px in a 900 px window, 556 px in an 800 px one, ending just above the fold with the whole state in view. "What is this?" sits under the map; the key column runs beside both. From 721 to 1100 px the key moves under the map in two columns; at 720 px and below everything stacks (title, button, map at a 1.08 aspect, layer buttons, key) and the degree ticks are hidden.
 
@@ -305,6 +314,7 @@ Square cut, like printed plates: a 2 px corner on buttons, fields, panels, plate
 - **Primary** (navy, white text, 40 px tall, 2 px corners, 650 weight): the main action inside a panel, such as "Run site survey" in the survey form.
 - **Secondary** (white, navy text and edge; tint on hover): "Open Streamflow" and similar. Pressed toggles in the data tabs (aria-pressed) turn navy.
 - **Action** (gold, navy text, a darker gold edge): one per page at most, for the page's main call to action ("Run a site survey" on the Overview). Its focus ring is navy.
+- **Install app** (`.install-app`, on the tab bar's deep cloth): transparent, white text, a light slate 1 px edge, a small line icon of an arrow into a tray, 32 px tall; a lighter navy on hover, gold focus ring. Never gold: it is not the page's call to action.
 - Every button shows a hover state, a 3 px focus ring offset 2 px (blue on light grounds, gold on navy), and a disabled state where it applies.
 
 ### Navigation

@@ -30,7 +30,10 @@ Mesonet soil moisture: future.
 server, database, login or user data. The analysis is plain Python that
 runs inside the visitor's own browser. A scheduled GitHub Actions job
 refreshes the public data every night. All code libraries and the
-background map (OpenStreetMap) are served from the site itself.
+background map (OpenStreetMap) are served from the site itself. The site can
+be installed as an app that also opens offline (showing "Offline: data as
+of" and the date), and a zip download runs the whole site on a computer with
+no internet connection, on that computer only.
 
 **Cost.** $0: free GitHub hosting and open-source software.
 

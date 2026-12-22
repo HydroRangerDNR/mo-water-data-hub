@@ -24,6 +24,11 @@ below, and write its view file.
     js/data.js, js/engine.js, js/render.js      Site survey helpers
     js/survey.js                                Hub.views.survey
     js/views/about.js                           Hub.views.about
+    js/installable.js                           offline use and the Install app button
+
+Also in the site's top folder: `manifest.webmanifest` (installing the hub
+as an app), `sw.js` (the service worker: offline use) and `icons/` (the
+app icons). See "Installing and offline use" below.
 
 Styles: `css/style.css` (tokens, header and tab bar, forms, tables, Site
 survey, About, printable report), `css/overview.css` (the Overview's plate)
@@ -78,7 +83,9 @@ Shared look across tabs (DESIGN.md, "The State Water Atlas"):
   download keeps YYYY-MM-DD dates and a plain minus so spreadsheets read
   them back as dates and numbers (`formatCell(key, value, true)`).
 - The header's refresh line reads "Data refreshed Dec 21, 5:56 PM Central"
-  (the year only when it is not this year) and keeps a fixed size, and
+  (the year only when it is not this year), or "Offline: data as of Dec 21,
+  5:56 PM Central" when the data came from a saved copy or the connection is
+  lost (see "Installing and offline use"). It keeps a fixed size, and
   `<main>` is at least the window's height below the header, so the footer
   starts below the fold. Neither moves while a tab draws (no layout shift).
 
@@ -181,12 +188,55 @@ rectangle around Missouri), and the words say "in and near Missouri"
 for them. Counts of counties include the City of St. Louis and say so
 ("114 counties and the City of St. Louis", `HubUI.countiesText`).
 
+## Installing and offline use
+
+The hub is a progressive web app: Edge, Chrome and phones can install it,
+and it opens without a connection.
+
+- `manifest.webmanifest`: the app's name ("Missouri Water Data Hub", short
+  name "Water Data Hub"), start address and scope (`./`, relative, so it
+  follows the site if it moves), `standalone` window, navy theme, and the
+  icons in `icons/` (SVG, PNG 192 and 512, and a "maskable" 512 icon whose
+  mark sits inside the middle safe zone). Linked from both pages, with an
+  `apple-touch-icon` for iPhones and iPads. Icons are drawn by
+  `.github/scripts/make_icons.py` from the masthead's Missouri mark.
+- `sw.js`: the service worker, registered by `js/installable.js` after the
+  page loads. App files (the `APP_FILES` list) are saved at install and
+  answered from the saved copy; data files are asked from the internet
+  first and saved (the data tabs' files, `DATA_FILES`, at install); Python
+  (`vendor/pyodide/`) is saved the first time the Site survey starts it;
+  the background map is saved only as the pieces already viewed (never the
+  whole file); requests to other websites are left alone. An answer from a
+  saved copy because the internet could not be reached carries the header
+  `X-Hub-Offline-Copy`, and the shell then writes "Offline: data as of" in
+  the header line (also when the browser reports it is offline; screen
+  reader users hear the change). Each publish stamps the commit id into
+  `APP_VERSION` (`.github/scripts/stamp_service_worker.sh`), which makes
+  browsers replace the saved app files. An unpublished copy (`"dev"`) asks
+  the server first for its app files too, so local edits show at once.
+- **When adding a page, script, style or font, add it to `APP_FILES` in
+  `sw.js`; when a data tab loads a new data file, add it to `DATA_FILES`.**
+  `offline/tests/test_app_files.py` fails if one is missing.
+- The **Install app** button sits at the right of the tab bar (after the tab
+  links, so the keyboard order is skip link, tabs, button). It is hidden
+  unless the browser offers installation (`beforeinstallprompt`), in
+  windows wider than 900 px (narrower, it would not fit beside the tabs, and
+  the browser's own install offer is used), and never on the computer's own
+  address (the offline download package). Choosing it opens the browser's
+  install question and the button goes away (focus moves to the open tab's
+  link). The accessibility scan shows it on purpose so it is tested.
+- The **offline download package** (`offline/`) runs the same site from a
+  small server on the visitor's own computer. It leaves out `sw.js`; its
+  servers mark every answer with `X-Hub-Offline-Copy`, so the header line
+  says "Offline: data as of".
+
 ## Automated checks (.github/a11y/)
 
 - `scan.mjs`: axe-core (WCAG 2.2 AA plus 4.1.1) on every tab in the tab
-  bar and every other page, at 1280 px and 390 px; then the Site survey
-  after the sample survey, and the printable report. A tab other than Site
-  survey that downloads Pyodide or the Python files fails the scan.
+  bar and every other page, at 1280 px and 390 px, with the Install app
+  button shown; then the Site survey after the sample survey, and the
+  printable report. A tab other than Site survey that downloads Pyodide or
+  the Python files fails the scan.
 - `keyboard.mjs`: with the keyboard only, tabs through the tab bar, opens
   Site survey with Enter, runs the sample survey, reaches and opens the
   printable report link.

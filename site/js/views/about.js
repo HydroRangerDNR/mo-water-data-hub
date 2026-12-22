@@ -5,9 +5,9 @@
 
   The data source table is built from data/manifest.json, which the nightly
   job writes, so it always lists the sources and dates the site is using.
-  The "Report a problem" link is built from config.json's "repository"
-  (owner/name), so it follows the repository if it moves to another GitHub
-  organization.
+  The "Report a problem" link and the "Download for offline use" link are
+  built from config.json's "repository" (owner/name), so they follow the
+  repository if it moves to another GitHub organization.
 */
 "use strict";
 
@@ -20,6 +20,12 @@
     ["National Water Prediction Service", "NOAA", "Modeled flow now at the site's river reach (National Water Model)"],
     ["Water Data API", "U.S. Geological Survey", "The latest flow reading at the streamgages on the traced river"],
   ];
+
+  // The offline download package: the file name on the repository's
+  // "offline-latest" release (made by .github/workflows/pages.yml on each
+  // publish) and its approximate size (mostly the background map).
+  const OFFLINE_ZIP = "Missouri-Water-Data-Hub-offline.zip";
+  const OFFLINE_ZIP_SIZE = "about 200 MB";
 
   // Flow and water level classes (the USGS WaterWatch bands; see pipeline/usgs_water_data.py).
   const PERCENTILE_CLASSES = [
@@ -130,7 +136,31 @@
           when you open the Site survey tab. During a survey your browser asks three public services directly for the
           river trace and current flows; only the site's location is sent to them.</li>
         <li>If a source does not answer, that part reads "not available" and everything else still works.</li>
+        <li>The hub can also be installed as an app, or downloaded for use with no connection (see below).</li>
       </ul>
+
+      <h3>Use the hub as an app, or offline</h3>
+      <p>The hub can be installed as an app on a computer or a phone. The app opens in its own window and also works
+        without a connection: it shows the data it last downloaded, and the line at the top right then reads
+        "Offline: data as of" and the date.</p>
+      <ul>
+        <li><strong>Microsoft Edge</strong> on a computer: select the <strong>App available</strong> icon at the right
+          of the address bar, or open <strong>Settings and more</strong> (the three dots), then <strong>Apps</strong>,
+          then <strong>Install this site as an app</strong>.</li>
+        <li><strong>Google Chrome</strong> on a computer: select the install icon at the right of the address bar.</li>
+        <li>In either browser, when it offers to install the hub, an <strong>Install app</strong> button also appears
+          at the right of the tab bar (in windows wider than 900 pixels).</li>
+        <li><strong>iPhone or iPad</strong> (Safari): select <strong>Share</strong>, then <strong>Add to Home
+          Screen</strong>.</li>
+        <li><strong>Android phone</strong> (Chrome): open the menu (the three dots), then <strong>Add to Home
+          screen</strong> or <strong>Install app</strong>.</li>
+      </ul>
+      <p>Offline, every data tab works with the data from the last time the hub was opened online, and so do the
+        charts that were opened then. The background map shows only the areas already viewed; elsewhere the data sit on
+        a plain background. The Site survey works offline after it has been used once online (that saves Python, about
+        13 MB, on the computer); offline, its river trace and current flows read "not available". Everything is kept
+        in the browser on your own computer or phone; nothing is sent anywhere.</p>
+      <p id="about-download" hidden></p>
 
       <h3>Data sources and dates</h3>
       <div id="about-sources">${sourcesBlock}</div>
@@ -236,19 +266,40 @@
     return /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repository) ? `https://github.com/${repository}/issues` : null;
   }
 
-  /* Fill in the "Report a problem" line. Posting an issue needs a free GitHub
+  /* The offline download package on the repository's "offline-latest"
+     release, or null without a usable "repository" in config.json. */
+  function downloadUrl(config) {
+    const issues = issuesUrl(config);
+    return issues ? issues.replace(/\/issues$/, `/releases/download/offline-latest/${OFFLINE_ZIP}`) : null;
+  }
+
+  /* Fill in the two links built from config.json: "Download for offline
+     use" and "Report a problem". Posting an issue needs a free GitHub
      account, which the line says, so nobody is surprised by a sign-in page. */
-  function showIssuesLink(target) {
+  function showConfigLinks(body) {
     fetch("config.json")
       .then((response) => (response.ok ? response.json() : null))
       .catch(() => null)
       .then((config) => {
+        const download = body.querySelector("#about-download");
+        const zipUrl = downloadUrl(config);
+        download.innerHTML = zipUrl
+          ? `<strong>For a computer with no internet connection:</strong>
+             <a href="${escapeHtml(zipUrl)}">Download for offline use</a> (a zip file, ${OFFLINE_ZIP_SIZE}): a complete
+             copy of the hub, with the background map. Unzip it, then double-click <strong>Start Water Data Hub.bat</strong>
+             (Windows) or run <strong>start.sh</strong> (Mac or Linux); the hub opens in your web browser and runs only on
+             your computer. Its data are as of the day you download it; download it again for newer data. The file is
+             replaced with a new copy every night.`
+          : "";
+        download.hidden = !zipUrl;
+
+        const issues = body.querySelector("#about-issues");
         const url = issuesUrl(config);
-        target.innerHTML = url
+        issues.innerHTML = url
           ? `<a href="${escapeHtml(url)}">Report a problem or an accessibility barrier</a> on the site's GitHub Issues page
              (posting needs a free GitHub account; please do not include personal information).`
           : "";
-        target.hidden = !url;
+        issues.hidden = !url;
       });
   }
 
@@ -274,7 +325,7 @@
         })
         .then((sourcesBlock) => {
           body.innerHTML = bodyHtml(sourcesBlock);
-          showIssuesLink(body.querySelector("#about-issues"));
+          showConfigLinks(body);
         });
     },
     update() {},
