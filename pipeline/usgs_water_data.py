@@ -382,6 +382,7 @@ def pick_normals(series_list, time_series_id=None):
             return series
 
     def years(series):
+        """The most years of record behind any calendar day in a set of statistics."""
         return max((row[0] for row in series["days"].values()), default=0)
 
     means = [s for s in series_list if s.get("stat") == "00003"]

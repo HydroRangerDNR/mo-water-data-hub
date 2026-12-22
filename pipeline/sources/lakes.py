@@ -579,6 +579,7 @@ def last_reading_each_day(readings, first_day):
 
 
 def ms_to_utc(stamp_ms):
+    """Turn a time in milliseconds since 1970 (as the Corps' service gives it) into a UTC date and time."""
     return datetime.fromtimestamp(stamp_ms / 1000, tz=timezone.utc)
 
 
@@ -588,6 +589,7 @@ def central_date_text(stamp_ms):
 
 
 def rounded(value, places):
+    """Round a number to this many decimal places; a missing value stays missing."""
     return None if value is None else round(value, places)
 
 
@@ -626,6 +628,7 @@ def tag_places(rows):
 
 
 def load_features(filename):
+    """The features of a data file built earlier in the same run (site/data/<filename>)."""
     with open(DATA_DIR / filename, encoding="utf-8") as f:
         return json.load(f)["features"]
 

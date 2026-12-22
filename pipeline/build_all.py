@@ -39,6 +39,10 @@ def is_due(source, force):
 
 
 def main(arguments):
+    """
+    Run every source that is due (or those named, or all with --all), then write the manifest the
+    website reads.
+    """
     config = read_site_config()
     force = "--all" in arguments
     only = [a for a in arguments if not a.startswith("--")]

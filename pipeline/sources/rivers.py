@@ -215,6 +215,10 @@ def make_near_missouri_test(outline):
     remembered = {}
 
     def near(lon, lat):
+        """
+        True when a point is within the band around Missouri; answers are remembered by small map
+        square, so each square is worked out once.
+        """
         square = (round(lon / SQUARE_DEGREES), round(lat / SQUARE_DEGREES))
         if square not in remembered:
             center_lon, center_lat = square[0] * SQUARE_DEGREES, square[1] * SQUARE_DEGREES

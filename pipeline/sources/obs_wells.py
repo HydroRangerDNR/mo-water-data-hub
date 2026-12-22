@@ -386,6 +386,7 @@ def national_aquifer_names(today):
     (about 70 entries, one request), kept in pipeline/cache/ for 180 days.
     """
     def download():
+        """Ask USGS once for its national aquifer names: {aquifer code: name}."""
         return {record["id"]: record["properties"].get("national_aquifer_name")
                 for record in collection_items("national-aquifer-codes", {"skipGeometry": "true"})
                 if record.get("id")}

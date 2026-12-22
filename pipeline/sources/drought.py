@@ -444,6 +444,10 @@ def climate_divisions(today):
     climate_division left null) if NOAA cannot be reached and no copy is kept.
     """
     def download():
+        """
+        Read NOAA's county-to-climate-division list and keep Missouri's counties: {county code:
+        division code}.
+        """
         text = fetch_bytes(CLIMATE_DIVISIONS_URL, tries=2, wait_seconds=5).decode("utf-8", "replace")
         divisions = {}
         for line in text.splitlines():

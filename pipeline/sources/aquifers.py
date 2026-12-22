@@ -79,6 +79,10 @@ def build():
 
 
 def build_aquifers():
+    """
+    Download the USGS principal aquifers that reach into the box around
+    Missouri, check them and save aquifers.geojson.
+    """
     print("Aquifers: downloading USGS principal aquifers")
     data = fetch_json(AQUIFER_SERVICE_URL, {
         "service": "WFS",
@@ -133,6 +137,10 @@ def build_aquifers():
 
 
 def build_alluvium():
+    """
+    Download the Missouri Geological Survey's mapped alluvium, check the count and save
+    alluvium.geojson.
+    """
     print("Alluvium: downloading Missouri Geological Survey alluvium")
     expected = fetch_json(ALLUVIUM_LAYER_URL + "/query", {
         "where": "1=1", "returnCountOnly": "true", "f": "json",
