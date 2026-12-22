@@ -1,0 +1,50 @@
+<!doctype html>
+<!--
+  Test page for the report graphics (js/graphics.js) and saved surveys
+  (js/reviews.js). It is not part of the website: the accessibility scan
+  (scan.mjs) and graphics-check.mjs serve it as if it sat in the site's
+  top folder, so the site's own styles, fonts and scripts load beside it.
+  It draws every graphic from graphics-fixture.json (the memo site's
+  numbers, shaped like a survey result), two "not available" cases, and
+  the saved-surveys panel with a comparison table.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>Graphics test page: Missouri Water Data Hub (MoDNR Water Resources Center public-data pilot)</title>
+  <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/source-serif-4-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/report-graphics.css">
+</head>
+<body class="print-page">
+  <a class="skip-link" href="#main">Skip to the graphics</a>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <div class="site-header__brand">
+        <div class="site-header__titles">
+          <h1>Missouri Water Data Hub <span class="h1-sub">Graphics test page</span></h1>
+          <p class="pilot-label">MoDNR Water Resources Center public-data pilot</p>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="print-main">
+    <p class="view-intro">Every report graphic, drawn from test data for the memo site (39.1269, −94.4653; 1,000,000 gallons a day; end use as entered: Wichita, Kansas). Each has a table with the same numbers.</p>
+    <section id="g-border" aria-labelledby="h-border"><h2 id="h-border">Border</h2><div data-graphic="border"></div></section>
+    <section id="g-profile" aria-labelledby="h-profile"><h2 id="h-profile">River</h2><div data-graphic="profile"></div></section>
+    <section id="g-flow" aria-labelledby="h-flow"><h2 id="h-flow">Flow</h2><div data-graphic="flow"></div><div data-graphic="flow-variant"></div></section>
+    <section id="g-wells" aria-labelledby="h-wells"><h2 id="h-wells">Wells</h2><div data-graphic="wells"></div></section>
+    <section id="g-drawdown" aria-labelledby="h-drawdown"><h2 id="h-drawdown">Drawdown screening</h2><div data-graphic="plan"></div><div data-graphic="section"></div><div data-graphic="ddtable"></div></section>
+    <section id="g-evidence" aria-labelledby="h-evidence"><h2 id="h-evidence">Evidence by item of § 640.406</h2><div data-graphic="evidence"></div></section>
+    <section id="g-missing" aria-labelledby="h-missing"><h2 id="h-missing">Missing data</h2><div data-graphic="missing"></div></section>
+    <section id="g-reviews" aria-labelledby="h-reviews"><h2 id="h-reviews">Saved surveys</h2><div class="panel" data-graphic="reviews"></div><div data-graphic="diff"></div></section>
+  </main>
+  <script src="js/format.js"></script>
+  <script src="js/graphics.js"></script>
+  <script src="js/reviews.js"></script>
+  <script src="graphics-fixture.js"></script>
+</body>
+</html>

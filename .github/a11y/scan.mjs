@@ -18,6 +18,9 @@
        criterion 4.1.1 (Parsing).
        It also runs the sample site survey and tests the Site survey tab
        with its results, and then the printable report (report.html).
+       And it tests the graphics test page (fixtures/graphics-fixture.html,
+       every report graphic drawn from test data, and the saved-surveys
+       panel), which is handed to the browser as if it were in site/.
        The "Install app" button, which appears only when a browser offers
        to install the hub, is shown for the test.
     5. Prints every problem found, saves the full results to a file
@@ -263,6 +266,42 @@ async function scanSurveyResults(browser, size) {
   return results;
 }
 
+// ---- 4c. The graphics test page ---------------------------------------------------
+// The report graphics (js/graphics.js) and saved surveys (js/reviews.js) are
+// drawn on a test page kept in fixtures/, not in the website. The browser is
+// handed that page, its script and its test data as if they sat in site/, so
+// the site's own styles, fonts and scripts load beside it from the server.
+
+const FIXTURE_DIR = join(here, "fixtures");
+const FIXTURE_FILES = {
+  "graphics-fixture.html": "text/html; charset=utf-8",
+  "graphics-fixture.js": "text/javascript; charset=utf-8",
+  "graphics-fixture.json": "application/json; charset=utf-8",
+};
+
+async function scanGraphicsFixture(browser, size) {
+  const context = await browser.newContext(size.options);
+  for (const [name, type] of Object.entries(FIXTURE_FILES)) {
+    await context.route(new URL(name, SITE_URL).href + "*", (route) =>
+      route.fulfill({ status: 200, contentType: type, body: readFileSync(join(FIXTURE_DIR, name)) }));
+  }
+  const page = await context.newPage();
+  const notes = [];
+  page.on("pageerror", (error) => notes.push(`Script error: ${error.message}`));
+  const url = new URL("graphics-fixture.html", SITE_URL).href;
+  const result = { page: "graphics test page (fixtures/graphics-fixture.html)", url, screen: size.name, width: size.options.viewport.width, notes };
+  try {
+    await page.goto(url, { waitUntil: "load", timeout: READY_TIMEOUT_MS });
+    await page.waitForSelector("#app-ready", { state: "attached", timeout: READY_TIMEOUT_MS });
+    Object.assign(result, await axeScan(page));
+  } catch (error) {
+    result.error = String(error.message || error);
+  } finally {
+    await context.close();
+  }
+  return result;
+}
+
 // ---- 5. Report --------------------------------------------------------------
 
 function printResult(r) {
@@ -319,6 +358,11 @@ async function main() {
       printResult(r);
       results.push(r);
     }
+  }
+  for (const size of SCREEN_SIZES) {
+    const r = await scanGraphicsFixture(browser, size);
+    printResult(r);
+    results.push(r);
   }
   await browser.close();
 
