@@ -97,6 +97,21 @@ it could not be asked about takes its entry from the reference copy in
 `python -m pipeline.save_reference_copies`), and that
 entry's `statistics_date` shows its age.
 
+For Missouri River main-stem gages whose record began by 1967 (St. Joseph,
+Kansas City, Waverly, Boonville and Hermann in Missouri; Rulo and Nebraska
+City upstream), the file also has a `regulated` block: the same statistics
+for approved daily mean flows since October 1, 1967, from the USGS Water
+Data API daily values (`https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily/items`,
+one request per gage, about 22,000 days each). The U.S. Army Corps of
+Engineers' Missouri River Mainstem Reservoir System Master Water Control
+Manual (November 2018, section 1-04, page I-3,
+`https://www.nwd-mr.usace.army.mil/rcc/reports/mmanual/MissouriMainstemMasterManual2018text.pdf`)
+says the main-stem reservoir system "was originally filled and became fully
+operational in 1967." At Kansas City the whole record's lowest daily flow
+is 1,500 cfs (January 10, 1937); since October 1967 it is 6,690 cfs
+(December 27, 1990). If a gage's daily values cannot be downloaded, its
+block comes from the reference copy, or is left out.
+
 **Hand-kept tables.** Two tables come from official documents rather than
 data services, so a person types them into `pipeline/reference/` and the
 nightly job checks and publishes them unchanged. (Their addresses below
@@ -151,9 +166,8 @@ StreamStats (ungaged low-flow estimates) is not yet connected; the report
 shows "not available" for it. If a live service does not answer, the report
 shows "not available" for that part only.
 
-## Placeholders
-- Registered major water users: pending data agreement.
-- Missouri Mesonet soil moisture: future.
+## Not in public data
+- Registered major water users: not in public data.
 
 ## Background map
 | Data | Publisher | Source | Refresh | Terms |

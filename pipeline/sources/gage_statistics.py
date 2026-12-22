@@ -32,8 +32,29 @@ What is saved: site/data/gage_statistics.json with
                  more than one day of the record),
                  begin_year, end_year (first and last calendar year with
                  approved daily flows), statistics_date (the day these
-                 statistics were downloaded)}}
+                 statistics were downloaded),
+                 regulated (Missouri River main-stem gages only; see
+                 below)}}
 plus the usual metadata block.
+
+The "regulated" block (Missouri River main-stem gages whose record began
+before October 1967): the U.S. Army Corps of Engineers' Master Manual
+(November 2018, section 1-04, page I-3) says the main-stem reservoir
+system upstream "was originally filled and became fully operational in
+1967". A whole record at, say, Kansas City (from 1928) mixes the years
+before the reservoirs with the years after, and its record low (1,500 cfs
+on January 10, 1937) is from before. So for these gages the file also
+gives the same statistics for approved daily flows since October 1, 1967:
+  regulated: {period ("1967-10-01 to 2026-08-16": first and last approved
+              day used), begin_year, end_year, monthly (as above), median_cfs,
+              record_low_cfs, record_low_date (the most recent day it
+              occurred), record_low_repeated, note (the Master Manual
+              statement and its source), source_url}
+These come from USGS approved daily mean flows (one download of about
+22,000 days per gage, a few seconds each), with the same method as the
+whole record: for each calendar day, the percentile of that day's flows
+over the years (Weibull plotting position, as USGS uses), then the median
+over the days of the month.
 
 How the numbers are made (also written into the file as "method"):
   - USGS publishes, for each calendar day (January 1, January 2, ...), the
@@ -68,16 +89,20 @@ How the numbers are made (also written into the file as "method"):
 
 Nightly budget: the statistics change only when USGS approves more data,
 so this source runs every 30 days. A run makes about 20 requests for the
-day-of-year statistics (none if the Streamflow tab's saved copy is fresh)
-and about 8 for the monthly minimums (50 gages per request, with a pause
-between): a few minutes at most.
+day-of-year statistics (none if the Streamflow tab's saved copy is fresh),
+about 8 for the monthly minimums (50 gages per request, with a pause
+between) and one per Missouri River main-stem gage for the regulated
+period (7 gages in December 2026, about 3.5 MB each): a few minutes at
+most.
 
 If the statistics service does not answer: each gage it could not be
 asked about takes its entry from the reference copy in
 pipeline/reference/gage_statistics.json (made with
 "python -m pipeline.save_reference_copies"); that
 entry's statistics_date shows how old it is. The run stops, publishing
-nothing, if fewer than 150 gages in Missouri end up with statistics.
+nothing, if fewer than 150 gages in Missouri end up with statistics. If
+the daily values for a main-stem gage cannot be downloaded, its regulated
+block is taken from the reference copy (or left out, never filled in).
 """
 
 import json
@@ -89,8 +114,8 @@ from statistics import median
 from pipeline.common import DATA_DIR, now_utc_text
 from pipeline.hub_tabs import REFERENCE_DIR, miles_outside_missouri
 from pipeline.source_tools import central_today, fetch_json_polite
-from pipeline.usgs_water_data import (NORMALS_URL, PAUSE_SECONDS, day_of_year_normals,
-                                      number_or_none, pick_normals)
+from pipeline.usgs_water_data import (NORMALS_URL, OGC_BASE, PAUSE_SECONDS, collection_items,
+                                      day_of_year_normals, number_or_none, pick_normals)
 
 SOURCE = {
     "name": "Streamgage flow statistics: monthly percentiles, median and record low",
@@ -132,6 +157,22 @@ BATCH_SIZE = 50
 # (231 gages in Missouri reported flows in December 2026).
 MIN_MISSOURI_GAGES = 150
 
+# The regulated period on the Missouri River main stem: from the start of
+# water year 1968, after the Corps' reservoir system filled (see the top).
+REGULATED_START = "1967-10-01"
+# Gages whose USGS name starts with this are on the Missouri River main stem
+# ("Missouri River at Kansas City, MO"); tributaries are named for themselves.
+MAINSTEM_NAME = "Missouri River "
+DAILY_URL = OGC_BASE + "daily/items"
+MASTER_MANUAL_URL = ("https://www.nwd-mr.usace.army.mil/rcc/reports/mmanual/"
+                     "MissouriMainstemMasterManual2018text.pdf")
+REGULATED_NOTE = (
+    "The U.S. Army Corps of Engineers' Missouri River Mainstem Reservoir System Master Water Control "
+    "Manual (November 2018, section 1-04, page I-3) says the main-stem reservoir system \"was originally "
+    "filled and became fully operational in 1967.\" These statistics use USGS daily mean flows from "
+    "October 1, 1967 on (final, reviewed values only); the whole-record statistics include the years before."
+)
+
 # Where each statistic sits in a day's row of the saved day-of-year normals:
 # [years, lowest, p5, p10, p25, p50, p75, p90, p95, highest].
 ROW_YEARS, ROW_LOW = 0, 1
@@ -153,7 +194,11 @@ METHOD = (
     "occurred on more than one day of the record. begin_year and end_year: first and last calendar "
     "year with approved daily flows. Only approved data are used, so the most recent months, which are "
     "still provisional, are not included. Percentiles and medians are rounded to 3 significant "
-    "figures; the record low is as USGS publishes it."
+    "figures; the record low is as USGS publishes it. regulated (Missouri River main-stem gages whose "
+    "record began before October 1967): the same statistics from USGS approved daily mean flows since "
+    "October 1, 1967, when the Corps of Engineers' main-stem reservoir system had filled; each calendar "
+    "day's percentiles use the Weibull plotting position (rank = p x (n + 1)), and the record low's date "
+    "is the most recent day it occurred."
 )
 
 
@@ -185,6 +230,8 @@ def build():
             continue
         entry.update({"id": site_id, **gages[site_id], "statistics_date": today.isoformat()})
         described[site_no] = order_fields(entry)
+
+    add_regulated_periods(described, reference, today)
 
     in_missouri = sum(1 for g in described.values() if g["in_missouri"])
     if in_missouri < MIN_MISSOURI_GAGES:
@@ -410,7 +457,132 @@ def order_fields(entry):
     keys = ("id", "name", "in_missouri", "monthly", "median_cfs", "record_low_cfs",
             "record_low_month", "record_low_date", "record_low_repeated",
             "begin_year", "end_year", "statistics_date")
-    return {key: entry.get(key) for key in keys}
+    ordered = {key: entry.get(key) for key in keys}
+    if entry.get("regulated"):
+        ordered["regulated"] = entry["regulated"]  # only Missouri River main-stem gages have it
+    return ordered
+
+
+# ---------------------------------------------------------------------------
+# The regulated period on the Missouri River main stem (since October 1967)
+# ---------------------------------------------------------------------------
+
+def is_mainstem_before_1967(entry):
+    """
+    True for a Missouri River main-stem gage whose record began before
+    October 1967, so its whole record mixes years before and after the
+    reservoir system filled.
+    """
+    begin = entry.get("begin_year")
+    return (str(entry.get("name") or "").startswith(MAINSTEM_NAME)
+            and isinstance(begin, int) and begin <= 1967)
+
+
+def add_regulated_periods(described, reference, today):
+    """
+    Add the "regulated" block (statistics since October 1, 1967) to every
+    Missouri River main-stem gage whose record began before then. One
+    download per gage; a gage whose download fails keeps the block from
+    the reference copy, or goes without one (never made up).
+    """
+    for site_no, entry in sorted(described.items()):
+        if not is_mainstem_before_1967(entry):
+            continue
+        block = None
+        try:
+            block = regulated_statistics(approved_daily_means(entry["id"], today))
+        except RuntimeError as error:
+            print(f"  regulated period for {entry['id']}: download failed ({error})")
+        if block is None:
+            block = (reference.get(site_no) or {}).get("regulated")
+            if block:
+                print(f"::warning title=Gage statistics::{entry['id']} regulated period taken from the reference copy")
+        if block:
+            entry["regulated"] = block
+        else:
+            entry.pop("regulated", None)
+        time.sleep(PAUSE_SECONDS)
+
+
+def approved_daily_means(site_id, today):
+    """
+    One gage's approved daily mean flows since October 1, 1967, as
+    [(date text YYYY-MM-DD, cfs)], oldest first. Provisional days (the most
+    recent months) and blanks are left out.
+    """
+    records = collection_items("daily", {
+        "monitoring_location_id": site_id,
+        "parameter_code": DISCHARGE,
+        "statistic_id": "00003",
+        "datetime": f"{REGULATED_START}/{today.isoformat()}",
+        "properties": "time,value,approval_status",
+        "skipGeometry": "true",
+    })
+    values = {}
+    for record in records:
+        props = record.get("properties", {})
+        value = number_or_none(props.get("value"))
+        day = str(props.get("time") or "")[:10]
+        if value is not None and props.get("approval_status") == "Approved" and day >= REGULATED_START:
+            values[day] = value
+    return sorted(values.items())
+
+
+def weibull_percentile(sorted_values, percent):
+    """
+    The percent-th percentile of a sorted list, by the Weibull plotting
+    position USGS uses for daily statistics: rank = percent / 100 x (n + 1),
+    reading between the two neighbouring values; below the first rank it is
+    the smallest value, above the last the largest.
+    """
+    n = len(sorted_values)
+    rank = percent / 100 * (n + 1)
+    low = int(rank)
+    if low < 1:
+        return sorted_values[0]
+    if low >= n:
+        return sorted_values[-1]
+    return sorted_values[low - 1] + (rank - low) * (sorted_values[low] - sorted_values[low - 1])
+
+
+def regulated_statistics(days):
+    """
+    Statistics for the regulated period from approved daily means
+    [(YYYY-MM-DD, cfs)]: the same fields and the same method as the whole
+    record (monthly medians of daily percentiles, at least 10 years per
+    day and 25 days per month), plus the record low's exact date. None if
+    there are too few days.
+    """
+    if not days:
+        return None
+    by_day = {}
+    for day, value in days:
+        if day[5:] != "02-29":
+            by_day.setdefault(day[5:], []).append(value)
+    monthly = {}
+    for month in range(1, 13):
+        rows = [sorted(values) for key, values in by_day.items()
+                if int(key[:2]) == month and len(values) >= MIN_YEARS]
+        if len(rows) < MIN_DAYS_PER_MONTH:
+            return None
+        values = {name: three_figures(median(weibull_percentile(row, int(name[1:])) for row in rows))
+                  for name in PERCENTILE_POSITIONS}
+        monthly[str(month)] = {**values, "years": min(len(row) for row in rows)}
+    daily_medians = [median(values) for values in by_day.values() if len(values) >= MIN_YEARS]
+    record_low = min(value for _, value in days)
+    low_days = [day for day, value in days if value == record_low]
+    return {
+        "period": f"{days[0][0]} to {days[-1][0]}",
+        "begin_year": int(days[0][0][:4]),
+        "end_year": int(days[-1][0][:4]),
+        "monthly": monthly,
+        "median_cfs": three_figures(median(daily_medians)),
+        "record_low_cfs": whole_if_possible(record_low),
+        "record_low_date": low_days[-1],
+        "record_low_repeated": len(low_days) > 1,
+        "note": REGULATED_NOTE,
+        "source_url": MASTER_MANUAL_URL,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -434,7 +606,9 @@ def save(described, today):
                    "of approved daily mean flows"),
         "url": NORMALS_URL,
         "urls": {"day_of_year_statistics": NORMALS_URL,
-                 "monthly_minimums": INTERVALS_URL},
+                 "monthly_minimums": INTERVALS_URL,
+                 "daily_values_regulated_period": DAILY_URL,
+                 "reservoir_system_master_manual": MASTER_MANUAL_URL},
         "method": METHOD,
         "gages": dict(sorted(described.items())),
     }
