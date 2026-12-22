@@ -601,6 +601,11 @@
 .print-page .report-figure > figcaption { grid-column: 1 / -1; }
 .print-page .report-figure .hub-keypair { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .print-page .report-figure .map--print { height: 3in; min-height: 0; }
+/* The key beside it is set compact (each feature's setting on the line
+   of its name), so it is about as tall as the map. */
+.print-page .report-figure .hub-keytable tbody tr > * { height: auto; padding: var(--space-1) 0; }
+.print-page .report-figure .hub-keytable__name { display: inline; margin-right: var(--space-2); }
+.print-page .report-figure .hub-keytable__range { display: inline; }
 .print-page .report-figure figcaption { margin-top: var(--space-2); font-size: var(--text-sm); color: var(--ink-soft); max-width: 80ch; }
 .print-page .report-section > h2 { font-size: var(--text-lg); margin-top: var(--space-8); padding-top: var(--space-6); }
 .print-page .report-section { margin-top: var(--space-8); }
@@ -793,7 +798,7 @@
   .print-page .report-figure { margin: 10pt 0 6pt; }
   .print-page .report-figure .hub-keytable { font-size: 8pt; line-height: 1.2; }
   .print-page .report-figure .hub-keypair { gap: 6pt; }
-  .print-page .hub-keytable tbody tr > * { height: auto; padding: 1pt 0; }
+  .print-page .report-figure .hub-keytable tbody tr > * { height: auto; padding: 1pt 0; }
   .print-page .hub-keytable thead :is(th, td) { padding: 0 0 2pt; }
   .print-page .hub-keytable__symbol { width: 18pt; }
   .print-page .hub-keytable__symbol svg { width: 12pt; height: 12pt; }
