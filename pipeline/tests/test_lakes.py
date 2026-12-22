@@ -5,8 +5,12 @@ red and the new data is not saved, so the website keeps the last good copy.
 
   counts  - every lake on the list is in the file, and enough have a percent full
   fields  - exactly the fields in docs/DATA_CONTRACT.md, with sensible values
-  groups  - a statewide group exists, and every group's percent full can be
+  groups  - the two statewide groups exist ("Corps lakes in and near
+            Missouri", all lakes, and "Lakes in Missouri", only lakes with
+            in_missouri true), and every group's percent full can be
             re-added from the lakes file (sum of storage / sum of capacity)
+  in Missouri - in_missouri follows the state line: Bull Shoals and Norfork
+            dams (Arkansas) are outside, the other 13 inside
   history - one file per lake, with at least 30 days when the lake has data,
             and every lookback equals the chart's value for its date
   headlines - dates written "Dec 21, 2026", never YYYY-MM-DD
@@ -21,7 +25,7 @@ from datetime import date, datetime, timedelta, timezone
 from unittest import mock
 
 from pipeline.common import DATA_DIR
-from pipeline.hub_tabs import reading_near, sentence_date
+from pipeline.hub_tabs import is_in_missouri, load_missouri_shapes, reading_near, sentence_date
 from pipeline.source_tools import central_today
 from pipeline.sources import lakes
 from pipeline.tests.helpers import age_days, load
@@ -36,6 +40,8 @@ LAKE_FIELDS = {
     "pct_full", "pct_date", "outflow_cfs", "data_status", "headline",
     # Added: latest level minus the top of the conservation pool, ft.
     "ft_above_cons_top",
+    # Added for the statewide map: is the dam inside the Missouri state line?
+    "in_missouri",
 } | {"lb_" + key for key in LOOKBACK_KEYS}
 # A date written YYYY-MM-DD; headlines must not contain one.
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -47,6 +53,8 @@ HISTORY_METADATA = {"source", "publisher", "source_url", "retrieved_utc", "recor
                     "data_date", "unit", "label"}
 STATUSES = {"Current", "Stale", "not available"}
 GROUP_TYPES = {"Statewide", "River basin", "Corps district"}
+# The lakes whose dams are just over the line in Arkansas.
+DAMS_IN_ARKANSAS = {"BULL", "NORF"}
 DISTRICTS = {"Kansas City District (NWK)", "Little Rock District (SWL)", "St. Louis District (MVS)"}
 
 # Percent full can never be below 0; 150 leaves room for any future change
@@ -177,6 +185,18 @@ class TestLakes(unittest.TestCase):
         self.assertLess((DATA_DIR / lakes.CHECK_FILE).stat().st_size, 1_000_000)
         self.assertLess((DATA_DIR / lakes.GROUPS_FILE).stat().st_size, 1_000_000)
 
+    def test_in_missouri(self):
+        # The dam point decides; Bull Shoals and Norfork dams are in Arkansas.
+        shapes = load_missouri_shapes()
+        for feature in self.features:
+            p = feature["properties"]
+            self.assertIsInstance(p["in_missouri"], bool, p)
+            lon, lat = feature["geometry"]["coordinates"]
+            self.assertEqual(p["in_missouri"], is_in_missouri(lon, lat, shapes), p["lake_id"])
+            self.assertEqual(p["in_missouri"], p["lake_id"] not in DAMS_IN_ARKANSAS, p["lake_id"])
+            # The county file is Missouri only, so only Missouri dams have a county.
+            self.assertEqual(p["county"] is not None, p["in_missouri"], p["lake_id"])
+
 
 class TestLakeGroups(unittest.TestCase):
 
@@ -200,11 +220,24 @@ class TestLakeGroups(unittest.TestCase):
                 self.assertTrue(value is None or 0 <= value <= MAX_PERCENT, group)
 
     def test_statewide(self):
-        statewide = [g for g in self.groups if g["group_type"] == "Statewide"]
-        self.assertEqual(len(statewide), 1)
-        self.assertEqual(sorted(statewide[0]["members"]), sorted(self.lake_props))
-        self.assertIsNotNone(statewide[0]["pct_full"])
-        self.assertGreaterEqual(statewide[0]["lakes_counted"], lakes.MIN_LAKES_WITH_PERCENT)
+        statewide = {g["group_id"]: g for g in self.groups if g["group_type"] == "Statewide"}
+        self.assertEqual(set(statewide), {"statewide", "missouri_only"})
+        # The all-lakes group comes first and says "in and near Missouri".
+        everything = self.groups[0]
+        self.assertEqual(everything["group_id"], "statewide")
+        self.assertEqual(everything["group_name"], "Corps lakes in and near Missouri")
+        self.assertTrue(everything["headline"].startswith("Corps lakes in and near Missouri"))
+        self.assertEqual(sorted(everything["members"]), sorted(self.lake_props))
+        self.assertIsNotNone(everything["pct_full"])
+        self.assertGreaterEqual(everything["lakes_counted"], lakes.MIN_LAKES_WITH_PERCENT)
+        # The Missouri-only group: exactly the lakes whose dams are in Missouri.
+        missouri = statewide["missouri_only"]
+        self.assertEqual(missouri["group_name"], "Lakes in Missouri")
+        self.assertTrue(missouri["headline"].startswith("Lakes in Missouri"))
+        in_state = sorted(i for i, p in self.lake_props.items() if p["in_missouri"])
+        self.assertEqual(sorted(missouri["members"]), in_state)
+        self.assertEqual(len(in_state), 13)
+        self.assertIsNotNone(missouri["pct_full"])
         # Each Corps district has its own group too.
         districts = {g["group_name"] for g in self.groups if g["group_type"] == "Corps district"}
         self.assertEqual(districts, DISTRICTS)

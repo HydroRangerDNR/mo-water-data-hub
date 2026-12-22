@@ -2,24 +2,34 @@
   Drought tab (#/drought).
 
   Shows the U.S. Drought Monitor for each Missouri county this week, and
-  Missouri's drought over the past two years.
+  Missouri's drought over the past two years. Missouri has 114 counties and
+  one independent city, the City of St. Louis; the Drought Monitor lists
+  the city with the counties, so counts read "114 counties and the City
+  of St. Louis", never "115 counties".
     - Summary line: counties with any moderate drought or worse, the
-      statewide share of area in drought, and the 4-week change.
+      statewide share of area in drought, and how many counties got worse
+      or better over 4 weeks.
     - Map: each county colored by its main drought category, in the
       official U.S. Drought Monitor colors, with a hatching per category
       that gets denser as drought gets worse, so the map also reads
-      without color. Every category has its name in the legend, the table
-      and the county's popup.
+      without color. Every category has its name in the map key (which
+      counts the counties in each), the table and the county's popup.
     - Filters: climate division and main drought category.
     - Table: the same counties, sortable: main drought category, the share
-      of area in each category, D1 to D4 percent, and the 4- and 12-week
-      change. By default the worst counties come first: most area in D1 to
-      D4, then the worse main category.
+      of area in each category, D1 to D4 percent, the Drought Severity and
+      Coverage Index and its 4-week change. By default the worst counties
+      come first: most area in D1 to D4, then the worse main category.
 
-  "Main drought category (D0 to D4)" is the drought category covering the
-  most area in the county (dm_class), or None when the county has no area
-  in D0 to D4. It is not the largest share overall: a county that is
-  99.8% None and 0.2% D0 has D0 as its main drought category.
+  "Main drought category" (dm_class) is the category covering the most
+  area among None, D0, D1, D2, D3 and D4; a tie goes to the worse
+  category. So a county that is 99.99% None and 0.01% D0 reads None.
+
+  The 4-week change uses the Drought Severity and Coverage Index (dsci,
+  0 to 500, higher is worse): the sum of the county's percent of area in
+  D0 or worse, D1 or worse, D2 or worse, D3 or worse and D4, the index the
+  Drought Monitor publishes. A county moving from D3 to D4 shows as worse
+  even when its share in D1 to D4 stays at 100%. trend_4wk says "Worse" or
+  "Better" when the index moved more than 5 points, else "No change".
     - Details: one county's shares as bars with their numbers written out.
     - Chart: Missouri's area in each category, week by week, for the last
       two years (drought_state.json), with the numbers as a table.
@@ -37,9 +47,17 @@
   let explorer = null;
   let mapDate = null; // the Drought Monitor map date: the change columns count back from it
 
-  const MAIN_LABEL = "Main drought category (D0 to D4)";
-  const MAIN_NOTE = "The drought category covering the most area; None when there is no drought area.";
-  const HELP = `The U.S. Drought Monitor is published each Thursday for conditions as of the Tuesday before. Categories run from D0 (abnormally dry) to D4 (exceptional drought). ${MAIN_LABEL}: ${MAIN_NOTE.charAt(0).toLowerCase()}${MAIN_NOTE.slice(1)} A 4-week change of half a percentage point or less counts as no change.`;
+  const MAIN_LABEL = "Main drought category";
+  const MAIN_NOTE = "The category covering the most area among None and D0 to D4; a tie goes to the worse category.";
+  const INDEX_NAME = "Drought Severity and Coverage Index";
+  const HELP = "The U.S. Drought Monitor is published each Thursday for conditions as of the Tuesday before; categories run from D0 (abnormally dry) to D4 (exceptional drought). " +
+    `The ${INDEX_NAME} adds up a county's percent of area in D0 or worse, D1 or worse, D2 or worse, D3 or worse and D4 (0 to 500, higher is worse); a 4-week change of more than 5 points counts as worse or better.`;
+
+  // The City of St. Louis (FIPS 29510) is counted with the counties.
+  const ST_LOUIS_CITY = "29510";
+  let hasCity = false;
+  let countyTotal = 0;
+  const totalText = (n) => ui.countiesText(n, hasCity);
 
   /* The category's color swatch and its name, e.g. "D2 Severe drought". */
   function categoryHtml(cls) {
@@ -48,40 +66,42 @@
     return `<span class="hub-with-symbol">${scale.swatch(cls)}${esc(scale.label(cls))}</span>`;
   }
 
-  /* "+12.0, worse" (percentage points of the county's area in D1 to D4).
-     When the published trend is "No change" (a change of half a point or
-     less), that comes first, so a small change such as −0.1 does not read
-     as a change: "No change (−0.1)". */
-  function changeText(value, word) {
-    if (ui.isMissing(value)) return ui.NA;
-    if (word === "No change") return `No change (${ui.signed(value, 1)})`;
-    return `${ui.signed(value, 1)}${word ? `, ${String(word).toLowerCase()}` : ""}`;
+  /* A change in the share of the county's area in D1 to D4, in
+     percentage points: "+12.0" or "−0.1". */
+  const pointsText = (value) => (ui.isMissing(value) ? ui.NA : ui.signed(value, 1));
+
+  /* The 4-week change in the Drought Severity and Coverage Index, with the
+     published trend word: "−33, better", "+2, no change". */
+  function indexChangeText(r) {
+    if (ui.isMissing(r.dsci_change_4wk)) return ui.NA;
+    return `${ui.signed(r.dsci_change_4wk, 0)}${r.trend_4wk ? `, ${String(r.trend_4wk).toLowerCase()}` : ""}`;
   }
 
-  /* A change column header with the date it counts from:
-     "4-week change since Nov 17 (pts)". */
-  function changeHeader(weeks, date) {
+  /* The dates a change runs between: "Nov 17 to Dec 15". */
+  function changeSpan(weeks, date) {
     const from = ui.daysBefore(date, weeks * 7);
-    return `${weeks}-week change${from ? ` since ${ui.shortDate(from, date)}` : ""} (pts)`;
+    return from ? `${ui.shortDate(from, date)} to ${ui.shortDate(date, date)}` : null;
   }
 
   // The order used by the climate division filter: by its number, "(4)".
   const divisionNumber = (value) => Number((String(value).match(/\((\d+)\)/) || [])[1]) || 99;
 
-  // The hatching patterns go in front of the legend; the map, the legend,
-  // the table and the details all use them.
-  const legendHtml = scale.patternDefs() + ui.legend(`Map legend: ${MAIN_LABEL} in each county (U.S. Drought Monitor)`, [
-    ...scale.categories.map((c) => ({ symbol: scale.swatch(c.cls), text: scale.label(c.cls) })),
-    { symbol: scale.swatch(null), text: "Not available" },
-  ]);
+  // The map key's classes: None, D0 to D4, then "not available". The
+  // hatching patterns they use are drawn once at the top of the tab.
+  const KEY_CLASSES = [
+    ...scale.categories.map((c) => ({ id: String(c.cls), symbol: scale.swatch(c.cls), name: scale.label(c.cls), range: null })),
+    { id: "na", symbol: scale.swatch(null), name: "Not available", range: null },
+  ];
 
   const shareColumns = scale.categories.map((c) => ({
     key: c.key, label: c.cls < 0 ? "None (%)" : `${c.code} (%)`, type: "number", text: (r) => ui.number(r[c.key], 1),
   }));
 
-  /* The table columns. The change headers carry the date they count
-     from, so they are built once the map date is known. */
+  /* The table columns. The change headers carry the dates they run
+     between, so they are built once the map date is known. */
   function columnsFor(date) {
+    const span4 = changeSpan(4, date);
+    const span12 = changeSpan(12, date);
     return [
       { key: "name", label: "County", type: "text" },
       { key: "dm_class", label: MAIN_LABEL, type: "text", value: (r) => r.dm_class, text: (r) => scale.label(r.dm_class), html: (r) => categoryHtml(r.dm_class) },
@@ -89,9 +109,20 @@
       // Sorted by the value as shown (one decimal), so 100.01 and 100.0 tie
       // and the worse main category decides, as a reader would expect.
       { key: "d1_d4", label: "D1 to D4 (%)", type: "number", value: (r) => (ui.isMissing(r.d1_d4) ? null : Math.round(r.d1_d4 * 10) / 10), text: (r) => ui.number(r.d1_d4, 1), csv: (r) => r.d1_d4 },
-      { key: "change_4wk", label: changeHeader(4, date), type: "number", text: (r) => changeText(r.change_4wk, r.trend_4wk) },
-      { key: "trend_4wk", label: "4-week trend", type: "text", csvOnly: true },
-      { key: "change_12wk", label: changeHeader(12, date), type: "number", text: (r) => changeText(r.change_12wk) },
+      { key: "dsci", label: `${INDEX_NAME} (0 to 500)`, type: "number", text: (r) => ui.number(r.dsci, 0) },
+      {
+        key: "dsci_change_4wk", label: `Index change${span4 ? `, ${span4}` : ", 4 weeks"}`, type: "number", text: indexChangeText,
+        csv: (r) => r.dsci_change_4wk, csvLabel: `${INDEX_NAME}, change over 4 weeks${span4 ? ` (${span4})` : ""} (index points)`,
+      },
+      { key: "trend_4wk", label: "4-week trend (index change of more than 5 points)", type: "text", csvOnly: true },
+      { key: "dsci_4wk_ago", label: `${INDEX_NAME}, 4 weeks earlier`, type: "number", csvOnly: true },
+      {
+        key: "change_12wk", label: `D1 to D4 change${span12 ? `, ${span12}` : ", 12 weeks"} (pts)`, type: "number", text: (r) => pointsText(r.change_12wk),
+        csvLabel: `Change in area in D1 to D4 over 12 weeks${span12 ? ` (${span12})` : ""} (percentage points)`,
+      },
+      {
+        key: "change_4wk", label: "Change in area in D1 to D4 over 4 weeks (percentage points)", type: "number", csvOnly: true,
+      },
       { key: "climate_division", label: "Climate division", type: "text", value: (r) => r.climate_division },
       { key: "map_date", label: "Drought Monitor map date", type: "date", csvOnly: true },
     ];
@@ -108,17 +139,20 @@
           <span class="hub-bar-row__value">${ui.textHtml(ui.percent(v))}</span>
         </li>`;
     }).join("");
+    const span4 = changeSpan(4, r.map_date);
     body.innerHTML = `
       ${lead ? `<p class="hub-lead">${esc(lead)}</p>` : ""}
       ${ui.facts([
         [MAIN_LABEL, null, categoryHtml(r.dm_class)],
         ["Moderate drought or worse (D1 to D4)", ui.isMissing(r.d1_d4) ? ui.NA : `${ui.percent(r.d1_d4)} of the county's area`],
-        ["Change over 4 weeks", ui.isMissing(r.change_4wk) ? ui.NA : `${changeText(r.change_4wk, r.trend_4wk)} (percentage points of area in D1 to D4)`],
-        ["Change over 12 weeks", ui.isMissing(r.change_12wk) ? ui.NA : `${changeText(r.change_12wk)} (percentage points)`],
+        [INDEX_NAME, ui.isMissing(r.dsci) ? ui.NA : `${ui.number(r.dsci, 0)} on a scale of 0 to 500 (higher is worse)`],
+        [`Index change over 4 weeks${span4 ? `, ${span4}` : ""}`, ui.isMissing(r.dsci_change_4wk) ? ui.NA
+          : `${indexChangeText(r)}${ui.isMissing(r.dsci_4wk_ago) ? "" : ` (from ${ui.number(r.dsci_4wk_ago, 0)} to ${ui.number(r.dsci, 0)})`}`],
+        ["Change in D1 to D4 area over 12 weeks", ui.isMissing(r.change_12wk) ? ui.NA : `${pointsText(r.change_12wk)} percentage points`],
         ["Climate division", r.climate_division],
         ["Drought Monitor map date", ui.dateText(r.map_date)],
       ])}
-      <h4 class="hub-subtitle">Share of the county's area in each category</h4>
+      <h4 class="hub-minor-title">Share of the county's area in each category</h4>
       <ul class="hub-bars">${bars}</ul>
       <p class="hub-help">Each share is the category alone, so the shares add up to 100%.</p>`;
     return r.name;
@@ -171,6 +205,7 @@
       return;
     }
     config.shapes = shapes;
+    hasCity = Object.prototype.hasOwnProperty.call(countyFile.data, ST_LOUIS_CITY);
     const records = shapes.features.map((f) => {
       const geoid = f.properties.geoid;
       const rec = countyFile.data[geoid] || null;
@@ -181,12 +216,16 @@
         ...d,
         climate_division: rec ? rec.climate_division : null,
         change_4wk: rec ? rec.change_4wk : null,
+        dsci: d.dsci ?? null,
+        dsci_4wk_ago: d.dsci_4wk_ago ?? null,
+        dsci_change_4wk: d.dsci_change_4wk ?? null,
         change_12wk: rec ? rec.change_12wk : null,
         trend_4wk: rec ? rec.trend_4wk : null,
         map_date: rec ? rec.map_date : null,
         headline: rec ? rec.headline : null,
       };
     });
+    countyTotal = records.length;
     mapDate = ui.droughtCounties(countyFile).mapDate;
     config.columns = columnsFor(mapDate);
     explorer.setData(records, summaryHtml(countyFile, stateFile), { dataDate: mapDate });
@@ -196,13 +235,26 @@
   const config = {
     id: "drought",
     title: "Drought",
-    intro: "This week's U.S. Drought Monitor for each Missouri county, and Missouri's drought over the past two years.",
+    subtitle: "The main U.S. Drought Monitor category in each Missouri county, and how it changed; map of",
     noun: { one: "county", many: "counties" },
+    totalText,
     loadingText: "Loading the Drought Monitor",
     summaryItems: ui.summaryItems.drought(),
     help: HELP,
     mapLabel: "Map of Missouri counties colored and hatched by their main U.S. Drought Monitor category. Every county is also in the table below.",
-    legendHtml,
+    // The hatching patterns the map, its key, the table and the details use.
+    defsHtml: scale.patternDefs(),
+    key: {
+      title: "Map key: main drought category",
+      caption: "Missouri's counties and the City of St. Louis by main drought category",
+      classes: KEY_CLASSES,
+      classOf: (r) => (scale.of(r.dm_class) ? String(r.dm_class) : "na"),
+      split: false,
+      countLabel: "Counties",
+      // The total includes the City of St. Louis, so the row says so.
+      totalLabel: (filtered) => (filtered ? "Shown" : totalText(countyTotal)),
+      note: (date) => `Each county is shown in the category covering the most of its area (a tie goes to the worse category). Drought Monitor map of ${ui.dateText(date)}; source: National Drought Mitigation Center, USDA and NOAA.`,
+    },
     caption: "Counties, share of area in each drought category",
     tableTitle: "Counties: drought categories and change",
     emptyDetails: ui.emptyHtml("No county selected.", "Choose a county on the map or in the table to see how much of it is in each drought category and how that changed."),
@@ -228,10 +280,11 @@
         style: (f, selected, dimmed) => {
           const r = byId.get(String(f.properties.geoid)) || {};
           const c = scale.of(r.dm_class);
+          // County lines in Field Edge gray; the chosen county in navy, thicker.
           return {
             fillColor: scale.fill(c ? c.cls : null),
             fillOpacity: dimmed ? 0.15 : 0.85,
-            color: selected ? "#1E3A62" : "#6B7787",
+            color: selected ? ui.token("navy") : ui.token("field", "#6B7787"),
             weight: selected ? 3.5 : 0.8,
             opacity: dimmed && !selected ? 0.4 : 1,
           };
@@ -242,7 +295,15 @@
         },
         popup: (f) => {
           const r = byId.get(String(f.properties.geoid)) || {};
-          return `<strong>${esc(r.name || f.properties.name)}</strong><br>${esc(scale.label(r.dm_class))}<br>D1 to D4: ${esc(ui.percent(r.d1_d4))}`;
+          return ui.popupHtml({
+            name: r.name || f.properties.name,
+            status: `${scale.swatch(r.dm_class)}<span>${esc(scale.label(r.dm_class))}</span>`,
+            facts: [
+              ["D1 to D4", ui.percent(r.d1_d4)],
+              ["Drought index", ui.isMissing(r.dsci) ? ui.NA : `${ui.number(r.dsci, 0)} of 500`],
+              ["4-week change", indexChangeText(r)],
+            ],
+          });
         },
         onSelect,
       });

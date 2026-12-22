@@ -64,8 +64,9 @@ PAGE_SIZE = 2000
 # Completion years outside this range are typing errors in the records.
 EARLIEST_SENSIBLE_YEAR = 1850
 
-# The area the site covers: Missouri plus about 30 miles past the state
-# line, as west, south, east, north (longitude and latitude in degrees).
+# The area the site covers: a box around Missouri (at least about 28 miles
+# past the state line everywhere), as west, south, east, north (longitude
+# and latitude in degrees).
 # A handful of records are placed far outside it, in another state; those
 # are left off the map.
 AREA_BOX = (-96.3, 35.5, -88.6, 41.1)

@@ -19,7 +19,8 @@ import unittest
 from datetime import date, datetime, timedelta
 
 from pipeline.common import DATA_DIR
-from pipeline.hub_tabs import HISTORY_DAYS, HISTORY_DIR, LOOKBACK_FIELDS
+from pipeline.hub_tabs import (HISTORY_DAYS, HISTORY_DIR, LOOKBACK_FIELDS, is_in_missouri,
+                               load_missouri_shapes)
 from pipeline.sources import obs_wells
 from pipeline.tests.helpers import FORBIDDEN_FIELD_WORDS, age_days, load
 from pipeline.usgs_water_data import MISSOURI_AREA_BBOX, percentile_class
@@ -27,7 +28,9 @@ from pipeline.usgs_water_data import MISSOURI_AREA_BBOX, percentile_class
 FIELDS = {"id", "name", "county", "level_ft", "level_date", "change_30d_ft", "trend",
           "percentile", "percentile_class",
           # Added for the hub's Groundwater tab.
-          "aquifer", *LOOKBACK_FIELDS, "data_status", "river_basin", "huc8"}
+          "aquifer", *LOOKBACK_FIELDS, "data_status", "river_basin", "huc8",
+          # Added for the statewide map: inside the Missouri state line?
+          "in_missouri"}
 TRENDS = {"Rising", "Falling", "Steady", "Not enough data"}
 STATUSES = {"Current", "Stale", "not available"}
 HISTORY_FOLDER = HISTORY_DIR / "wells"
@@ -112,10 +115,36 @@ class TestObsWells(unittest.TestCase):
         well = self.wells.get(obs_wells.SANITY_WELL)
         self.assertIsNotNone(well)
         self.assertIsNotNone(well["properties"]["level_ft"])
-        self.assertEqual(well["properties"]["county"], "Jackson County")
+        self.assertEqual(well["properties"]["county"], "Jackson County, MO")
+        self.assertTrue(well["properties"]["in_missouri"])
 
     def test_file_size(self):
         self.assertLess((DATA_DIR / obs_wells.OUTPUT_FILE).stat().st_size, 5_000_000)
+
+    def test_in_missouri(self):
+        # The outline test is the rule, so every well must match it.
+        shapes = load_missouri_shapes()
+        for well, feature in self.wells.items():
+            in_missouri = feature["properties"]["in_missouri"]
+            self.assertIsInstance(in_missouri, bool, well)
+            lon, lat = feature["geometry"]["coordinates"]
+            self.assertEqual(in_missouri, is_in_missouri(lon, lat, shapes), well)
+        # In December 2026, 283 of 427 wells were inside Missouri.
+        inside = sum(1 for f in self.wells.values() if f["properties"]["in_missouri"])
+        self.assertGreaterEqual(inside, 150)
+        self.assertLess(inside, len(self.wells))
+        # A USGS well in Jackson County, Kansas, when listed.
+        kansas = self.wells.get("USGS-391644095505601")
+        if kansas:
+            self.assertFalse(kansas["properties"]["in_missouri"])
+            self.assertEqual(kansas["properties"]["county"], "Jackson County, KS")
+
+    def test_county_names_carry_the_state(self):
+        # "Adair County, MO" and "Adair County, OK", never a bare "Adair County".
+        for well, feature in self.wells.items():
+            county = feature["properties"]["county"]
+            if county is not None:
+                self.assertRegex(county, r"^[^,]+, [A-Z]{2}$", well)
 
 
 class TestObsWellsGroundwaterTab(unittest.TestCase):

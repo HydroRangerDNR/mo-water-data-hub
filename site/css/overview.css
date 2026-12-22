@@ -1,0 +1,257 @@
+/*
+  Styles for the Overview tab (site/js/views/overview.js).
+
+  The Overview is laid out like a plate in a state water atlas: a white
+  sheet with a double navy frame, lying on the navy cloth of the binding.
+  On the sheet: the title and the "Run a site survey" button across the
+  top, the map of Missouri, and beside it the map key (the four layer
+  buttons, then the key for the layer shown). Under the sheet, on the
+  page's light ground, the same records as a list.
+
+  It uses the tokens in style.css (colors, type sizes, spaces) and adds
+  only what the plate needs. Every class here starts with "ov-".
+*/
+
+/* The Overview runs the full width of the window: the shell marks <main>
+   with the open tab (data-open-tab), and this rule lifts the page's usual
+   width limit and side margins for the Overview only. */
+.views[data-open-tab="overview"] { max-width: none; padding: 0; }
+
+/* ---- The cloth: navy, with the faint grain of book cloth ----
+   The grain is a small drawn picture (an SVG noise filter, written into
+   this file, so there is no image to download), repeated across the band. */
+.ov-cloth {
+  background-color: var(--navy-deep);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85 0.55' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.1 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(#g)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  padding: var(--space-4) var(--gutter) var(--space-8);
+}
+
+/* ---- The plate: a white sheet ---- */
+.ov-plate {
+  max-width: var(--page-width); margin: 0 auto; padding: var(--space-4) var(--space-6) var(--space-6);
+  background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow-plate);
+}
+
+/* Title block across the top of the sheet: the title and its dated
+   subtitle on the left, the site survey call to action on the right. */
+.ov-plate__head {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+  gap: var(--space-3) var(--space-8); padding-bottom: var(--space-3); margin-bottom: var(--space-4);
+  border-bottom: 2px solid var(--navy);
+}
+.ov-titles { min-width: 0; flex: 1 1 32rem; }
+#overview-title {
+  margin: 0; font-size: var(--text-display); line-height: 1.05; font-weight: 800; font-stretch: 104%;
+  letter-spacing: -0.018em; color: var(--navy);
+}
+#overview-title:focus, #overview-title:focus-visible { outline: none; }
+/* The serif italic subtitle names what the map shows and its date, the
+   way a printed plate is captioned. */
+.ov-subtitle {
+  margin: var(--space-1) 0 0; max-width: 62rem;
+  font-family: var(--font-plate); font-style: italic; font-weight: 400; font-size: var(--text-base); line-height: 1.35;
+  color: var(--ink-soft);
+}
+/* One line beside the call to action at every desktop width, so the title
+   row keeps one height and the map below it always ends above the fold. */
+@media (min-width: 1400px) { .ov-subtitle { font-size: var(--text-md); } }
+.ov-subtitle time { font-weight: 600; color: var(--navy); }
+/* The call to action: its line of text beside the button, one row high. */
+.ov-cta { flex: 0 1 auto; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-4); }
+.ov-cta p { margin: 0; font-size: var(--text-sm); line-height: 1.4; color: var(--ink-soft); max-width: 15rem; text-align: right; }
+.ov-cta .button { flex: none; }
+
+/* Map beside the key on wide screens. */
+/* The map and its credit line at top left, "What is this?" under them,
+   the key column at right, running the full height. */
+.ov-plate__body {
+  display: grid; gap: var(--space-6);
+  /* The map takes 7 parts of the width and the key 3 (at least 20rem),
+     so the map is the plate's dominant element (about 70%). */
+  grid-template-columns: minmax(0, 7fr) minmax(20rem, 3fr); grid-template-areas: "map key" "about key";
+  grid-template-rows: auto 1fr; align-items: start;
+}
+.ov-mapside { grid-area: map; }
+.ov-key { grid-area: key; }
+.ov-about { grid-area: about; }
+.ov-plate__body > * { min-width: 0; }
+
+/* ---- The map frame: a double navy line, with the degrees of latitude and
+   longitude printed in the band between the lines ---- */
+.ov-mapframe {
+  position: relative; padding: 1.25rem; border: 1px solid var(--navy);
+  /* The map's height: the window's height less the masthead, the plate's
+     title row and a small margin (about 15.25rem in all), so the frame
+     ends just above the fold and the whole state is in the first screen
+     (657 px tall in a 900 px window, 557 px in an 800 px one); never
+     shorter than 28rem or taller than 56rem. */
+  height: clamp(28rem, calc(100vh - 15.25rem), 56rem);
+  display: flex;
+}
+/* Who drew what, under the frame, as on a printed plate. */
+/* Room is kept for the credit's finished length (filled in once the data
+   files arrive), so nothing below it moves. */
+.ov-credit { margin: var(--space-2) 0 0; min-height: 2.8em; font-size: var(--text-xs); line-height: 1.4; color: var(--ink-soft); }
+.ov-map {
+  flex: 1 1 auto; min-height: 22rem; height: auto;
+  border: 1px solid var(--navy); background: var(--land-outside);
+}
+.ov-map:focus-visible { outline-offset: 3px; }
+.ov-ticks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ov-tick {
+  position: absolute; font-size: var(--text-map); line-height: 1; font-weight: 600; font-stretch: 85%;
+  color: var(--navy); white-space: nowrap;
+}
+.ov-tick--lat { transform: translate(calc(-100% - 4px), -50%); }
+.ov-tick--lat.ov-tick--end { transform: translate(4px, -50%); }
+.ov-tick--lon { transform: translate(-50%, calc(-100% - 5px)); }
+.ov-tick--lon.ov-tick--end { transform: translate(-50%, 5px); }
+
+/* Rivers: the one moving moment. The first time the map is drawn the
+   rivers draw in from their sources (overview.js adds is-drawing for about
+   1.6 seconds); the reduced-motion rule in style.css turns it off. */
+.leaflet-ov-rivers-pane.is-drawing path {
+  stroke-dasharray: 1 1; stroke-dashoffset: 1;
+  animation: ov-river-draw 1400ms var(--ease-out) 120ms forwards;
+}
+@keyframes ov-river-draw { to { stroke-dashoffset: 0; } }
+/* River names set along the river, in the serif italic, on a halo of the
+   land color so they read over county lines. */
+.ov-river-name {
+  font-family: var(--font-plate); font-style: italic; font-weight: 600; font-size: 13.5px; letter-spacing: 0.035em;
+  fill: var(--water-deep); stroke: #F7F6F2; stroke-width: 4px; stroke-linejoin: round; paint-order: stroke;
+}
+
+/* The chosen record on the map: a gold disc behind its symbol (gold is
+   the site's mark for "chosen"), edged in navy. */
+.ov-symbol.is-selected::before {
+  content: ""; position: absolute; left: 50%; top: 50%; z-index: -1;
+  width: calc(100% + 6px); height: calc(100% + 6px); transform: translate(-50%, -50%);
+  border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 1.5px var(--navy), var(--shadow-float);
+}
+
+/* ---- The map key column ---- */
+.ov-key { display: flex; flex-direction: column; gap: var(--space-6); }
+.ov-key__heading { margin: 0 0 var(--space-2); font-size: var(--text-base); line-height: 1.3; color: var(--navy); }
+
+/* The four layer buttons: icon, name and date on the first line, the
+   headline under them. The pressed one turns navy (aria-pressed), so the
+   choice shows by more than color. Beside each, a link to its tab. */
+/* Every row is as tall as the tallest one (1fr rows), so the four buttons
+   always line up, whatever their headline's length. */
+.ov-layer-list { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: 1fr; gap: var(--space-1); }
+.ov-layer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: var(--space-1); }
+.ov-layer__toggle {
+  display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; grid-template-areas: "icon name date" "icon line line";
+  column-gap: var(--space-3); row-gap: 1px; align-items: baseline;
+  min-height: 3.5rem; padding: var(--space-2) var(--space-3); text-align: left;
+  font: inherit; color: var(--ink); background: var(--panel); cursor: pointer;
+  border: 1px solid var(--rule); border-radius: var(--radius);
+  transition: background-color var(--fast) ease-out, border-color var(--fast) ease-out, color var(--fast) ease-out;
+}
+.ov-layer__toggle:hover { background: var(--tint-2); border-color: var(--field); }
+.ov-layer__icon { grid-area: icon; align-self: center; display: flex; color: var(--navy); }
+.ov-layer__name { grid-area: name; font-weight: 700; font-size: var(--text-base); line-height: 1.3; color: var(--navy); }
+.ov-layer__date { grid-area: date; font-size: var(--text-xs); line-height: 1.3; color: var(--ink-soft); white-space: nowrap; }
+.ov-layer__date time { font-weight: 600; }
+/* Two lines are always kept for the headline, so the buttons are the same
+   height before and after their numbers arrive (no shift while loading). */
+.ov-layer__line { grid-area: line; min-height: 2.7em; font-size: var(--text-sm); line-height: 1.35; color: var(--ink); }
+.ov-layer__toggle[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: var(--on-navy); }
+.ov-layer__toggle[aria-pressed="true"] .ov-layer__name,
+.ov-layer__toggle[aria-pressed="true"] .ov-layer__line { color: var(--on-navy); }
+.ov-layer__toggle[aria-pressed="true"] .ov-layer__date { color: var(--on-navy-soft); }
+.ov-layer__toggle[aria-pressed="true"] .ov-layer__icon { color: var(--gold); }
+.ov-layer__toggle[aria-pressed="true"]:focus-visible { outline-color: var(--gold); outline-offset: 2px; box-shadow: 0 0 0 2px var(--navy); }
+.ov-layer__toggle .hub-skeleton { background: var(--tint); }
+.ov-layer__open {
+  display: inline-flex; align-items: center; gap: 2px; padding: 0 var(--space-2);
+  font-size: var(--text-sm); font-weight: 650; color: var(--blue); text-decoration: none; border-radius: var(--radius);
+}
+.ov-layer__open:hover { color: var(--navy); background: var(--tint-2); text-decoration: underline; }
+
+/* The key for the layer shown: ruled rows, each a symbol, the class (with
+   its range underneath) and how many records are in it. Space is kept for
+   the longest key, so changing layers does not move the page. */
+#ov-legend-body { min-height: 33.5rem; }
+.ov-keytable { width: 100%; border-collapse: collapse; background: none; font-size: var(--text-sm); }
+.ov-keytable th, .ov-keytable td { border: 0; padding: var(--space-1) 0; vertical-align: middle; background: none; }
+.ov-keytable thead th, .ov-keytable thead td {
+  padding: 0 0 var(--space-1); border-bottom: 1px solid var(--navy);
+  font-size: var(--text-xs); font-weight: 650; color: var(--ink-soft); letter-spacing: 0.02em;
+}
+/* Every row is the same height (2.75rem), with or without a range line. */
+.ov-keytable tbody tr > * { border-bottom: 1px solid var(--rule-soft); height: 2.75rem; }
+.ov-keytable tbody th { font-weight: 400; text-align: left; }
+.ov-keytable__symbol { width: 2.25rem; }
+.ov-keytable__symbol svg { display: block; margin: 0 auto 0 0; }
+.ov-keytable__name { display: block; font-weight: 600; color: var(--ink); line-height: 1.25; }
+.ov-keytable__range { display: block; font-size: var(--text-xs); color: var(--ink-soft); line-height: 1.3; }
+.ov-keytable tbody .num, .ov-keytable tfoot .num { padding-left: var(--space-3); font-weight: 700; font-size: var(--text-base); color: var(--navy); }
+.ov-keytable thead .num { text-align: right; }
+.ov-keytable tfoot tr > * { border-top: 1px solid var(--navy); padding-top: var(--space-2); font-weight: 650; }
+.ov-legend__note { margin: var(--space-3) 0 var(--space-4); font-size: var(--text-xs); line-height: 1.45; color: var(--ink-soft); }
+.ov-legend__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); margin: 0; font-size: var(--text-sm); font-weight: 600; }
+.ov-legend__actions a:not(.button) { display: inline-flex; align-items: center; min-height: 2.5rem; }
+
+/* The details card that opens on the map for a chosen record. */
+.ov-pop p { margin: 0; }
+.ov-pop__name { font-size: 0.9375rem; font-weight: 700; color: var(--navy); line-height: 1.3; padding-right: var(--space-4); }
+.ov-pop__status { margin-top: var(--space-1) !important; white-space: normal; font-weight: 600; }
+.ov-pop__facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--space-3); margin: var(--space-2) 0; }
+.ov-pop__facts > div { display: contents; }
+.ov-pop__facts dt, .ov-pop__facts dd { margin: 0; padding: 3px 0; border-top: 1px solid var(--rule-soft); }
+.ov-pop__facts dt { color: var(--ink-soft); }
+.ov-pop__link { font-weight: 650; }
+.ov-pop__link a { display: inline-flex; align-items: center; min-height: 1.75rem; }
+
+/* "What is this?": the plate's closing note, under the map. */
+.ov-about { padding-top: var(--space-5); border-top: 1px solid var(--rule-soft); font-size: 0.9375rem; color: var(--ink); }
+.ov-about p { max-width: 68ch; }
+.ov-about p:last-child { margin-bottom: 0; }
+
+/* ---- Under the sheet: the list ---- */
+.ov-records { max-width: var(--page-width); margin: 0 auto; padding: var(--space-10) var(--gutter) var(--space-12); }
+.ov-records:focus { outline: none; }
+.ov-records__head { margin-bottom: var(--space-3); }
+.ov-records__head h3 { margin: 0 0 var(--space-1); font-size: var(--text-lg); }
+.ov-records__intro { margin: 0; color: var(--ink-soft); max-width: 72ch; }
+.ov-records .hub-table-wrap { background: var(--panel); }
+.ov-open-link { white-space: nowrap; }
+
+/* ---- Medium screens: the key moves under the map, in two columns ---- */
+@media (max-width: 1100px) {
+  .ov-plate__body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "map" "key" "about"; grid-template-rows: auto; }
+  .ov-mapframe { height: clamp(24rem, 62vw, 40rem); }
+  /* The call to action takes one row under the title: its line, then the button. */
+  .ov-cta { flex-basis: 100%; flex-wrap: wrap; justify-content: flex-start; gap: var(--space-2) var(--space-5); }
+  .ov-cta p { max-width: 34rem; text-align: left; }
+  .ov-key { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+}
+
+/* ---- Phones ---- */
+@media (max-width: 720px) {
+  .ov-cloth { padding: var(--space-2) var(--space-2) var(--space-4); }
+  .ov-plate { padding: var(--space-4) var(--space-3); }
+  .ov-plate__head { gap: var(--space-3); margin-bottom: var(--space-3); padding-bottom: var(--space-3); }
+  .ov-titles { flex-basis: 100%; }
+  /* The button alone: its line of text would push the map down. */
+  .ov-cta p { display: none; }
+  /* The degrees need the frame's band; on a phone the map takes the room. */
+  .ov-mapframe { height: auto; aspect-ratio: 1.08; padding: 0; border: 0; }
+  .ov-map { min-height: 0; }
+  .ov-ticks { display: none; }
+  .ov-key { grid-template-columns: minmax(0, 1fr); }
+  .ov-credit { min-height: 4.2em; }
+  .ov-records { padding-top: var(--space-8); padding-bottom: var(--space-8); }
+  /* On a phone the key is below the map, so a shorter key moves only what
+     is below it, after the visitor chose a layer; no space is kept. */
+  #ov-legend-body { min-height: 0; }
+}
+
+@media print {
+  .ov-cloth { background: none; padding: 0; }
+  .ov-plate { box-shadow: none; padding: 0; }
+  .ov-layer__open, .ov-cta { display: none; }
+}

@@ -1,16 +1,23 @@
 /*
   Lakes tab (#/lakes).
 
-  Shows how full each Missouri-area lake is now and how that compares
-  with a week, a month, three months, six months and a year ago.
-    - Summary line: the statewide total from lake_groups.json.
+  Shows how full each lake in and near Missouri is now and how that
+  compares with a week, a month, three months, six months and a year ago.
+    - Summary line: the "Lakes in Missouri" total from lake_groups.json
+      (lakes whose dam is inside the state; Bull Shoals and Norfork, whose
+      dams are in Arkansas, are on the map but not in that total).
     - Map: one circle per lake. Bigger circles hold more water. Each circle
       is filled with water up to the lake's percent full, with the water's
       top edge drawn as a line, so the map reads without color; the color
       repeats it (brown low, blue high). A dashed empty circle has no reading.
+      Beside it, the map key counts the lakes in each class, in Missouri
+      and in other states.
     - Filters: river basin and Corps of Engineers district.
     - Table: the same lakes, sortable: the latest percent full with its
-      date, then each lookback, its date in the column header.
+      date and how far the lake is above (or below) the top of its
+      conservation pool, then each lookback, its date in the column header.
+      Percent full stops at 100%, so the feet above the top show how far
+      into the flood pool a full lake is.
     - Details: facts about the chosen lake and a chart of its past year
       (history/lakes/<lake_id>.json).
   A link such as #/lakes?id=TRUM opens the tab with that lake chosen.
@@ -57,11 +64,19 @@
     return "None (at the top of the conservation pool)";
   }
 
-  const legendHtml = ui.legend("Map legend: percent of the conservation pool that is full", [
-    ...ui.lakeScale.bins.map((b) => ({ symbol: ui.lakeGlyph(b.sample, 16), text: b.label })),
-    { symbol: ui.lakeGlyph(null, 16), text: "Not available" },
-    { symbol: '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="6" cy="14" r="3.5" fill="#fff" stroke="#1F2F45"/><circle cx="13" cy="10" r="6.5" fill="#fff" stroke="#1F2F45"/></svg>', text: "Larger circles hold more water; the line marks how full" },
-  ]);
+  /* "+0.44" or "−8.01": feet above (+) or below (−) the top of the
+     conservation pool, for the table. */
+  const aboveTopText = (r) => (ui.isMissing(r.ft_above_cons_top) ? ui.NA : ui.signed(r.ft_above_cons_top, 2));
+
+  // The map key's classes: the percent full bins, then "not available".
+  const KEY_CLASSES = [
+    ...ui.lakeScale.bins.map((b, i) => ({ id: `b${i}`, symbol: ui.lakeGlyph(b.sample, 16), name: b.label, range: null })),
+    { id: "na", symbol: ui.lakeGlyph(null, 16), name: "Percent full not available", range: "lake level only" },
+  ];
+  const keyClassOf = (r) => {
+    const i = ui.lakeScale.bins.indexOf(ui.lakeScale.bin(r.pct_full));
+    return i < 0 ? "na" : `b${i}`;
+  };
 
   /* The table columns. Lookback headers carry their dates, so they are
      built once the file's data date is known. */
@@ -70,6 +85,10 @@
       { key: "name", label: "Lake", type: "text" },
       { key: "latest", label: "Latest", csvLabel: "Percent full, latest (%)", type: "number", value: (r) => r.pct_full, text: (r) => ui.percent(r.pct_full) },
       { key: "pct_date", label: "Reading date", type: "date", value: readingDate },
+      {
+        key: "ft_above_cons_top", label: "Above top of conservation pool (ft)", type: "number", text: aboveTopText,
+        csvLabel: "Feet above the top of the conservation pool (negative: below)",
+      },
       ...ui.LOOKBACKS.map((lb) => ({
         key: `lb_${lb.key}`, label: ui.lookbackHeader(lb, date), type: "number", text: (r) => ui.percent(r[`lb_${lb.key}`]),
         csvLabel: `Percent full, ${lb.label} (${ui.lookbackDate(date, lb) || "date not available"}) (%)`,
@@ -88,6 +107,7 @@
     const floodPool = floodPoolText(r);
     body.innerHTML = `
       ${r.headline ? `<p class="hub-lead">${esc(r.headline)}</p>` : ""}
+      <h4 class="hub-minor-title">Percent full, latest back to a year ago</h4>
       ${ui.statRow([
         { label: "Latest", value: ui.percent(r.pct_full), note: ui.dateText(date) },
         ...ui.lookbackStats(dataDate, (lb) => ui.percent(r[`lb_${lb.key}`])),
@@ -134,16 +154,17 @@
 
   // The lookbacks shown in the statewide summary (the same ones as the table).
   const SUMMARY_KEYS = ["1wk", "1mo", "3mo", "6mo", "1yr"];
-  const summaryItems = [...ui.summaryItems.lakes(SUMMARY_KEYS), { label: "Water stored", note: true, width: 17 }];
+  const summaryItems = [...ui.summaryItems.lakes(SUMMARY_KEYS), { label: "Water stored", note: true, width: 9 }];
 
-  /* The statewide line above the map, from lake_groups.json. */
+  /* The statewide line above the map: the "Lakes in Missouri" total from
+     lake_groups.json (see the note at the top of this file). */
   function summaryHtml(lakesFile, groupsFile) {
     const sum = ui.summaries.lakes(groupsFile, SUMMARY_KEYS);
     const items = sum
       ? [...sum.items, { label: "Water stored", value: ui.withUnit(sum.group.storage_af, "acre-ft", 0), note: `of ${ui.withUnit(sum.group.capacity_af, "acre-ft", 0)}` }]
-      : [{ label: "Statewide percent full", value: ui.NA, note: "the lake group totals are not published yet" }];
-    return `<p class="hub-lead">${esc(sum ? sum.lead : "The statewide total is not available.")}</p>
-      ${ui.statRow(items, { label: "Statewide lake storage, latest back to a year ago" })}
+      : [{ label: "Percent full, lakes in Missouri", value: ui.NA, note: "the lake group totals are not published yet" }];
+    return `<p class="hub-lead">${esc(sum ? sum.lead : "The total for lakes in Missouri is not available.")}</p>
+      ${ui.statRow(items, { label: `${sum ? sum.group.group_name : "Lakes in Missouri"}: storage, latest back to a year ago` })}
       ${ui.asOf(ui.fileDate(lakesFile), { what: "Lake readings", source: ui.fileSource(lakesFile) })}
       <p class="hub-help">${esc(HELP)}</p>`;
   }
@@ -169,13 +190,20 @@
   const config = {
     id: "lakes",
     title: "Lakes",
-    intro: "How full each Missouri-area reservoir is now, compared with a week, a month and a year ago.",
+    subtitle: "How full each lake in and near Missouri is, from now back to a year ago; readings of",
     noun: { one: "lake", many: "lakes" },
     loadingText: "Loading lake readings",
     summaryItems,
     help: HELP,
     mapLabel: "Map of lakes. Circle size shows capacity; each circle is filled up to the lake's percent full, and its color repeats that. Every lake on the map is also in the table below.",
-    legendHtml,
+    key: {
+      title: "Map key: percent full",
+      caption: "Lakes in Missouri by percent full, and lakes on the map in other states",
+      classes: KEY_CLASSES,
+      classOf: keyClassOf,
+      split: true,
+      note: (date) => `Each circle is filled to its lake's percent full, and larger circles hold more water. A lake counts as in Missouri when its dam is. Readings of ${ui.dateText(date)}; source: U.S. Army Corps of Engineers.`,
+    },
     caption: "Lakes, percent full latest back to a year ago",
     tableTitle: "Lakes: latest reading back to a year ago",
     emptyDetails: ui.emptyHtml("No lake selected.", "Choose a lake on the map or a lake name in the table to see its facts and a chart of its past year."),
@@ -198,11 +226,14 @@
         zIndex: (r) => Math.round(2000 - diameter(r) * 40),
         title: (r) => r.name,
         label: (r) => `${r.name}: ${ui.isMissing(r.pct_full) ? "not available" : `${ui.percent(r.pct_full)} full`}`,
-        popup: (r) => {
-          const flood = floodPoolText(r);
-          return `<strong>${esc(r.name)}</strong><br>${esc(ui.isMissing(r.pct_full) ? "Percent full not available" : `${ui.percent(r.pct_full)} full on ${ui.dateText(readingDate(r))}`)}` +
-            (flood && /into the flood pool/.test(flood) ? `<br>${esc(flood)}` : "");
-        },
+        popup: (r) => ui.popupHtml({
+          name: r.name,
+          status: `${ui.lakeGlyph(r.pct_full, 16)}<span>${esc(ui.isMissing(r.pct_full) ? "Percent full not available" : `${ui.percent(r.pct_full)} full`)}</span>`,
+          facts: [
+            ["Reading date", ui.dateText(readingDate(r))],
+            ...(floodPoolText(r) === null ? [] : [["Flood pool", floodPoolText(r)]]),
+          ],
+        }),
         onSelect,
       });
     },

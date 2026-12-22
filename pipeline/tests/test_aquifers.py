@@ -69,7 +69,7 @@ class TestAquifers(unittest.TestCase):
             self.assertIn(expected, names)
 
     def test_aquifers_inside_box(self):
-        # Shapes are trimmed to Missouri plus about 30 miles.
+        # Shapes are trimmed to the box around Missouri.
         for feature in self.aquifers["features"]:
             for lon, lat in all_points(feature["geometry"]):
                 self.assertTrue(aquifers.BOX_WEST <= lon <= aquifers.BOX_EAST, (lon, lat))

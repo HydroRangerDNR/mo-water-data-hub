@@ -45,12 +45,13 @@
     return days === 1 ? "Daily" : `Every ${days} days`;
   }
 
-  /* One table cell; a missing value reads "not available". */
-  function cell(value, { header = false, numeric = false, date = false } = {}) {
+  /* One table cell; a missing value reads "not available", or the words
+     given in missingText. */
+  function cell(value, { header = false, numeric = false, date = false, missingText = NA } = {}) {
     const missing = value === null || value === undefined || value === "";
-    const cls = [numeric ? "num" : "", date ? "nowrap" : "", missing ? "na" : ""].filter(Boolean).join(" ");
+    const cls = [numeric ? "num" : "", date && !missing ? "nowrap" : "", missing ? "na" : ""].filter(Boolean).join(" ");
     const tag = header ? 'th scope="row"' : "td";
-    return `<${tag}${cls ? ` class="${cls}"` : ""}>${escapeHtml(missing ? NA : value)}</${header ? "th" : "td"}>`;
+    return `<${tag}${cls ? ` class="${cls}"` : ""}>${escapeHtml(missing ? missingText : value)}</${header ? "th" : "td"}>`;
   }
 
   /* A table that scrolls sideways on narrow screens (and can be scrolled with the keyboard). */
@@ -66,17 +67,20 @@
   function sourcesHtml(manifest) {
     const datasets = (manifest && manifest.datasets) || [];
     const refreshed = manifest && manifest.refreshed_utc ? formatTime(manifest.refreshed_utc) : NA;
+    // Some sources publish no date for their data; the cell says so, and
+    // the Downloaded column beside it gives the day this site saved a copy.
     const rows = datasets.map((d) => `<tr>
       ${cell(d.name, { header: true })}
       ${cell(d.publisher)}
-      ${cell(dayText(d.data_date), { date: true })}
+      ${cell(d.data_date ? dayText(d.data_date) : null, { date: true, missingText: d.retrieved_utc ? "source publishes no data date" : NA })}
       ${cell(centralDay(d.retrieved_utc), { date: true })}
       ${cell(Number.isFinite(d.records) ? d.records.toLocaleString("en-US") : null, { numeric: true })}
       ${cell(refreshText(d.refresh_days))}
     </tr>`);
     return `
       <p>The last nightly refresh finished ${escapeHtml(refreshed)}. <strong>Date of data</strong> is the date the data
-        describe, where the source publishes one. <strong>Downloaded</strong> is when this site last saved a copy.</p>
+        describe, where the source publishes one; where it does not, the numbers from that source carry the day they
+        were <strong>downloaded</strong>, when this site last saved a copy.</p>
       ${rows.length ? tableBlock("Data saved on this site", [["Data"], ["Publisher"], ["Date of data"], ["Downloaded"], ["Records", true], ["Checked for updates"]], rows)
         : '<p class="table-empty">The list of data sources is not available right now.</p>'}`;
   }
@@ -93,13 +97,21 @@
 
   // ---- The tab's contents -----------------------------------------------------------------
 
-  /* The tab's title and opening line, drawn at once. */
-  const HEAD = `
-    <h2 id="about-title">About the Missouri Water Data Hub</h2>
-    <p class="view-intro">The hub brings public data on Missouri's lakes, streams, groundwater and drought together in
-      one place, with a site survey that reports on the water available near a point. It is a Missouri Department of
-      Natural Resources Water Resources Center public-data pilot.</p>
+  /* The panel's opening paragraph, kept when the rest of the panel arrives. */
+  const LEAD = `<p class="lead">The hub brings public data on Missouri's lakes, streams, groundwater and drought together in
+        one place, with a site survey that reports on the water available near a point. It is a Missouri Department of
+        Natural Resources Water Resources Center public-data pilot.</p>`;
+
+  /* The tab's head (the same as every tab's: title, serif subtitle with
+     the date of the data, navy rule), drawn at once. */
+  const HEAD = () => `
+    ${Hub.ui.headHtml({
+      id: "about",
+      title: "About the Missouri Water Data Hub",
+      subtitle: "Where the numbers on this site come from, how they are worked out, and what is not included; data refreshed",
+    })}
     <div class="panel prose" id="about-body">
+      ${LEAD}
       <p class="empty-state">Loading the list of data sources...</p>
     </div>`;
 
@@ -107,6 +119,7 @@
      is known (sourcesBlock), so nothing below the list moves down when it
      arrives. */
   const bodyHtml = (sourcesBlock) => `
+      ${LEAD}
       <h3>How it works</h3>
       <ul>
         <li>The hub is a static website on GitHub Pages. There is no application server, no database and no sign-in.</li>
@@ -139,11 +152,32 @@
         <dd>1 week, 1 month, 3 months, 6 months and 1 year ago mean 7, 30, 91, 182 and 365 days back. Each value is
           the reading nearest that date, within 3 days; otherwise it reads "not available".</dd>
 
-        <dt>Drought category (a county)</dt>
-        <dd>From the U.S. Drought Monitor's weekly county statistics. A county is shown in the one category, from D0
-          (abnormally dry) to D4 (exceptional drought), that covers the largest share of its area on its own; a tie
-          goes to the more severe category. A county with no area in D0 to D4 shows None. "In drought" means D1
-          (moderate drought) or worse.</dd>
+        <dt>In Missouri, and in and near Missouri</dt>
+        <dd>Streamgages, observation wells, dams and power plants are downloaded for a rectangle around Missouri, so a
+          river traced across the state line still finds them; the rectangle reaches up to about 150 miles past the line
+          in places. Every statewide headline counts only the records inside the state line. The maps and tables also show the records in neighboring states, and say how many there are. A lake
+          counts as in Missouri when its dam is: Bull Shoals and Norfork, whose dams are in Arkansas, are shown with the
+          Corps lakes in and near Missouri but not in the total for lakes in Missouri.</dd>
+
+        <dt>Counties</dt>
+        <dd>Missouri has 114 counties and one independent city, the City of St. Louis. The county files and the U.S.
+          Drought Monitor list the city with the counties, so counts of counties say "114 counties and the City of
+          St. Louis".</dd>
+
+        <dt>Main drought category (a county)</dt>
+        <dd>From the U.S. Drought Monitor's weekly county statistics. A county is shown in the category that covers
+          the most of its area, among None (no drought or abnormal dryness), D0 (abnormally dry), D1 (moderate
+          drought), D2 (severe drought), D3 (extreme drought) and D4 (exceptional drought); a tie goes to the more
+          severe category. So a county that is mostly free of drought shows None, even when a sliver of it is
+          abnormally dry. "In drought" means D1 or worse.</dd>
+
+        <dt>Drought Severity and Coverage Index (a county)</dt>
+        <dd>One number for how much of a county is in drought and how severe it is, from 0 (no drought or abnormal
+          dryness) to 500 (all of the county in D4): the percent of the county's area in D0 or worse, plus the percent
+          in D1 or worse, D2 or worse, D3 or worse and D4. It is the index the U.S. Drought Monitor publishes for each
+          county. The Drought tab compares it with the map 4 weeks earlier: a county is "worse" or "better" when the
+          index moved more than 5 points, so a county moving from D3 to D4 shows as worse even when all of it was
+          already in drought.</dd>
 
         <dt>Flow and water level percentiles</dt>
         <dd>The latest reading compared with readings on the same calendar day in past years, from USGS statistics.
@@ -222,13 +256,22 @@
     id: "about",
     label: "About",
     mount(container) {
-      container.innerHTML = HEAD;
+      container.innerHTML = HEAD();
       const body = container.querySelector("#about-body");
       // The shell has usually fetched manifest.json already (for the header),
       // so this is normally immediate.
       return Hub.file("manifest.json")
-        .then((manifest) => sourcesHtml(manifest))
-        .catch(() => '<p class="table-empty">The list of data sources is not available right now.</p>')
+        .then((manifest) => {
+          // The subtitle's date: the last refresh, as a day in Missouri.
+          const when = new Date((manifest && manifest.refreshed_utc) || "");
+          Hub.ui.fillHeadDate(container, "about", Number.isNaN(when.getTime()) ? null
+            : when.toLocaleDateString("en-CA", { timeZone: "America/Chicago" }));
+          return sourcesHtml(manifest);
+        })
+        .catch(() => {
+          Hub.ui.fillHeadDate(container, "about", null);
+          return '<p class="table-empty">The list of data sources is not available right now.</p>';
+        })
         .then((sourcesBlock) => {
           body.innerHTML = bodyHtml(sourcesBlock);
           showIssuesLink(body.querySelector("#about-issues"));

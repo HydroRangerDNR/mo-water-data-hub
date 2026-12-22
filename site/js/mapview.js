@@ -62,13 +62,16 @@ function mapLegendHtml(keys) {
 /* Make a map in the element (or the element with this id), fitted to Missouri.
    Pass { scrollWheelZoom: false } to turn mouse-wheel zoom off completely
    (the printable report does). Otherwise the mouse wheel zooms the map only
-   after the visitor clicks the map; see zoomWithWheelOnlyAfterClick. */
+   after the visitor clicks the map; see zoomWithWheelOnlyAfterClick.
+   Pass { basemapLabelsAbove: true } to draw the background map's town and
+   lake names above the data symbols (the Overview does; see basemap.js). */
 function makeMap(elementId, options = {}) {
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const wheelZoomWanted = options.scrollWheelZoom !== false;
+  const { basemapLabelsAbove = false, ...leafletOptions } = options;
+  const wheelZoomWanted = leafletOptions.scrollWheelZoom !== false;
   const map = L.map(elementId, {
     keyboard: true, zoomAnimation: !reduceMotion, fadeAnimation: !reduceMotion,
-    markerZoomAnimation: !reduceMotion, ...options,
+    markerZoomAnimation: !reduceMotion, ...leafletOptions,
     // Always start with mouse-wheel zoom off, so scrolling the page past the
     // map scrolls the page. A click on the map turns it on (see below).
     scrollWheelZoom: false,
@@ -76,7 +79,7 @@ function makeMap(elementId, options = {}) {
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   L.control.scale({ imperial: true, metric: false }).addTo(map);
   if (wheelZoomWanted) zoomWithWheelOnlyAfterClick(map);
-  addBasemap(map);
+  addBasemap(map, { labelsAbove: basemapLabelsAbove });
   return map;
 }
 
@@ -126,22 +129,21 @@ function zoomWithWheelOnlyAfterClick(map) {
   });
 }
 
-/* A short line of text in the top right corner of the map that says how to
-   zoom. It changes wording when the wheel is turned on or off; it does not
-   move or fade. It is only shown on devices with a mouse or touchpad, since
-   phones and tablets have no mouse wheel. Returns the text box, or null. */
+/* A short line of small text in the bottom left corner of the map, above
+   the scale bar, that says how to zoom. It shows only while the pointer is
+   over the map or the map has keyboard focus, so it never competes with the
+   map itself. It changes wording when the wheel is turned on or off; it
+   does not move. It is only added on devices with a mouse or touchpad,
+   since phones and tablets have no mouse wheel. Returns the text, or null. */
 function addWheelHint(map) {
   if (!window.matchMedia("(any-pointer: fine)").matches) return null;
   const Hint = L.Control.extend({
-    options: { position: "topright" },
+    options: { position: "bottomleft" },
     onAdd() {
       // "no-print" hides it on paper (see the print styles in css/style.css).
-      const box = L.DomUtil.create("div", "leaflet-bar map-wheel-hint no-print");
-      // Dark text on white: well above the 4.5 to 1 contrast needed for text.
-      Object.assign(box.style, {
-        background: "#FFFFFF", color: "#1F2F45", fontSize: "0.875rem", lineHeight: "1.35",
-        padding: "0.25rem 0.5rem", maxWidth: "16rem",
-      });
+      // Its look (dark text with a pale halo, no box; well above the 4.5 to
+      // 1 contrast needed for text) is .map-wheel-hint in css/style.css.
+      const box = L.DomUtil.create("div", "map-wheel-hint no-print");
       box.textContent = WHEEL_HINT_OFF;
       // A click on the hint is not a click on the map (so it never places a site).
       L.DomEvent.disableClickPropagation(box);

@@ -8,7 +8,10 @@ Each source file has:
   build()       - downloads the data and writes the file(s)
 
 ALL_SOURCES below is the order they run in. Counties come first, because
-the well and public water system sources use them to count by county.
+the well and public water system sources use them to count by county. The
+Missouri outline comes next: rivers.py uses it to keep rivers near
+Missouri, and the streamgage, observation well and lake sources use it
+(with the counties) to mark each record in_missouri.
 """
 
 from pipeline.sources import (
@@ -19,10 +22,12 @@ from pipeline.sources import (
     drought,
     karst,
     lakes,
+    missouri_outline,
     obs_wells,
     population_blocks,
     power_plants,
     pws_by_county,
+    rivers,
     service_areas,
     streamgages,
     water_wells,
@@ -32,6 +37,8 @@ from pipeline.sources import (
 ALL_SOURCES = [
     # Where the site sits (slow to change)
     census_counties,
+    missouri_outline,
+    rivers,
     watersheds,
     aquifers,
     karst,

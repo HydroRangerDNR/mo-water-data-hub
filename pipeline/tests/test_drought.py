@@ -7,11 +7,16 @@ red and the new data is not saved, so the website keeps the last good copy.
   dates  - the map is this week's or last week's
   agreement - the map and the county table describe the same week, and a
               county with no drought at all is outside every drought area
-  Drought tab - each level alone adds up to 100, the largest level and the
-              changes follow from the numbers, and the Missouri weekly file
-              covers about two years
-  headlines - "main drought category (D0 to D4)" wording, dates written
-              "Dec 15, 2026", changes to 1 decimal and never -0.0
+  Drought tab - each level alone adds up to 100, the main category, the
+              Drought Severity and Coverage Index and the changes follow
+              from the numbers, and the Missouri weekly file covers about
+              two years
+  headlines - "main drought category" wording (None when most of the
+              county has none), dates written "Dec 15, 2026", changes to
+              1 decimal and never -0.0
+  reference week - the map of Dec 15, 2026: Taney County improved (its
+              D4 share fell from 84% to 51%) and St. Louis County reads
+              None; checked only while that map is the latest
 """
 
 import math
@@ -29,7 +34,9 @@ COUNTY_FIELDS = {"none", "d0", "d1", "d2", "d3", "d4", "map_date",
                  "county_name", "climate_division",
                  "cat_none", "cat_d0", "cat_d1", "cat_d2", "cat_d3", "cat_d4",
                  "d1_d4_pct", "dm_class", "dm_label", "change_4wk", "change_12wk",
-                 "trend_4wk", "headline"}
+                 "trend_4wk", "headline",
+                 # Added for the map-first overview: Drought Severity and Coverage Index.
+                 "dsci", "dsci_4wk_ago", "dsci_change_4wk"}
 CATEGORIES = ("cat_none", "cat_d0", "cat_d1", "cat_d2", "cat_d3", "cat_d4")
 LEVELS = ("none", "d0", "d1", "d2", "d3", "d4")
 
@@ -92,18 +99,55 @@ class TestDroughtTabFields(unittest.TestCase):
             # The same week's cumulative D1-or-worse share says the same.
             self.assertAlmostEqual(row["d1_d4_pct"], row["d1"], delta=0.5, msg=geoid)
 
-    def test_largest_level(self):
+    def test_main_category(self):
         for geoid, row in self.counties.items():
             self.assertIn(row["dm_class"], range(-1, 5), geoid)
             self.assertEqual(row["dm_label"], drought.DM_LABELS[row["dm_class"]], geoid)
-            shares = [row["cat_d0"], row["cat_d1"], row["cat_d2"], row["cat_d3"], row["cat_d4"]]
-            if row["dm_class"] == -1:
-                self.assertEqual(max(shares), 0, geoid)
-            else:
-                # Largest share among D0 to D4; nothing worse has as much.
-                largest = shares[row["dm_class"]]
-                self.assertEqual(largest, max(shares), geoid)
-                self.assertTrue(all(share < largest for share in shares[row["dm_class"] + 1:]), geoid)
+            # None, D0, D1, D2, D3, D4 in order: position 0 is class -1.
+            shares = [row[key] for key in CATEGORIES]
+            main = shares[row["dm_class"] + 1]
+            # The main category covers the most area, None included, and
+            # nothing worse covers as much (ties go to the worse category).
+            self.assertEqual(main, max(shares), geoid)
+            self.assertTrue(all(share < main for share in shares[row["dm_class"] + 2:]), geoid)
+            if row["cat_none"] > 50:
+                self.assertEqual(row["dm_class"], -1, geoid)
+
+    def test_severity_index(self):
+        # Drought Severity and Coverage Index: the sum of the cumulative
+        # percents in D0 or worse ... D4, a whole number from 0 to 500.
+        for geoid, row in self.counties.items():
+            cumulative = [sum(row[f"cat_d{n}"] for n in range(start, 5)) for start in range(5)]
+            self.assertIsInstance(row["dsci"], int, geoid)
+            self.assertTrue(0 <= row["dsci"] <= 500, (geoid, row["dsci"]))
+            self.assertAlmostEqual(row["dsci"], sum(cumulative), delta=0.51, msg=geoid)
+            # The same week's published cumulative shares give the same index.
+            published = row["d0"] + row["d1"] + row["d2"] + row["d3"] + row["d4"]
+            self.assertAlmostEqual(row["dsci"], published, delta=1.5, msg=geoid)
+            if row["dsci_4wk_ago"] is None:
+                self.assertIsNone(row["dsci_change_4wk"], geoid)
+                self.assertIsNone(row["trend_4wk"], geoid)
+                continue
+            self.assertTrue(0 <= row["dsci_4wk_ago"] <= 500, geoid)
+            self.assertEqual(row["dsci_change_4wk"], row["dsci"] - row["dsci_4wk_ago"], geoid)
+            expected = ("Worse" if row["dsci_change_4wk"] > drought.TREND_INDEX_POINTS
+                        else "Better" if row["dsci_change_4wk"] < -drought.TREND_INDEX_POINTS
+                        else "No change")
+            self.assertEqual(row["trend_4wk"], expected, geoid)
+
+    def test_severity_index_rule(self):
+        # Made-up shares, so the rule is checked whatever this week's map shows.
+        all_d4 = {"none": 0, "d0": 0, "d1": 0, "d2": 0, "d3": 0, "d4": 100}
+        self.assertEqual(drought.severity_index(all_d4), 500)
+        clear = {"none": 100, "d0": 0, "d1": 0, "d2": 0, "d3": 0, "d4": 0}
+        self.assertEqual(drought.severity_index(clear), 0)
+        # D3 deepening to D4 raises the index although D1 to D4 stays 100%.
+        d3 = {"none": 0, "d0": 0, "d1": 0, "d2": 0, "d3": 100, "d4": 0}
+        self.assertEqual(drought.severity_index(d3), 400)
+        self.assertEqual(drought.trend_word(500 - 400), "Worse")
+        self.assertEqual(drought.trend_word(-5), "No change")   # 5 points is not more than 5
+        self.assertEqual(drought.trend_word(-6), "Better")
+        self.assertIsNone(drought.trend_word(None))
 
     def test_changes_and_labels(self):
         divisions = set(drought.CLIMATE_DIVISION_NAMES.values())
@@ -117,13 +161,8 @@ class TestDroughtTabFields(unittest.TestCase):
             for key in ("change_4wk", "change_12wk"):
                 if row[key] is not None:
                     self.assertTrue(-100.01 <= row[key] <= 100.01, (geoid, row))
-            if row["change_4wk"] is None:
-                self.assertIsNone(row["trend_4wk"], geoid)
-            else:
-                expected = ("Worse" if row["change_4wk"] > drought.TREND_POINTS
-                            else "Better" if row["change_4wk"] < -drought.TREND_POINTS
-                            else "No change")
-                self.assertEqual(row["trend_4wk"], expected, geoid)
+            # trend_4wk follows the severity index (see test_severity_index).
+            self.assertIn(row["trend_4wk"], ("Worse", "Better", "No change", None), geoid)
 
     def test_changes_are_tidy(self):
         # 1 decimal, and a change that rounds to nothing is 0.0, never -0.0.
@@ -150,26 +189,98 @@ class TestDroughtTabFields(unittest.TestCase):
             self.assertIn(sentence_date(map_date), headline, geoid)
             self.assertIsNone(re.search(r"\d{4}-\d{2}-\d{2}", headline), headline)
             self.assertNotIn("largest category", headline, geoid)
-            if row["dm_class"] >= 0:
-                self.assertIn(f"main drought category (D0 to D4) is {row['dm_label']}", headline, geoid)
+            self.assertNotIn("(D0 to D4) is", headline, geoid)   # the old wording
+            self.assertIn(f"Drought Severity and Coverage Index (0 to 500, higher is worse): "
+                          f"{row['dsci']}", headline, geoid)
+            if row["cat_none"] >= 100:
+                self.assertIn("no drought or abnormal dryness", headline, geoid)
+            elif row["dm_class"] == -1:
+                self.assertIn("main drought category is None (no drought or abnormal dryness), "
+                              f"covering {drought.percent_text(row['cat_none'])} of the county",
+                              headline, geoid)
+            else:
                 main_share = row["cat_d" + str(row["dm_class"])]
-                self.assertIn(f"covering {main_share:.1f}% of the county", headline, geoid)
-                self.assertIn(f"{row['cat_none']:.1f}% has no drought", headline, geoid)
+                self.assertIn(f"main drought category is {row['dm_label']}, covering "
+                              f"{drought.percent_text(main_share)} of the county", headline, geoid)
+                self.assertIn(f"{drought.percent_text(row['cat_none'])} has no drought", headline, geoid)
+            # A sliver is never written as 0.0% or 100.0% of the main category.
+            self.assertNotIn("covering 0.0%", headline, geoid)
 
     def test_coverage(self):
         # NOAA's county list and the earlier maps were there in December 2026.
-        for key in ("climate_division", "change_4wk", "change_12wk"):
+        for key in ("climate_division", "change_4wk", "change_12wk", "dsci_4wk_ago"):
             filled = sum(1 for row in self.counties.values() if row[key] is not None)
             self.assertGreaterEqual(filled, 110, key)
 
-    def test_largest_level_rule(self):
+    def test_main_category_rule(self):
         # Made-up shares, so the rule is checked whatever this week's map shows.
         none = {"none": 100, "d0": 0, "d1": 0, "d2": 0, "d3": 0, "d4": 0}
-        self.assertEqual(drought.largest_level(none), -1)
+        self.assertEqual(drought.main_category(none), -1)
         tie = {"none": 20, "d0": 40, "d1": 0, "d2": 40, "d3": 0, "d4": 0}
-        self.assertEqual(drought.largest_level(tie), 2)  # a tie goes to the worse level
+        self.assertEqual(drought.main_category(tie), 2)  # a tie goes to the worse category
         mostly_dry = {"none": 10, "d0": 50, "d1": 30, "d2": 10, "d3": 0, "d4": 0}
-        self.assertEqual(drought.largest_level(mostly_dry), 0)
+        self.assertEqual(drought.main_category(mostly_dry), 0)
+        # A sliver of D0 in a county otherwise free of drought: None.
+        sliver = {"none": 99.99, "d0": 0.01, "d1": 0, "d2": 0, "d3": 0, "d4": 0}
+        self.assertEqual(drought.main_category(sliver), -1)
+        # Half None, half D1: the tie goes to D1.
+        half = {"none": 50, "d0": 0, "d1": 50, "d2": 0, "d3": 0, "d4": 0}
+        self.assertEqual(drought.main_category(half), 1)
+
+    def test_percent_text(self):
+        self.assertEqual(drought.percent_text(8.04), "8.0%")
+        self.assertEqual(drought.percent_text(0.01), "less than 0.1%")
+        self.assertEqual(drought.percent_text(99.99), "more than 99.9%")
+        self.assertEqual(drought.percent_text(100), "100.0%")
+        self.assertEqual(drought.percent_text(0), "0.0%")
+
+
+class TestDroughtReferenceWeek(unittest.TestCase):
+    """
+    Known values on the Drought Monitor map of Dec 15, 2026, the week the
+    severity index and the new main-category rule were added. Checked only
+    while that map is the latest, so a new week's map never fails the run.
+    """
+
+    REFERENCE_MAP = "2026-12-15"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = load(drought.COUNTY_FILE)
+        if cls.data["metadata"]["data_date"] != cls.REFERENCE_MAP:
+            raise unittest.SkipTest(f"the latest map is not the reference map of {cls.REFERENCE_MAP}")
+        cls.counties = cls.data["data"]
+
+    def test_taney_county_improved(self):
+        # Taney County's D4 share fell from 84.2% (Nov 17) to 50.8% (Dec 15),
+        # the rest D3. Its D1-to-D4 share stayed 100%, so the old 4-week
+        # change read 0.0 "No change"; the index sees the improvement.
+        taney = self.counties["29213"]
+        self.assertEqual(taney["dm_class"], 4)
+        self.assertEqual(taney["change_4wk"], 0.0)
+        self.assertEqual((taney["dsci_4wk_ago"], taney["dsci"]), (484, 451))
+        self.assertLess(taney["dsci_change_4wk"], 0)
+        self.assertEqual(taney["trend_4wk"], "Better")
+
+    def test_stone_county_improved(self):
+        # Stone County: D4 fell from 88.7% to 22.4%; index 489 to 411.
+        stone = self.counties["29209"]
+        self.assertEqual(stone["dsci_change_4wk"], -78)
+        self.assertEqual(stone["trend_4wk"], "Better")
+
+    def test_st_louis_county_reads_none(self):
+        # 99.99% None and 0.01% D0: the old rule called it D0.
+        st_louis = self.counties["29189"]
+        self.assertEqual(st_louis["dm_class"], -1)
+        self.assertEqual(st_louis["dm_label"], "None")
+        self.assertTrue(st_louis["headline"].startswith(
+            "St. Louis County: main drought category is None"), st_louis["headline"])
+
+    def test_boone_county(self):
+        # 50.04% D0 against 49.96% None: D0 still covers the most.
+        boone = self.counties["29019"]
+        self.assertEqual(boone["dm_class"], 0)
+        self.assertEqual((boone["dsci_4wk_ago"], boone["dsci"]), (150, 50))
 
 
 class TestDroughtState(unittest.TestCase):

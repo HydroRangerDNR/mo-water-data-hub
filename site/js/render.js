@@ -1,9 +1,15 @@
 /*
   Turning a report (from the Python analysis) into HTML.
 
-  Shared by the query page and the printable report, so both always show
-  the same thing. Every result is a real HTML table with a caption and
-  column headers, which screen readers can navigate.
+  Shared by the Site survey tab and the printable report (report.html), so
+  both always show the same thing. Every result is a real HTML table with a
+  caption and column headers, which screen readers can navigate.
+
+  The survey map's key (surveyKeyHtml) is drawn in the same ruled form as
+  the data tabs' map keys (.hub-keytable in css/views.css): each symbol,
+  what it is, and how many of each the map shows. Its symbols come from
+  LEGEND_ITEMS and COLORS in mapview.js, which also draws the map, so the
+  key and the map can never differ.
 */
 "use strict";
 
@@ -26,16 +32,58 @@ function tableHtml(table, idPrefix = "table-") {
     <thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
-/* Sources and dates for one section. */
+/* Sources and dates for one section. Some sources publish no date for
+   their data (county lines, aquifers, well records, public water systems);
+   for those the list says so and gives the day this site downloaded them,
+   rather than "not available", so every number still has a date. */
 function sourcesHtml(sources) {
   if (!sources || !sources.length) return "";
   const items = sources.map((s) => {
     // Dates read "Dec 15, 2026", the same as everywhere else on the site.
     const date = s.data_date ? `data of ${escapeHtml(dayText(s.data_date))}`
-      : (s.retrieved === "live" ? "live at query time" : `retrieved ${escapeHtml(s.retrieved ? dayText(s.retrieved) : NOT_AVAILABLE)}`);
+      : s.retrieved === "live" ? "live at query time"
+      : s.retrieved ? `source publishes no data date; downloaded ${escapeHtml(dayText(s.retrieved))}`
+      : `date ${NOT_AVAILABLE}`;
     return `<li>${escapeHtml(s.name)}${s.publisher ? `, ${escapeHtml(s.publisher)}` : ""}: ${date}</li>`;
   }).join("");
   return `<details class="sources"><summary>Sources and dates</summary><ul>${items}</ul></details>`;
+}
+
+/*
+  The survey map's key: two ruled tables side by side. The first names
+  what is drawn for the survey itself (the site, the search radius and the
+  river trace, with their settings); the second counts the features the
+  map shows. report: a finished survey, or null before one runs (then the
+  key lists the symbols, and the counts are left empty).
+  A feature type the map shows none of reads "none drawn".
+*/
+function surveyKeyHtml(report) {
+  const mapData = report ? report.map : null;
+  const request = report ? report.request : null;
+  const item = (key) => LEGEND_ITEMS.find((i) => i.key === key) || { svg: "", text: key };
+  const drawn = (line) => Array.isArray(line) && line.length > 1;
+  const radiusSvg = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7.5" fill="${COLORS.navy}" fill-opacity="0.08" stroke="${COLORS.navy}" stroke-width="2"/></svg>`;
+  const traceText = (line) => (!mapData ? "traced from the site" : drawn(line) ? `traced up to ${request.trace_mi} miles` : `trace ${NOT_AVAILABLE}`);
+  const survey = [
+    { svg: item("site").svg, name: "Site", range: request ? `${Number(request.lat).toFixed(5)}, ${Number(request.lon).toFixed(5)}` : "the point you place" },
+    { svg: radiusSvg, name: "Search radius", range: request ? `${request.radius_mi} miles` : "set in the form" },
+    { svg: item("up_line").svg, name: item("up_line").text, range: traceText(mapData && mapData.up_line) },
+    { svg: item("down_line").svg, name: item("down_line").text, range: traceText(mapData && mapData.down_line) },
+  ];
+  const counted = ["gage", "dam", "plant", "obs_well"].map((layer) => {
+    const n = mapData ? mapData.points.filter((p) => p.layer === layer).length : null;
+    return { svg: item(layer).svg, name: item(layer).text, count: n === null ? "" : n ? n.toLocaleString("en-US") : "none drawn" };
+  });
+  const row = (r, countCell) => `<tr><td class="hub-keytable__symbol">${r.svg}</td>
+      <th scope="row"><span class="hub-keytable__name">${escapeHtml(r.name)}</span>${r.range ? `<span class="hub-keytable__range">${escapeHtml(r.range)}</span>` : ""}</th>${countCell}</tr>`;
+  return `<div class="hub-keypair">
+      <table class="hub-keytable"><caption class="visually-hidden">Map key: the site and its river trace</caption>
+        <thead><tr><td></td><th scope="col">Drawn for this survey</th></tr></thead>
+        <tbody>${survey.map((r) => row(r, "")).join("")}</tbody></table>
+      <table class="hub-keytable"><caption class="visually-hidden">Map key: features on the map, with how many of each</caption>
+        <thead><tr><td></td><th scope="col">Feature</th><th scope="col" class="num">On the map</th></tr></thead>
+        <tbody>${counted.map((r) => row(r, `<td class="num${r.count === "none drawn" ? " hub-keytable__none" : ""}">${escapeHtml(r.count)}</td>`)).join("")}</tbody></table>
+    </div>`;
 }
 
 /* The whole report: one block per section. headingLevel is 2 or 3. */

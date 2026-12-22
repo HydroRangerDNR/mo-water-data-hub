@@ -14,8 +14,9 @@
       that tab's code (its "view") to build its contents there;
     - hides the other tabs' sections (they keep their contents, so a map or
       a finished survey is still there when the visitor comes back);
-    - marks the open tab in the tab bar (aria-current="page"), changes the
-      browser tab's title, and moves keyboard focus to the new tab's heading;
+    - marks the open tab in the tab bar (aria-current="page") and on
+      <main> (data-open-tab), changes the browser tab's title, and moves
+      keyboard focus to the new tab's heading;
     - shows a plain message in a tab whose code is missing or fails, while
       the rest of the site keeps working;
     - shows when the data were last refreshed (from data/manifest.json), in
@@ -205,7 +206,11 @@
     currentId = id;
     const thisShow = ++showCount;
 
-    // Tab bar and browser title.
+    // Tab bar and browser title. <main> also names the open tab
+    // (data-open-tab), so the page's styles can give a tab its own layout:
+    // the Overview's map runs the full width of the window
+    // (css/overview.css).
+    main.dataset.openTab = id;
     for (const tab of tabs.values()) {
       if (tab.id === id) tab.link.setAttribute("aria-current", "page");
       else tab.link.removeAttribute("aria-current");

@@ -1,101 +1,269 @@
 /*
-  Styles for the Missouri Water Data Hub (see DESIGN.md for the tokens).
-  The look follows the Department's dashboard style: navy header with a gold
-  rule, light blue-gray ground, white panels.
-  Every text color meets WCAG 2.2 AA contrast (4.5 to 1 for text, 3 to 1 for
-  borders of form fields and for focus rings).
+  Styles for the Missouri Water Data Hub: the shared look of every tab.
+  DESIGN.md explains the look in words; this file is where its values live.
 
-  This file holds the shared look: the header and tab bar, type, forms,
-  buttons, tables, the Site survey and About tabs, and the printable report.
-  Styles for the data tabs are in views.css.
+  The look is a state water atlas: the Department's navy is the atlas's
+  cloth binding (the masthead at the top of every page and the footer at
+  the bottom), gold is the foil stamped on it (the open tab, the main call
+  to action, a chosen record), and the data sit on white "plates" with
+  thin navy frames.
+
+  What is in this file, in order:
+    1. Fonts (kept on this site in fonts/, see fonts/README.md)
+    2. Tokens: every color, size and space, named for its job
+    3. Base text, links, focus rings and other browser surfaces
+    4. Masthead, tab bar and footer (the "shell", the same on every tab)
+    5. Shared parts: panels, forms, buttons, tables, maps and map controls
+    6. The Site survey and About tabs, and the printable report
+    7. Narrow screens, reduced motion and print
+
+  Styles for the data tabs are in views.css, and the Overview's own
+  styles are in overview.css. Both use the tokens below.
+
+  Every text color here meets WCAG 2.2 AA contrast against the ground it
+  sits on (4.5 to 1 for text, 3 to 1 for large text, field borders and
+  focus rings). The pairs are listed in DESIGN.md.
 */
-:root {
-  --navy: #1E3A62;
-  --navy-2: #2B4A75;
-  --gold: #F2A900;
-  --blue: #005A92;
-  --red: #A91E23;
-  --ink: #1F2F45;
-  --ink-soft: #4C5868;
-  --on-navy-soft: #D5DEEA;  /* secondary text on the navy header */
-  --ground: #E6EAEE;
-  --panel: #FFFFFF;
-  --tint: #E3EAF2;
-  --rule: #C9D1DA;
-  --field: #6B7787;
-  --radius: 4px;
-  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem; --space-6: 1.5rem; --space-8: 2rem;
-  --page-width: 100rem;
+
+/* ---- 1. Fonts --------------------------------------------------------------
+   Archivo: every heading, label, button, table and number on the site.
+   One "variable" file holds every weight (100 to 900) and every width
+   (62% to 125%), so the masthead's wide capitals and the map's narrow
+   labels come from the same download.
+   Source Serif 4 Italic: the dated subtitle under a map's title and the
+   names of rivers and lakes, the way printed maps set water names.
+   Each family is split in two files: basic Latin, and accented Latin that
+   is downloaded only if a page uses those letters ("unicode-range").
+   "swap" shows the text at once in the fallback font, then in the real
+   one; the "Fallback" faces below are sized to match, so the switch does
+   not move the page. */
+@font-face {
+  font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap;
+  src: url("../fonts/archivo-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap;
+  src: url("../fonts/archivo-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Archivo"; font-style: italic; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap;
+  src: url("../fonts/archivo-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Archivo"; font-style: italic; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap;
+  src: url("../fonts/archivo-italic-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Source Serif 4"; font-style: italic; font-weight: 200 900; font-display: swap;
+  src: url("../fonts/source-serif-4-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Source Serif 4"; font-style: italic; font-weight: 200 900; font-display: swap;
+  src: url("../fonts/source-serif-4-italic-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* Stand-ins while the real fonts download, sized to take the same room
+   (measured: Archivo sets 98% as wide as Arial; Source Serif 4 Italic 93%
+   as wide as Times New Roman Italic). */
+@font-face {
+  font-family: "Archivo Fallback"; src: local("Arial"), local("Helvetica"), local("Liberation Sans");
+  size-adjust: 98%; ascent-override: 90%; descent-override: 21.5%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Source Serif Fallback"; font-style: italic; src: local("Times New Roman Italic"), local("Times New Roman"), local("Liberation Serif Italic"), local("Liberation Serif");
+  size-adjust: 93%; ascent-override: 112%; descent-override: 36.5%; line-gap-override: 0%;
 }
 
+/* ---- 2. Tokens ---------------------------------------------------------------- */
+:root {
+  /* Brand anchors */
+  --navy: #1E3A62;        /* the Department's navy: masthead, headings, primary buttons, map frames */
+  --navy-deep: #172F51;   /* the darker cloth: tab bar, footer, the band around the Overview map */
+  --navy-2: #2B4A75;      /* hover on navy */
+  --navy-line: #3A5680;   /* hairlines drawn on navy (decoration only, never text) */
+  --gold: #F2A900;        /* the Department's gold: open tab, main call to action, chosen record */
+  --gold-2: #FFBE2E;      /* hover on gold */
+  --gold-soft: #FFF4D6;   /* a chosen row or item, on white */
+  --gold-ink: #7A4F00;    /* gold-family text on white or gold-soft (6.5 to 1) */
+  --selection: #FFE3A0;   /* selected text (the browser's highlight), a gold tint */
+
+  /* Text */
+  --ink: #1A2B42;         /* body text (14.3 to 1 on white) */
+  --ink-soft: #4A5869;    /* secondary text (7.3 to 1 on white, 6.4 on the ground) */
+  --on-navy: #FFFFFF;
+  --on-navy-soft: #C9D6E8; /* secondary text on navy (7.8 to 1) */
+
+  /* Grounds and lines */
+  --ground: #EEF1F4;      /* the page behind the panels */
+  --panel: #FFFFFF;       /* panels, tables, map plates */
+  --tint: #E4EAF1;        /* table header rows and quiet fills */
+  --tint-2: #F4F6F9;      /* row hover */
+  --rule: #C6CFD9;        /* panel borders and table rules */
+  --rule-soft: #DDE3EA;   /* rules between rows inside a panel */
+  --field: #6B7787;       /* form field borders (4.5 to 1 on white) */
+
+  /* Water and land, for maps and their legends */
+  --water: #2F7FC1;       /* river lines */
+  --water-deep: #1D5A8E;  /* river and lake names (6.3 to 1 on the land color) */
+  --water-fill: #B9D7EE;  /* lakes and wide rivers */
+  --land: #F0EFE9;        /* land inside Missouri */
+  --land-outside: #E4E8EC;/* neighboring states, faded */
+
+  /* Meaning */
+  --blue: #005A92;        /* links and the focus ring (7.3 to 1 on white) */
+  --red: #A91E23;         /* errors, the survey's site marker */
+
+  /* Type */
+  --font-ui: "Archivo", "Archivo Fallback", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-plate: "Source Serif 4", "Source Serif Fallback", Georgia, "Times New Roman", serif;
+  --text-map: 0.75rem;    /* 12 px: map furniture only (degree ticks, scale bar, credits, wheel hint) */
+  --text-xs: 0.8125rem;   /* 13 px: notes under numbers, ranges, dates in buttons */
+  --text-sm: 0.875rem;    /* 14 px: help text, dates, table notes */
+  --text-table: 0.9375rem;/* 15 px: table cells, facts */
+  --text-base: 1rem;      /* 16 px: body */
+  --text-md: 1.125rem;    /* 18 px: lead sentences, panel titles on the Overview */
+  --text-lg: 1.25rem;     /* 20 px: section titles */
+  --text-xl: 1.5rem;      /* 24 px: a tab's title */
+  --text-display: clamp(1.75rem, 1rem + 1.6vw, 2.5rem); /* the Overview's title only */
+  --leading: 1.5;
+  --leading-tight: 1.2;
+
+  /* Space: one 8 px rhythm, with 4 px half steps */
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+  --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem; --space-10: 2.5rem; --space-12: 3rem;
+  --page-width: 100rem;
+  --gutter: var(--space-6);  /* the page's side margin */
+
+  /* Shape and depth: square-cut like printed plates */
+  --radius: 2px;
+  --shadow-plate: 0 1px 2px rgba(10, 22, 40, 0.20), 0 18px 40px -18px rgba(10, 22, 40, 0.55);
+  --shadow-float: 0 2px 4px rgba(10, 22, 40, 0.16), 0 8px 20px -8px rgba(10, 22, 40, 0.35);
+
+  /* Motion: short and quiet; see the reduced-motion rule at the end */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --fast: 150ms;
+}
+
+/* ---- 3. Base ------------------------------------------------------------------------ */
 * { box-sizing: border-box; }
 /* "hidden" always hides, even where a rule below sets display. */
 [hidden] { display: none !important; }
-html { color-scheme: light; accent-color: var(--navy); -webkit-text-size-adjust: 100%; }
+html {
+  color-scheme: light; accent-color: var(--navy); -webkit-text-size-adjust: 100%;
+  scrollbar-color: #8D99A8 var(--tint);
+}
 body {
   margin: 0;
-  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  font-size: 1rem;
-  line-height: 1.5;
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
+  line-height: var(--leading);
   color: var(--ink);
   background: var(--ground);
+  /* Numbers line up in columns everywhere (Archivo's tabular figures). */
+  font-variant-numeric: tabular-nums;
+  text-rendering: optimizeLegibility;
 }
-::selection { background: var(--tint); color: var(--navy); }
-a { color: var(--blue); text-underline-offset: 0.15em; }
-a:hover { color: var(--navy); }
+::selection { background: var(--selection); color: var(--ink); }
+a { color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { color: var(--navy); text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+/* On navy, the focus ring is gold, so it stays easy to see (5.7 to 1). */
+.site-header :focus-visible, .hub-footer :focus-visible { outline-color: var(--gold); }
 /* Headings and regions that receive focus only from the page itself (when a
    tab opens or results arrive) are not controls, so they get no ring. */
 [tabindex="-1"]:focus { outline: none; }
-h2 { font-size: 1.25rem; line-height: 1.3; color: var(--navy); margin: 0 0 var(--space-3); }
+h1, h2, h3, h4 { font-family: var(--font-ui); text-wrap: balance; }
+h2 { font-size: var(--text-lg); line-height: 1.3; font-weight: 700; color: var(--navy); margin: 0 0 var(--space-3); letter-spacing: -0.005em; }
 /* View titles (the first heading of each tab) match the data tabs' size. */
-#survey-title, #about-title { font-size: 1.5rem; line-height: 1.25; }
-h3 { font-size: 1.125rem; line-height: 1.3; color: var(--navy); margin: var(--space-8) 0 var(--space-2); }
-h4 { font-size: 1rem; line-height: 1.4; color: var(--navy); margin: var(--space-6) 0 var(--space-2); }
-p { margin: 0 0 var(--space-3); }
+#survey-title, #about-title { font-size: var(--text-xl); line-height: 1.25; }
+h3 { font-size: var(--text-md); line-height: 1.3; font-weight: 700; color: var(--navy); margin: var(--space-8) 0 var(--space-2); }
+h4 { font-size: var(--text-base); line-height: 1.4; font-weight: 700; color: var(--navy); margin: var(--space-6) 0 var(--space-2); }
+p { margin: 0 0 var(--space-3); text-wrap: pretty; }
+strong, b { font-weight: 650; }
 
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.skip-link { position: absolute; left: -999px; top: 0; z-index: 2000; background: var(--panel); color: var(--blue); padding: var(--space-2) var(--space-4); font-weight: 600; }
-.skip-link:focus { left: var(--space-4); top: var(--space-4); }
-
-/* ---- Header: navy band with the gold rule ---- */
-.site-header { background: var(--navy); color: #fff; border-bottom: 4px solid var(--gold); }
-.site-header__inner {
-  max-width: var(--page-width); margin: 0 auto; padding: var(--space-3) var(--space-6);
-  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-1) var(--space-6);
+.skip-link {
+  position: absolute; left: -999px; top: 0; z-index: 2000; padding: var(--space-2) var(--space-4);
+  background: var(--gold); color: var(--navy); font-weight: 700; text-decoration: none;
 }
-.site-header h1 { margin: 0; font-size: 1.5rem; line-height: 1.25; color: #fff; }
-.pilot-label { margin: 0; font-size: 0.875rem; color: var(--on-navy-soft); }
-.h1-sub { font-weight: 400; color: var(--on-navy-soft); margin-left: var(--space-2); }
+.skip-link:focus { left: var(--space-4); top: var(--space-4); outline-color: var(--navy); }
+
+/* ---- 4. The shell: masthead, tab bar, footer ----------------------------------------- */
+
+/* Masthead: the navy binding. Title and pilot label on the left, the
+   data refresh line on the right. Also used by the printable report. */
+.site-header { background: var(--navy); color: var(--on-navy); }
+.site-header__inner {
+  max-width: var(--page-width); margin: 0 auto; padding: var(--space-3) var(--gutter);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-6);
+  min-height: 3.5rem; padding-top: var(--space-2); padding-bottom: var(--space-2);
+}
+.site-header__brand { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+/* The small gold outline of Missouri beside the title (decoration). */
+.site-header__mark { flex: none; width: 1.75rem; height: auto; color: var(--gold); }
+.site-header__titles { min-width: 0; }
+/* The title is set like the stamped title on an atlas cover: wide capitals. */
+.site-header h1 {
+  margin: 0; color: var(--on-navy);
+  font-size: var(--text-lg); line-height: 1.15; font-weight: 800; font-stretch: 112%;
+  text-transform: uppercase; letter-spacing: 0.045em;
+}
+.pilot-label { margin: 2px 0 0; font-size: var(--text-sm); line-height: 1.3; color: var(--on-navy-soft); }
+.h1-sub { font-weight: 500; font-stretch: 100%; letter-spacing: 0.02em; color: var(--on-navy-soft); margin-left: var(--space-2); }
 /* The refresh line keeps one size from the first paint ("loading") to the
    date, so filling it in never moves the header. 18rem fits the longest
    form, "Data refreshed Dec 21, 2026, 12:56 PM Central". */
 .data-status {
-  margin: 0; font-size: 0.875rem; color: var(--on-navy-soft); font-variant-numeric: tabular-nums;
+  margin: 0; font-size: var(--text-sm); line-height: 1.5; color: var(--on-navy-soft);
   min-width: min(18rem, 100%); min-height: 1.3125rem; white-space: nowrap; text-align: right;
 }
+.data-status time { color: var(--on-navy); font-weight: 600; }
 
-/* ---- Tab bar: white strip under the header ---- */
-.tabs { background: var(--panel); border-bottom: 1px solid var(--rule); }
+/* Tab bar: a darker band of the same cloth. The open tab is white with a
+   gold rule under it (aria-current="page"); the others are light gray-blue. */
+.tabs { background: var(--navy-deep); border-top: 1px solid var(--navy-line); }
 .tabs__list {
-  list-style: none; margin: 0 auto; padding: 0 var(--space-4); max-width: var(--page-width);
-  display: flex; flex-wrap: wrap; column-gap: var(--space-1);
+  list-style: none; margin: 0 auto; padding: 0 calc(var(--gutter) - var(--space-3)); max-width: var(--page-width);
+  display: flex; flex-wrap: wrap; column-gap: 0;
 }
 .tabs__link {
-  display: flex; align-items: center; min-height: 2.75rem; padding: var(--space-2) var(--space-3);
-  color: var(--ink-soft); font-weight: 600; text-decoration: none;
-  border-bottom: 3px solid transparent; margin-bottom: -1px;
-  transition: background-color 150ms ease-out, color 150ms ease-out;
+  display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: var(--space-2) var(--space-3);
+  color: var(--on-navy-soft); font-weight: 600; font-size: 0.9375rem; text-decoration: none; white-space: nowrap;
+  box-shadow: inset 0 -3px 0 transparent;
+  transition: background-color var(--fast) ease-out, color var(--fast) ease-out, box-shadow var(--fast) ease-out;
 }
-.tabs__link:hover { color: var(--navy); background: var(--tint); }
-.tabs__link[aria-current="page"] { color: var(--navy); border-bottom-color: var(--navy); }
+.tabs__link:hover { color: var(--on-navy); background: var(--navy-2); text-decoration: none; }
+.tabs__link[aria-current="page"] { color: var(--on-navy); box-shadow: inset 0 -3px 0 var(--gold); }
 .tabs__link:focus-visible { outline-offset: -3px; }
 
-/* ---- The open tab ---- */
-/* At least the window's height below the header (about 7.7rem tall at its
+/* The footer (index.html adds hub-footer): the back cover, navy again,
+   so every page closes the way it opens. The printable report keeps a
+   plain footer. */
+.site-footer {
+  max-width: var(--page-width); margin: 0 auto; padding: var(--space-4) var(--gutter) var(--space-8);
+  font-size: var(--text-sm); color: var(--ink-soft); border-top: 1px solid var(--rule);
+}
+.site-footer p { margin: 0 0 var(--space-1); }
+.hub-footer {
+  max-width: none; border-top: 0; background: var(--navy-deep); color: var(--on-navy-soft);
+  /* Full width color, with the text kept in line with the page above. */
+  padding: var(--space-6) max(var(--gutter), calc((100% - var(--page-width)) / 2 + var(--gutter))) var(--space-8);
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-2) var(--space-8);
+}
+.hub-footer p { margin: 0; max-width: 72ch; }
+.hub-footer a { color: var(--on-navy); }
+.hub-footer a:hover { color: var(--gold); }
+
+/* ---- The open tab -------------------------------------------------------------------- */
+/* At least the window's height below the masthead (6.5rem tall at its
    shortest), so the footer starts below the fold and does not jump down
    while a tab draws its contents. */
-.views { display: block; max-width: var(--page-width); margin: 0 auto; padding: var(--space-6) var(--space-6) var(--space-8); min-height: calc(100vh - 7rem); }
+.views { display: block; max-width: var(--page-width); margin: 0 auto; padding: var(--space-6) var(--gutter) var(--space-8); min-height: calc(100vh - 6rem); }
 /* A tab's title and its opening line (same spacing as the data tabs in views.css).
    :where() keeps this easy for views.css to change. */
 :where(.view > h2:first-child) { margin: 0 0 var(--space-1); }
@@ -104,13 +272,15 @@ p { margin: 0 0 var(--space-3); }
   max-width: 60ch; margin: 0; padding: var(--space-4);
   background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius);
 }
+
+/* ---- 5. Shared parts ----------------------------------------------------------------- */
 .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); padding: var(--space-4); }
 .panel > h3:first-child { margin-top: 0; margin-bottom: var(--space-3); }
 /* Panel and section titles in the Site survey and About tabs: the same size
    as the data tabs' panel titles (.hub-panel-title in views.css). */
-.view--survey .panel h3, .view--about .prose h3 { font-size: 1rem; }
+.view--survey .panel h3, .view--about .prose h3 { font-size: var(--text-base); }
 
-/* ---- Form ---- */
+/* Forms */
 .field { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-3); }
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-3); row-gap: var(--space-1); margin-bottom: var(--space-2); }
 /* Label, box and hint line up across the pair even when one label wraps. */
@@ -123,30 +293,40 @@ input {
   min-height: 2.5rem; padding: var(--space-2); border: 1px solid var(--field); border-radius: var(--radius);
   font-variant-numeric: tabular-nums;
 }
+input:hover { border-color: var(--ink-soft); }
+input::placeholder { color: var(--ink-soft); }
 input[aria-invalid="true"] { border: 2px solid var(--red); }
-.help { margin: 0 0 var(--space-3); font-size: 0.875rem; color: var(--ink-soft); }
+.help { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--ink-soft); }
 .field .help { margin: 0; }
+
+/* Buttons: navy (primary), white with a navy edge (secondary), and gold
+   for the one main call to action on a page. */
 .button-row { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
 .button {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem;
-  padding: var(--space-2) var(--space-4); border-radius: var(--radius); font: inherit; font-weight: 600;
-  text-decoration: none; cursor: pointer; transition: background-color 150ms ease-out;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 2.5rem;
+  padding: var(--space-2) var(--space-4); border-radius: var(--radius); font: inherit; font-weight: 650; line-height: 1.25;
+  text-decoration: none; cursor: pointer; transition: background-color var(--fast) ease-out, border-color var(--fast) ease-out;
 }
+.button:hover { text-decoration: none; }
 .button--primary { background: var(--navy); color: #fff; border: 1px solid var(--navy); }
-.button--primary:hover { background: var(--navy-2); color: #fff; }
+.button--primary:hover { background: var(--navy-2); border-color: var(--navy-2); color: #fff; }
 .button--primary:disabled { background: var(--field); border-color: var(--field); cursor: progress; }
 .button--secondary { background: #fff; color: var(--navy); border: 1px solid var(--navy); }
-.button--secondary:hover { background: var(--tint); }
+.button--secondary:hover { background: var(--tint); color: var(--navy); }
 .button--secondary[aria-pressed="true"] { background: var(--navy); color: #fff; }
+.button--action { background: var(--gold); color: var(--navy); border: 1px solid #D69500; }
+.button--action:hover { background: var(--gold-2); color: var(--navy); }
+.button--action:focus-visible { outline-color: var(--navy); }
+.button svg { flex: none; }
 #run { width: 100%; margin-top: var(--space-2); }
-.link-button { font: inherit; font-size: 0.875rem; background: none; border: 0; padding: 0; color: var(--blue); text-decoration: underline; text-underline-offset: 0.15em; cursor: pointer; text-align: left; min-height: 1.5rem; }
+.link-button { font: inherit; font-size: var(--text-sm); background: none; border: 0; padding: 0; color: var(--blue); text-decoration: underline; text-underline-offset: 0.18em; cursor: pointer; text-align: left; min-height: 1.5rem; }
 .link-button:hover { color: var(--navy); }
 .message { margin: var(--space-2) 0 0; font-weight: 600; }
 .message--error { color: var(--red); }
 .message--error:empty { display: none; }
-.engine-status { margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--rule); font-size: 0.875rem; color: var(--ink-soft); }
+.engine-status { margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--rule); font-size: var(--text-sm); color: var(--ink-soft); }
 
-/* ---- Site survey: three work areas ---- */
+/* Site survey: three work areas */
 .workspace {
   display: grid; gap: var(--space-4);
   grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr) minmax(18rem, 24rem);
@@ -154,25 +334,60 @@ input[aria-invalid="true"] { border: 2px solid var(--red); }
 }
 .panel--map { padding: 0; overflow: hidden; }
 
-/* ---- Map ---- */
-.map { height: min(70vh, 40rem); min-height: 22rem; background: #F7F9FB; }
+/* Maps (every tab) */
+.map { height: min(70vh, 40rem); min-height: 22rem; background: var(--land-outside); }
 .map.is-picking { cursor: crosshair; }
 .map-symbol { background: none; border: 0; }
-.legend { list-style: none; margin: 0; padding: var(--space-2) var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); border-top: 1px solid var(--rule); font-size: 0.875rem; }
+.legend { list-style: none; margin: 0; padding: var(--space-2) var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); border-top: 1px solid var(--rule); font-size: var(--text-sm); }
 .legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
 .legend svg { width: 1.25rem; height: 1.25rem; flex: none; }
 
-/* ---- Findings ---- */
-.findings-title { font-size: 1.0625rem; font-weight: 600; color: var(--navy); margin: 0 0 var(--space-2); }
+/* Leaflet's own controls, redrawn in the site's type and colors. */
+.leaflet-container { font-family: var(--font-ui); font-size: var(--text-sm); background: var(--land-outside); }
+.leaflet-bar { border: 1px solid var(--field) !important; border-radius: var(--radius) !important; box-shadow: var(--shadow-float) !important; }
+.leaflet-bar a, .leaflet-bar a:hover {
+  width: 2rem !important; height: 2rem !important; line-height: 2rem !important;
+  color: var(--navy); background: #fff; font: 600 1.125rem/2rem var(--font-ui); border-bottom-color: var(--rule);
+}
+.leaflet-bar a:hover { background: var(--tint); }
+.leaflet-bar a:first-child, .leaflet-bar a:last-child { border-radius: 0 !important; }
+.leaflet-bar a.leaflet-disabled { color: #8D99A8; background: var(--tint-2); }
+.leaflet-control-scale-line {
+  border-color: var(--navy); border-width: 0 1.5px 1.5px; color: var(--ink);
+  background: rgba(255, 255, 255, 0.85); font: 600 var(--text-map)/1.4 var(--font-ui);
+}
+.leaflet-control-attribution { font: var(--text-map)/1.4 var(--font-ui); color: var(--ink-soft); background: rgba(255, 255, 255, 0.9) !important; padding: 1px var(--space-2) !important; }
+.leaflet-control-attribution a { color: var(--blue); }
+/* The "click to zoom with the wheel" line (mapview.js) */
+/* How to zoom: one line of small text above the scale bar, with no box.
+   A pale halo keeps the dark text readable over any part of the map. It
+   appears only while the pointer is over the map or the map has keyboard
+   focus (mapview.js), so it never competes with the map at rest. */
+.map-wheel-hint {
+  margin-bottom: 2px !important; max-width: 24rem; padding: 0 2px;
+  color: var(--ink); font-size: var(--text-map); font-weight: 600; line-height: 1.4;
+  text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 6px #fff;
+  opacity: 0; transition: opacity var(--fast) ease-out;
+}
+.leaflet-container:hover .map-wheel-hint, .leaflet-container:focus-within .map-wheel-hint { opacity: 1; }
+/* Popups: a white card with a thin navy edge, like a map's inset note. */
+.leaflet-popup-content-wrapper { border-radius: var(--radius); box-shadow: var(--shadow-float); border: 1px solid var(--navy); }
+.leaflet-popup-content { margin: var(--space-3) var(--space-4); font: var(--text-sm)/1.45 var(--font-ui); color: var(--ink); }
+.leaflet-popup-tip { box-shadow: none; border: 1px solid var(--navy); }
+.leaflet-container a.leaflet-popup-close-button { width: 1.75rem; height: 1.75rem; font: 1.25rem/1.75rem var(--font-ui); color: var(--ink-soft); }
+.leaflet-container a.leaflet-popup-close-button:hover { color: var(--navy); }
+
+/* Findings */
+.findings-title { font-size: var(--text-md); font-weight: 700; color: var(--navy); margin: 0 0 var(--space-2); }
 .headline { margin: 0 0 var(--space-4); padding-left: 1.1rem; }
 .headline li { margin-bottom: var(--space-1); }
 .empty-state { color: var(--ink-soft); margin: 0; }
 
-/* ---- Tables ---- */
-table { border-collapse: collapse; width: 100%; background: #fff; font-size: 0.9375rem; }
-caption { text-align: left; font-weight: 600; padding: 0 0 var(--space-1); color: var(--ink); }
+/* Tables */
+table { border-collapse: collapse; width: 100%; background: #fff; font-size: var(--text-table); }
+caption { text-align: left; font-weight: 650; padding: 0 0 var(--space-1); color: var(--ink); }
 th, td { border: 1px solid var(--rule); padding: var(--space-1) var(--space-2); text-align: left; vertical-align: top; }
-thead th { background: var(--tint); font-weight: 600; }
+thead th { background: var(--tint); font-weight: 650; }
 tbody th { font-weight: 400; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .na { color: var(--ink-soft); font-style: italic; }
@@ -201,21 +416,20 @@ tbody th { font-weight: 400; }
 /* The box's own border closes the table, so the last row and column draw no line of their own. */
 .table-wrap tbody tr:last-child > * { border-bottom: 0; }
 .table-wrap tr > :last-child { border-right: 0; }
-.table-wrap tbody tr:hover > * { background: #F3F6F9; }
+.table-wrap tbody tr:hover > * { background: var(--tint-2); }
 
-/* ---- The survey's full report (and the printable report page) ---- */
+/* ---- 6. Site survey report, About, printable report ------------------------------------ */
 .survey-report { margin-top: var(--space-4); padding: var(--space-6); }
 .report__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); }
 .report__head h3 { margin: 0; }
 .report__head .button-row { margin-bottom: 0; }
 .report-section { border-top: 1px solid var(--rule); margin-top: var(--space-6); }
-.survey-report .report-section > h4 { font-size: 1rem; line-height: 1.3; }
+.survey-report .report-section > h4 { font-size: var(--text-base); line-height: 1.3; }
 .section-summary { max-width: 72ch; margin: 0 0 var(--space-3); }
-.notes { color: var(--ink-soft); font-size: 0.875rem; max-width: 80ch; padding-left: 1.1rem; }
-.sources { font-size: 0.875rem; margin-bottom: var(--space-4); }
+.notes { color: var(--ink-soft); font-size: var(--text-sm); max-width: 80ch; padding-left: 1.1rem; }
+.sources { font-size: var(--text-sm); margin-bottom: var(--space-4); }
 .sources summary { cursor: pointer; color: var(--blue); font-weight: 600; min-height: 1.5rem; }
 
-/* ---- About ---- */
 .prose { max-width: 64rem; padding: var(--space-6); }
 .prose > p, .prose > ul { max-width: 72ch; }
 .prose > h3:first-child { margin-top: 0; }
@@ -224,46 +438,44 @@ tbody th { font-weight: 400; }
 .prose li { margin-bottom: var(--space-1); }
 .prose .table-wrap { margin-top: var(--space-3); }
 .definitions { margin: 0; }
-.definitions dt { font-weight: 600; color: var(--navy); margin-top: var(--space-4); }
+.definitions dt { font-weight: 650; color: var(--navy); margin-top: var(--space-4); }
 .definitions dt:first-child { margin-top: 0; }
 .definitions dd { margin: var(--space-1) 0 0; max-width: 72ch; }
 .definitions .table-wrap { width: fit-content; max-width: 100%; }
 .definitions table { width: auto; min-width: 20rem; }
 
-/* ---- Footer ---- */
-.site-footer { max-width: var(--page-width); margin: 0 auto; padding: var(--space-4) var(--space-6) var(--space-8); font-size: 0.875rem; color: var(--ink-soft); border-top: 1px solid var(--rule); }
-.site-footer p { margin: 0 0 var(--space-1); }
-
-/* ---- Printable report page ---- */
 .print-main { max-width: 60rem; margin: 0 auto; padding: var(--space-6); background: var(--panel); }
-.report-title { font-size: 1.5rem; }
+.report-title { font-size: var(--text-xl); }
 .request-table { width: auto; }
 /* The legend sits under the map, inside the same frame. */
 .report-figure .legend { border: 1px solid var(--rule); border-top: 0; }
 .report-figure { margin: var(--space-4) 0; }
-.report-figure figcaption { font-size: 0.875rem; color: var(--ink-soft); margin-top: var(--space-1); }
+.report-figure figcaption { font-size: var(--text-sm); color: var(--ink-soft); margin-top: var(--space-1); }
 .map--print { height: 24rem; border: 1px solid var(--rule); }
 
-/* ---- Narrower screens: stack the work areas ---- */
+/* ---- 7. Narrower screens --------------------------------------------------------------- */
 @media (max-width: 1100px) {
   .workspace { grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr); }
   .panel--findings { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) {
-  .site-header__inner { padding: var(--space-3); }
+  :root { --gutter: var(--space-3); }
+  .site-header__inner { padding: var(--space-3) var(--gutter); min-height: 0; }
+  .site-header h1 { font-size: var(--text-base); letter-spacing: 0.035em; }
+  .site-header__mark { width: 1.5rem; }
   /* The refresh line sits on its own line under the title here. */
   .data-status { text-align: left; }
-  .site-header h1 { font-size: 1.25rem; }
   .h1-sub { display: block; margin-left: 0; }
-  /* The tabs wrap onto a second row, so every tab stays in view. */
-  .tabs__list { padding: 0 var(--space-2); column-gap: 0; }
-  .tabs__link { padding: var(--space-2) var(--space-2); font-size: 0.875rem; }
-  .views { padding: var(--space-4) var(--space-3) var(--space-6); }
+  /* Every tab stays in view: two rows of four equal cells. */
+  .tabs__list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; }
+  .tabs__link { padding: var(--space-2) var(--space-1); font-size: var(--text-sm); white-space: normal; text-align: center; line-height: 1.2; }
+  .views { padding: var(--space-4) var(--gutter) var(--space-6); }
   .workspace { grid-template-columns: minmax(0, 1fr); }
   .map { height: 22rem; }
   .survey-report, .prose { padding: var(--space-4); }
-  .site-footer, .print-main { padding-left: var(--space-3); padding-right: var(--space-3); }
+  .print-main { padding-left: var(--space-3); padding-right: var(--space-3); }
   .definitions table { min-width: 0; }
+  .hub-footer { flex-direction: column; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -277,7 +489,10 @@ tbody th { font-weight: 400; }
   .no-print, .skip-link, .tabs, .leaflet-control-zoom { display: none !important; }
   .views { min-height: 0; }
   .site-header { background: #fff; color: var(--navy); border-bottom: 3px solid var(--navy); }
-  .site-header h1, .pilot-label, .h1-sub, .data-status { color: var(--navy); }
+  .site-header h1, .pilot-label, .h1-sub, .data-status, .data-status time { color: var(--navy); }
+  .site-header__mark { color: var(--navy); }
+  .hub-footer { background: #fff; color: var(--ink); border-top: 1px solid var(--rule); }
+  .hub-footer a { color: var(--ink); }
   .print-main { padding: 0; }
   .report-section, .table-wrap, table { break-inside: auto; }
   tr, caption, .section-summary { break-inside: avoid; }

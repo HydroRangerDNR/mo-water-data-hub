@@ -56,8 +56,9 @@ REFRESH_DAYS = 90
 # (from the publisher's description of the data).
 LOSING_CLASS = 2
 
-# Missouri plus about 30 miles past the state line, in degrees. The source
-# covers Missouri only; the box is a guard against misplaced points.
+# A box around Missouri, in degrees (at least about 28 miles past the state
+# line everywhere). The source covers Missouri only; the box is a guard
+# against misplaced points.
 BOX_WEST, BOX_SOUTH, BOX_EAST, BOX_NORTH = -96.3, 35.5, -88.6, 41.1
 
 # Simplify stream lines to about 100 m (0.001 degree) to keep the file small.

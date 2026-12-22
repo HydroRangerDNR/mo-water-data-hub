@@ -27,7 +27,7 @@ COLUMBIA = (-92.3341, 38.9517)
 NODAWAY_POINT = (-94.9, 40.3)
 NODAWAY_PWS_ID = "MO1024428"
 
-# Missouri plus about 30 miles past the state line.
+# The box around Missouri (at least about 28 miles past the state line everywhere).
 BOX_WEST, BOX_SOUTH, BOX_EAST, BOX_NORTH = -96.3, 35.5, -88.6, 41.1
 
 

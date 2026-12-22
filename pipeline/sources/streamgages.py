@@ -1,6 +1,14 @@
 """
-Source: USGS streamgages measuring river and stream flow in Missouri and
-about 30 miles past the state line, from the USGS Water Data APIs.
+Source: USGS streamgages measuring river and stream flow in and around
+Missouri, from the USGS Water Data APIs.
+
+Which area: the gages inside a box around Missouri (96.3 to 88.6 degrees
+west, 35.5 to 41.1 degrees north). Every place within about 28 miles of
+the state is inside the box, but the box is a rectangle and reaches much
+farther at its corners: in December 2026, 262 of the 493 gages were
+outside Missouri, 137 of them more than 30 miles past the state line and
+the farthest about 150 miles (Vermilion River at Pontiac, Illinois).
+in_missouri (below) says which gages are inside the state line.
 
 What it is used for: the site report's "Available water" section lists the
 gages near a site and downstream of it, with
@@ -39,8 +47,15 @@ false means the gage is temporarily not reporting (ice, equipment, repairs)
 and the flow shown is its last one, with its date.
 
 The hub's Streamflow tab also uses
-  - county: the county USGS records for the gage ("Jackson County" in
-    Missouri, "Johnson County, KS" next door).
+  - county: the county USGS records for the gage, with its state
+    ("Jackson County, MO", "Johnson County, KS").
+  - in_missouri: true when the gage is inside the Missouri state line
+    (inside the state outline or a Missouri county outline saved in
+    site/data/). Statewide headlines count only these gages; the map may
+    still show the others. This outline test is the rule even though USGS
+    also records a state for each gage; the build log lists any gage where
+    the two disagree (two Kansas gages within about 50 m of the line in
+    December 2026).
   - river_basin and huc8: the river basin (name and 4-digit code) and the
     8-digit watershed the gage is in.
   - lb_today, lb_1wk, lb_1mo, lb_3mo, lb_6mo, lb_1yr: daily mean flow (cfs)
@@ -68,14 +83,15 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 
 from pipeline.common import DATA_DIR, USER_AGENT, write_geojson
-from pipeline.hub_tabs import (HISTORY_DAYS, empty_lookbacks, load_watersheds, lookback_values,
-                               watershed_labels, write_history_files)
+from pipeline.hub_tabs import (HISTORY_DAYS, empty_lookbacks, is_in_missouri, load_missouri_shapes,
+                               load_watersheds, lookback_values, watershed_labels,
+                               write_history_files)
 from pipeline.source_tools import (RATE_LIMIT_PAUSES, add_data_date, central_today,
                                    fetch_json_polite, to_central_date)
-from pipeline.usgs_water_data import (CACHE_DIR, bbox_text, collection_items, county_label,
-                                      daily_values_with_history, day_of_year_normals,
-                                      monitoring_locations, number_or_none, percentile_class,
-                                      percentile_for_day, pick_normals)
+from pipeline.usgs_water_data import (CACHE_DIR, STATE_ABBREVIATIONS, bbox_text, collection_items,
+                                      county_label, daily_values_with_history,
+                                      day_of_year_normals, monitoring_locations, number_or_none,
+                                      percentile_class, percentile_for_day, pick_normals)
 
 SOURCE = {
     "name": "Streamgage flows, flow percentiles and 7Q10 low flows",
@@ -163,6 +179,9 @@ def build():
     normals = day_of_year_normals(list(flows), DISCHARGE, "streamgage_normals", today)
     low_flows = seven_day_ten_year_low_flows(sorted(flows), today)
     watersheds = load_watersheds(today)
+    missouri = load_missouri_shapes()
+    # Gages whose USGS state record disagrees with the outline test, for the log.
+    state_disagreements = []
 
     features = []
     for site in sorted(flows):
@@ -174,6 +193,9 @@ def build():
         percentile = flow_percentile(flow, normals.get(site, []))
         lon, lat = place["geometry"]["coordinates"][:2]
         props = place.get("properties", {})
+        in_missouri = is_in_missouri(lon, lat, missouri)
+        if (STATE_ABBREVIATIONS.get(str(props.get("state_code") or "")) == "MO") != in_missouri:
+            state_disagreements.append(f"{site} ({props.get('monitoring_location_name')})")
         features.append({
             "type": "Feature",
             "properties": {
@@ -188,6 +210,8 @@ def build():
                 "active": flow["date"] >= today - timedelta(days=ACTIVE_IF_REPORTED_WITHIN_DAYS),
                 # Added for the hub's Streamflow tab.
                 "county": county_label(props),
+                # Added for the statewide map: inside the Missouri state line?
+                "in_missouri": in_missouri,
                 **watershed_labels(lon, lat, watersheds, props.get("hydrologic_unit_code")),
                 **empty_lookbacks(),  # filled in below, once the data date is known
                 # Added so a reader can tell a daily mean from a single reading.
@@ -228,6 +252,10 @@ def build():
     with_huc8 = sum(1 for f in features if f["properties"]["huc8"])
     with_today = sum(1 for f in features if f["properties"]["lb_today"] is not None)
     with_year = sum(1 for f in features if f["properties"]["lb_1yr"] is not None)
+    in_state = sum(1 for f in features if f["properties"]["in_missouri"])
+    print(f"  {in_state} of {len(features)} gages are inside the Missouri state line; "
+          f"USGS's state record disagrees for {len(state_disagreements)}: "
+          f"{'; '.join(state_disagreements) or 'none'}")
     seconds = time.monotonic() - started
     print(f"Streamgages: saved {len(features)} gages to {path.name} (data date {data_date}); "
           f"{latest_readings} showing a latest reading instead of a daily mean (not ranked); "

@@ -17,8 +17,17 @@
                    circle (lakeGlyph) and the drought hatching.
     Lookbacks      the 1 week to 1 year lookbacks and the date each one
                    describes (data date minus 7, 30, 91, 182 or 365 days).
-    asOf, statRow  the "data as of" date line and a compact row of numbers;
+    headHtml       a tab's head, the same on every tab and like the
+                   Overview's plate: the title, a serif italic subtitle
+                   that says what the tab shows and the date of its data,
+                   and a navy rule under them.
+    asOf, statRow  the "data as of" date line and a ruled row of numbers;
                    summaryLoading, a placeholder of the same shape.
+    mapKey         the map key that counts: a ruled table of the map's
+                   classes, each with its symbol, its range and how many
+                   records are in it (the Overview's "Explanation" key).
+    frameTicks     the degrees of latitude and longitude printed in the
+                   band of a map's double navy frame.
     table          a sortable table where a row can be selected. Column
                    headers are buttons; the rows are one Tab stop, moved
                    with the arrow keys; Enter or a click selects the record.
@@ -45,6 +54,18 @@
 
   const NA = typeof NOT_AVAILABLE === "string" ? NOT_AVAILABLE : "not available";
   const esc = (text) => escapeHtml(text);
+
+  /* A color token from style.css (for example token("navy")), for the few
+     places that need a color as a value rather than a CSS rule: Leaflet
+     draws map shapes with colors passed in code. Reading the token keeps
+     style.css the one place each color is defined. */
+  function token(name, fallback = "#1E3A62") {
+    const value = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+    return value || fallback;
+  }
+
+  /* "December 22, 2026", the long form used in a tab's serif subtitle. */
+  const longDate = (iso) => dateText(iso, { month: "long", day: "numeric", year: "numeric" });
 
   /* True when a value is missing: null, absent, empty text or not a real number. */
   function isMissing(value) {
@@ -242,8 +263,9 @@
   /* One symbol as SVG. selected adds a navy ring around it. dashed draws a
      dashed outline (used for "not available"). */
   function symbol(shape, fill, { size = 20, selected = false, dashed = false } = {}) {
-    // The selection ring is navy, the site's color for "chosen".
-    const ring = selected ? '<circle cx="10" cy="10" r="11.5" fill="#fff" fill-opacity="0.85" stroke="#1E3A62" stroke-width="2.5"/>' : "";
+    // The selection ring: navy on paper, in the tokens' colors (style.css).
+    // The maps add a gold disc behind it (the site's mark for "chosen").
+    const ring = selected ? '<circle cx="10" cy="10" r="11.5" style="fill:var(--panel);stroke:var(--navy)" fill-opacity="0.85" stroke-width="2.5"/>' : "";
     const dash = dashed ? ' stroke-dasharray="2 1.5"' : "";
     const box = selected ? "-3 -3 26 26" : "0 0 20 20";
     const px = selected ? Math.round(size * 1.3) : size;
@@ -262,12 +284,15 @@
   // blindness. The middle bin is a mid gray rather than near-white, so it
   // still shows on the light basemap. Color is never the only cue: each
   // lake's circle is filled with water up to its percent full (lakeGlyph).
+  // Percent full stops at 100%: a lake with water in its flood pool reads
+  // 100%, so the top class says that, and the Lakes tab shows how many
+  // feet above the top of the conservation pool each lake is.
   const LAKE_BINS = [
     { below: 50, color: "#A6611A", label: "Under 50% full", sample: 35 },
     { below: 75, color: "#DFC27D", label: "50 to 75% full", sample: 62 },
     { below: 90, color: "#BDBDBD", label: "75 to 90% full", sample: 82 },
     { below: 99.95, color: "#92C5DE", label: "90 to 99% full", sample: 95 },
-    { below: Infinity, color: "#0571B0", label: "Full (100%)", sample: 100 },
+    { below: Infinity, color: "#0571B0", label: "At or above the top of the conservation pool", sample: 100 },
   ];
 
   /*
@@ -300,9 +325,9 @@
       water = `<path d="M${f(c - dx)} ${f(y0)} A${r} ${r} 0 ${share > 0.5 ? 1 : 0} 0 ${f(c + dx)} ${f(y0)} Z" fill="${color}"/>` +
         `<line x1="${f(c - dx)}" x2="${f(c + dx)}" y1="${f(y0)}" y2="${f(y0)}" stroke="${INK}" stroke-width="1.3"/>`;
     }
-    const halo = selected ? `<circle cx="${c}" cy="${c}" r="${r + 3}" fill="none" stroke="#1E3A62" stroke-width="2.5"/>` : "";
+    const halo = selected ? `<circle cx="${c}" cy="${c}" r="${r + 3}" fill="none" style="stroke:var(--navy)" stroke-width="2.5"/>` : "";
     return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true" focusable="false">${halo}` +
-      `<circle cx="${c}" cy="${c}" r="${r}" fill="#fff"/>${water}` +
+      `<circle cx="${c}" cy="${c}" r="${r}" style="fill:var(--panel)"/>${water}` +
       `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${INK}" stroke-width="1.4"${missing ? ' stroke-dasharray="3 2"' : ""}/></svg>`;
   }
   const lakeScale = {
@@ -410,10 +435,162 @@
     },
   };
 
-  /* A map legend: a list of symbols with their words. */
+  /* A chart's legend: a list of symbols with their words. (Maps use the
+     counting key, mapKey, instead.) */
   function legend(label, items) {
     const rows = items.map((item) => `<li>${item.symbol}<span>${esc(item.text)}</span></li>`).join("");
     return `<ul class="legend hub-legend" aria-label="${esc(label)}">${rows}</ul>`;
+  }
+
+  // ---- A tab's head -------------------------------------------------------------------
+
+  /*
+    The head of a tab, set like the Overview's plate: the title, then a
+    serif italic subtitle that says what the tab shows, ending with the date
+    of its data in navy, and a 2 px navy rule under both.
+      id        the tab's id; the title is #<id>-title (the shell moves
+                focus there when the tab opens)
+      subtitle  what the tab shows, written to run on into the date
+                ("Percent full of each lake's conservation pool, readings of")
+      aside     optional short text at the right (a note, not a heading)
+    The date is filled in by fillHeadDate once the data arrive. Until then
+    a gray bar as wide as a long date ("September 30, 2026") holds its
+    place, so the subtitle keeps its line breaks when the date arrives.
+  */
+  function headHtml({ id, title, subtitle, aside = "" }) {
+    return `<div class="hub-head">
+        <div class="hub-head__titles">
+          <h2 id="${id}-title" tabindex="-1">${esc(title)}</h2>
+          <p class="hub-subtitle" id="${id}-subtitle">${esc(subtitle)} <span class="hub-head__date"><span class="hub-skeleton hub-skeleton--inline" style="width:9.75rem"></span></span></p>
+        </div>
+        ${aside ? `<p class="hub-head__aside">${aside}</p>` : ""}
+      </div>`;
+  }
+
+  /* Put the data date into a tab's subtitle ("December 22, 2026"). Without
+     a date (the data could not be loaded), the subtitle's last clause
+     ("readings of") is replaced by a plain sentence saying so. */
+  function fillHeadDate(root, id, iso) {
+    const subtitle = root.querySelector(`#${id}-subtitle`);
+    const slot = subtitle && subtitle.querySelector(".hub-head__date");
+    if (!slot) return;
+    if (!isMissing(iso)) {
+      slot.innerHTML = `<time datetime="${esc(String(iso).slice(0, 10))}">${esc(longDate(iso))}</time>`;
+      return;
+    }
+    slot.remove();
+    subtitle.textContent = `${subtitle.textContent.trim().replace(/[;,][^;,]*$/, "")}; the date of the data is ${NA} right now.`;
+  }
+
+  // ---- The map key that counts ----------------------------------------------------------
+
+  /*
+    mapKey(options) draws a map's key as a ruled table, the same form as
+    the Overview's key: a symbol, the class name with its range in small
+    type beneath it, and how many of the map's records are in that class,
+    in bold navy figures; a total row under a navy rule; a note with the
+    source and the date under the table (the caller adds the note).
+      id         prefix for the cells' ids
+      caption    what the key describes (for screen readers)
+      classes    [{ id, symbol, name, range }] in the map's order
+      countLabel the count column's header ("Streamgages")
+      outside    true: the maps also show records outside Missouri. The
+                 class rows then count records in Missouri only (what the
+                 statewide headline counts), and a last row says how many
+                 more the map shows in other states.
+    The table is drawn with gray bars in the count cells until fillMapKey
+    gives the numbers, so it has its final size from the start and the
+    page does not move when the counts arrive.
+  */
+  function mapKey({ id, caption, classes, countLabel, outside = false }) {
+    const bar = '<span class="hub-skeleton hub-skeleton--inline" style="width:1.75rem"></span>';
+    const rows = classes.map((c) => `<tr>
+        <td class="hub-keytable__symbol">${c.symbol}</td>
+        <th scope="row"><span class="hub-keytable__name">${esc(c.name)}</span>${c.range ? `<span class="hub-keytable__range">${esc(c.range)}</span>` : ""}</th>
+        <td class="num" id="${id}-${c.id}">${bar}</td>
+      </tr>`).join("");
+    const outsideRow = outside
+      ? `<tr class="hub-keytable__outside"><th scope="row" colspan="2" id="${id}-outside-label">In other states (map only)</th><td class="num" id="${id}-outside">${bar}</td></tr>`
+      : "";
+    return `<table class="hub-keytable">
+        <caption class="visually-hidden">${esc(caption)}</caption>
+        <thead><tr><td></td><th scope="col">Class</th><th scope="col" class="num">${esc(countLabel)}</th></tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><th scope="row" colspan="2" id="${id}-total-label">Total</th><td class="num" id="${id}-total">${bar}</td></tr>${outsideRow}</tfoot>
+      </table>`;
+  }
+
+  /* Write the counts into a key drawn by mapKey. counts: Map of class id
+     to a number; outside: the count for the last row (if the key has it);
+     totalLabel, outsideLabel: the words of those rows. */
+  function fillMapKey(root, { id, classes, counts, outside = null, totalLabel = "Total", outsideLabel = null }) {
+    const put = (cellId, value) => {
+      const cell = root.querySelector(`#${CSS.escape(`${id}-${cellId}`)}`);
+      if (!cell) return;
+      if (isMissing(value)) cell.innerHTML = `<span class="na">${NA}</span>`;
+      else cell.textContent = value.toLocaleString("en-US");
+    };
+    let total = 0;
+    for (const c of classes) {
+      const n = counts.get(c.id) || 0;
+      total += n;
+      put(c.id, n);
+    }
+    put("total", total);
+    put("outside", outside);
+    const label = root.querySelector(`#${CSS.escape(`${id}-total-label`)}`);
+    if (label) label.textContent = totalLabel;
+    const outLabel = root.querySelector(`#${CSS.escape(`${id}-outside-label`)}`);
+    if (outLabel && outsideLabel) outLabel.textContent = outsideLabel;
+  }
+
+  // ---- The map's frame: degrees of latitude and longitude -------------------------------
+
+  /*
+    Like a printed map's frame (and the Overview's): the degree at each
+    whole degree of latitude (left and right edges) and longitude (top and
+    bottom), printed in the band between the frame's two navy lines. When
+    the map is zoomed in too far for two whole degrees to show, the ticks
+    step down to half, quarter and tenth degrees, so the band is never
+    empty. They follow the map as it moves. Decoration only: the box is
+    hidden from screen readers, and on phones the band is not drawn.
+  */
+  function frameTicks(map, box) {
+    function draw() {
+      const el = map.getContainer();
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (!w || !h || !box.offsetParent) return;
+      const b = map.getBounds();
+      const span = Math.min(b.getNorth() - b.getSouth(), b.getEast() - b.getWest());
+      const step = [1, 0.5, 0.25, 0.1, 0.05, 0.02, 0.01].find((s) => span / s >= 2) || 0.01;
+      const decimals = step >= 1 ? 0 : step >= 0.1 && step !== 0.25 ? 1 : 2;
+      const label = (v) => `${Math.abs(v).toFixed(decimals)}°`;
+      // Decimal latitudes are set along the side band (see views.css).
+      const latClass = decimals ? "hub-tick hub-tick--lat hub-tick--long" : "hub-tick hub-tick--lat";
+      const left = el.offsetLeft;
+      const top = el.offsetTop;
+      const parts = [];
+      for (let lat = Math.ceil(b.getSouth() / step) * step; lat <= b.getNorth(); lat += step) {
+        const y = map.latLngToContainerPoint([lat, b.getWest()]).y;
+        if (y < 8 || y > h - 8) continue;
+        parts.push(`<span class="${latClass}" style="top:${(top + y).toFixed(1)}px;left:${left}px">${label(lat)}</span>`,
+          `<span class="${latClass} hub-tick--end" style="top:${(top + y).toFixed(1)}px;left:${left + w}px">${label(lat)}</span>`);
+      }
+      // Longitudes are labelled far enough apart that their numbers never touch.
+      let lastX = -Infinity;
+      for (let lon = Math.ceil(b.getWest() / step) * step; lon <= b.getEast(); lon += step) {
+        const x = map.latLngToContainerPoint([b.getNorth(), lon]).x;
+        if (x < 16 || x > w - 16 || x - lastX < 44) continue;
+        lastX = x;
+        parts.push(`<span class="hub-tick hub-tick--lon" style="left:${(left + x).toFixed(1)}px;top:${top}px">${label(lon)}</span>`,
+          `<span class="hub-tick hub-tick--lon hub-tick--end" style="left:${(left + x).toFixed(1)}px;top:${top + h}px">${label(lon)}</span>`);
+      }
+      box.innerHTML = parts.join("");
+    }
+    map.on("move zoom resize", draw);
+    map.whenReady(draw);
+    return { draw };
   }
 
   // ---- Small pieces of HTML -------------------------------------------------------
@@ -427,19 +604,19 @@
   }
 
   /*
-    A row of numbers, each with its label and (where it helps) its date or
-    a short note. Plain text at body size: this is a reading line, not a
-    poster. items: [{ label, value, note, symbol }]
+    A ruled row of numbers, each with its label above it and (where it
+    helps) its date or a short note under it: a reading line set like a
+    table's row, not a poster. items: [{ label, value, note, symbol }]
   */
   function statRow(items, { label = null } = {}) {
     // A date note adds nothing when the value itself is not available.
     const showNote = (item) => item.note && item.note !== NA && item.value !== NA;
-    // While loading (value undefined), a gray bar stands in for the value
-    // and its date, about as wide as they will be (a percent and a date
-    // are about 8.6rem; item.width can say otherwise), so the row wraps
-    // the same way once the numbers arrive and nothing below it moves.
+    // While loading (value undefined), gray bars stand in for the value
+    // and its note, each on its own line as the finished ones will be, so
+    // the row has its final height and nothing below it moves.
     const valueHtml = (item) => item.value === undefined
-      ? `<span class="hub-stat__value"><span class="hub-skeleton hub-skeleton--inline" style="width:${item.width || (item.note ? 8.6 : 2.5)}rem"></span></span>`
+      ? `<span class="hub-stat__value"><span class="hub-skeleton hub-skeleton--inline" style="width:${item.width || 3.5}rem"></span></span>` +
+        (item.note ? '<span class="hub-stat__note"><span class="hub-skeleton hub-skeleton--inline" style="width:5.5rem"></span></span>' : "")
       : `<span class="hub-stat__value">${textHtml(item.value)}</span>${showNote(item) ? `<span class="hub-stat__note">${esc(item.note)}</span>` : ""}`;
     const parts = items.map((item) => `<div class="hub-stat">
         <dt>${item.symbol || ""}${esc(item.label)}</dt>
@@ -505,6 +682,7 @@
                           then: [{ key, dir }] tie-breakers }
       onSelect(id) called when a row is chosen
       emptyHtml() what to say when no rows match
+      totalText(n) optional: how the caption names all n records
       download    { name, date() } adds a "Download table (CSV)" button;
                   the file is <name>-<date>.csv
       selectText  what choosing a row does, for the help line (default
@@ -533,7 +711,7 @@
     container.innerHTML = `
       <div class="hub-table-tools">
         <p class="hub-table-help" id="${id}-help">Choose a column header to sort, or a ${esc(options.noun.one)}'s name ${esc(options.selectText || "to see it on the map with its details")}. By keyboard, the rows are a single Tab stop: the Up and Down arrow keys (and Home, End, Page Up, Page Down) move between ${esc(many)}, and Enter selects one.</p>
-        ${options.download ? '<button type="button" class="button button--secondary hub-small-button hub-download">Download table (CSV)</button>' : ""}
+        ${options.download ? '<button type="button" class="button button--secondary hub-download">Download table (CSV)</button>' : ""}
       </div>
       <div class="hub-table-wrap" role="region" aria-labelledby="${id}-caption" tabindex="0">
         <table class="hub-table" id="${id}" aria-describedby="${id}-help">
@@ -619,7 +797,8 @@
         return `<tr data-id="${esc(rid)}"${isSel ? ' class="is-selected"' : ""}>${cells}</tr>`;
       }).join("");
       const total = options.total ? options.total() : rows.length;
-      captionEl.textContent = `${options.caption} (${rows.length === total ? plural(total, options.noun.one, many) : `${rows.length.toLocaleString("en-US")} of ${plural(total, options.noun.one, many)} shown`})`;
+      const all = options.totalText ? options.totalText(total) : plural(total, options.noun.one, many);
+      captionEl.textContent = `${options.caption} (${rows.length === total ? all : `${rows.length.toLocaleString("en-US")} of ${all} shown`})`;
       const none = rows.length === 0;
       wrap.hidden = none;
       emptyEl.hidden = !none;
@@ -1087,7 +1266,7 @@
         `First reading ${valueText(first.value)}, latest ${valueText(last.value)}, lowest value ${valueText(minV)}, highest value ${valueText(maxV)}.` +
         (options.invert ? " The vertical scale is flipped so that up means higher water." : "");
       const controls = allowLog
-        ? `<div class="hub-chart__controls"><button type="button" class="button button--secondary hub-small-button" aria-pressed="${useLog}">Log scale</button></div>`
+        ? `<div class="hub-chart__controls"><button type="button" class="button button--secondary" aria-pressed="${useLog}">Log scale</button></div>`
         : "";
       chartFrame(el, {
         title: options.title,
@@ -1190,12 +1369,60 @@
 
   const MISSOURI = [[35.99, -95.78], [40.62, -89.09]];
 
-  /* A Leaflet map from the shell (Hub.makeMap), with its basemap. */
+  /* A Leaflet map from the shell (Hub.makeMap), with its basemap. Quarter
+     zoom steps (as on the Overview), so Missouri can fill the frame at any
+     window size instead of jumping between whole zoom levels. */
+  const MAP_OPTIONS = { zoomSnap: 0.25, zoomDelta: 0.5 };
   function makeMap(element) {
     const hub = window.Hub || {};
-    if (typeof hub.makeMap === "function") return hub.makeMap(element, {});
+    if (typeof hub.makeMap === "function") return hub.makeMap(element, { ...MAP_OPTIONS });
     // Fallback for pages without the shell: mapview.js's own function.
-    return window.makeMap(element, {});
+    return window.makeMap(element, { ...MAP_OPTIONS });
+  }
+
+  /*
+    Missouri's state line on a data tab's map, drawn the way the Overview
+    draws it: the neighboring states faded under a pale veil (Missouri cut
+    out of it), and the line itself in navy on a white edge, so it reads
+    over any fill. Both sit above the county fills and below the symbols,
+    and ignore the pointer, so every record can still be clicked. Without
+    missouri_outline.geojson the map simply has no state line.
+  */
+  async function drawStateLine(map) {
+    const outline = await load("missouri_outline.geojson");
+    if (!outline || !Array.isArray(outline.features) || !outline.features.length) return;
+    const rings = [];
+    for (const f of outline.features) {
+      const g = f.geometry || {};
+      const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+      for (const p of polys) if (p[0]) rings.push(p[0].map(([lon, lat]) => [lat, lon]));
+    }
+    if (!rings.length) return;
+    for (const [name, z] of [["hub-veil", 395], ["hub-outline", 450]]) {
+      const pane = map.createPane(name);
+      pane.style.zIndex = String(z);
+      pane.style.pointerEvents = "none";
+    }
+    const world = [[-85, -180], [85, -180], [85, 180], [-85, 180]];
+    L.polygon([world, ...rings], { pane: "hub-veil", stroke: false, fillColor: token("land-outside"), fillOpacity: 0.66, interactive: false }).addTo(map);
+    L.geoJSON(outline, { pane: "hub-outline", interactive: false, style: { color: token("panel", "#FFFFFF"), weight: 5, opacity: 0.9, fill: false } }).addTo(map);
+    L.geoJSON(outline, { pane: "hub-outline", interactive: false, style: { color: token("navy"), weight: 1.75, opacity: 1, fill: false } }).addTo(map);
+  }
+
+  /*
+    The small card that opens on a map when a record is clicked, in the
+    same form as the Overview's: the record's name in navy, its class with
+    its symbol, then a few ruled facts.
+      name, status (HTML: symbol and words), facts [[label, text], ...]
+  */
+  function popupHtml({ name, status = "", facts: rows = [] }) {
+    const items = rows.map(([label, text]) =>
+      `<div><dt>${esc(label)}</dt><dd>${textHtml(isMissing(text) ? NA : String(text))}</dd></div>`).join("");
+    return `<div class="hub-pop">
+        <p class="hub-pop__name">${esc(name)}</p>
+        ${status ? `<p class="hub-pop__status hub-with-symbol">${status}</p>` : ""}
+        ${items ? `<dl class="hub-pop__facts">${items}</dl>` : ""}
+      </div>`;
   }
 
   /*
@@ -1226,15 +1453,17 @@
         marker = L.marker(ll, { icon: divIcon(options.icon(r, false)), keyboard: false, title: options.title ? options.title(r) : "", riseOnHover: true });
         if (options.zIndex) marker.setZIndexOffset(options.zIndex(r));
       }
-      marker.bindPopup(() => options.popup(r), { autoPan: false, closeButton: true });
+      marker.bindPopup(() => options.popup(r), { autoPan: false, closeButton: true, maxWidth: 300, minWidth: 200 });
       marker.on("click", () => options.onSelect(rid, "map"));
       marker.addTo(group);
       markers.set(rid, { marker, record: r });
     }
 
-    function divIcon(svg) {
+    // A chosen record's symbol also gets "hub-symbol--chosen", which draws
+    // the gold disc behind it (views.css), as on the Overview.
+    function divIcon(svg, chosen = false) {
       const px = Number((svg.match(/width="(\d+)"/) || [0, 20])[1]);
-      return L.divIcon({ html: svg, className: "map-symbol hub-symbol", iconSize: [px, px], iconAnchor: [px / 2, px / 2], popupAnchor: [0, -px / 2] });
+      return L.divIcon({ html: svg, className: `map-symbol hub-symbol${chosen ? " hub-symbol--chosen" : ""}`, iconSize: [px, px], iconAnchor: [px / 2, px / 2], popupAnchor: [0, -px / 2] });
     }
 
     function style(entry, on) {
@@ -1243,7 +1472,7 @@
         // Only a circle that is on the map (not hidden by a filter) can be raised.
         if (on && group.hasLayer(entry.marker)) entry.marker.bringToFront();
       } else {
-        entry.marker.setIcon(divIcon(options.icon(entry.record, on)));
+        entry.marker.setIcon(divIcon(options.icon(entry.record, on), on));
         const base = options.zIndex ? options.zIndex(entry.record) : 0;
         entry.marker.setZIndexOffset(on ? base + 5000 : base);
       }
@@ -1302,7 +1531,7 @@
       onEachFeature: (f, lyr) => {
         const rid = String(options.id(f));
         shapes.set(rid, { layer: lyr, feature: f });
-        lyr.bindPopup(() => options.popup(f), { autoPan: false });
+        lyr.bindPopup(() => options.popup(f), { autoPan: false, maxWidth: 300, minWidth: 200 });
         lyr.on("click", () => options.onSelect(rid, "map"));
       },
     }).addTo(map);
@@ -1338,20 +1567,35 @@
   // ---- Explorer: one map + table + details tab ----------------------------------------
 
   /*
-    explorer(container, config) builds a whole data tab:
-      heading and one-sentence description, a summary line, filters,
-      a map, a details panel and a table. The map and the table show the
-      same records; choosing one in either selects it in both.
+    explorer(container, config) builds a whole data tab, in this order:
+      the head (title, serif subtitle with the data date, navy rule);
+      the summary (the headline sentence, a ruled row of numbers, the
+      source and date line, help); the filter bar; then the map in its
+      plate frame, beside it the map key that counts and the details
+      panel; then the table of the same records. Choosing a record on the
+      map or in the table selects it in both.
 
     config:
-      id, title, intro           the tab's id, heading and description
+      id, title, subtitle        the tab's id, heading and subtitle (the
+                                 subtitle runs on into the data date)
       noun                       { one, many } ("lake", "lakes")
+      totalText(n)               optional: how to say "all n records" when
+                                 the plain plural is not accurate (drought:
+                                 "114 counties and the City of St. Louis")
       loadingText                shown while the data load
       summaryItems               the summary's stat items with no values,
                                  for the loading placeholder (optional)
       help                       the help text under the summary
       mapLabel                   the map's accessible name
-      legendHtml                 legend under the map (built with HubUI.legend)
+      defsHtml                   SVG definitions the map's fills use
+                                 (the drought hatching), drawn once
+      key                        the map key: { title, caption, classes
+                                 [{ id, symbol, name, range }], classOf(r),
+                                 split (true: count records in Missouri and
+                                 in other states apart, from in_missouri),
+                                 countLabel (the count column when not
+                                 split), totalLabel(filtered) (optional
+                                 words for the total row), note(dataDate) }
       filters                    [{ key, label, allLabel, value(r), missingLabel, hint }]
       search                     { label, hint, text(r) } or null
       columns, sort              for the table
@@ -1364,35 +1608,51 @@
 
     No layout shift while loading: every placeholder has the shape and
     height of what replaces it (the summary's parts, the filter fields
-    themselves, a table-sized box), so nothing on the page moves when the
-    data arrive.
+    themselves, the key's rows with gray bars for counts, a table-sized
+    box), so nothing on the page moves when the data arrive.
   */
   function explorer(container, config) {
     const id = config.id;
-    // The filter fields are drawn right away, disabled, so the panel has its
+    const totalText = config.totalText || ((n) => plural(n, config.noun.one, config.noun.many));
+    // The filter fields are drawn right away, disabled, so the bar has its
     // final height; they get their choices when the data arrive.
     const filterFields = config.filters.map((f) => `<div class="field hub-field"><label for="${id}-filter-${f.key}">${esc(f.label)}</label>` +
       `<select id="${id}-filter-${f.key}" disabled><option>${esc(f.allLabel)}</option></select>${f.hint ? `<p class="help">${esc(f.hint)}</p>` : ""}</div>`).join("") +
       (config.search ? `<div class="field hub-field"><label for="${id}-search">${esc(config.search.label)}</label><input id="${id}-search" type="search" disabled>` +
         `${config.search.hint ? `<p class="help">${esc(config.search.hint)}</p>` : ""}</div>` : "");
-    container.innerHTML = `
+
+    // The map key. With split, its classes count records in Missouri (as
+    // the statewide headline does) and a last row counts the records the
+    // map shows in other states.
+    const keyCfg = config.key;
+    const Many = config.noun.many.replace(/^./, (c) => c.toUpperCase());
+    const keySpec = { id: `${id}-key`, classes: keyCfg.classes };
+
+    container.innerHTML = `${config.defsHtml || ""}
       <div class="hub-view" aria-busy="true">
-        <div class="hub-head">
-          <h2 id="${id}-title" tabindex="-1">${esc(config.title)}</h2>
-          <p class="hub-intro">${esc(config.intro)}</p>
-        </div>
+        ${headHtml({ id, title: config.title, subtitle: config.subtitle })}
         <div class="panel hub-summary" id="${id}-summary">${summaryLoading(config.loadingText, config.summaryItems || [], config.help || "")}</div>
-        <div class="hub-grid">
-          <section class="panel hub-filters" aria-labelledby="${id}-filters-title">
+        <section class="panel hub-filters is-folded" aria-labelledby="${id}-filters-title">
+          <div class="hub-filters__head">
             <h3 class="hub-panel-title" id="${id}-filters-title">Filter ${esc(config.noun.many)}</h3>
-            <div class="hub-filter-fields">${filterFields}</div>
-            <p class="hub-count" role="status">Loading ${esc(config.noun.many)}…</p>
-            <button type="button" class="button button--secondary hub-clear" hidden>Clear filters</button>
-          </section>
-          <section class="panel panel--map hub-mapbox" aria-labelledby="${id}-map-title">
+            <p class="hub-filter-status"><span class="hub-count" role="status">Loading ${esc(config.noun.many)}</span>
+              <button type="button" class="link-button hub-clear" hidden>Clear filters</button></p>
+            <button type="button" class="button button--secondary hub-filters__toggle" aria-expanded="false" aria-controls="${id}-filter-fields">Show filters</button>
+          </div>
+          <div class="hub-filter-fields" id="${id}-filter-fields">${filterFields}</div>
+        </section>
+        <div class="hub-grid">
+          <section class="hub-mapbox" aria-labelledby="${id}-map-title">
             <h3 class="visually-hidden" id="${id}-map-title">Map of ${esc(config.noun.many)}</h3>
-            <div class="hub-map" id="${id}-map" role="region" aria-label="${esc(config.mapLabel)}"></div>
-            ${config.legendHtml}
+            <div class="hub-mapframe">
+              <div class="hub-map" id="${id}-map" role="region" aria-label="${esc(config.mapLabel)}"></div>
+              <div class="hub-ticks" aria-hidden="true"></div>
+            </div>
+          </section>
+          <section class="panel hub-keybox" aria-labelledby="${id}-key-title">
+            <h3 class="hub-panel-title" id="${id}-key-title">${esc(keyCfg.title || "Map key")}</h3>
+            ${mapKey({ ...keySpec, caption: keyCfg.caption || `${Many} on the map in each class`, countLabel: keyCfg.split ? "In Missouri" : Many, outside: !!keyCfg.split })}
+            <p class="hub-key__note"><span class="hub-skeleton hub-skeleton--inline" style="width:90%"></span></p>
           </section>
           <section class="panel hub-details" aria-labelledby="${id}-details-title">
             <h3 class="hub-panel-title" id="${id}-details-title" tabindex="-1">Details</h3>
@@ -1412,6 +1672,8 @@
     const countEl = container.querySelector(".hub-count");
     const clearButton = container.querySelector(".hub-clear");
     const mapEl = container.querySelector(".hub-map");
+    const keyBox = container.querySelector(".hub-keybox");
+    const keyNote = container.querySelector(".hub-key__note");
     const detailsPanel = container.querySelector(".hub-details");
     const detailsTitle = container.querySelector(`#${id}-details-title`);
     const detailsBody = container.querySelector(".hub-details__body");
@@ -1425,6 +1687,19 @@
     // tab is hidden now, shown() fits it to Missouri once it is visible.
     const map = makeMap(mapEl);
     let fitted = mapEl.clientWidth > 0;
+    const ticks = frameTicks(map, container.querySelector(".hub-ticks"));
+
+    // On a phone the filters fold away behind a button, so the map comes
+    // right after the summary; on wider screens the button is hidden and
+    // the fields always show (views.css).
+    const filterPanel = container.querySelector(".hub-filters");
+    const filterToggle = container.querySelector(".hub-filters__toggle");
+    filterToggle.addEventListener("click", () => {
+      const open = filterToggle.getAttribute("aria-expanded") !== "true";
+      filterToggle.setAttribute("aria-expanded", String(open));
+      filterToggle.textContent = open ? "Hide filters" : "Show filters";
+      filterPanel.classList.toggle("is-folded", !open);
+    });
 
     /*
       Keeping the map on Missouri while its tab is hidden.
@@ -1441,13 +1716,56 @@
     const visible = () => mapEl.clientWidth > 0 && mapEl.clientHeight > 0;
     const viewNow = () => ({ center: map.getCenter(), zoom: map.getZoom() });
     const sameView = (a, b) => !!a && !!b && a.zoom === b.zoom && a.center.distanceTo(b.center) < 1;
+    // A little padding, so symbols on the state line are not cut by the frame.
     function fitMissouri() {
-      map.fitBounds(MISSOURI, { animate: false });
+      map.fitBounds(MISSOURI, { padding: [10, 10], animate: false });
       home = viewNow();
       saved = home;
     }
     map.on("moveend", () => { if (visible()) saved = viewNow(); });
-    if (fitted) { home = viewNow(); saved = home; }
+    if (fitted) fitMissouri();
+
+    // When the map's size changes while it is shown (the window is resized,
+    // or the frame takes its final shape after the first paint), Missouri
+    // is fitted again, unless the visitor has moved the map since.
+    if (typeof ResizeObserver === "function") {
+      let lastSize = `${mapEl.clientWidth}x${mapEl.clientHeight}`;
+      new ResizeObserver(() => {
+        const size = `${mapEl.clientWidth}x${mapEl.clientHeight}`;
+        if (size === lastSize || !visible()) return;
+        lastSize = size;
+        const atHome = !saved || sameView(saved, home);
+        map.invalidateSize({ animate: false, pan: false });
+        if (atHome) fitMissouri();
+        ticks.draw();
+      }).observe(mapEl);
+    }
+
+    /* The key counts the records the map shows (so it follows the filters):
+       by class, and in Missouri apart from other states when key.split. */
+    /* The key counts the records the map shows, so it follows the filters.
+       With split, a class row counts the records in Missouri, and the
+       last row those in other states. A file published before in_missouri
+       existed cannot say which records are in Missouri, so then every
+       record is counted and the words say "in and near Missouri". */
+    let flagged = true;
+    function updateKey(shown) {
+      const counts = new Map();
+      let outside = 0;
+      for (const r of shown) {
+        if (keyCfg.split && flagged && r.in_missouri !== true) { outside++; continue; }
+        const k = keyCfg.classOf(r);
+        counts.set(k, (counts.get(k) || 0) + 1);
+      }
+      const filtered = shown.length !== state.records.length;
+      const where = !keyCfg.split ? "" : flagged ? " in Missouri" : " in and near Missouri";
+      fillMapKey(keyBox, {
+        ...keySpec, counts,
+        outside: keyCfg.split ? (flagged ? outside : null) : null,
+        totalLabel: keyCfg.totalLabel ? keyCfg.totalLabel(filtered) : `${filtered ? "Shown" : "Total"}${where}`,
+        outsideLabel: filtered ? "Shown in other states (map only)" : "In other states (map only)",
+      });
+    }
 
     function matches(r) {
       for (const f of config.filters) {
@@ -1469,10 +1787,11 @@
       tbl.setRows(shown);
       tbl.select(state.selected);
       layer.show(new Set(shown.map((r) => String(r.id))));
+      updateKey(shown);
       const total = state.records.length;
       countEl.textContent = shown.length === total
-        ? `Showing all ${plural(total, config.noun.one, config.noun.many)}.`
-        : `Showing ${shown.length.toLocaleString("en-US")} of ${plural(total, config.noun.one, config.noun.many)}.`;
+        ? `Showing all ${totalText(total)}.`
+        : `Showing ${shown.length.toLocaleString("en-US")} of the ${totalText(total)}.`;
       const any = Object.values(state.filters).some(Boolean) || !!state.search;
       clearButton.hidden = !any;
     }
@@ -1579,6 +1898,13 @@
         state.byId = new Map(records.map((r) => [String(r.id), r]));
         state.dataDate = dataDate;
         summaryEl.innerHTML = summaryHtml;
+        fillHeadDate(container, id, dataDate);
+        keyNote.textContent = keyCfg.note ? keyCfg.note(dataDate) : "";
+        // A file published before in_missouri existed cannot say which
+        // records are in Missouri, so the key does not pretend to.
+        flagged = records.some((r) => typeof r.in_missouri === "boolean");
+        if (keyCfg.split && !flagged) keyBox.querySelector("thead .num").textContent = "In and near Missouri";
+        drawStateLine(map);
         buildFilters();
         layer = config.buildLayer(map, records, (rid) => onSelect(rid, "map"));
         tableSlot.innerHTML = "";
@@ -1590,6 +1916,7 @@
           sort: config.sort,
           rowId: (r) => r.id,
           total: () => state.records.length,
+          totalText: config.totalText || null,
           onSelect: (rid) => onSelect(rid, "table"),
           download: { name: id, date: () => state.dataDate },
           emptyHtml: () => state.records.length
@@ -1610,6 +1937,9 @@
         summaryEl.innerHTML = html;
         fieldsEl.innerHTML = `<p class="help">Filters appear when the data are available.</p>`;
         countEl.textContent = "";
+        fillHeadDate(container, id, null);
+        keyNote.textContent = `Counts ${NA}: the data could not be loaded.`;
+        for (const cell of keyBox.querySelectorAll("td.num")) cell.innerHTML = `<span class="na">${NA}</span>`;
         tableSlot.innerHTML = html;
         state.ready = false;
         view.setAttribute("aria-busy", "false");
@@ -1629,10 +1959,10 @@
           fitMissouri();
           fitted = true;
           if (state.selected && layer) layer.reveal(state.selected);
-          return;
-        }
-        if (!before || sameView(before, home)) fitMissouri();
+        } else if (!before || sameView(before, home)) fitMissouri();
         else map.setView(before.center, before.zoom, { animate: false });
+        // The degree ticks are measured from the map, which had no size while hidden.
+        ticks.draw();
       },
     };
   }
@@ -1665,9 +1995,12 @@
   /*
     One county's drought numbers. Uses the published fields; where an
     older file lacks them, works them out from the cumulative shares the
-    file has always had (none, d0 ... d4), by the same rule the contract
-    gives: the category alone with the largest share among D0 to D4, ties
-    going to the worse category.
+    file has always had (none, d0 ... d4), by the rule the data contract
+    gives since Dec 22, 2026: the main category is the one covering the
+    most area among None, D0, D1, D2, D3 and D4, a tie going to the worse
+    category. So a county that is mostly None reads None.
+    Also passes on the Drought Severity and Coverage Index (dsci, 0 to
+    500, higher is worse) and its 4-week change, where published.
   */
   function countyDrought(rec) {
     if (!rec) return null;
@@ -1677,18 +2010,48 @@
       if (isMissing(cum[i])) return null;
       return Math.max(0, Math.round((cum[i] - (i < 4 ? cum[i + 1] || 0 : 0)) * 100) / 100);
     });
+    const none = !isMissing(rec.cat_none) ? rec.cat_none : rec.none;
     let dmClass = rec.dm_class;
-    if (isMissing(dmClass) && alone.every((v) => !isMissing(v))) {
-      dmClass = -1;
-      let best = 0;
-      alone.forEach((v, i) => { if (v > 0 && v >= best) { best = v; dmClass = i; } });
+    if (isMissing(dmClass) && !isMissing(none) && alone.every((v) => !isMissing(v))) {
+      // None, then D0 to D4: ">=" hands a tie to the later, worse category.
+      let best = -Infinity;
+      [none, ...alone].forEach((v, i) => { if (v >= best) { best = v; dmClass = i - 1; } });
     }
     return {
-      none: !isMissing(rec.cat_none) ? rec.cat_none : rec.none,
+      none,
       d0: alone[0], d1: alone[1], d2: alone[2], d3: alone[3], d4: alone[4],
       d1_d4: !isMissing(rec.d1_d4_pct) ? rec.d1_d4_pct : rec.d1,
       dm_class: isMissing(dmClass) ? null : dmClass,
+      dsci: isMissing(rec.dsci) ? null : rec.dsci,
+      dsci_4wk_ago: isMissing(rec.dsci_4wk_ago) ? null : rec.dsci_4wk_ago,
+      dsci_change_4wk: isMissing(rec.dsci_change_4wk) ? null : rec.dsci_change_4wk,
     };
+  }
+
+  /*
+    How to name a set of Missouri counties when counting them. Missouri has
+    114 counties and one independent city, the City of St. Louis (FIPS code
+    29510), which the Drought Monitor lists with the counties. A count that
+    includes it says so ("114 counties and the City of St. Louis"), so the
+    number never reads as 115 counties.
+  */
+  const ST_LOUIS_CITY = "29510";
+  function countiesText(total, hasCity) {
+    return hasCity && total > 1
+      ? `${plural(total - 1, "county", "counties")} and the City of St. Louis`
+      : plural(total, "county", "counties");
+  }
+
+  /*
+    Keep only the records inside Missouri, for statewide headlines. Each
+    record carries in_missouri (true inside the state line); a file
+    published before that field existed has none, and then every record is
+    kept and flagged is false, so the words can say "in and near Missouri"
+    instead of claiming the state alone. (The Overview does the same.)
+  */
+  function inMissouri(features) {
+    const flagged = features.some((f) => f && f.properties && typeof f.properties.in_missouri === "boolean");
+    return { features: flagged ? features.filter((f) => f.properties.in_missouri === true) : features, flagged };
   }
 
   /*
@@ -1717,13 +2080,17 @@
   }
 
   /* County counts from drought_by_county.json: how many have any area in
-     D1 to D4, and how many got worse or better over 4 weeks. */
+     D1 to D4, and how many got worse or better over 4 weeks (trend_4wk,
+     from the Drought Severity and Coverage Index: a change of more than 5
+     index points). hasCity: the City of St. Louis is among them. */
   function droughtCounties(countyFile) {
-    const records = Object.values((countyFile && countyFile.data) || {});
+    const data = (countyFile && countyFile.data) || {};
+    const records = Object.values(data);
     const withDrought = records.filter((r) => { const d = countyDrought(r); return d && !isMissing(d.d1_d4) && d.d1_d4 > 0; }).length;
     const hasTrend = records.some((r) => !isMissing(r.trend_4wk));
     return {
       total: records.length,
+      hasCity: Object.prototype.hasOwnProperty.call(data, ST_LOUIS_CITY),
       withDrought,
       worse: hasTrend ? records.filter((r) => r.trend_4wk === "Worse").length : null,
       better: hasTrend ? records.filter((r) => r.trend_4wk === "Better").length : null,
@@ -1732,11 +2099,15 @@
   }
 
   /*
-    The headline sentence and the row of numbers for each topic. Overview
-    and each tab both use these, so the same numbers always read the same.
+    The headline sentence and the row of numbers for each topic. Each tab
+    uses these, so the same numbers always read the same. Statewide
+    headlines count only records inside Missouri (in_missouri), even though
+    the maps also show gages, wells and lakes in neighboring states.
     Each returns { lead, items } for statRow (or null when the data are missing).
     summaryItems.<topic>() gives the same items without values, for the
     loading placeholder, so the placeholder has the finished row's shape.
+    Streamflow and groundwater have no row of numbers: their counts by
+    class are in the map key, beside the map.
   */
   const lakeItems = (group, keys) => [
     { label: "Latest", value: group ? percent(group.pct_full) : undefined, note: group ? dateText(group.as_of) : true },
@@ -1746,72 +2117,84 @@
     }),
     { label: "Lakes counted", value: !group ? undefined : isMissing(group.lakes_counted) ? NA : `${group.lakes_counted} of ${group.lakes_total}` },
   ];
-  const flowItems = (c) => [
-    ...FLOW_CLASSES.map((k) => ({ symbol: symbol(k.shape, k.color, { size: 16 }), label: k.name, value: c ? String(c.counts.get(k.name)) : undefined })),
-    { symbol: symbol(FLOW_UNRANKED.shape, FLOW_UNRANKED.color, { size: 16 }), label: "Not ranked", value: c ? String(c.unranked) : undefined },
-  ];
   // Wells with no 30-day trend are counted on their own, apart from the
   // rising, steady and falling wells the headline is about.
   const NO_TREND_LABEL = "No 30-day trend (not enough data)";
-  const trendItems = (c) => TRENDS.map((t) => ({
-    symbol: symbol(t.shape, t.color, { size: 16 }),
-    label: t.name === "Not enough data" ? NO_TREND_LABEL : t.name,
-    value: c ? String(c.counts.get(t.name)) : undefined,
-  }));
+  const fourWeekSpan = (date) => `${shortDate(daysBefore(date, 28), date)} to ${shortDate(date, date)}`;
   const droughtItems = (counties, state) => [
     { label: "Missouri's area in D1 to D4", value: state ? percent(state.latest.value) : undefined, note: state ? dateText(state.latest.date) : true },
     { label: "4 weeks earlier", value: state ? percent(state.week4.value) : undefined, note: state ? dateText(state.week4.date) : true },
     { label: "1 year earlier", value: state ? percent(state.week52.value) : undefined, note: state ? dateText(state.week52.date) : true },
-    { label: "Counties worse over 4 weeks", value: !counties ? undefined : isMissing(counties.worse) ? NA : String(counties.worse) },
-    { label: "Counties better", value: !counties ? undefined : isMissing(counties.better) ? NA : String(counties.better) },
+    // Worse or better by the Drought Severity and Coverage Index, over the
+    // 4 weeks to the map date ("index up, Nov 17 to Dec 15").
+    { label: "Counties worse over 4 weeks", value: !counties ? undefined : isMissing(counties.worse) ? NA : String(counties.worse), note: counties ? `index up, ${fourWeekSpan(counties.mapDate)}` : true, width: 2 },
+    { label: "Counties better", value: !counties ? undefined : isMissing(counties.better) ? NA : String(counties.better), note: counties ? `index down, ${fourWeekSpan(counties.mapDate)}` : true, width: 2 },
   ];
   const summaryItems = {
     lakes: (keys = ["1wk", "1mo", "1yr"]) => lakeItems(null, keys),
-    streamflow: () => flowItems(null),
-    groundwater: () => trendItems(null),
+    streamflow: () => [],
+    groundwater: () => [],
     drought: () => droughtItems(null, null),
   };
 
   const summaries = {
-    /* Lakes, from the Statewide row of lake_groups.json. keys: which lookbacks to show. */
+    /*
+      Lakes, from lake_groups.json: the "Lakes in Missouri" group
+      (missouri_only, lakes whose dam is inside the state), or, in a file
+      published before that group existed, the first Statewide group,
+      named as it is ("Corps lakes in and near Missouri").
+      keys: which lookbacks to show.
+    */
     lakes(groupsFile, keys = ["1wk", "1mo", "1yr"]) {
-      const group = ((groupsFile && groupsFile.data) || []).find((g) => g && g.group_type === "Statewide");
+      const all = (groupsFile && groupsFile.data) || [];
+      const group = all.find((g) => g && g.group_id === "missouri_only") || all.find((g) => g && g.group_type === "Statewide");
       if (!group) return null;
+      const name = group.group_name || "Lakes in Missouri";
       return {
         group,
-        lead: isMissing(group.pct_full) ? "The statewide percent full is not available." : `Lakes statewide are ${percent(group.pct_full)} full.`,
+        lead: isMissing(group.pct_full) ? `${name}: percent full ${NA}.` : `${name} are ${percent(group.pct_full)} full.`,
         items: lakeItems(group, keys),
       };
     },
-    /* Streamflow: active gages by flow condition. */
+    /* Streamflow: active gages in Missouri by flow condition. */
     streamflow(gageFile) {
       if (!gageFile || !Array.isArray(gageFile.features)) return null;
-      const c = flowCounts(gageFile.features);
+      const { features, flagged } = inMissouri(gageFile.features);
+      const c = flowCounts(features);
+      const where = flagged ? "in Missouri" : "in and near Missouri";
+      const below = c.counts.get("Much below normal") + c.counts.get("Below normal");
+      const above = c.counts.get("Above normal") + c.counts.get("Much above normal");
       return {
         counts: c,
-        lead: `${c.counts.get("Normal").toLocaleString("en-US")} of ${plural(c.ranked, "ranked streamgage", "ranked streamgages")} are flowing in the normal range for this time of year.`,
-        items: flowItems(c),
+        flagged,
+        lead: c.ranked
+          ? `${c.counts.get("Normal").toLocaleString("en-US")} of the ${plural(c.ranked, "ranked streamgage", "ranked streamgages")} ${where} are flowing in the normal range for this time of year; ${below.toLocaleString("en-US")} are below normal and ${above.toLocaleString("en-US")} above.`
+          : `No active streamgage ${where} has a ranked reading.`,
+        items: [],
       };
     },
     /*
-      Groundwater: wells by 30-day trend. The headline counts only the
-      wells that have a trend (rising, steady or falling): a well with too
-      few recent readings cannot be said to be rising or not, so counting
-      it would understate the share that rose. Those wells are counted
-      separately in the row of numbers.
+      Groundwater: wells in Missouri by 30-day trend. The headline counts
+      only the wells that have a trend (rising, steady or falling): a well
+      with too few recent readings cannot be said to be rising or not, so
+      counting it would understate the share that rose. Those wells are
+      counted on their own in the map key.
     */
     groundwater(wellFile) {
       if (!wellFile || !Array.isArray(wellFile.features)) return null;
-      const c = trendCounts(wellFile.features);
+      const { features, flagged } = inMissouri(wellFile.features);
+      const c = trendCounts(features);
       const withTrend = ["Rising", "Steady", "Falling"].reduce((sum, name) => sum + c.counts.get(name), 0);
       const rising = c.counts.get("Rising");
+      const where = flagged ? "in Missouri" : "in and near Missouri";
       return {
         counts: c,
+        flagged,
         withTrend,
         lead: withTrend
-          ? `Water levels rose at ${rising.toLocaleString("en-US")} of the ${plural(withTrend, "well", "wells")} with a 30-day trend.`
-          : "None of the observation wells has enough recent readings for a 30-day trend.",
-        items: trendItems(c),
+          ? `Water levels rose at ${rising.toLocaleString("en-US")} of the ${plural(withTrend, "observation well", "observation wells")} ${where} with a 30-day trend.`
+          : `None of the observation wells ${where} has enough recent readings for a 30-day trend.`,
+        items: [],
       };
     },
     /* Drought: counties with any D1 to D4, and the statewide share over time. */
@@ -1822,21 +2205,23 @@
       return {
         counties,
         state,
-        lead: `${counties.withDrought} of ${counties.total} Missouri counties have some area in moderate drought or worse (D1 to D4).`,
+        lead: `Of Missouri's ${countiesText(counties.total, counties.hasCity)}, ${counties.withDrought.toLocaleString("en-US")} have some area in moderate drought or worse (D1 to D4).`,
         items: droughtItems(counties, state),
       };
     },
   };
 
   window.HubUI = {
-    NA, isMissing, number, percent, withUnit, signed, dateText, daysBefore, plural, textHtml, ordinal, statusHtml, LOOKBACKS,
-    lookbackDate, shortDate, lookbackHeader, lookbackStats,
+    NA, isMissing, number, percent, withUnit, signed, dateText, longDate, daysBefore, plural, textHtml, ordinal, statusHtml, LOOKBACKS,
+    lookbackDate, shortDate, lookbackHeader, lookbackStats, token,
     load, fileDate, fileSource, announce, setAddress, param,
     symbol, swatch, legend, lakeScale, lakeGlyph, flowScale, trendScale, droughtScale,
+    headHtml, fillHeadDate, mapKey, fillMapKey, frameTicks, drawStateLine, popupHtml,
     asOf, statRow, summaryLoading, facts, loadingHtml, emptyHtml,
     table, csvCell, filterSelect, searchBox, lineChart, bandChart,
-    pointLayer, areaLayer, explorer, MISSOURI,
-    flowCounts, trendCounts, countyDrought, droughtStatewide, droughtCounties, summaries, summaryItems, NO_TREND_LABEL,
+    makeMap, pointLayer, areaLayer, explorer, MISSOURI,
+    flowCounts, trendCounts, countyDrought, droughtStatewide, droughtCounties, countiesText, inMissouri,
+    summaries, summaryItems, NO_TREND_LABEL,
   };
   // The shell lists the building blocks as Hub.ui.
   window.Hub = window.Hub || {};

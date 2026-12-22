@@ -21,6 +21,11 @@ water, existing uses and site location, from public data only.
 ## Positioning
 "MoDNR Water Resources Center public-data pilot."
 
+## Brand commitments
+The label "MoDNR Water Resources Center public-data pilot" appears on every
+page. MoDNR navy (#1E3A62) and gold (#F2A900) are the brand anchors; the rest
+of the palette is built around them (see DESIGN.md).
+
 ## Constraints
 - No Esri software, libraries or basemaps.
 - Public data only; no owner names or addresses, and no locations of public

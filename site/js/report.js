@@ -2,6 +2,12 @@
   The printable report page: reads the last survey from this tab's session
   storage (saved by the Site survey tab, js/survey.js) and lays it out for
   paper, with a map, the summary and every table.
+
+  It is set like the site's tabs: a head with the title, a serif subtitle
+  with the date and a navy rule; the map in a navy frame with the same
+  counting key as the Site survey (surveyKeyHtml in render.js); ruled
+  tables. On paper the masthead turns white with a navy rule, and every
+  "Sources and dates" list is opened so it prints.
 */
 "use strict";
 
@@ -24,23 +30,23 @@ function mapCaption(mapData) {
   return parts.join(" ");
 }
 
-/* Legend entries for what this map shows (keys of LEGEND_ITEMS in mapview.js). */
-function legendKeys(mapData) {
-  const keys = ["site"];
-  if (Array.isArray(mapData.up_line) && mapData.up_line.length > 1) keys.push("up_line");
-  if (Array.isArray(mapData.down_line) && mapData.down_line.length > 1) keys.push("down_line");
-  return keys.concat([...new Set(mapData.points.map((p) => p.layer))]);
-}
-
 if (saved) {
   const report = JSON.parse(saved);
   const r = report.request;
-  const when = new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short", timeZone: "America/Chicago" });
+  const now = new Date();
+  const when = now.toLocaleString("en-US", { dateStyle: "long", timeStyle: "short", timeZone: "America/Chicago" });
+  const day = now.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/Chicago" });
+  const dayIso = now.toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
   document.title = `Site report: ${report.title} (MoDNR Water Resources Center public-data pilot)`;
   document.getElementById("report-root").innerHTML = `
-    <h2 class="report-title">${escapeHtml(report.title)}</h2>
+    <div class="hub-head">
+      <div class="hub-head__titles">
+        <h2 class="report-title">${escapeHtml(report.title)}</h2>
+        <p class="hub-subtitle">The water near ${r.lat.toFixed(5)}, ${r.lon.toFixed(5).replace("-", "\u2212")}, from public data; report created <time datetime="${dayIso}">${escapeHtml(day)}</time></p>
+      </div>
+    </div>
     <div class="table-wrap table-wrap--fit"><table class="request-table"><caption>Survey settings</caption><tbody>
-      <tr><th scope="row">Site</th><td>${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}</td></tr>
+      <tr><th scope="row">Site</th><td>${r.lat.toFixed(5)}, ${r.lon.toFixed(5).replace("-", "\u2212")}</td></tr>
       <tr><th scope="row">Requested amount</th><td>${r.gpd === null ? "not entered" : `${r.gpd.toLocaleString("en-US")} gallons per day (${r.cfs.toFixed(2)} cubic feet per second)`}</td></tr>
       <tr><th scope="row">Search radius</th><td>${r.radius_mi} miles</td></tr>
       <tr><th scope="row">River trace</th><td>${r.trace_mi} miles upstream and downstream</td></tr>
@@ -48,8 +54,8 @@ if (saved) {
     </tbody></table></div>
     <section aria-labelledby="glance"><h2 id="glance">At a glance</h2>${headlineHtml(report)}</section>
     <figure class="report-figure">
-      <div id="report-map" class="map map--print"></div>
-      ${mapLegendHtml(legendKeys(report.map))}
+      <div class="report-frame"><div id="report-map" class="map map--print"></div></div>
+      ${surveyKeyHtml(report)}
       <figcaption>${escapeHtml(mapCaption(report.map))}</figcaption>
     </figure>
     ${reportHtml(report, 2)}`;

@@ -6,8 +6,10 @@ the stream below it: what each dam is for, how tall it is, how much water
 its lake can hold, and its hazard class (what could happen downstream if it
 failed: Low, Significant or High).
 
-What is saved: dams in Missouri and about 30 miles past the state line, so
-a trace downstream that crosses the border still finds them. For each dam,
+What is saved: dams in a box around Missouri (every place within about 28
+miles of the state is inside it; at its corners it reaches up to about 155
+miles past the state line), so a trace downstream that crosses the border
+still finds them. For each dam,
 the owner TYPE is kept (for example Private or Local Government), never the
 owner's name.
 
@@ -34,8 +36,9 @@ CHECK_FILE = OUTPUT_FILE
 # The inventory is updated through the year; download again every 30 days.
 REFRESH_DAYS = 30
 
-# Missouri plus about 30 miles past the state line, as
-# west, south, east, north (longitude and latitude in degrees).
+# The box around Missouri, as west, south, east, north (longitude and
+# latitude in degrees): at least about 28 miles past the state line
+# everywhere, and up to about 155 miles at its northeast corner.
 AREA_BOX = (-96.3, 35.5, -88.6, 41.1)
 
 # The only fields asked for. Owner names are not requested.

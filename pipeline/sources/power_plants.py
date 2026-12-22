@@ -15,8 +15,9 @@ Where the data come from (two public EIA spreadsheets, no key needed):
      for cooling, by plant and month. The newest year EIA has published
      is used; its year is saved as water_year.
 
-What is saved: plants in Missouri and about 30 miles past the state line,
-one point per plant: plant ID, name, main fuel, capacity, the water body
+What is saved: plants in a box around Missouri (every place within about
+28 miles of the state is inside it; at its corners it reaches up to about
+155 miles past the state line), one point per plant: plant ID, name, main fuel, capacity, the water body
 its cooling water comes from, and its average daily withdrawal and
 consumption in million gallons per day (mgd) over the water year.
 Plants with no cooling water data (for example wind, solar and most gas
@@ -56,8 +57,9 @@ CHECK_FILE = OUTPUT_FILE
 # The generator list is published monthly; download again every 30 days.
 REFRESH_DAYS = 30
 
-# Missouri plus about 30 miles past the state line, as
-# west, south, east, north (longitude and latitude in degrees).
+# The box around Missouri, as west, south, east, north (longitude and
+# latitude in degrees): at least about 28 miles past the state line
+# everywhere, and up to about 155 miles at its northeast corner.
 AREA_BOX = (-96.3, 35.5, -88.6, 41.1)
 
 # 5 decimal places is about 1 meter.

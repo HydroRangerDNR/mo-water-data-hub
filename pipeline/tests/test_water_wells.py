@@ -73,7 +73,7 @@ class TestWaterWells(unittest.TestCase):
 
     def test_row_values(self):
         this_year = datetime.now(timezone.utc).year
-        # Missouri plus about 30 miles past the state line.
+        # Inside the box around Missouri.
         west, south, east, north = water_wells.AREA_BOX
         for key, rows in self.rows:
             for row in rows:

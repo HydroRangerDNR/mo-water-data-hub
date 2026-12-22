@@ -17,6 +17,8 @@ the others), used by streamgages.py, obs_wells.py and drought.py:
      are downloaded only every few months.
   5. Dates in sentences: headlines write a date as "Dec 21, 2026", the way
      the site shows dates, never as 2026-12-21.
+  6. Inside Missouri: whether a point is inside the Missouri state line
+     (in_missouri on gages, wells and lakes), and how far outside it is.
 
 Python's built-in standard library only; nothing extra to install.
 """
@@ -34,7 +36,7 @@ REFERENCE_DIR = Path(__file__).resolve().parent / "reference"
 
 # The shared plain-Python point-in-shape test from the site's analysis code
 # (pipeline.common, imported above, makes the analysis folder importable).
-from analysis.geo import features_containing  # noqa: E402
+from analysis.geo import features_containing, locate_on_line  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # 1. Lookbacks
@@ -284,3 +286,80 @@ def sentence_date(day):
     if isinstance(day, str):
         day = date.fromisoformat(day[:10])
     return f"{MONTH_ABBREVIATIONS[day.month - 1]} {day.day}, {day.year}"
+
+
+# ---------------------------------------------------------------------------
+# 6. Inside Missouri
+# ---------------------------------------------------------------------------
+
+# The state outline (saved by missouri_outline.py) and the county outlines
+# (saved by census_counties.py).
+MISSOURI_OUTLINE_FILE = "missouri_outline.geojson"
+MISSOURI_COUNTIES_FILE = "missouri_counties.geojson"
+
+
+def load_missouri_shapes():
+    """
+    The shapes that decide whether a place is in Missouri, for
+    is_in_missouri: the state outline and the 115 county outlines (114
+    counties and the independent City of St. Louis).
+
+    Both are simplified for the web (about 100 m for the state outline,
+    about 200 m for the counties), so right on the state line they can
+    disagree by a few hundred feet. A point inside either one counts as in
+    Missouri, which keeps sites on the Missouri bank of a border river from
+    falling out through a gap in one of the two outlines.
+
+    Stops the run if neither file has been built: guessing would put wrong
+    "in Missouri" answers on the map.
+    """
+    shapes = []
+    for filename in (MISSOURI_OUTLINE_FILE, MISSOURI_COUNTIES_FILE):
+        path = DATA_DIR / filename
+        if path.exists():
+            with open(path, encoding="utf-8") as f:
+                shapes.extend(json.load(f).get("features", []))
+        else:
+            print(f"  {filename} not built yet; Missouri is judged from the other outline")
+    if not shapes:
+        raise RuntimeError(f"Neither {MISSOURI_OUTLINE_FILE} nor {MISSOURI_COUNTIES_FILE} "
+                           f"has been built, so in_missouri cannot be worked out")
+    return shapes
+
+
+def is_in_missouri(lon, lat, shapes):
+    """
+    True if the point is inside the Missouri state line: inside the state
+    outline or inside one of the county outlines (shapes, from
+    load_missouri_shapes).
+
+    This test is the rule for in_missouri, even where USGS records a state
+    for a site. In December 2026 the two agreed for every gage and well
+    except two Kansas gages that sit within about 50 m of the state line,
+    closer than the simplified outlines can tell apart.
+    """
+    return bool(features_containing(lon, lat, shapes))
+
+
+def outline_rings(outline_features):
+    """Every ring (closed line) of the state outline, for miles_outside_missouri."""
+    rings = []
+    for feature in outline_features:
+        geometry = feature.get("geometry") or {}
+        if geometry.get("type") == "Polygon":
+            rings.extend(geometry["coordinates"])
+        elif geometry.get("type") == "MultiPolygon":
+            for polygon in geometry["coordinates"]:
+                rings.extend(polygon)
+    return rings
+
+
+def miles_outside_missouri(lon, lat, outline_features):
+    """
+    How far a point is outside the Missouri state line, in miles, measured
+    to the nearest point of the state outline; 0 for a point inside.
+    outline_features: the features of missouri_outline.geojson.
+    """
+    if features_containing(lon, lat, outline_features):
+        return 0.0
+    return min(locate_on_line(lat, lon, ring)[1] for ring in outline_rings(outline_features))

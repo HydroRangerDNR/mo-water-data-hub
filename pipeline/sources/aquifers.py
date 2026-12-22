@@ -59,8 +59,9 @@ CHECK_FILE = AQUIFER_FILE
 # Both maps are years old and seldom revised; refresh every 180 days.
 REFRESH_DAYS = 180
 
-# Missouri plus about 30 miles past the state line, in degrees of longitude
-# and latitude. Aquifer areas reaching into this box are kept and trimmed to it,
+# A box around Missouri, in degrees of longitude and latitude: at least
+# about 28 miles past the state line everywhere, and up to about 155 miles
+# at its northeast corner. Aquifer areas reaching into this box are kept and trimmed to it,
 # so a location near the border still finds the aquifer under it.
 BOX_WEST, BOX_SOUTH, BOX_EAST, BOX_NORTH = -96.3, 35.5, -88.6, 41.1
 

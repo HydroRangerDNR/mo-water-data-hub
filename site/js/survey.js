@@ -38,18 +38,23 @@
   let resultLayer = null;
   let lastReport = null;
   let picking = false;
+  let ticks = null;       // the degree ticks on the map's frame
 
   // Every element of this tab is looked up inside its own section.
   const $ = (id) => root.querySelector(`#${id}`);
 
   // ---- The tab's contents -----------------------------------------------------------
-  // The map legend comes from mapview.js, which also draws the symbols, so
-  // the two can never differ.
+  // The head is the same as every tab's (HubUI.headHtml): the title, a
+  // serif subtitle ending with the date of the data the survey reads, and
+  // the navy rule. The map's key comes from render.js, which takes its
+  // symbols from mapview.js (which also draws them), so the two never differ.
   const TEMPLATE = `
-    <h2 id="survey-title">Site survey</h2>
-    <p class="view-intro">Place a point in Missouri, set a search radius and a river trace distance, and get a report on
-      available water, existing uses and the site's location. The analysis runs in your browser. Only the site's
-      location leaves it, sent to the public USGS and NOAA services that trace the river and read current flows.</p>
+    ${Hub.ui.headHtml({
+      id: "survey",
+      title: "Site survey",
+      subtitle: "A report on the water near any point in Missouri: available water, existing uses and the site's location, from data refreshed",
+      aside: "Place a point, set a search radius and a river trace distance, and run the survey. The analysis runs in your browser; only the site's location leaves it, sent to the public USGS and NOAA services that trace the river and read current flows.",
+    })}
 
     <div class="workspace">
       <!-- 1. The site form: every map action can also be done here. -->
@@ -65,7 +70,7 @@
             <input id="lon" name="lon" inputmode="decimal" autocomplete="off" aria-describedby="coord-help" required>
           </div>
           <p id="coord-help" class="help">Decimal degrees, such as 39.13274 and -94.43694. You can paste both into Latitude.</p>
-          <div class="button-row">
+          <div class="button-row button-row--stack">
             <button type="button" id="pick" class="button button--secondary" aria-pressed="false">Place on map</button>
             <button type="button" id="use-center" class="button button--secondary">Use map center</button>
           </div>
@@ -93,11 +98,18 @@
         <p id="engine-status" class="engine-status" role="status">Starting the analysis engine...</p>
       </section>
 
-      <!-- 2. The map: a picture of the results. Everything on it is also in the tables. -->
+      <!-- 2. The map, in the plate frame, and its key: a picture of the
+           results. Everything on it is also in the tables. -->
       <section class="panel panel--map" aria-labelledby="map-title">
         <h3 id="map-title" class="visually-hidden">Map</h3>
-        <div id="map" class="map" role="region" aria-label="Map. Arrow keys pan, plus and minus zoom. Every feature on the map is also listed in the results tables."></div>
-        ${mapLegendHtml()}
+        <div class="hub-mapframe">
+          <div id="map" class="map hub-map" role="region" aria-label="Map. Arrow keys pan, plus and minus zoom. Every feature on the map is also listed in the results tables."></div>
+          <div class="hub-ticks" aria-hidden="true"></div>
+        </div>
+        <section class="panel hub-keybox" aria-labelledby="survey-key-title">
+          <h3 class="hub-panel-title" id="survey-key-title">Map key</h3>
+          <div id="survey-key">${surveyKeyHtml(null)}</div>
+        </section>
       </section>
 
       <!-- 3. Findings at a glance. -->
@@ -142,12 +154,17 @@
 
   // ---- Map -----------------------------------------------------------------------------
   function setUpMap() {
-    map = Hub.makeMap($("map"));
+    // Quarter zoom steps, as on the other tabs' maps.
+    map = Hub.makeMap($("map"), { zoomSnap: 0.25, zoomDelta: 0.5 });
     siteLayer = L.layerGroup().addTo(map);
     resultLayer = L.layerGroup().addTo(map);
+    // Faint county lines (Field Edge gray), the state line and the degree
+    // ticks on the frame, as on the data tabs.
     Hub.file("missouri_counties.geojson").then((counties) => {
-      L.geoJSON(counties, { style: { color: "#8A97A8", weight: 1, fill: false }, interactive: false }).addTo(map);
+      L.geoJSON(counties, { style: { color: Hub.ui.token("field", "#6B7787"), weight: 0.8, opacity: 0.6, fill: false }, interactive: false }).addTo(map);
     }).catch(() => {});
+    Hub.ui.drawStateLine(map);
+    ticks = Hub.ui.frameTicks(map, root.querySelector(".hub-ticks"));
 
     // "Place on map": the next map click sets the site.
     map.on("click", (event) => {
@@ -250,6 +267,7 @@
     // Clear the previous site's results so they are never shown under a new site.
     resultLayer.clearLayers();
     $("report").hidden = true;
+    $("survey-key").innerHTML = surveyKeyHtml(null);
     $("findings-body").innerHTML = '<p class="empty-state">Running the survey...</p>';
     $("run").disabled = true;
     try {
@@ -314,6 +332,9 @@
       ${headlineHtml(report)}
       ${tableHtml(found, "findings-table-")}
       <p><a href="#report-title">Read the full report</a></p>`;
+    // The map key counts what this survey drew (same rows as before, so
+    // the panel keeps its height).
+    $("survey-key").innerHTML = surveyKeyHtml(report);
     // Report sections sit under the "Site report" heading (h3), so they are h4.
     $("report-body").innerHTML = reportHtml(report, 4);
     $("report").hidden = false;
@@ -368,6 +389,15 @@
     mount(container, params) {
       root = container;
       root.innerHTML = TEMPLATE;
+      // The subtitle's date: the day of the last nightly data refresh, in
+      // Missouri's time zone (the survey reads the files that refresh saved).
+      Hub.file("manifest.json")
+        .then((manifest) => {
+          const when = new Date((manifest && manifest.refreshed_utc) || "");
+          Hub.ui.fillHeadDate(root, "survey", Number.isNaN(when.getTime()) ? null
+            : when.toLocaleDateString("en-CA", { timeZone: "America/Chicago" }));
+        })
+        .catch(() => Hub.ui.fillHeadDate(root, "survey", null));
       setUpMap();
       wireForm();
       if (!restoreLastReport()) startEngine();
@@ -379,6 +409,7 @@
     shown() {
       // The map may have been resized while this tab was hidden.
       if (map) map.invalidateSize({ animate: false });
+      if (ticks) ticks.draw();
     },
   };
 })();

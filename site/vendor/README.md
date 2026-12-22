@@ -25,6 +25,7 @@ Windows run `Get-FileHash FILE` in PowerShell.
 | Leaflet (interactive maps) | 1.9.4 | BSD 2-Clause | `leaflet/` | Official npm package `leaflet` 1.9.4 (see below) |
 | Pyodide (Python in the web browser), core files only | 314.0.8 | Mozilla Public License 2.0 | `pyodide/` | Official npm package `pyodide` 314.0.8 (details in `pyodide/README.md`) |
 | protomaps-leaflet (background map drawing) | 5.1.0 | BSD 3-Clause | `protomaps-leaflet/` | Official npm package `protomaps-leaflet` 5.1.0 (details in `protomaps-leaflet/README.md`) |
+| Archivo and Source Serif 4 (fonts) | Archivo v25, Source Serif 4 v15 (Google Fonts) | SIL Open Font License 1.1 | `../fonts/` (kept in `site/fonts/`, not here) | Google Fonts; details, license files and fingerprints in `site/fonts/README.md` |
 
 ## Leaflet 1.9.4
 

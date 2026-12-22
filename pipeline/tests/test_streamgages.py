@@ -11,6 +11,10 @@ and the new data is not saved, so the website keeps the last good copy.
   flow kind - only a daily mean is ranked, and lb_today is the history's
            daily mean for the data date
   7Q10   - the GageStats reader, and a GageStats outage costing seconds only
+  in Missouri - in_missouri follows the state line (outline or county
+           outlines), Missouri River at Kansas City and Mississippi River at
+           St. Louis are in, Kansas River at De Soto, Kansas is out, and
+           every county name carries its state ("Jackson County, MO")
 """
 
 import json
@@ -24,7 +28,8 @@ from pathlib import Path
 from unittest import mock
 
 from pipeline.common import DATA_DIR
-from pipeline.hub_tabs import HISTORY_DAYS, HISTORY_DIR, LOOKBACK_FIELDS
+from pipeline.hub_tabs import (HISTORY_DAYS, HISTORY_DIR, LOOKBACK_FIELDS, is_in_missouri,
+                               load_missouri_shapes)
 from pipeline.sources import streamgages
 from pipeline.tests.helpers import age_days, load
 from pipeline.usgs_water_data import MISSOURI_AREA_BBOX, percentile_class
@@ -34,7 +39,9 @@ FIELDS = {"id", "name", "drainage_sqmi", "flow_cfs", "flow_date", "percentile",
           # Added for the hub's Streamflow tab.
           "county", "river_basin", "huc8", *LOOKBACK_FIELDS,
           # Added to say whether flow_cfs is a daily mean or a latest reading.
-          "flow_kind"}
+          "flow_kind",
+          # Added for the statewide map: inside the Missouri state line?
+          "in_missouri"}
 FLOW_KINDS = {streamgages.FLOW_DAILY_MEAN, streamgages.FLOW_LATEST_READING}
 HISTORY_FOLDER = HISTORY_DIR / "gages"
 # The history files of all tabs must stay under 15 MB together; the gages'
@@ -128,8 +135,9 @@ class TestStreamgagesStreamflowTab(unittest.TestCase):
         for feature in self.features:
             p = feature["properties"]
             if p["county"] is not None:
-                # "Jackson County" in Missouri, "Johnson County, KS" next door.
-                self.assertRegex(p["county"], r"^[^,]+(, [A-Z]{2})?$", p)
+                # Every county carries its state: "Jackson County, MO",
+                # "Johnson County, KS".
+                self.assertRegex(p["county"], r"^[^,]+, [A-Z]{2}$", p)
             if p["huc8"] is not None:
                 self.assertRegex(p["huc8"], r"^\d{8}$", p)
             if p["river_basin"] is not None:
@@ -246,6 +254,44 @@ def plausible_daily_flow(value):
     """
     return isinstance(value, (int, float)) and -100_000 < value < 2_000_000
 
+
+
+class TestStreamgagesInMissouri(unittest.TestCase):
+    """in_missouri: whether each gage is inside the Missouri state line."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = load(streamgages.OUTPUT_FILE)
+        cls.gages = {f["properties"]["id"]: f for f in cls.data["features"]}
+        cls.shapes = load_missouri_shapes()
+
+    def test_follows_the_state_line(self):
+        # The outline test is the rule, so every gage must match it.
+        for gage, feature in self.gages.items():
+            in_missouri = feature["properties"]["in_missouri"]
+            self.assertIsInstance(in_missouri, bool, gage)
+            lon, lat = feature["geometry"]["coordinates"]
+            self.assertEqual(in_missouri, is_in_missouri(lon, lat, self.shapes), gage)
+
+    def test_count(self):
+        # In December 2026, 231 of 493 gages were inside Missouri.
+        inside = sum(1 for f in self.gages.values() if f["properties"]["in_missouri"])
+        self.assertGreaterEqual(inside, 150)
+        self.assertLessEqual(inside, 350)
+        self.assertLess(inside, len(self.gages))
+
+    def test_known_gages(self):
+        # Missouri River at Kansas City: in Missouri, Jackson County.
+        kansas_city = self.gages["USGS-06893000"]["properties"]
+        self.assertTrue(kansas_city["in_missouri"])
+        self.assertEqual(kansas_city["county"], "Jackson County, MO")
+        # Mississippi River at St. Louis and Kansas River at De Soto, Kansas,
+        # when listed (their locations are checked in test_missouri_outline).
+        if "USGS-07010000" in self.gages:
+            self.assertTrue(self.gages["USGS-07010000"]["properties"]["in_missouri"])
+        if "USGS-06892350" in self.gages:
+            self.assertFalse(self.gages["USGS-06892350"]["properties"]["in_missouri"])
+            self.assertTrue(self.gages["USGS-06892350"]["properties"]["county"].endswith(", KS"))
 
 class TestSevenQTenReader(unittest.TestCase):
     """

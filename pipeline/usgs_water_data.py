@@ -40,8 +40,12 @@ from pipeline.source_tools import build_url, fetch_json_polite
 OGC_BASE = "https://api.waterdata.usgs.gov/ogcapi/v1/collections/"
 NORMALS_URL = "https://api.waterdata.usgs.gov/statistics/v0/observationNormals"
 
-# Missouri plus roughly 30 miles past the state line, as
-# west, south, east, north (longitude and latitude in degrees).
+# The box the gage and well downloads ask for, as west, south, east, north
+# (longitude and latitude in degrees). Every place within about 28 miles of
+# Missouri is inside it, but it is a rectangle, so it reaches much farther
+# in places: up to about 155 miles past the state line at its northeast
+# corner, in central Illinois. Records keep in_missouri to say which ones
+# are inside the state line.
 MISSOURI_AREA_BBOX = (-96.3, 35.5, -88.6, 41.1)
 
 # Folder for downloads worth keeping between nightly runs. It is outside
@@ -121,16 +125,16 @@ def monitoring_locations(ids, properties):
 
 def county_label(props):
     """
-    The county of a USGS site, from its monitoring-location record:
-    'Jackson County' for Missouri sites, 'Johnson County, KS' for sites in a
-    neighboring state. None if USGS records no county.
+    The county of a USGS site, with its state, from its monitoring-location
+    record: 'Jackson County, MO' in Missouri, 'Johnson County, KS' next
+    door. Every county carries its state, so a list of counties never mixes
+    "Adair County" (Missouri) with "Adair County, OK". None if USGS records
+    no county.
     """
     county = props.get("county_name")
     if not county:
         return None
     state = STATE_ABBREVIATIONS.get(str(props.get("state_code") or ""))
-    if state == "MO":
-        return county
     return f"{county}, {state}" if state else county
 
 

@@ -20,6 +20,15 @@ Why the site uses it: the Lakes tab shows each lake, and the Lake groups tab
 adds the lakes up statewide, by river basin and by Corps district, so a
 reader can see at a glance whether Missouri's stored water is up or down.
 
+Inside Missouri: in_missouri is true when the lake's dam point is inside
+the Missouri state line (inside the state outline or a Missouri county
+outline saved in site/data/). Bull Shoals and Norfork dams are just over
+the line in Arkansas, so those two lakes are false, although most of Bull
+Shoals Lake lies in Missouri. Two statewide groups follow from this:
+  "Corps lakes in and near Missouri" (group statewide): all 15 lakes;
+  "Lakes in Missouri" (group missouri_only): only lakes with in_missouri
+      true, the figure a "Missouri water today" headline should use.
+
 How percent full is worked out, the same way for every lake:
   conservation capacity = storage at the top of the conservation pool
                           minus storage at its bottom (both published by
@@ -70,7 +79,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
 from pipeline.common import DATA_DIR, now_utc_text, write_geojson, write_json
-from pipeline.hub_tabs import LOOKBACKS, reading_near, sentence_date
+from pipeline.hub_tabs import (LOOKBACKS, is_in_missouri, load_missouri_shapes, reading_near,
+                               sentence_date)
 from pipeline.source_tools import (add_data_date, build_url, central_today, fetch_json_polite,
                                    to_central_date)
 # The reservoir source already reads one Corps release value well; reuse it.
@@ -593,18 +603,21 @@ def most_common_date(dates):
 
 def tag_places(rows):
     """
-    Add county, 8-digit watershed (huc8) and river basin to each lake by
-    checking which county and watershed outline its dam point falls inside.
-    Dams outside Missouri get no county (the county file is Missouri only).
+    Add county, 8-digit watershed (huc8), river basin and in_missouri to
+    each lake by checking which county and watershed outline its dam point
+    falls inside, and whether it is inside the Missouri state line. Dams
+    outside Missouri get no county (the county file is Missouri only).
     """
     counties = load_features(COUNTY_FILE)
     watersheds = load_features(WATERSHED_FILE)
+    missouri = load_missouri_shapes()
     for row in rows:
         lake = row["lake"]
         county = features_containing(lake["lon"], lake["lat"], counties)
         watershed = features_containing(lake["lon"], lake["lat"], watersheds)
         row["county"] = county[0]["properties"]["name"] if county else None
         row["huc8"] = watershed[0]["properties"]["huc8"] if watershed else None
+        row["in_missouri"] = is_in_missouri(lake["lon"], lake["lat"], missouri)
 
     names = river_basin_names(sorted({row["huc8"][:4] for row in rows if row["huc8"]}))
     for row in rows:
@@ -690,6 +703,8 @@ def lake_feature(row):
         "river_basin": row["river_basin"],
         "huc8": row["huc8"],
         "county": row["county"],
+        # Added for the statewide map: is the dam inside the Missouri state line?
+        "in_missouri": row["in_missouri"],
         "elev_ft": row["elev_ft"],
         "obs_date": row["obs_date"],
         "top_cons_ft": row["top_cons_ft"],
@@ -716,11 +731,24 @@ def lake_feature(row):
 
 def build_groups(rows):
     """
-    Group totals: all lakes (statewide), each river basin, and each Corps
-    district. The statewide group is always first.
+    Group totals: all 15 lakes ("Corps lakes in and near Missouri"), the
+    lakes whose dams are inside Missouri ("Lakes in Missouri"), each river
+    basin, and each Corps district. The all-lakes group is always first.
+
+    The all-lakes group includes Bull Shoals and Norfork, whose dams are in
+    Arkansas (about a third of the counted capacity in December 2026), so
+    its name says "in and near Missouri"; most of its lakes are Corps lakes
+    (Lake of the Ozarks and Lake Taneycomo are listed but not counted,
+    having no published storage). A headline about Missouri alone should
+    use the "Lakes in Missouri" group.
     """
-    groups = [make_group("statewide", "Statewide", "All Missouri-area lakes",
-                         "Missouri-area lakes", rows)]
+    in_missouri = [row for row in rows if row["in_missouri"]]
+    groups = [
+        make_group("statewide", "Statewide", "Corps lakes in and near Missouri",
+                   "Corps lakes in and near Missouri", rows),
+        make_group("missouri_only", "Statewide", "Lakes in Missouri",
+                   "Lakes in Missouri", in_missouri),
+    ]
     basins = sorted({row["river_basin"] for row in rows if row["river_basin"]})
     for basin in basins:
         code = basin.rsplit("(", 1)[-1].rstrip(")")

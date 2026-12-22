@@ -1,13 +1,16 @@
 /*
   Streamflow tab (#/streamflow).
 
-  Shows today's flow at each active USGS streamgage in and near Missouri,
-  and how it compares with the same day in past years.
-    - Summary line: how many gages are in each flow condition.
+  Shows the latest daily flow at each active USGS streamgage in and near
+  Missouri, and how it compares with the same day in past years.
+    - Summary line: how the gages in Missouri compare with normal (only
+      gages inside the state line are counted; the map also shows gages
+      in neighboring states, up to about 150 miles away, because the data
+      are downloaded for a rectangle around Missouri).
     - Map: one symbol per gage. Down triangles are below normal, a circle
       is normal, up triangles are above normal (doubled for "much"), a
       gray diamond is not ranked. The colors repeat this; the words are in
-      the legend and the table.
+      the map key (which counts the gages in each condition) and the table.
     - Filters: flow condition, river basin, county, and a name or ID search.
     - Table: the same gages, sortable, with flow, date, condition,
       percentile, the 7Q10 low flow where published, and lookbacks (each
@@ -32,7 +35,7 @@
   let explorer = null;
   let dataDate = null; // the gage file's data date: lookback dates count back from it
 
-  const HELP = "Condition compares today's daily mean flow with flows on the same day in past years: normal is the 25th to 75th percentile. 7Q10 is the lowest 7-day average flow expected once in 10 years.";
+  const HELP = "Condition compares the latest daily mean flow with flows on the same day in past years: normal is the 25th to 75th percentile. 7Q10 is the lowest 7-day average flow expected once in 10 years.";
 
   const isLatestReading = (r) => r.flow_kind === "latest reading";
   /* What flow_cfs is, as a label: "Latest reading", "Daily mean" or "Flow". */
@@ -62,10 +65,11 @@
   /* The USGS web page for one gage: the address uses the number without "USGS-". */
   const usgsPage = (id) => `https://waterdata.usgs.gov/monitoring-location/${encodeURIComponent(String(id).replace(/^USGS-/, ""))}/`;
 
-  const legendHtml = ui.legend("Map legend: flow compared with the same day in past years", [
-    ...ui.flowScale.classes.map((c) => ({ symbol: ui.symbol(c.shape, c.color), text: c.name })),
-    { symbol: ui.symbol(ui.flowScale.unranked.shape, ui.flowScale.unranked.color), text: "Not ranked" },
-  ]);
+  // The map key's classes, driest first, then "Not ranked".
+  const KEY_CLASSES = [...ui.flowScale.classes, ui.flowScale.unranked].map((c) => ({
+    id: c.name, symbol: ui.symbol(c.shape, c.color, { size: 18 }), name: c.name,
+    range: c === ui.flowScale.unranked ? "no percentile for this reading" : c.range,
+  }));
 
   function columnsFor(records, date) {
     // The 7Q10 low flow is published for only some gages; the column
@@ -104,6 +108,7 @@
       <p class="hub-lead">${esc(ui.isMissing(r.flow_cfs) ? "The latest flow is not available."
         : isLatestReading(r) ? `The latest reading was ${ui.withUnit(r.flow_cfs, "cfs")} on ${ui.dateText(r.flow_date)} (a single reading, not a daily mean).`
         : `${r.flow_kind === "daily mean" ? "Daily mean flow" : "Flow"} was ${ui.withUnit(r.flow_cfs, "cfs")} on ${ui.dateText(r.flow_date)}.`)}</p>
+      <h4 class="hub-minor-title">Flow, latest back to a year ago (lookbacks are daily means)</h4>
       ${ui.statRow([
         { label: flowLabel(r), value: ui.withUnit(r.flow_cfs, "cfs"), note: ui.dateText(r.flow_date) },
         ...ui.lookbackStats(dataDate, (lb) => ui.withUnit(r[`lb_${lb.key}`], "cfs")),
@@ -141,11 +146,16 @@
     return r.name;
   }
 
+  /* The summary: how the gages inside Missouri compare with normal. The
+     date line says how many gages the map shows and where they are. */
   function summaryHtml(file, records) {
     const sum = ui.summaries.streamflow(file);
+    const inside = records.filter((r) => r.in_missouri === true).length;
+    const where = sum.flagged
+      ? `The map shows ${ui.plural(records.length, "active gage", "active gages")}: ${inside.toLocaleString("en-US")} in Missouri and ${(records.length - inside).toLocaleString("en-US")} in neighboring states`
+      : `The map shows ${ui.plural(records.length, "active gage", "active gages")} in and near Missouri`;
     return `<p class="hub-lead">${esc(sum.lead)}</p>
-      ${ui.statRow(sum.items, { label: "Active streamgages by flow condition" })}
-      ${ui.asOf(ui.fileDate(file), { what: "Flow readings", source: ui.fileSource(file), note: `${ui.plural(records.length, "active gage", "active gages")}, in Missouri and about 30 miles beyond` })}
+      ${ui.asOf(ui.fileDate(file), { what: "Flow readings", source: ui.fileSource(file), note: where })}
       <p class="hub-help">${esc(HELP)}</p>`;
   }
 
@@ -168,13 +178,20 @@
   const config = {
     id: "streamflow",
     title: "Streamflow",
-    intro: "Today's flow at each active USGS streamgage in and near Missouri, compared with the same day in past years.",
+    subtitle: "The latest daily flow at each USGS streamgage in and near Missouri, compared with past years; readings of",
     noun: { one: "streamgage", many: "streamgages" },
     loadingText: "Loading streamgage readings",
     summaryItems: ui.summaryItems.streamflow(),
     help: HELP,
     mapLabel: "Map of active streamgages. Symbol shape and color show the flow condition. Every gage on the map is also in the table below.",
-    legendHtml,
+    key: {
+      title: "Map key: flow compared with normal",
+      caption: "Active streamgages in Missouri by flow condition, and gages on the map in other states",
+      classes: KEY_CLASSES,
+      classOf: (r) => ui.flowScale.of(r.percentile_class).name,
+      split: true,
+      note: (date) => `Daily mean flow for ${ui.dateText(date)} compared with flows on the same day in past years; a gage whose newest value is a single reading is not ranked. Source: U.S. Geological Survey.`,
+    },
     caption: "Active streamgages: flow, condition and lookbacks",
     tableTitle: "Streamgages: latest flow back to a year ago",
     emptyDetails: ui.emptyHtml("No streamgage selected.", "Choose a gage on the map or a gage name in the table to see its flow, how it compares with normal, and a chart of its past year."),
@@ -198,7 +215,17 @@
         return ui.symbol(c.shape, c.color, { size: 16, selected });
       },
       title: (r) => r.name,
-      popup: (r) => `<strong>${esc(r.name)}</strong><br>${esc(flowText(r))}<br>${esc(ui.flowScale.of(r.percentile_class).name)}`,
+      // Rarer, more extreme readings sit on top where gages crowd together
+      // (the same order as the Overview).
+      zIndex: (r) => [300, 200, 0, 200, 300][conditionRank(r)] ?? -100,
+      popup: (r) => {
+        const c = ui.flowScale.of(r.percentile_class);
+        return ui.popupHtml({
+          name: r.name,
+          status: `${ui.symbol(c.shape, c.color, { size: 16 })}<span>${esc(c.name)}${ui.isMissing(r.percentile) ? "" : ` (${esc(ui.ordinal(r.percentile))})`}</span>`,
+          facts: [[flowLabel(r), ui.withUnit(r.flow_cfs, "cfs")], ["Date", ui.dateText(r.flow_date)], ["County", r.county]],
+        });
+      },
       onSelect,
     }),
   };

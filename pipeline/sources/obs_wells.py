@@ -1,6 +1,14 @@
 """
-Source: groundwater observation wells in Missouri and about 30 miles past
-the state line, with their latest water levels, from the USGS Water Data APIs.
+Source: groundwater observation wells in and around Missouri, with their
+latest water levels, from the USGS Water Data APIs.
+
+Which area: the wells inside a box around Missouri (96.3 to 88.6 degrees
+west, 35.5 to 41.1 degrees north). Every place within about 28 miles of
+the state is inside the box, but the box is a rectangle and reaches much
+farther at its corners: in December 2026, 144 of the 427 wells were
+outside Missouri, 58 of them more than 30 miles past the state line and
+the farthest about 80 miles (in Oklahoma). in_missouri (below) says which
+wells are inside the state line.
 
 The wells are the Missouri Geological Survey's observation well network
 (which USGS publishes under agency code MO005) and wells measured by USGS
@@ -23,6 +31,14 @@ observation wells near a site with
     when the well has fewer than 10 years of daily records.
 
 The hub's Groundwater tab also uses
+  - county: the county USGS records for the well, with its state
+    ("Jackson County, MO", "Jackson County, KS").
+  - in_missouri: true when the well is inside the Missouri state line
+    (inside the state outline or a Missouri county outline saved in
+    site/data/). Statewide headlines count only these wells; the map may
+    still show the others. This outline test is the rule even though USGS
+    also records a state for each well; the build log lists any well where
+    the two disagree (none in December 2026).
   - aquifer: the national aquifer USGS records for the well (for example
     "Ozark Plateaus aquifer system"); empty when USGS records none.
   - lb_today, lb_1wk, lb_1mo, lb_3mo, lb_6mo, lb_1yr: depth to water (ft)
@@ -53,10 +69,11 @@ from collections import Counter
 from datetime import date, timedelta
 
 from pipeline.common import write_geojson
-from pipeline.hub_tabs import (HISTORY_DAYS, cached_table, empty_lookbacks, load_watersheds,
-                               lookback_values, watershed_labels, write_history_files)
+from pipeline.hub_tabs import (HISTORY_DAYS, cached_table, empty_lookbacks, is_in_missouri,
+                               load_missouri_shapes, load_watersheds, lookback_values,
+                               watershed_labels, write_history_files)
 from pipeline.source_tools import RATE_LIMIT_PAUSES, add_data_date, central_today
-from pipeline.usgs_water_data import (bbox_text, collection_items, county_label,
+from pipeline.usgs_water_data import (STATE_ABBREVIATIONS, bbox_text, collection_items, county_label,
                                       daily_values_with_history, day_of_year_normals,
                                       monitoring_locations, number_or_none, percentile_class,
                                       percentile_for_day, pick_normals)
@@ -140,6 +157,9 @@ def build():
     normals = day_of_year_normals(list(readings), DEPTH_TO_WATER, "well_normals", today)
     aquifer_names = national_aquifer_names(today)
     watersheds = load_watersheds(today)
+    missouri = load_missouri_shapes()
+    # Wells whose USGS state record disagrees with the outline test, for the log.
+    state_disagreements = []
 
     features = []
     for well in sorted(readings):
@@ -159,12 +179,17 @@ def build():
             percentile = round(percentile)
         lon, lat = place["geometry"]["coordinates"][:2]
         current = reading["date"] >= today - timedelta(days=CURRENT_WITHIN_DAYS)
+        in_missouri = is_in_missouri(lon, lat, missouri)
+        if (STATE_ABBREVIATIONS.get(str(props.get("state_code") or "")) == "MO") != in_missouri:
+            state_disagreements.append(f"{well} ({props.get('monitoring_location_name')})")
         features.append({
             "type": "Feature",
             "properties": {
                 "id": well,
                 "name": props.get("monitoring_location_name"),
                 "county": county_label(props),
+                # Added for the statewide map: inside the Missouri state line?
+                "in_missouri": in_missouri,
                 "level_ft": round(reading["value"], 2),
                 "level_date": reading["date"].isoformat(),
                 "change_30d_ft": None if change is None else round(change, 2),
@@ -213,6 +238,10 @@ def build():
     with_today = sum(1 for f in features if f["properties"]["lb_today"] is not None)
     with_year = sum(1 for f in features if f["properties"]["lb_1yr"] is not None)
     with_huc8 = sum(1 for f in features if f["properties"]["huc8"])
+    in_state = sum(1 for f in features if f["properties"]["in_missouri"])
+    print(f"  {in_state} of {len(features)} wells are inside the Missouri state line; "
+          f"USGS's state record disagrees for {len(state_disagreements)}: "
+          f"{'; '.join(state_disagreements) or 'none'}")
     seconds = time.monotonic() - started
     print(f"Observation wells: saved {len(features)} wells to {path.name} (data date {data_date}); "
           f"{with_trend} with a 30-day change, {with_pct} with a percentile, "

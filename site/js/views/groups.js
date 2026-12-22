@@ -2,7 +2,10 @@
   Lake groups tab (#/groups).
 
   Compares how full lakes are statewide, by river basin and by Corps of
-  Engineers district.
+  Engineers district. "Statewide" has two groups: "Lakes in Missouri"
+  (missouri_only, lakes whose dam is inside the state, the one the
+  headline uses) and "Corps lakes in and near Missouri" (all 15 lakes,
+  with Bull Shoals and Norfork, whose dams are in Arkansas).
     - Bars: one per group, the latest percent full, with a tick mark for a
       year ago. Each bar is a button that chooses the group, and its
       numbers are written next to it. Every bar is drawn on the same scale
@@ -30,7 +33,14 @@
   const YEAR_AGO = ui.LOOKBACKS.find((lb) => lb.key === "1yr");
 
   const HELP = "A group's percent full adds up the water stored in its lakes and their capacity first, then divides, so large lakes count more than small ones.";
-  const SUMMARY_LABELS = ["Groups", "River basins", "Corps districts"];
+  // The summary's numbers: the two statewide groups, then how many groups
+  // of each other kind there are.
+  const SUMMARY_ITEMS = [
+    { label: "Lakes in Missouri", note: true },
+    { label: "Corps lakes in and near Missouri", note: true },
+    { label: "River basins", width: 2 },
+    { label: "Corps districts", width: 2 },
+  ];
 
   const state = { groups: [], lakes: new Map(), type: "", selected: null, pending: null, ready: false, dataDate: null, lakesDate: null };
   let el = {};
@@ -58,20 +68,15 @@
   function frame(container) {
     container.innerHTML = `
       <div class="hub-view" aria-busy="true">
-        <div class="hub-head">
-          <h2 id="groups-title" tabindex="-1">Lake groups</h2>
-          <p class="hub-intro">How full lakes are statewide, by river basin and by Corps of Engineers district, from the latest reading back to a year ago.</p>
-        </div>
-        <div class="panel hub-summary">${ui.summaryLoading("Loading lake groups", [
-          ...SUMMARY_LABELS.map((label) => ({ label })), { label: "Statewide, latest", note: true },
-        ], HELP)}</div>
+        ${ui.headHtml({ id: "groups", title: "Lake groups", subtitle: "How full the lakes are statewide, by river basin and by Corps of Engineers district; readings of" })}
+        <div class="panel hub-summary">${ui.summaryLoading("Loading lake groups", SUMMARY_ITEMS, HELP)}</div>
         <div class="hub-groups-grid">
           <section class="panel" aria-labelledby="groups-bars-title">
             <h3 class="hub-panel-title" id="groups-bars-title">Percent full by group</h3>
             <div class="hub-groups-filter"><div class="field hub-field"><label for="groups-filter-type">Show</label><select id="groups-filter-type" disabled><option>All groups</option></select></div></div>
             <ul class="hub-bar-key" aria-label="How to read the bars">
-              <li><svg viewBox="0 0 24 12" width="24" height="12" aria-hidden="true" focusable="false"><rect x="0" y="2" width="24" height="8" fill="#005A92"/></svg>Latest</li>
-              <li><svg viewBox="0 0 12 16" width="12" height="16" aria-hidden="true" focusable="false"><rect x="5" y="0" width="2" height="16" fill="#1F2F45"/></svg><span class="hub-bar-key__year">1 year ago</span></li>
+              <li><span class="hub-bar-key__fill" aria-hidden="true"></span>Latest</li>
+              <li><span class="hub-bar-key__tick" aria-hidden="true"></span><span class="hub-bar-key__year">1 year ago</span></li>
               <li>Every bar runs from 0 to 100% full</li>
             </ul>
             <div class="hub-group-list is-loading">${ui.loadingHtml("Loading", 3)}</div>
@@ -87,6 +92,7 @@
         </section>
       </div>`;
     el = {
+      root: container,
       view: container.querySelector(".hub-view"),
       summary: container.querySelector(".hub-summary"),
       filter: container.querySelector(".hub-groups-filter"),
@@ -140,7 +146,8 @@
         <td class="num${ui.isMissing(m.cons_capacity_af) ? " na" : ""}">${esc(ui.number(m.cons_capacity_af, 0))}</td>
       </tr>`).join("");
     const yearAgo = ui.lookbackDate(g.as_of || state.dataDate, YEAR_AGO);
-    const lakeYearAgo = ui.lookbackHeader(YEAR_AGO, state.lakesDate);
+    // The date a lake's "1 yr ago" value describes, under the column's name.
+    const lakeYearAgo = ui.dateText(ui.lookbackDate(state.lakesDate, YEAR_AGO));
     el.detailsTitle.textContent = g.name;
     el.details.innerHTML = `
       ${g.headline ? `<p class="hub-lead">${esc(g.headline)}</p>` : ""}
@@ -153,8 +160,8 @@
       ])}
       ${members.length ? `<div class="hub-table-wrap hub-table-wrap--short" role="region" aria-labelledby="groups-members-cap" tabindex="0">
         <table class="hub-table hub-table--plain">
-          <caption id="groups-members-cap">Lakes in ${esc(g.name)} <span class="hub-caption-count">(${ui.plural(members.length, "lake", "lakes")}, largest first)</span></caption>
-          <thead><tr><th scope="col"><span class="hub-th">Lake</span></th><th scope="col" class="num"><span class="hub-th">Latest</span></th><th scope="col" class="num"><span class="hub-th">${esc(lakeYearAgo)}</span></th><th scope="col" class="num"><span class="hub-th">Capacity (acre-ft)</span></th></tr></thead>
+          <caption id="groups-members-cap">Member lakes <span class="hub-caption-count">(${ui.plural(members.length, "lake", "lakes")}, largest first)</span></caption>
+          <thead><tr><th scope="col"><span class="hub-th">Lake</span></th><th scope="col" class="num"><span class="hub-th">Latest<span class="hub-th__sub">percent full</span></span></th><th scope="col" class="num"><span class="hub-th">1 yr ago<span class="hub-th__sub">${esc(lakeYearAgo)}</span></span></th><th scope="col" class="num"><span class="hub-th">Capacity<span class="hub-th__sub">acre-ft</span></span></th></tr></thead>
           <tbody>${rows}</tbody>
         </table></div>
         <p class="hub-help">Choose a lake's name to see it on the Lakes tab.</p>`
@@ -197,6 +204,7 @@
       el.summary.innerHTML = msg;
       el.list.innerHTML = msg;
       el.tableSlot.innerHTML = msg;
+      ui.fillHeadDate(el.root, "groups", null);
       return;
     }
     for (const f of (lakesFile && lakesFile.features) || []) state.lakes.set(String(f.properties.lake_id), f.properties);
@@ -205,19 +213,26 @@
     state.groups = groupsFile.data
       .filter((g) => g && !ui.isMissing(g.group_id))
       .map((g) => ({ ...g, id: String(g.group_id), name: g.group_name || String(g.group_id) }));
-    const statewide = state.groups.find((g) => g.group_type === "Statewide");
-    const yearAgo = ui.lookbackDate(statewide ? statewide.as_of : state.dataDate, YEAR_AGO);
+    // The headline is the "Lakes in Missouri" group (lakes whose dam is in
+    // the state); a file published before that group existed has only the
+    // statewide group, named as it is.
+    const inMissouri = state.groups.find((g) => g.id === "missouri_only") || null;
+    const allLakes = state.groups.find((g) => g.id === "statewide") || state.groups.find((g) => g.group_type === "Statewide" && g !== inMissouri) || null;
+    const lead = inMissouri || allLakes;
+    const yearAgo = ui.lookbackDate(lead ? lead.as_of : state.dataDate, YEAR_AGO);
     if (yearAgo) el.yearKey.textContent = `1 year ago (${ui.dateText(yearAgo)})`;
+    const pct = (g) => ({ value: ui.percent(g ? g.pct_full : null), note: g ? ui.dateText(g.as_of) : null });
     el.summary.innerHTML = `
-      <p class="hub-lead">${esc(statewide && statewide.headline ? statewide.headline : "The statewide total is not available.")}</p>
+      <p class="hub-lead">${esc(lead && lead.headline ? lead.headline : "The total for lakes in Missouri is not available.")}</p>
       ${ui.statRow([
-        { label: SUMMARY_LABELS[0], value: String(state.groups.length) },
-        { label: SUMMARY_LABELS[1], value: String(state.groups.filter((g) => g.group_type === "River basin").length) },
-        { label: SUMMARY_LABELS[2], value: String(state.groups.filter((g) => g.group_type === "Corps district").length) },
-        { label: "Statewide, latest", value: ui.percent(statewide ? statewide.pct_full : null), note: statewide ? ui.dateText(statewide.as_of) : null },
-      ], { label: "Lake groups" })}
+        { label: inMissouri ? inMissouri.name : SUMMARY_ITEMS[0].label, ...pct(inMissouri) },
+        { label: allLakes ? allLakes.name : SUMMARY_ITEMS[1].label, ...pct(allLakes) },
+        { label: SUMMARY_ITEMS[2].label, value: String(state.groups.filter((g) => g.group_type === "River basin").length) },
+        { label: SUMMARY_ITEMS[3].label, value: String(state.groups.filter((g) => g.group_type === "Corps district").length) },
+      ], { label: "Lake groups, percent full" })}
       ${ui.asOf(state.dataDate, { what: "Lake group totals", source: ui.fileSource(groupsFile) })}
       <p class="hub-help">${esc(HELP)}</p>`;
+    ui.fillHeadDate(el.root, "groups", state.dataDate);
 
     const typesPresent = TYPES.filter((t) => state.groups.some((g) => g.group_type === t));
     el.filter.innerHTML = "";

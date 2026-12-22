@@ -12,6 +12,8 @@ it in `site/data/`. See `docs/DATA_CONTRACT.md` for each file's fields.
 | Data | Publisher | Source address | Refresh (days) | Records | Terms |
 |---|---|---|---|---|---|
 | Counties (TIGERweb, current vintage) | U.S. Census Bureau | https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1 | 30 | 115 | U.S. government work, public domain |
+| States (TIGERweb, current vintage): Missouri state line | U.S. Census Bureau | https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0 | 365 | 1 | U.S. government work, public domain |
+| National Hydrography Dataset flowlines (medium resolution, 1:100,000), stream order 5 and larger | U.S. Geological Survey | https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/4 | 180 | 688 | U.S. government work, public domain |
 | Watershed Boundary Dataset, 12-digit subwatersheds (HUC12) | U.S. Geological Survey | https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/6 | 90 | 2,000 | U.S. government work, public domain |
 | Principal Aquifers of the United States (2003), Missouri area | U.S. Geological Survey | https://www.usgs.gov/apps/ngwmn/geoserver/wfs?service=WFS&request=GetFeature&typeName=ngwmn:aquifrp025 | 180 | 91 | U.S. government work, public domain |
 | Springs (water/water_springs) and sinkholes (geology/sinkholes) | Missouri Department of Natural Resources, Missouri Geological Survey | https://gis.dnr.mo.gov/host/rest/services | 90 | 20,456 | Missouri public record, published by the state |
@@ -37,6 +39,16 @@ and each gage is looked up again every 180 days. StreamStats has had long
 outages; the nightly job first sends one request with a 10-second limit and,
 if GageStats does not answer, skips the 7Q10 step for that night, keeps the
 values it already has and carries on.
+
+The rivers file uses the National Map's medium-resolution NHD layer
+("Flowline - Small Scale"), which carries the NHDPlus Version 2 attributes,
+including Strahler stream order. The high-resolution NHDPlus HR service on
+the same server also has stream order, but its queries over the Missouri
+area timed out (over 2 minutes) in December 2026, so it is not used.
+
+The Missouri state line decides `in_missouri` on gages, wells and lakes
+(point inside the state outline or a Missouri county outline); USGS's own
+state record for each site is not used for this.
 
 Privacy screening built into the pipeline:
 - Well records: only well type, depth, water level, yield and year are

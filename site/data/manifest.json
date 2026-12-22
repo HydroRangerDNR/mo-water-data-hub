@@ -1,5 +1,5 @@
 {
-  "refreshed_utc": "2026-12-22T08:59:39Z",
+  "refreshed_utc": "2026-12-22T13:59:35Z",
   "site_label": "MoDNR Water Resources Center public-data pilot",
   "datasets": [
     {
@@ -12,6 +12,28 @@
       "retrieved_utc": "2026-12-21T21:42:40Z",
       "data_date": null,
       "refresh_days": 30
+    },
+    {
+      "id": "missouri_outline",
+      "file": "missouri_outline.geojson",
+      "name": "States (TIGERweb, current vintage): Missouri state line",
+      "publisher": "U.S. Census Bureau",
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0",
+      "records": 1,
+      "retrieved_utc": "2026-12-22T13:38:26Z",
+      "data_date": null,
+      "refresh_days": 365
+    },
+    {
+      "id": "rivers",
+      "file": "rivers.geojson",
+      "name": "National Hydrography Dataset flowlines (medium resolution, 1:100,000), stream order 5 and larger",
+      "publisher": "U.S. Geological Survey",
+      "url": "https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/4",
+      "records": 688,
+      "retrieved_utc": "2026-12-22T13:59:35Z",
+      "data_date": null,
+      "refresh_days": 180
     },
     {
       "id": "watersheds",
@@ -119,7 +141,7 @@
       "publisher": "U.S. Geological Survey",
       "url": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily",
       "records": 493,
-      "retrieved_utc": "2026-12-22T08:58:45Z",
+      "retrieved_utc": "2026-12-22T13:49:37Z",
       "data_date": "2026-12-21",
       "refresh_days": 1
     },
@@ -130,7 +152,7 @@
       "publisher": "U.S. Geological Survey and Missouri Geological Survey",
       "url": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily",
       "records": 427,
-      "retrieved_utc": "2026-12-22T08:59:18Z",
+      "retrieved_utc": "2026-12-22T13:51:06Z",
       "data_date": "2026-12-21",
       "refresh_days": 1
     },
@@ -152,7 +174,7 @@
       "publisher": "U.S. Army Corps of Engineers",
       "url": "https://cwms-data.usace.army.mil/cwms-data/",
       "records": 15,
-      "retrieved_utc": "2026-12-22T08:59:39Z",
+      "retrieved_utc": "2026-12-22T13:51:21Z",
       "data_date": "2026-12-22",
       "refresh_days": 1
     },
@@ -163,7 +185,7 @@
       "publisher": "National Drought Mitigation Center (University of Nebraska-Lincoln), USDA and NOAA",
       "url": "https://usdmdataservices.unl.edu/api/CountyStatistics/GetDroughtSeverityStatisticsByAreaPercent",
       "records": 115,
-      "retrieved_utc": "2026-12-22T00:37:29Z",
+      "retrieved_utc": "2026-12-22T13:45:58Z",
       "data_date": "2026-12-15",
       "refresh_days": 1
     }

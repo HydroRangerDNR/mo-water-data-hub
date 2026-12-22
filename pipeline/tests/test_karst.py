@@ -26,7 +26,7 @@ MAX_SQUARE_BYTES = 1_000_000
 
 
 def in_box(lon, lat):
-    """True if a point is inside Missouri plus about 30 miles."""
+    """True if a point is inside the box around Missouri."""
     return karst.BOX_WEST <= lon <= karst.BOX_EAST and karst.BOX_SOUTH <= lat <= karst.BOX_NORTH
 
 

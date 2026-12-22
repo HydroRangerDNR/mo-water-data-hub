@@ -26,13 +26,40 @@ below, and write its view file.
     js/views/about.js                           Hub.views.about
 
 Styles: `css/style.css` (tokens, header and tab bar, forms, tables, Site
-survey, About, printable report) and `css/views.css` (the data tabs).
-`report.html` is the printable site report; its "Back" link opens
+survey, About, printable report), `css/overview.css` (the Overview's plate)
+and `css/views.css` (the data tabs, and the parts of the Site survey, About
+and printable report drawn the same way: the tab head, the map frame, the
+map key, ruled tables and source lists). `report.html` is the printable
+site report; it loads style.css and views.css, and its "Back" link opens
 `index.html#/survey`.
 
-Shared look across tabs:
-- View titles are `<h2>` (1.25rem) and panel titles `<h3>` (1rem) on every
-  tab; the Site survey and About match the data tabs' `.hub-panel-title`.
+Shared look across tabs (DESIGN.md, "The State Water Atlas"):
+- Every tab opens with the same head (`HubUI.headHtml`): the title (`<h2>`,
+  1.5rem), a serif italic subtitle saying what the tab shows and ending
+  with the date of its data in navy (`HubUI.fillHeadDate`, "December 22,
+  2026"), and a 2 px navy rule. The Overview's plate head is the model.
+  Panel titles are `<h3>` (1rem, `.hub-panel-title`) on every tab.
+- Every map sits in the plate frame (`.hub-mapframe`: two navy lines with
+  the degrees of latitude and longitude between them, drawn by
+  `HubUI.frameTicks`; no band on phones), with Missouri's state line and
+  the neighboring states faded (`HubUI.drawStateLine`), and beside it the
+  map key that counts (`HubUI.mapKey`, the Overview's "Explanation" key:
+  symbol, class and range, count in bold navy, total under a navy rule,
+  dated note). On the data tabs the key's classes count records in
+  Missouri; its last row counts the records the map shows in other states.
+  The counts follow the filters. The Site survey and the printable report
+  use the same key form (`surveyKeyHtml` in `js/render.js`).
+- A chosen record is gold: a gold disc behind its map symbol
+  (`.hub-symbol--chosen`) and a Gold Wash row in the table. Gold is used for
+  nothing else on these tabs.
+- On the data tabs, the order is: head, summary (headline sentence, a ruled
+  row of numbers each with its date, source line, help), filter bar, then
+  the map, its key and the details panel side by side (the details panel
+  goes under them at 1100 px and below), then the table. On phones the
+  filters fold behind a "Show filters" button so the map follows the
+  summary.
+- Colors come only from the tokens in style.css. Where code needs a color
+  as a value (Leaflet shapes), it reads the token with `HubUI.token("navy")`.
 - Survey, About and printable report tables sit in a `.table-wrap` and are
   drawn like the data tabs' `.hub-table` (style.css copies the look; it does
   not change views.css). Dates in tables read "Dec 15, 2026", IDs and dates
@@ -129,7 +156,19 @@ the repository if it moves to another organization.
 
 Rules for every view: a map is never the only way to see something (each
 map has a table with the same records), missing values read "not
-available", and every number shows its source date.
+available", and every number shows its source date. Where a source
+publishes no date for its data, the date shown is the day it was
+downloaded, and the words say so ("source publishes no data date;
+downloaded Dec 21, 2026").
+
+Statewide headlines count only records inside Missouri (`in_missouri`
+true; `HubUI.inMissouri`), on every tab: the Lakes headline uses the
+`missouri_only` group ("Lakes in Missouri"), Streamflow and Groundwater
+count gages and wells inside the state line. The maps and tables still
+show the records in neighboring states (the data are downloaded for a
+rectangle around Missouri), and the words say "in and near Missouri"
+for them. Counts of counties include the City of St. Louis and say so
+("114 counties and the City of St. Louis", `HubUI.countiesText`).
 
 ## Automated checks (.github/a11y/)
 
