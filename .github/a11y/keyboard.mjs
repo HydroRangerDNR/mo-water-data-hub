@@ -9,10 +9,16 @@
     2. opens the Site survey tab by pressing Enter on its link, and checks
        that the address, the marked tab and the focus (the tab's heading)
        all follow,
-    3. records the order in which Tab moves through the survey form,
-    4. types the sample site's latitude and longitude and presses Enter to
-       run the survey,
-    5. checks that focus moves to the results and the report appears,
+    3. records the order in which Tab moves through the scenario form
+       ("Describe the scenario") and checks it follows the form's order,
+    4. fills in a whole scenario with the keyboard: the sample site's
+       latitude and longitude, "Add another withdrawal point" (Enter) and
+       its latitude and longitude, an end use outside Missouri and its
+       description, one month of use cleared (Space), and the drawdown
+       screening turned on (Space); then moves to "Run site survey" and
+       presses Enter,
+    5. checks that focus moves to the results and the report appears, with
+       the drawdown screening section,
     6. checks the printable report link can be reached with Tab, and that
        pressing Enter on it opens the printable report.
   Any failure stops the check with exit code 1.
@@ -86,54 +92,92 @@ async function main() {
   if (!afterOpen.includes("Site survey") || !afterOpen.startsWith("h")) throw new Error("Focus did not move to the Site survey heading.");
   await page.waitForSelector("text=Ready. The analysis runs in your browser.", { timeout: 60000 });
 
-  // 3. Tab order through the survey form.
+  // 3. Tab order through the scenario form.
   console.log("Tab order in the Site survey tab:");
   const stops = [];
-  for (let i = 0; i < 14; i += 1) {
+  for (let i = 0; i < 45; i += 1) {
     await page.keyboard.press("Tab");
     stops.push(await focused(page));
     console.log(`  ${i + 1}. ${stops[i]}`);
+    if (stops[i].includes("#run")) break;
   }
-  const expectedStart = ["#lat", "#lon", "#pick", "#use-center", "#sample", "#gpd", "#radius", "#trace", "#run"];
+  const expectedStart = ["#lat", "#lon", "#pick", "#use-center", "#sample", "#add-point", "#end-lat", "#end-lon",
+    "#end-pick", "#end-clear", "#end-desc", "#gpd", "#peak", "#month-1", "#month-12", "#months-all",
+    "#source-type", "#transport", "#radius", "#trace", "#drawdown", "#run"];
   let position = -1;
   for (const id of expectedStart) {
-    const at = stops.findIndex((s) => s.includes(id));
+    const at = stops.findIndex((s) => s.includes(`${id}:`) || s.includes(`${id} `) || s.endsWith(id));
     if (at <= position) throw new Error(`Tab order problem: ${id} is missing or out of order.`);
     position = at;
   }
 
-  // 4. Back to Latitude with Shift+Tab, type the site and press Enter.
-  let onLatitude = false;
-  for (let i = 0; i < 20 && !onLatitude; i += 1) {
-    await page.keyboard.press("Shift+Tab");
-    onLatitude = (await focused(page)).includes("#lat:");
+  /* Press Tab (or Shift+Tab) until the element with this id has focus. */
+  async function tabTo(id, back = false, limit = 60) {
+    for (let i = 0; i < limit; i += 1) {
+      if (await page.evaluate((want) => document.activeElement && document.activeElement.id === want, id)) return;
+      await page.keyboard.press(back ? "Shift+Tab" : "Tab");
+    }
+    if (!(await page.evaluate((want) => document.activeElement && document.activeElement.id === want, id))) {
+      throw new Error(`${id} could not be reached with ${back ? "Shift+Tab" : "Tab"}.`);
+    }
   }
-  if (!onLatitude) throw new Error("Latitude could not be reached with Shift+Tab.");
+
+  // 4. A whole scenario, with the keyboard only.
+  await tabTo("lat", true);
   await page.keyboard.type("39.13274");
   await page.keyboard.press("Tab");
   await page.keyboard.type("-94.43694");
+  await tabTo("add-point");
+  await page.keyboard.press("Enter");
+  const afterAdd = await focused(page);
+  console.log(`Focus after "Add another withdrawal point": ${afterAdd}`);
+  if (!afterAdd.includes("#extra-0-lat")) throw new Error("Focus did not move to the new point's latitude.");
+  await page.keyboard.type("39.1500");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("-94.4000");
+  await tabTo("end-lat");
+  await page.keyboard.type("37.6872");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("-97.3301");
+  await tabTo("end-desc");
+  await page.keyboard.type("Example end use outside Missouri");
+  await tabTo("month-1");
+  await page.keyboard.press("Space");  // clears January
+  await tabTo("drawdown");
+  await page.keyboard.press("Space");  // turns the drawdown screening on
+  const form = await page.evaluate(() => ({
+    january: document.getElementById("month-1").checked,
+    drawdown: document.getElementById("drawdown").checked,
+    extra: document.getElementById("extra-0-lat").value,
+    end: document.getElementById("end-lon").value,
+  }));
+  console.log(`Form filled by keyboard: ${JSON.stringify(form)}`);
+  if (form.january || !form.drawdown || !form.extra || !form.end) throw new Error("The scenario form did not take the keyboard input.");
+  await tabTo("run");
   await page.keyboard.press("Enter");
 
-  // 5. The report appears and focus moves to the results heading.
+  // 5. The report appears, with the drawdown screening, and focus moves to the results heading.
   await page.waitForSelector("#report:not([hidden])", { timeout: 120000 });
   const afterRun = await focused(page);
   console.log(`Focus after the survey: ${afterRun}`);
   if (!afterRun.includes("#results")) throw new Error("Focus did not move to the results after the survey.");
+  if (!(await page.$("#report .report-group--drawdown"))) throw new Error("The drawdown screening section is missing from the report.");
+  console.log("The report has the drawdown screening section.");
 
   // 6. The printable report link can be reached with Tab, and opens with Enter.
   let reached = false;
-  for (let i = 0; i < 60 && !reached; i += 1) {
+  for (let i = 0; i < 150 && !reached; i += 1) {
     await page.keyboard.press("Tab");
     reached = (await focused(page)).includes("#open-print");
   }
   if (!reached) throw new Error("The printable report link could not be reached with the Tab key.");
   console.log("Reached the printable report link with Tab.");
   await page.keyboard.press("Enter");
-  await page.waitForSelector(".report-section", { timeout: 60000 });
-  console.log("Opened the printable report with Enter.");
+  await page.waitForSelector(".report-group--drawdown", { timeout: 60000 });
+  console.log("Opened the printable report with Enter (with the drawdown screening).");
 
   await browser.close();
-  console.log("PASS: the tabs can be used and a full survey can be run with the keyboard only.");
+  console.log("PASS: the tabs can be used, and a whole scenario can be described and run, with the keyboard only.");
 }
 
 main().catch((error) => {

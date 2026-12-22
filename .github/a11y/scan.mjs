@@ -17,7 +17,11 @@
        the WCAG 2.0 and 2.1 Level A and AA criteria) and the WCAG 2.1
        criterion 4.1.1 (Parsing).
        It also runs the sample site survey and tests the Site survey tab
-       with its results, and then the printable report (report.html).
+       with its results, and then the printable report (report.html);
+       then a fuller scenario (a second withdrawal point, an end use
+       outside Missouri and the drawdown screening): the filled-in form,
+       the results, the report, and the saved survey opened and run again
+       with "What changed since this survey was saved" (step 4b below).
        And it tests the graphics test page (fixtures/graphics-fixture.html,
        every report graphic drawn from test data, and the saved-surveys
        panel), which is handed to the browser as if it were in site/.
@@ -50,6 +54,7 @@
 */
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -220,11 +225,22 @@ async function scanPage(browser, pagePath, size) {
 
 // ---- 4b. The Site survey with results -------------------------------------------
 // Most survey tables only appear after a survey runs. This opens the Site
-// survey tab, fills in the sample site, runs the survey (which calls the live
-// public data services), scans the tab with its results, then opens the
-// printable report in the same browser tab and scans that too.
+// survey tab and, in one browser tab (each step's page is scanned):
+//   1. runs the sample site (which calls the live public data services)
+//      and scans the tab with its results, then the printable report;
+//   2. back on the tab, fills in a fuller scenario: another withdrawal
+//      point, an end use outside Missouri and the drawdown screening, and
+//      scans the filled-in form;
+//   3. runs it and scans the tab with every report section (drawdown on),
+//      then the printable report with the drawdown screening;
+//   4. saves the survey to a file, opens that file again (the survey runs
+//      again and shows "What changed since this survey was saved") and
+//      scans the tab with the comparison.
 
 const SURVEY_TIMEOUT_MS = 120000;
+// The fuller scenario: a point beside the Missouri River in Clay County, a
+// second withdrawal point, and an end use near Wichita, Kansas.
+const SCENARIO = { lat: "39.1269", lon: "-94.4653", extraLat: "39.1500", extraLon: "-94.4000", endLat: "37.6872", endLon: "-97.3301" };
 
 async function axeScan(page) {
   const axe = await new AxeBuilder({ page })
@@ -240,24 +256,67 @@ async function axeScan(page) {
 }
 
 async function scanSurveyResults(browser, size) {
-  const context = await browser.newContext(size.options);
+  const context = await browser.newContext({ ...size.options, acceptDownloads: true });
   const page = await context.newPage();
   const notes = [];
   page.on("pageerror", (error) => notes.push(`Script error: ${error.message}`));
-  const results = [];
-  for (const [label, path] of [[`${PYTHON_TAB} (after the sample survey)`, PYTHON_TAB], ["report.html (with the sample report)", "report.html"]]) {
-    results.push({ page: label, url: new URL(path, SITE_URL).href, screen: size.name, width: size.options.viewport.width, notes });
-  }
+  const steps = [
+    [`${PYTHON_TAB} (after the sample survey)`, PYTHON_TAB],
+    ["report.html (with the sample report)", "report.html"],
+    [`${PYTHON_TAB} (scenario form filled in: second withdrawal point, end use, drawdown on)`, PYTHON_TAB],
+    [`${PYTHON_TAB} (after the scenario survey, drawdown screening on)`, PYTHON_TAB],
+    ["report.html (scenario report, drawdown screening on)", "report.html"],
+    [`${PYTHON_TAB} (saved survey opened and run again, with what changed)`, PYTHON_TAB],
+  ];
+  const results = steps.map(([label, path]) => ({ page: label, url: new URL(path, SITE_URL).href, screen: size.name, width: size.options.viewport.width, notes }));
+  let step = 0;
+  const scanStep = async () => { Object.assign(results[step], await axeScan(page)); step += 1; };
   try {
+    // 1. The sample survey and its printable report.
     await page.goto(new URL(PYTHON_TAB, SITE_URL).href, { waitUntil: "load", timeout: READY_TIMEOUT_MS });
     await page.waitForSelector("text=Ready. The analysis runs in your browser.", { timeout: READY_TIMEOUT_MS });
     await page.click("#sample");
     await page.click("#run");
     await page.waitForSelector("#report:not([hidden])", { timeout: SURVEY_TIMEOUT_MS });
-    Object.assign(results[0], await axeScan(page));
+    await scanStep();
     await page.click("#open-print");
-    await page.waitForSelector(".report-section", { timeout: READY_TIMEOUT_MS });
-    Object.assign(results[1], await axeScan(page));
+    await page.waitForSelector(".report-group", { timeout: READY_TIMEOUT_MS });
+    await scanStep();
+
+    // 2. The fuller scenario, filled in (the tab shows the last survey again first).
+    await page.goto(new URL(PYTHON_TAB, SITE_URL).href, { waitUntil: "load", timeout: READY_TIMEOUT_MS });
+    await page.waitForSelector("#report:not([hidden])", { timeout: READY_TIMEOUT_MS });
+    await page.fill("#lat", SCENARIO.lat);
+    await page.fill("#lon", SCENARIO.lon);
+    await page.click("#add-point");
+    await page.fill("#extra-0-lat", SCENARIO.extraLat);
+    await page.fill("#extra-0-lon", SCENARIO.extraLon);
+    await page.fill("#end-lat", SCENARIO.endLat);
+    await page.fill("#end-lon", SCENARIO.endLon);
+    await page.fill("#end-desc", "Example end use outside Missouri");
+    await page.check("#drawdown");
+    await scanStep();
+
+    // 3. Run it: every section, with the drawdown screening; then the report.
+    await page.click("#run");
+    await page.waitForSelector("#report:not([hidden]) .report-group--drawdown", { timeout: SURVEY_TIMEOUT_MS });
+    await scanStep();
+    await page.click("#open-print");
+    await page.waitForSelector(".report-group--drawdown", { timeout: READY_TIMEOUT_MS });
+    await scanStep();
+
+    // 4. Save the survey to a file, open it again and scan the comparison.
+    await page.goto(new URL(PYTHON_TAB, SITE_URL).href, { waitUntil: "load", timeout: READY_TIMEOUT_MS });
+    await page.waitForSelector("#report:not([hidden])", { timeout: READY_TIMEOUT_MS });
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: READY_TIMEOUT_MS }),
+      page.click("text=Save this survey to a file"),
+    ]);
+    const saved = join(tmpdir(), `wdh-scan-${size.name}-${Date.now()}.json`);
+    await download.saveAs(saved);
+    await page.setInputFiles("#saved-surveys input[type=file]", saved);
+    await page.waitForSelector(".report-group--compare", { timeout: SURVEY_TIMEOUT_MS });
+    await scanStep();
   } catch (error) {
     for (const r of results) if (!r.violations) r.error = String(error.message || error);
   } finally {
