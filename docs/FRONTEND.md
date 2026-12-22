@@ -30,6 +30,20 @@ survey, About, printable report) and `css/views.css` (the data tabs).
 `report.html` is the printable site report; its "Back" link opens
 `index.html#/survey`.
 
+Shared look across tabs:
+- View titles are `<h2>` (1.25rem) and panel titles `<h3>` (1rem) on every
+  tab; the Site survey and About match the data tabs' `.hub-panel-title`.
+- Survey, About and printable report tables sit in a `.table-wrap` and are
+  drawn like the data tabs' `.hub-table` (style.css copies the look; it does
+  not change views.css). Dates in tables read "Dec 15, 2026", IDs and dates
+  stay on one line, and negative numbers use a true minus sign (−). The CSV
+  download keeps YYYY-MM-DD dates and a plain minus so spreadsheets read
+  them back as dates and numbers (`formatCell(key, value, true)`).
+- The header's refresh line reads "Data refreshed Dec 21, 5:56 PM Central"
+  (the year only when it is not this year) and keeps a fixed size, and
+  `<main>` is at least the window's height below the header, so the footer
+  starts below the fold. Neither moves while a tab draws (no layout shift).
+
 ## The shared `Hub` object (site/js/shell.js)
 
     window.Hub = {
@@ -45,7 +59,7 @@ survey, About, printable report) and `css/views.css` (the data tabs).
 of the open tab (no history step, no update call), use
 `history.replaceState`. A failed `Hub.file` download is not kept, so the
 next call tries again. `data/manifest.json` is fetched fresh (no browser
-cache) on each page load for the "Data last refreshed" line in the header.
+cache) on each page load for the "Data refreshed" line in the header.
 
 ## A view (site/js/views/<name>.js)
 
@@ -84,6 +98,34 @@ The Site survey tab starts the Python engine (Pyodide, about 13 MB) with
 `engine.load()` the first time it opens; no other tab downloads it. Its
 address can carry a site to fill in: `#/survey?lat=39.13274&lon=-94.43694`
 (the survey still runs only when the visitor chooses "Run site survey").
+
+Each finished survey is kept in session storage (`wdh-last-report`, this
+browser tab only) for the printable report. When the Site survey tab is
+built and that copy exists (for example after "Back to the site survey" on
+`report.html`, or a reload), the tab shows it again: map, findings and
+full report, with the form filled in with its settings. Python is then not
+started until the visitor runs a new survey.
+
+Site survey map symbols (`SHAPES` and `LEGEND_ITEMS` in `js/mapview.js`,
+which draw both the map and its legend): streamgage = square with a wave,
+dam = a dam's cross-section (trapezoid), power plant = hexagon with a
+lightning bolt, observation well = ring with a center dot, site = red ring.
+The data tabs use circles, triangles, a diamond, arrows and a rounded bar
+for readings (`SHAPES` in `js/components.js`), so no shape means two things
+on the site. Keep the two lists apart when adding a symbol.
+
+Site survey lake values (`analysis/report.py`, `lakes_near`): a lake's name,
+percent full, reading date and feet above the top of the conservation pool
+come from `lakes.geojson`, the Lakes tab's file, so the two always agree.
+Releases come from `corps_reservoirs.json`, matched to a lake by location
+(within `LAKE_MATCH_MILES`), which also supplies Corps lakes in neighboring
+states and the Missouri River system release at Gavins Point Dam. The
+7Q10 columns of the gage table are left out, with a one-line reason, when
+no gage in it has a 7Q10.
+
+The About tab's "Report a problem or an accessibility barrier" link goes to
+the GitHub Issues page of `repository` in `site/config.json`, so it follows
+the repository if it moves to another organization.
 
 Rules for every view: a map is never the only way to see something (each
 map has a table with the same records), missing values read "not

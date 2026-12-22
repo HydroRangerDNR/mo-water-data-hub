@@ -18,7 +18,8 @@
       browser tab's title, and moves keyboard focus to the new tab's heading;
     - shows a plain message in a tab whose code is missing or fails, while
       the rest of the site keeps working;
-    - shows when the data were last refreshed (from data/manifest.json).
+    - shows when the data were last refreshed (from data/manifest.json), in
+      a header line that keeps one size so the page does not shift.
 
   Each view file adds itself to Hub.views, for example
       Hub.views.lakes = { id, label, mount(container, params), update(params), shown() }.
@@ -276,18 +277,38 @@
     target.focus({ preventScroll: true });
   });
 
-  // ---- Data refresh date in the header -------------------------------------------------
+  // ---- Data refresh time in the header -------------------------------------------------
+
+  /* "Dec 21, 5:56 PM Central": short, so the line stays one size and never
+     moves the header. The year is added only when it is not this year. */
+  function refreshText(utc) {
+    const when = new Date(utc || "");
+    if (Number.isNaN(when.getTime())) return null;
+    const zone = "America/Chicago";
+    const yearOf = (date) => date.toLocaleString("en-US", { year: "numeric", timeZone: zone });
+    const day = when.toLocaleString("en-US", {
+      month: "short", day: "numeric", timeZone: zone,
+      ...(yearOf(when) === yearOf(new Date()) ? {} : { year: "numeric" }),
+    });
+    const time = when.toLocaleString("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone });
+    return `${day}, ${time} Central`;
+  }
+
   function showRefreshDate() {
     const line = document.getElementById("data-status");
     if (!line) return;
     // Asked fresh from the server (not the browser's stored copy), so the
-    // date is the latest one; other tabs then reuse this answer.
+    // time is the latest one; other tabs then reuse this answer.
     file("manifest.json", { cache: "no-store" }).then((manifest) => {
-      const when = manifest && manifest.refreshed_utc;
-      line.textContent = when && typeof formatTime === "function"
-        ? `Data last refreshed ${formatTime(when)}.`
-        : "Data refresh date: not available.";
-    }).catch(() => { line.textContent = "Data refresh date: not available."; });
+      const utc = manifest && manifest.refreshed_utc;
+      const text = refreshText(utc);
+      if (!text) throw new Error("manifest.json has no refresh time");
+      // A <time> element, so the exact moment is in the page for any tool that reads it.
+      const time = document.createElement("time");
+      time.dateTime = new Date(utc).toISOString();
+      time.textContent = text;
+      line.replaceChildren("Data refreshed ", time);
+    }).catch(() => { line.textContent = "Data refresh time not available"; });
   }
 
   // ---- The shared Hub object -------------------------------------------------------------

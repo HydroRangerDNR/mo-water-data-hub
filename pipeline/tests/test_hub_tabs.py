@@ -46,6 +46,27 @@ class TestLookbacks(unittest.TestCase):
         self.assertEqual(hub_tabs.lookback_values({}, self.today, round),
                          hub_tabs.empty_lookbacks())
 
+    def test_exact_today(self):
+        # A gage whose newest daily mean is 3 days old: normally the 3-day
+        # slack lets it stand in for today, but with exact_today it does not
+        # (lb_today must be the value of today itself). The other lookbacks
+        # keep their slack either way.
+        values = {self.today - timedelta(days=3): 20.5, self.today - timedelta(days=8): 5.2}
+        loose = hub_tabs.lookback_values(values, self.today, float)
+        exact = hub_tabs.lookback_values(values, self.today, float, exact_today=True)
+        self.assertEqual(loose["lb_today"], 20.5)
+        self.assertIsNone(exact["lb_today"])
+        self.assertEqual(exact["lb_1wk"], 5.2)
+        values[self.today] = 7.0
+        self.assertEqual(hub_tabs.lookback_values(values, self.today, float, exact_today=True)["lb_today"], 7.0)
+
+
+class TestSentenceDate(unittest.TestCase):
+
+    def test_written_like_the_site(self):
+        self.assertEqual(hub_tabs.sentence_date("2026-12-21"), "Dec 21, 2026")
+        self.assertEqual(hub_tabs.sentence_date(date(2026, 1, 5)), "Jan 5, 2026")
+
 
 class TestWatershedLabels(unittest.TestCase):
 
@@ -156,3 +177,23 @@ class TestCachedTable(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestReferenceFallback(unittest.TestCase):
+    """A failed download with no saved copy falls back to pipeline/reference/."""
+
+    def test_reference_copy_used_when_no_saved_copy(self):
+        import tempfile
+        from datetime import date
+        from pathlib import Path
+        from unittest import mock
+        from pipeline import hub_tabs
+
+        def failing_download():
+            raise RuntimeError("HTTP 502 Bad Gateway")
+
+        with tempfile.TemporaryDirectory() as empty_cache:
+            with mock.patch.object(hub_tabs, "CACHE_DIR", Path(empty_cache)):
+                table = hub_tabs.cached_table("river_basin_names", date.today(), 365, failing_download)
+        self.assertEqual(table.get("1029"), "Gasconade-Osage")
+        self.assertGreater(len(table), 200)

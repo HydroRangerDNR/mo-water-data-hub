@@ -12,15 +12,22 @@
 /* ---- A data tab: heading, summary, three work areas, table ---- */
 .hub-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .hub-view > *, .hub-grid > *, .hub-overview > * { min-width: 0; }
-.hub-head h2 { margin-bottom: var(--space-1); }
+/* The view title is a clear step above the panel titles (1rem, the same
+   size style.css gives the Site survey and About panel titles) and the
+   Overview card titles (1.125rem). style.css sets h2 at 1.25rem for the
+   whole site, so the data tabs set their own title size here. */
+.hub-head h2 { margin-bottom: var(--space-1); font-size: 1.5rem; line-height: 1.25; }
 /* The shell moves focus to this heading when the tab opens, so screen
    readers start here. It is not a control, so it shows no focus ring. */
 .hub-head h2:focus, .hub-head h2:focus-visible { outline: none; }
 .hub-intro { margin: 0; max-width: 72ch; color: var(--ink); }
-.hub-panel-title { font-size: 1rem; margin: 0 0 var(--space-3); color: var(--navy); }
+.hub-panel-title { font-size: 1rem; line-height: 1.3; margin: 0 0 var(--space-3); color: var(--navy); }
 .hub-panel-title:focus { outline: none; }
 .hub-lead { margin: 0 0 var(--space-3); font-size: 1.0625rem; max-width: 72ch; }
-.hub-help { margin: var(--space-2) 0 0; font-size: 0.875rem; color: var(--ink-soft); max-width: 80ch; }
+.hub-help { margin: var(--space-2) 0 0; font-size: 0.875rem; color: var(--ink-soft); max-width: 72ch; }
+/* The summary's one-sentence lead may run wider than body text, so it stays
+   on one line on a desktop screen (its loading placeholder is one line). */
+.hub-summary .hub-lead { max-width: 100ch; }
 .hub-note { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); background: #FFF6DC; border: 1px solid #E5C46B; border-radius: var(--radius); font-size: 0.875rem; }
 
 /* Filters on the left, the map in the middle, details on the right. */
@@ -29,6 +36,14 @@
   grid-template-columns: minmax(14rem, 17rem) minmax(0, 1fr) minmax(18rem, 25rem);
 }
 .hub-map { height: min(62vh, 34rem); min-height: 20rem; background: #F7F9FB; }
+/* The hatching patterns for the drought map live in a zero-size SVG. */
+.hub-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+/* The label beside the selected record on a map. */
+.leaflet-tooltip.hub-map-label {
+  padding: 2px var(--space-2); font: 600 0.8125rem/1.3 "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  color: var(--navy); background: #fff; border: 1px solid var(--navy); border-radius: var(--radius);
+  box-shadow: 0 1px 3px rgba(31, 47, 69, 0.25); white-space: nowrap;
+}
 .hub-mapbox .legend { background: var(--panel); }
 .hub-legend li { color: var(--ink); }
 .hub-legend svg { width: auto; height: auto; flex: none; }
@@ -44,6 +59,7 @@
 .hub-field input[type="search"] { min-height: 2.5rem; }
 .hub-count { margin: var(--space-1) 0 var(--space-3); font-size: 0.875rem; color: var(--ink-soft); }
 .hub-count:empty { display: none; }
+.hub-field input[type="search"]:disabled { background: var(--ground); cursor: not-allowed; }
 
 /* ---- Summary: a reading line of numbers, each with its date ---- */
 .hub-stats { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); margin: 0; }
@@ -82,16 +98,41 @@
 .hub-loading { display: grid; gap: var(--space-2); }
 .hub-loading__text { margin: 0; color: var(--ink-soft); font-size: 0.9375rem; }
 .hub-skeleton { display: block; height: 0.75rem; border-radius: var(--radius); background: var(--tint); }
+/* A gray bar inside a line of text: it takes the line's height, so the
+   placeholder line is exactly as tall as the text that replaces it. */
+.hub-skeleton--inline { display: inline-block; height: 0.75em; vertical-align: middle; max-width: 100%; }
+.hub-lead--loading { color: var(--ink-soft); }
+/* Reserved heights for content that loads later, measured from the
+   finished content with today's data (phone sizes are in the 720px
+   block below), so the page below does not move when it arrives. */
+.hub-loading--table { min-height: 38.7rem; }
+.hub-loading--groups-table { min-height: 31.8rem; }
+/* The history chart's box keeps its height from loading to drawn, so the
+   page does not move when the chart arrives (a chart that is a little
+   shorter leaves a little space under it). Without a chart (no history
+   published) the box shrinks to its message. */
+.hub-chart-slot { min-height: 26rem; }
+#view-streamflow .hub-chart-slot { min-height: 28.25rem; } /* adds the log scale button */
+.hub-chart-slot.is-empty, #view-streamflow .hub-chart-slot.is-empty { min-height: 0; }
+.hub-group-list.is-loading { min-height: 41.875rem; }
 .hub-empty { color: var(--ink); }
 .hub-empty p { margin: 0 0 var(--space-1); max-width: 60ch; }
 .hub-empty__title { font-weight: 600; color: var(--navy); }
 
 /* ---- Tables ---- */
-.hub-table-wrap { overflow: auto; max-height: 34rem; margin: 0; border: 1px solid var(--rule); border-radius: var(--radius); position: relative; }
+.hub-table-wrap { overflow: auto; max-height: 34rem; margin: 0; border: 1px solid var(--rule); border-radius: var(--radius); position: relative; scrollbar-color: var(--field) var(--tint); }
+/* Above each data table: how to use it, and the CSV download. */
+.hub-table-tools { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-3); }
+.hub-table-help { margin: 0; font-size: 0.875rem; color: var(--ink-soft); max-width: 72ch; }
+.hub-download { flex: none; }
+.hub-download:disabled { color: var(--ink-soft); border-color: var(--field); cursor: not-allowed; }
 .hub-table-wrap--short { max-height: 18rem; }
 .hub-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.9375rem; }
 .hub-table caption { padding: var(--space-2) var(--space-3); background: var(--panel); text-align: left; }
 .hub-caption-count { font-weight: 400; color: var(--ink-soft); }
+/* The data tables' captions are for screen readers only (the panel heading
+   is the visible title); no padding, so the hidden box is truly 1px. */
+.hub-table caption.visually-hidden { padding: 0; }
 .hub-table th, .hub-table td { border: 0; border-bottom: 1px solid var(--rule); border-right: 1px solid var(--tint); padding: var(--space-1) var(--space-2); vertical-align: middle; }
 /* Every row, and the header, is exactly 2.25rem tall. When the table
    scrolls to a chosen row, the rows above it are then either fully under
@@ -128,10 +169,15 @@
   min-height: 1.5rem; display: inline-flex; align-items: center; gap: var(--space-1);
 }
 .hub-row-button:hover { color: var(--navy); }
+.hub-row-button:focus-visible { outline-offset: 1px; }
 .hub-table-empty { padding: var(--space-3); border: 1px dashed var(--field); border-radius: var(--radius); background: #FAFBFC; }
 
 /* ---- Small charts ---- */
 .hub-chart { margin: var(--space-4) 0 0; }
+/* A history chart is drawn at most 720px wide (see chartFrame), so it
+   keeps the same height when the details panel is full width, and the
+   space reserved for it while it loads fits. */
+.hub-chart-slot .hub-chart { max-width: 45rem; }
 .hub-chart__title { font-weight: 600; color: var(--navy); margin-bottom: var(--space-1); }
 .hub-chart__ylabel { margin: 0; font-size: 0.8125rem; color: var(--ink-soft); }
 .hub-chart__controls { margin: 0 0 var(--space-2); }
@@ -162,17 +208,23 @@
 .hub-bar-fill--outlined { box-shadow: inset 0 0 0 1px var(--ink); border-radius: 0; }
 .hub-bar-tick { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px solid var(--ink); }
 
-/* Lake group bars are buttons, so a group can be chosen from the chart. */
+/* Lake group bars are buttons, so a group can be chosen from the chart.
+   Every bar must be drawn on one scale: the label and value columns have
+   fixed widths (the value column fits the longest text, "100.0% full"
+   over "1 yr ago 100.0%"), so every track is the same width whatever its
+   text. */
 .hub-group-list h4 { margin: var(--space-4) 0 var(--space-2); font-size: 0.9375rem; color: var(--ink-soft); font-weight: 600; }
 .hub-group-list h4:first-child { margin-top: 0; }
 .hub-bar-button {
-  display: grid; grid-template-columns: minmax(9rem, 15rem) minmax(4rem, 1fr) minmax(9.5rem, auto); align-items: center; gap: var(--space-3);
+  display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(4rem, 1fr) 7.5rem; align-items: center; gap: var(--space-3);
   width: 100%; min-height: 2.5rem; padding: var(--space-1) var(--space-2); font: inherit; font-size: 0.9375rem; color: var(--ink);
   background: #fff; border: 1px solid var(--rule); border-radius: var(--radius); text-align: left; cursor: pointer;
 }
 .hub-bar-button:hover { background: #F3F6F9; }
 .hub-bar-button[aria-pressed="true"] { background: #FDF0CC; border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
 .hub-bar-button .hub-bar-row__label { font-weight: 600; }
+.hub-bar-button .hub-bar-row__value { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.3; }
+.hub-bar-button .hub-stat__note { font-size: 0.8125rem; }
 .hub-bar-key { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-3); padding: 0; list-style: none; font-size: 0.875rem; color: var(--ink-soft); }
 .hub-bar-key li { display: inline-flex; align-items: center; gap: var(--space-1); }
 
@@ -194,8 +246,8 @@
 .hub-condition { display: grid; gap: var(--space-2); }
 .hub-condition__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2) var(--space-4); }
 .hub-condition__head h3 { margin: 0; font-size: 1.125rem; }
-.hub-condition__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
-.hub-condition__actions > a:not(.button) { display: inline-block; min-height: 1.5rem; }
+.hub-condition__more { margin: 0; font-size: 0.9375rem; }
+.hub-condition__more a { display: inline-block; min-height: 1.5rem; }
 .hub-side__link { margin-bottom: 0 !important; }
 .hub-condition .hub-lead { margin: 0 0 var(--space-2); }
 .hub-condition .hub-asof { margin-top: var(--space-2); }
@@ -207,7 +259,22 @@
 .hub-dates th, .hub-dates td { border: 0; border-top: 1px solid var(--tint); padding: var(--space-1) var(--space-2) var(--space-1) 0; text-align: left; }
 .hub-dates thead th { background: none; color: var(--ink-soft); font-weight: 400; border-top: 0; }
 
-/* ---- Narrow screens ---- */
+/* ---- Wide screens (over 1100px): the details panel beside the map ----
+   The panel is exactly as tall as the map's row and scrolls inside, so
+   choosing a record (which fills the panel with facts and a chart) never
+   makes the row taller and never pushes the table, and the row the
+   visitor clicked, down the page. contain: size stops the panel's content
+   from setting the row's height; align-self: stretch then makes it fill
+   the row, whose height the map sets. */
+@media (min-width: 1101px) {
+  .hub-grid > .hub-details { align-self: stretch; contain: size; overflow: auto; overscroll-behavior: contain; scrollbar-color: var(--field) var(--tint); }
+}
+
+/* ---- Narrow screens ----
+   At 1100px and below the details panel moves under the map (the map
+   would be too narrow with three columns). There it is not capped;
+   instead the explorer scrolls the page by however much the panel grew,
+   so the chosen table row stays where it was. */
 @media (max-width: 1100px) {
   .hub-grid { grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr); }
   .hub-details { grid-column: 1 / -1; }
@@ -222,6 +289,12 @@
   .hub-table thead th:first-child { left: auto; }
   .hub-bar-row, .hub-bar-button { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .hub-bar-row__value, .hub-bar-button .hub-bar-row__value { grid-column: 1 / -1; text-align: left; }
+  .hub-bar-button .hub-bar-row__value { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); }
+  .hub-loading--table { min-height: 38rem; }
+  .hub-loading--groups-table { min-height: 37rem; }
+  .hub-chart-slot { min-height: 27rem; }
+  #view-streamflow .hub-chart-slot { min-height: 29.5rem; }
+  .hub-group-list.is-loading { min-height: 67.5rem; }
   .hub-stats { gap: var(--space-2) var(--space-4); }
   .hub-facts { grid-template-columns: minmax(7rem, 45%) minmax(0, 1fr); }
 }

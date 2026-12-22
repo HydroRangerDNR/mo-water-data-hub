@@ -11,7 +11,10 @@
        the printable report page (report.html).
 
   The Python engine is started the first time this tab is opened, never
-  before (see engine.js).
+  before (see engine.js). One exception: when this browser tab already ran
+  a survey (for example the visitor opened the printable report and came
+  back), the tab shows that survey again from session storage, with the
+  form filled in as it was, and starts Python only when a new survey is run.
 
   The address can carry a site to fill in, for example
   #/survey?lat=39.13274&lon=-94.43694. The survey still runs only when the
@@ -25,6 +28,9 @@
   const GRID_LAYERS = ["water_wells", "population_blocks", "karst"];
   // Missouri's extent, used to check typed coordinates.
   const MISSOURI = { south: 35.99, north: 40.62, west: -95.78, east: -89.09 };
+  // Where the last finished survey is kept for this browser tab. The
+  // printable report page (report.html) reads the same key.
+  const LAST_REPORT_KEY = "wdh-last-report";
 
   let root = null;        // this tab's <section>
   let map = null;
@@ -37,16 +43,8 @@
   const $ = (id) => root.querySelector(`#${id}`);
 
   // ---- The tab's contents -----------------------------------------------------------
-  const LEGEND = [
-    ['<circle cx="10" cy="10" r="6" fill="#fff" stroke="#A91E23" stroke-width="3"/>', "Site"],
-    ['<line x1="2" y1="10" x2="18" y2="10" stroke="#005A92" stroke-width="4"/>', "River upstream"],
-    ['<line x1="2" y1="10" x2="18" y2="10" stroke="#1E3A62" stroke-width="4" stroke-dasharray="5 3"/>', "River downstream"],
-    ['<polygon points="10,3 17,16 3,16" fill="#F2A900" stroke="#1E3A62" stroke-width="1.5"/>', "Streamgage"],
-    ['<rect x="4" y="4" width="12" height="12" fill="#F2A900" stroke="#1E3A62" stroke-width="1.5"/>', "Dam"],
-    ['<polygon points="10,2 18,10 10,18 2,10" fill="#F2A900" stroke="#1E3A62" stroke-width="1.5"/>', "Power plant"],
-    ['<circle cx="10" cy="10" r="6" fill="#F2A900" stroke="#1E3A62" stroke-width="1.5"/>', "Observation well"],
-  ];
-
+  // The map legend comes from mapview.js, which also draws the symbols, so
+  // the two can never differ.
   const TEMPLATE = `
     <h2 id="survey-title">Site survey</h2>
     <p class="view-intro">Place a point in Missouri, set a search radius and a river trace distance, and get a report on
@@ -99,9 +97,7 @@
       <section class="panel panel--map" aria-labelledby="map-title">
         <h3 id="map-title" class="visually-hidden">Map</h3>
         <div id="map" class="map" role="region" aria-label="Map. Arrow keys pan, plus and minus zoom. Every feature on the map is also listed in the results tables."></div>
-        <ul class="legend" aria-label="Map legend">
-          ${LEGEND.map(([shape, name]) => `<li><svg aria-hidden="true" viewBox="0 0 20 20">${shape}</svg>${name}</li>`).join("")}
-        </ul>
+        ${mapLegendHtml()}
       </section>
 
       <!-- 3. Findings at a glance. -->
@@ -297,12 +293,17 @@
   }
 
   // ---- Show the results -------------------------------------------------------------------
-  function showReport(report) {
+  /* Show a finished survey. restored: it is the last survey of this browser
+     tab, shown again when the tab is built (it is already in session
+     storage, and the shell decides where focus goes). */
+  function showReport(report, { restored = false } = {}) {
     lastReport = report;
-    try {
-      sessionStorage.setItem("wdh-last-report", JSON.stringify(report));  // for the printable report page
-    } catch (error) {
-      console.warn("Could not keep the report for the printable page:", error);
+    if (!restored) {
+      try {
+        sessionStorage.setItem(LAST_REPORT_KEY, JSON.stringify(report));  // for the printable report page
+      } catch (error) {
+        console.warn("Could not keep the report for the printable page:", error);
+      }
     }
     siteLayer.clearLayers();
     drawResults(map, resultLayer, report.map);
@@ -317,7 +318,47 @@
     $("report-body").innerHTML = reportHtml(report, 4);
     $("report").hidden = false;
     // Move focus to the results, unless the visitor has gone to another tab meanwhile.
-    if (!root.hidden) $("results").focus();
+    if (!restored && !root.hidden) $("results").focus();
+  }
+
+  /* The last survey run in this browser tab, or null. Anything that does not
+     look like a finished report (an older format, a damaged copy) is ignored. */
+  function savedReport() {
+    try {
+      const report = JSON.parse(sessionStorage.getItem(LAST_REPORT_KEY) || "null");
+      const ok = report && report.ok && report.request && Array.isArray(report.sections) && report.map && Array.isArray(report.headline);
+      return ok ? report : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /* Put a report's settings back in the form, so "Run site survey" repeats it. */
+  function fillForm(request) {
+    $("lat").value = Number(request.lat).toFixed(5);
+    $("lon").value = Number(request.lon).toFixed(5);
+    $("gpd").value = request.gpd === null || request.gpd === undefined ? "" : Number(request.gpd).toLocaleString("en-US");
+    $("radius").value = String(request.radius_mi);
+    $("trace").value = String(request.trace_mi);
+  }
+
+  /* Show the last survey of this browser tab again. Returns true if there was one.
+     Python is not started: the saved report needs no analysis, and the
+     engine starts when the visitor runs a new survey (runSurvey loads it). */
+  function restoreLastReport() {
+    const report = savedReport();
+    if (!report) return false;
+    try {
+      fillForm(report.request);
+      showReport(report, { restored: true });
+    } catch (error) {
+      console.warn("Could not show the last survey again:", error);
+      resultLayer.clearLayers();
+      $("report").hidden = true;
+      return false;
+    }
+    setStatus("Showing your last survey from this browser tab. The analysis engine starts when you run a new survey.");
+    return true;
   }
 
   // ---- The view, as the shell expects it (docs/FRONTEND.md) ---------------------------------
@@ -329,7 +370,7 @@
       root.innerHTML = TEMPLATE;
       setUpMap();
       wireForm();
-      startEngine();
+      if (!restoreLastReport()) startEngine();
       fillFromAddress(params);
     },
     update(params) {

@@ -6,7 +6,8 @@ the others), used by streamgages.py, obs_wells.py and drought.py:
      3 months, 6 months and 1 year earlier (7, 30, 91, 182 and 365 days
      back), as docs/DATA_CONTRACT.md sets out. A lookback is the reading
      nearest the target date if there is one within 3 days of it; otherwise
-     it is left empty (null) rather than guessed.
+     it is left empty (null) rather than guessed. (Streamgages ask for
+     lb_today on the day itself only; see lookback_values.)
   2. History files. site/data/history/<kind>/<id>.json holds one value per
      day for the last 400 days, for the charts on the tabs.
   3. River basin and watershed labels for a point: the 8-digit watershed
@@ -14,16 +15,22 @@ the others), used by streamgages.py, obs_wells.py and drought.py:
      code, for example "Gasconade-Osage (1029)".
   4. Small look-up tables (names for codes) kept in pipeline/cache/ so they
      are downloaded only every few months.
+  5. Dates in sentences: headlines write a date as "Dec 21, 2026", the way
+     the site shows dates, never as 2026-12-21.
 
 Python's built-in standard library only; nothing extra to install.
 """
 
 import json
-from datetime import timedelta
+from pathlib import Path
+from datetime import date, timedelta
 
 from pipeline.common import DATA_DIR, now_utc_text
 from pipeline.source_tools import fetch_json_polite
 from pipeline.usgs_water_data import CACHE_DIR
+
+# Reference copies of the look-up tables, kept in the repository (see its README).
+REFERENCE_DIR = Path(__file__).resolve().parent / "reference"
 
 # The shared plain-Python point-in-shape test from the site's analysis code
 # (pipeline.common, imported above, makes the analysis folder importable).
@@ -57,15 +64,21 @@ def reading_near(values, target_day, slack_days=LOOKBACK_SLACK_DAYS):
     return None
 
 
-def lookback_values(values, today, tidy):
+def lookback_values(values, today, tidy, exact_today=False):
     """
     {"lb_today": ..., "lb_1wk": ..., ..., "lb_1yr": ...} from a {date: value}
     record. today is the day the lookbacks count back from; tidy rounds a
     value for publishing (for example to 2 decimals).
+
+    exact_today=True makes lb_today the value on today itself or nothing,
+    without the 3 days of slack. Streamgages use it: their lb_today must be
+    the daily mean of the file's data date, the same value the history chart
+    shows for that day, never an older day's mean standing in for it.
     """
     found = {}
     for name, days_back in LOOKBACKS:
-        value = reading_near(values, today - timedelta(days=days_back))
+        slack = 0 if (exact_today and days_back == 0) else LOOKBACK_SLACK_DAYS
+        value = reading_near(values, today - timedelta(days=days_back), slack)
         found["lb_" + name] = None if value is None else tidy(value)
     return found
 
@@ -233,10 +246,41 @@ def cached_table(name, today, max_age_days, download):
         if not table:
             raise RuntimeError("the reply was empty")
     except (RuntimeError, ValueError, KeyError, TypeError) as error:
-        print(f"  {name}: download failed ({error}); "
-              + ("using the saved copy" if saved else "left empty this run"))
-        return saved.get("table", {}) if saved else {}
+        if saved:
+            print(f"  {name}: download failed ({error}); using the saved copy")
+            return saved.get("table", {})
+        # No saved copy on this computer yet: use the reference copy kept in
+        # the repository (pipeline/reference/), if there is one.
+        reference = REFERENCE_DIR / f"{name}.json"
+        if reference.exists():
+            with open(reference, encoding="utf-8") as f:
+                kept = json.load(f)
+            print(f"  {name}: download failed ({error}); using the reference copy of {kept.get('fetched')}")
+            return kept.get("table", {})
+        print(f"  {name}: download failed ({error}); left empty this run")
+        return {}
 
     with open(path, "w", encoding="utf-8") as f:
         json.dump({"fetched": today.isoformat(), "table": table}, f, separators=(",", ":"))
     return table
+
+
+# ---------------------------------------------------------------------------
+# 5. Dates in sentences
+# ---------------------------------------------------------------------------
+
+# Written out rather than taken from the computer's language settings, so
+# the text is the same on every computer that runs the pipeline.
+MONTH_ABBREVIATIONS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                       "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def sentence_date(day):
+    """
+    A date written the way the site shows dates, "Dec 21, 2026", for use
+    inside a headline or other sentence. day is a date or a YYYY-MM-DD text.
+    The data fields themselves stay YYYY-MM-DD; only sentences use this.
+    """
+    if isinstance(day, str):
+        day = date.fromisoformat(day[:10])
+    return f"{MONTH_ABBREVIATIONS[day.month - 1]} {day.day}, {day.year}"

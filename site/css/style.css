@@ -48,6 +48,8 @@ a:hover { color: var(--navy); }
    tab opens or results arrive) are not controls, so they get no ring. */
 [tabindex="-1"]:focus { outline: none; }
 h2 { font-size: 1.25rem; line-height: 1.3; color: var(--navy); margin: 0 0 var(--space-3); }
+/* View titles (the first heading of each tab) match the data tabs' size. */
+#survey-title, #about-title { font-size: 1.5rem; line-height: 1.25; }
 h3 { font-size: 1.125rem; line-height: 1.3; color: var(--navy); margin: var(--space-8) 0 var(--space-2); }
 h4 { font-size: 1rem; line-height: 1.4; color: var(--navy); margin: var(--space-6) 0 var(--space-2); }
 p { margin: 0 0 var(--space-3); }
@@ -65,7 +67,13 @@ p { margin: 0 0 var(--space-3); }
 .site-header h1 { margin: 0; font-size: 1.5rem; line-height: 1.25; color: #fff; }
 .pilot-label { margin: 0; font-size: 0.875rem; color: var(--on-navy-soft); }
 .h1-sub { font-weight: 400; color: var(--on-navy-soft); margin-left: var(--space-2); }
-.data-status { margin: 0; font-size: 0.875rem; color: var(--on-navy-soft); font-variant-numeric: tabular-nums; }
+/* The refresh line keeps one size from the first paint ("loading") to the
+   date, so filling it in never moves the header. 18rem fits the longest
+   form, "Data refreshed Dec 21, 2026, 12:56 PM Central". */
+.data-status {
+  margin: 0; font-size: 0.875rem; color: var(--on-navy-soft); font-variant-numeric: tabular-nums;
+  min-width: min(18rem, 100%); min-height: 1.3125rem; white-space: nowrap; text-align: right;
+}
 
 /* ---- Tab bar: white strip under the header ---- */
 .tabs { background: var(--panel); border-bottom: 1px solid var(--rule); }
@@ -84,7 +92,10 @@ p { margin: 0 0 var(--space-3); }
 .tabs__link:focus-visible { outline-offset: -3px; }
 
 /* ---- The open tab ---- */
-.views { display: block; max-width: var(--page-width); margin: 0 auto; padding: var(--space-6) var(--space-6) var(--space-8); }
+/* At least the window's height below the header (about 7.7rem tall at its
+   shortest), so the footer starts below the fold and does not jump down
+   while a tab draws its contents. */
+.views { display: block; max-width: var(--page-width); margin: 0 auto; padding: var(--space-6) var(--space-6) var(--space-8); min-height: calc(100vh - 7rem); }
 /* A tab's title and its opening line (same spacing as the data tabs in views.css).
    :where() keeps this easy for views.css to change. */
 :where(.view > h2:first-child) { margin: 0 0 var(--space-1); }
@@ -94,7 +105,10 @@ p { margin: 0 0 var(--space-3); }
   background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius);
 }
 .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); padding: var(--space-4); }
-.panel > h3:first-child { margin-top: 0; }
+.panel > h3:first-child { margin-top: 0; margin-bottom: var(--space-3); }
+/* Panel and section titles in the Site survey and About tabs: the same size
+   as the data tabs' panel titles (.hub-panel-title in views.css). */
+.view--survey .panel h3, .view--about .prose h3 { font-size: 1rem; }
 
 /* ---- Form ---- */
 .field { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-3); }
@@ -146,16 +160,15 @@ input[aria-invalid="true"] { border: 2px solid var(--red); }
 .map-symbol { background: none; border: 0; }
 .legend { list-style: none; margin: 0; padding: var(--space-2) var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); border-top: 1px solid var(--rule); font-size: 0.875rem; }
 .legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
-.legend svg { width: 1.25rem; height: 1.25rem; }
+.legend svg { width: 1.25rem; height: 1.25rem; flex: none; }
 
 /* ---- Findings ---- */
-.findings-title { font-size: 1.125rem; font-weight: 600; color: var(--navy); margin: 0 0 var(--space-2); }
+.findings-title { font-size: 1.0625rem; font-weight: 600; color: var(--navy); margin: 0 0 var(--space-2); }
 .headline { margin: 0 0 var(--space-4); padding-left: 1.1rem; }
 .headline li { margin-bottom: var(--space-1); }
 .empty-state { color: var(--ink-soft); margin: 0; }
 
 /* ---- Tables ---- */
-.table-wrap { overflow-x: auto; margin: 0 0 var(--space-4); scrollbar-color: var(--field) var(--tint); }
 table { border-collapse: collapse; width: 100%; background: #fff; font-size: 0.9375rem; }
 caption { text-align: left; font-weight: 600; padding: 0 0 var(--space-1); color: var(--ink); }
 th, td { border: 1px solid var(--rule); padding: var(--space-1) var(--space-2); text-align: left; vertical-align: top; }
@@ -165,13 +178,38 @@ tbody th { font-weight: 400; }
 .na { color: var(--ink-soft); font-style: italic; }
 .table-empty { margin: 0 0 var(--space-4); }
 
+/* The Site survey, About and printable report tables (each inside a
+   .table-wrap) are drawn like the data tabs' tables (.hub-table in
+   views.css), so a table looks the same on every tab: a bordered box with
+   the caption inside it, a tinted header row, a rule under each row and
+   faint column lines. These tables are short and fixed, so unlike the data
+   tabs they have no sort buttons, frozen header or height limit, and long
+   text may wrap. */
+.table-wrap {
+  overflow-x: auto; margin: 0 0 var(--space-4); scrollbar-color: var(--field) var(--tint);
+  border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel);
+}
+.table-wrap--fit { width: fit-content; max-width: 100%; }
+.table-wrap table { border-collapse: separate; border-spacing: 0; background: var(--panel); }
+.table-wrap caption { padding: var(--space-2) var(--space-3); }
+.table-wrap th, .table-wrap td {
+  border: 0; border-bottom: 1px solid var(--rule); border-right: 1px solid var(--tint);
+  padding: var(--space-1) var(--space-2); height: 2.25rem; vertical-align: middle;
+}
+.table-wrap thead th { border-bottom-color: var(--field); }
+.table-wrap .num { text-align: right; }
+/* The box's own border closes the table, so the last row and column draw no line of their own. */
+.table-wrap tbody tr:last-child > * { border-bottom: 0; }
+.table-wrap tr > :last-child { border-right: 0; }
+.table-wrap tbody tr:hover > * { background: #F3F6F9; }
+
 /* ---- The survey's full report (and the printable report page) ---- */
 .survey-report { margin-top: var(--space-4); padding: var(--space-6); }
 .report__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); }
 .report__head h3 { margin: 0; }
 .report__head .button-row { margin-bottom: 0; }
 .report-section { border-top: 1px solid var(--rule); margin-top: var(--space-6); }
-.survey-report .report-section > h4 { font-size: 1.125rem; line-height: 1.3; }
+.survey-report .report-section > h4 { font-size: 1rem; line-height: 1.3; }
 .section-summary { max-width: 72ch; margin: 0 0 var(--space-3); }
 .notes { color: var(--ink-soft); font-size: 0.875rem; max-width: 80ch; padding-left: 1.1rem; }
 .sources { font-size: 0.875rem; margin-bottom: var(--space-4); }
@@ -189,6 +227,7 @@ tbody th { font-weight: 400; }
 .definitions dt { font-weight: 600; color: var(--navy); margin-top: var(--space-4); }
 .definitions dt:first-child { margin-top: 0; }
 .definitions dd { margin: var(--space-1) 0 0; max-width: 72ch; }
+.definitions .table-wrap { width: fit-content; max-width: 100%; }
 .definitions table { width: auto; min-width: 20rem; }
 
 /* ---- Footer ---- */
@@ -198,7 +237,9 @@ tbody th { font-weight: 400; }
 /* ---- Printable report page ---- */
 .print-main { max-width: 60rem; margin: 0 auto; padding: var(--space-6); background: var(--panel); }
 .report-title { font-size: 1.5rem; }
-.request-table { width: auto; margin-bottom: var(--space-4); }
+.request-table { width: auto; }
+/* The legend sits under the map, inside the same frame. */
+.report-figure .legend { border: 1px solid var(--rule); border-top: 0; }
 .report-figure { margin: var(--space-4) 0; }
 .report-figure figcaption { font-size: 0.875rem; color: var(--ink-soft); margin-top: var(--space-1); }
 .map--print { height: 24rem; border: 1px solid var(--rule); }
@@ -210,6 +251,8 @@ tbody th { font-weight: 400; }
 }
 @media (max-width: 720px) {
   .site-header__inner { padding: var(--space-3); }
+  /* The refresh line sits on its own line under the title here. */
+  .data-status { text-align: left; }
   .site-header h1 { font-size: 1.25rem; }
   .h1-sub { display: block; margin-left: 0; }
   /* The tabs wrap onto a second row, so every tab stays in view. */
@@ -232,6 +275,7 @@ tbody th { font-weight: 400; }
   @page { margin: 0.6in; }
   body { background: #fff; font-size: 10pt; }
   .no-print, .skip-link, .tabs, .leaflet-control-zoom { display: none !important; }
+  .views { min-height: 0; }
   .site-header { background: #fff; color: var(--navy); border-bottom: 3px solid var(--navy); }
   .site-header h1, .pilot-label, .h1-sub, .data-status { color: var(--navy); }
   .print-main { padding: 0; }
@@ -239,5 +283,6 @@ tbody th { font-weight: 400; }
   tr, caption, .section-summary { break-inside: avoid; }
   h2, h3, h4 { break-after: avoid; }
   .table-wrap { overflow: visible; }
+  .table-wrap tbody tr:hover > * { background: none; }
   a { color: var(--ink); }
 }

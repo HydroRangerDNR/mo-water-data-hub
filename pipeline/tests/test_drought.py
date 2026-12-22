@@ -10,13 +10,17 @@ red and the new data is not saved, so the website keeps the last good copy.
   Drought tab - each level alone adds up to 100, the largest level and the
               changes follow from the numbers, and the Missouri weekly file
               covers about two years
+  headlines - "main drought category (D0 to D4)" wording, dates written
+              "Dec 15, 2026", changes to 1 decimal and never -0.0
 """
 
+import math
 import re
 import unittest
 from datetime import date, timedelta
 
 from pipeline.common import DATA_DIR
+from pipeline.hub_tabs import sentence_date
 from pipeline.sources import drought
 from pipeline.tests.helpers import age_days, load
 
@@ -120,6 +124,37 @@ class TestDroughtTabFields(unittest.TestCase):
                             else "Better" if row["change_4wk"] < -drought.TREND_POINTS
                             else "No change")
                 self.assertEqual(row["trend_4wk"], expected, geoid)
+
+    def test_changes_are_tidy(self):
+        # 1 decimal, and a change that rounds to nothing is 0.0, never -0.0.
+        for geoid, row in self.counties.items():
+            for key in ("change_4wk", "change_12wk"):
+                value = row[key]
+                if value is None:
+                    continue
+                self.assertEqual(value, round(value, 1), (geoid, key, value))
+                if value == 0:
+                    self.assertEqual(math.copysign(1, value), 1, (geoid, key, "-0.0"))
+        # Made-up numbers: a tiny fall rounds to 0.0, not -0.0.
+        tiny_fall = drought.change_since(10.0, 10.04)
+        self.assertEqual(tiny_fall, 0.0)
+        self.assertEqual(math.copysign(1, tiny_fall), 1)
+        self.assertEqual(drought.change_since(30.12, 38.64), -8.5)
+        self.assertIsNone(drought.change_since(5.0, None))
+
+    def test_headlines(self):
+        map_date = self.data["metadata"]["data_date"]
+        for geoid, row in self.counties.items():
+            headline = row["headline"]
+            # Dates in sentences are written the way the site shows them.
+            self.assertIn(sentence_date(map_date), headline, geoid)
+            self.assertIsNone(re.search(r"\d{4}-\d{2}-\d{2}", headline), headline)
+            self.assertNotIn("largest category", headline, geoid)
+            if row["dm_class"] >= 0:
+                self.assertIn(f"main drought category (D0 to D4) is {row['dm_label']}", headline, geoid)
+                main_share = row["cat_d" + str(row["dm_class"])]
+                self.assertIn(f"covering {main_share:.1f}% of the county", headline, geoid)
+                self.assertIn(f"{row['cat_none']:.1f}% has no drought", headline, geoid)
 
     def test_coverage(self):
         # NOAA's county list and the earlier maps were there in December 2026.

@@ -54,15 +54,24 @@ These feed the data tabs (Overview, Lakes, Lake groups, Streamflow,
 Groundwater, Drought). Existing fields above never change meaning or
 disappear; new fields are only added. Lookback keys everywhere:
 `today`, `1wk`, `1mo`, `3mo`, `6mo`, `1yr` (7, 30, 91, 182 and 365 days
-back). A lookback value is the reading nearest the target date within 3
-days, else `null`.
+back), counted back from the file's `data_date`. A lookback value is the
+daily value on the target date, or the nearest day's within 3 days, else
+`null`. Gages and lakes take their lookbacks from the same daily series
+their history files hold, so each lookback is a value the chart shows;
+wells also use hand measurements on days without a daily value. One
+exception to the 3 days: a streamgage's `lb_today` is the daily mean of the
+`data_date` itself, so it always equals that gage's history value for
+`data_date`, or is `null`.
+
+Headlines and other sentences write dates as "Dec 21, 2026"; date fields
+stay YYYY-MM-DD.
 
 | File | Kind | Properties / content | Refresh |
 |---|---|---|---|
-| `lakes.geojson` | points | `lake_id`, `lake_name`, `owner` (Corps district name or utility), `corps_district` (e.g. "Kansas City District (NWK)", null if not Corps), `river_basin` (HUC-4 name with code, e.g. "Osage (1029)"), `huc8`, `county`, `elev_ft`, `obs_date`, `top_cons_ft`, `cons_storage_af`, `cons_capacity_af`, `pct_full`, `pct_date`, `lb_today`, `lb_1wk`, `lb_1mo`, `lb_3mo`, `lb_6mo`, `lb_1yr` (percent full at each lookback), `outflow_cfs`, `data_status` ("Current", "Stale" or "not available"), `headline` (one plain sentence) | 1 day |
+| `lakes.geojson` | points | `lake_id`, `lake_name`, `owner` (Corps district name or utility), `corps_district` (e.g. "Kansas City District (NWK)", null if not Corps), `river_basin` (HUC-4 name with code, e.g. "Osage (1029)"), `huc8`, `county`, `elev_ft`, `obs_date`, `top_cons_ft` (top of the conservation pool, ft, for the time of the latest level reading), `ft_above_cons_top` (`elev_ft` minus `top_cons_ft`, ft, 2 decimals; negative when the lake is below the top of its conservation pool; null when either is unknown), `cons_storage_af`, `cons_capacity_af`, `pct_full`, `pct_date`, `lb_today`, `lb_1wk`, `lb_1mo`, `lb_3mo`, `lb_6mo`, `lb_1yr` (percent full at each lookback, from the last reading of each day, as in the history file), `outflow_cfs`, `data_status` ("Current", "Stale" or "not available"), `headline` (one plain sentence) | 1 day |
 | `lake_groups.json` | table | `data`: list of {`group_id`, `group_type` ("Statewide", "River basin", "Corps district"), `group_name`, `pct_full` (sum of conservation storage / sum of conservation capacity, ratio of sums), `storage_af`, `capacity_af`, `lakes_counted`, `lakes_total`, `members` (list of lake_id), `as_of`, `lb_1wk` ... `lb_1yr`, `headline`} | 1 day |
 | `obs_wells.geojson` (added fields) | points | `aquifer` (national aquifer name or null), `lb_today` ... `lb_1yr` (depth to water, ft), `data_status`, `river_basin`, `huc8` | 1 day |
-| `streamgages.geojson` (added fields) | points | `county`, `river_basin`, `huc8`, `lb_today` ... `lb_1yr` (daily mean flow, cfs) | 1 day |
-| `drought_by_county.json` (added keys per county) | table | `county_name`, `climate_division`, `cat_none`, `cat_d0` ... `cat_d4` (percent of area in each category alone), `d1_d4_pct`, `dm_class` (-1 = none, 0 to 4 = D0 to D4: the category alone with the largest share among D0 to D4, ties to the worse), `dm_label`, `change_4wk`, `change_12wk` (change in D1 to D4 percent), `trend_4wk` ("Worse", "Better", "No change"), `headline`. The older keys `none`, `d0` ... `d4` stay cumulative as before. | 1 day |
+| `streamgages.geojson` (added fields) | points | `county`, `river_basin`, `huc8`, `lb_today` ... `lb_1yr` (daily mean flow, cfs; `lb_today` is the daily mean of `data_date` exactly), `flow_kind` (what `flow_cfs` is: "daily mean", the mean of the latest complete day, or "latest reading", the gage's newest reading, used when it publishes no daily mean or its newest daily mean is 2 or more days older than its newest reading). Only a daily mean is ranked, because USGS builds the flow statistics from daily means: for a "latest reading" `percentile` is null. Whenever `percentile` is null, `percentile_class` is "Not ranked". | 1 day |
+| `drought_by_county.json` (added keys per county) | table | `county_name`, `climate_division`, `cat_none`, `cat_d0` ... `cat_d4` (percent of area in each category alone), `d1_d4_pct`, `dm_class` (-1 = none, 0 to 4 = D0 to D4: the main drought category, the category alone with the largest share among D0 to D4, ties to the worse; the share with no drought is not compared), `dm_label`, `change_4wk`, `change_12wk` (change in D1 to D4 percent, percentage points, 1 decimal, 0.0 never written -0.0), `trend_4wk` ("Worse", "Better", "No change", from the published change), `headline` (for example "Cass County: main drought category (D0 to D4) is D0 Abnormally dry, covering 8.0% of the county; 92.0% has no drought or abnormal dryness (Drought Monitor map of Dec 15, 2026)."). The older keys `none`, `d0` ... `d4` stay cumulative as before. | 1 day |
 | `drought_state.json` | table | `data`: list of weekly {`map_date`, `none`, `d0`, `d1`, `d2`, `d3`, `d4`} for Missouri, percent of area in each category alone, last 104 weeks | 1 day |
 | `history/lakes/<lake_id>.json`, `history/wells/<id>.json`, `history/gages/<id>.json` | series | `metadata` (as above, plus `unit` and `label`), `series`: list of [YYYY-MM-DD, value], daily, last 400 days; lakes give percent full (or elevation in ft when storage is not published, with `unit` saying so); wells give depth to water (ft); gages give daily mean flow (cfs) | 1 day |

@@ -11,8 +11,8 @@ Missing values stay None here; the page prints them as "not available".
 
 from analysis.geo import distance_miles, features_containing, median
 from analysis.query import (
-    NEAREST_OBS_WELL_MAX_MILES, NEAREST_OBS_WELLS_SHOWN, NOT_AVAILABLE, PRIVATE_WELL_GALLONS_PER_PERSON,
-    RIVER_CORRIDOR_MILES, features, point_of, show, source_line, table,
+    LAKE_MATCH_MILES, NEAREST_OBS_WELL_MAX_MILES, NEAREST_OBS_WELLS_SHOWN, NOT_AVAILABLE,
+    PRIVATE_WELL_GALLONS_PER_PERSON, RIVER_CORRIDOR_MILES, day_text, features, point_of, show, source_line, table,
 )
 
 RADIUS_ONLY = "n/a"  # shown for layers searched by radius only
@@ -62,7 +62,7 @@ def step5_surface_water(req, trace, near, data, live):
         rows.append({
             "name": gage["name"], "id": gage["id"], "where": gage["where"],
             "river_mi": round(gage["river_mi"], 1),
-            "flow_cfs": flow, "flow_date": props.get("flow_date"),
+            "flow_cfs": flow, "flow_kind": props.get("flow_kind"), "flow_date": props.get("flow_date"),
             "latest_cfs": reading.get("flow_cfs"), "latest_time": reading.get("time"),
             "condition": props.get("percentile_class"),
             "percentile": props.get("percentile"),
@@ -72,20 +72,87 @@ def step5_surface_water(req, trace, near, data, live):
         })
 
     model = (live or {}).get("nwm") or {}
-    corps = []
-    reservoirs = (data.get("corps_reservoirs.json") or {}).get("data", [])
     river_name = (trace.get("river_name") or "").lower()
     on_missouri_mainstem = "missouri river" in river_name
-    for lake in reservoirs:
-        if lake.get("mainstem") and on_missouri_mainstem:
-            corps.append(lake)
-            continue
-        if lake.get("lat") is None or lake.get("lon") is None:
-            continue  # location not published this time; cannot tell if it is near
-        if distance_miles(req["lat"], req["lon"], lake["lat"], lake["lon"]) <= req["trace_mi"]:
-            corps.append(lake)
-    return {"gages": rows, "model": model, "corps": corps,
+    return {"gages": rows, "model": model, "lakes": lakes_near(req, data, on_missouri_mainstem),
             "on_missouri_mainstem": on_missouri_mainstem}
+
+
+def lakes_near(req, data, on_missouri_mainstem):
+    """
+    Lakes within the trace distance of the site (straight line), and the
+    Missouri River system release when the site's river is the Missouri.
+
+    Two files are combined, each for what it is the source of:
+      - lakes.geojson (the Lakes tab's file): the lake's name, percent full,
+        the date of that reading, and feet above the top of the conservation
+        pool. Reading these from the same file as the Lakes tab means the
+        survey and the tab can never disagree about a lake.
+      - corps_reservoirs.json: the release (outflow) from each Corps dam,
+        matched to a lake by location, because the two files name the same
+        lake differently ("Harry S. Truman Lake" and "Truman Lake"). It also
+        covers what the Lakes tab does not: Corps lakes in neighboring states
+        and Gavins Point Dam, which sets the Missouri River system release.
+    A lake that is not a Corps project (no release record) keeps the outflow
+    published with its Lakes tab reading.
+    """
+    reservoirs = (data.get("corps_reservoirs.json") or {}).get("data", [])
+    lakes = [f for f in features(data, "lakes.geojson") if (f.get("geometry") or {}).get("coordinates")]
+
+    def located(record):
+        return record.get("lat") is not None and record.get("lon") is not None
+
+    def in_range(lat, lon):
+        return distance_miles(req["lat"], req["lon"], lat, lon) <= req["trace_mi"]
+
+    def release_for(lat, lon):
+        """The Corps release record within LAKE_MATCH_MILES of a lake (the nearest), or None."""
+        near = [(distance_miles(lat, lon, r["lat"], r["lon"]), r) for r in reservoirs if located(r)]
+        near = [pair for pair in near if pair[0] <= LAKE_MATCH_MILES]
+        return min(near, key=lambda pair: pair[0])[1] if near else None
+
+    def is_lakes_tab_lake(record):
+        return any(distance_miles(record["lat"], record["lon"], *point_of(f)) <= LAKE_MATCH_MILES for f in lakes)
+
+    rows = []
+    # The Missouri River system release first: it sets the flow on the whole
+    # main stem through Missouri.
+    if on_missouri_mainstem:
+        for record in reservoirs:
+            if record.get("mainstem"):
+                rows.append(_corps_lake_row(record, None))
+    found = []
+    for feature in lakes:
+        lat, lon = point_of(feature)
+        if not in_range(lat, lon):
+            continue
+        props = feature["properties"]
+        release = release_for(lat, lon)
+        found.append((distance_miles(req["lat"], req["lon"], lat, lon), {
+            "name": props.get("lake_name") or props.get("lake_id"),
+            "pct_full": props.get("pct_full"),
+            "ft_above_cons_top": props.get("ft_above_cons_top"),
+            "reading_date": props.get("pct_date") or props.get("obs_date"),
+            "outflow_cfs": release.get("outflow_cfs") if release else props.get("outflow_cfs"),
+            "outflow_date": release.get("value_date") if release else (
+                props.get("obs_date") if props.get("outflow_cfs") is not None else None),
+        }))
+    # Corps lakes the Lakes tab does not list (in neighboring states).
+    for record in reservoirs:
+        if record.get("mainstem") or not located(record) or is_lakes_tab_lake(record):
+            continue  # a lake whose location is not published this time cannot be placed
+        if in_range(record["lat"], record["lon"]):
+            found.append((distance_miles(req["lat"], req["lon"], record["lat"], record["lon"]),
+                          _corps_lake_row(record, record.get("storage_pct"))))
+    rows += [row for _, row in sorted(found, key=lambda pair: pair[0])]
+    return rows
+
+
+def _corps_lake_row(record, pct_full):
+    """A lake row built from corps_reservoirs.json alone (a lake not on the Lakes tab)."""
+    return {"name": record.get("name"), "pct_full": pct_full, "ft_above_cons_top": None,
+            "reading_date": record.get("value_date"), "outflow_cfs": record.get("outflow_cfs"),
+            "outflow_date": record.get("value_date")}
 
 
 # ---- Step 6: groundwater ------------------------------------------------------
@@ -246,8 +313,8 @@ def _headline(req, place, trace, near, surface, drought, private):
         lines.append("River trace: not available. " + (trace.get("reason") or ""))
     for gage in surface["gages"]:
         lines.append(f"{gage['where']} gage {gage['name']}: {show(gage['flow_cfs'])} cubic feet per second "
-                     f"on {gage['flow_date'] or NOT_AVAILABLE}, {(gage['condition'] or NOT_AVAILABLE).lower()} for the date.")
-    lines.append(f"Drought at the site: {drought['site']} (map of {drought['map_date'] or NOT_AVAILABLE}).")
+                     f"on {day_text(gage['flow_date'])}, {(gage['condition'] or NOT_AVAILABLE).lower()} for the date.")
+    lines.append(drought_sentence(drought))
     if private["people"] is not None:
         lines.append(f"About {show(private['people'])} people live within {show(req['radius_mi'], 1)} miles; "
                      f"an estimated {show(private['private'])} rely on private wells.")
@@ -255,6 +322,18 @@ def _headline(req, place, trace, near, surface, drought, private):
     if note:
         lines.append(note)
     return lines
+
+
+def drought_sentence(drought):
+    """
+    One sentence for the drought category at the site, such as "Drought
+    category at the site on the U.S. Drought Monitor map of Dec 15, 2026:
+    None (not in drought)." The category name may carry its own words in
+    parentheses, so the date goes before it, never in a second pair.
+    """
+    map_date = drought["map_date"]
+    when = f"map of {day_text(map_date)}" if map_date else "map (date not available)"
+    return f"Drought category at the site on the U.S. Drought Monitor {when}: {drought['site']}."
 
 
 def state_line_note(near):
@@ -299,12 +378,19 @@ def _site_section(req, place, trace, data):
 
 def _surface_section(req, trace, surface, data):
     """Surface water: nearest gages on the river, modeled flow, Corps reservoirs."""
+    # The 7Q10 columns are left out when no gage in the table has a 7Q10
+    # (USGS has not published one for them): a column of "not available"
+    # would only look like a result. The summary says why they are missing.
+    no_low_flow = bool(surface["gages"]) and all(g["q7_10_cfs"] is None for g in surface["gages"])
+    gage_columns = [("name", "Gage"), ("id", "Site ID"), ("where", "Where"), ("river_mi", "River miles"),
+                    ("flow_cfs", "Flow (cfs)"), ("flow_kind", "Flow is a"), ("flow_date", "Date"), ("latest_cfs", "Latest reading (cfs)"),
+                    ("condition", "Flow for the date"), ("q7_10_cfs", "7Q10 low flow (cfs)"),
+                    ("request_pct_of_low_flow", "Request as % of 7Q10"),
+                    ("request_pct_of_flow", "Request as % of latest daily mean flow")]
+    if no_low_flow:
+        gage_columns = [c for c in gage_columns if c[0] not in ("q7_10_cfs", "request_pct_of_low_flow")]
     gage_table = table(
-        "gages", "Nearest active streamgages on the same river",
-        [("name", "Gage"), ("id", "Site ID"), ("where", "Where"), ("river_mi", "River miles"),
-         ("flow_cfs", "Daily mean flow (cfs)"), ("flow_date", "Date"), ("latest_cfs", "Latest reading (cfs)"),
-         ("condition", "Flow for the date"), ("q7_10_cfs", "7Q10 low flow (cfs)"),
-         ("request_pct_of_low_flow", "Request as % of 7Q10"), ("request_pct_of_flow", "Request as % of latest daily mean flow")],
+        "gages", "Nearest active streamgages on the same river", gage_columns,
         surface["gages"],
         "No active streamgage on the traced river." if trace.get("gages_known", False)
         else "not available (the river trace or its list of gages did not load).")
@@ -313,19 +399,30 @@ def _surface_section(req, trace, surface, data):
                    "value": show(model.get("flow_cfs"), 0, "cfs"), "time": model.get("time") or NOT_AVAILABLE},
                   {"item": "Estimated low flow at the site (StreamStats)", "value": NOT_AVAILABLE,
                    "time": "Not yet connected in this pilot"}]
-    corps_rows = [{"name": c["name"], "outflow_cfs": c.get("outflow_cfs"), "pool_elev_ft": c.get("pool_elev_ft"),
-                   "storage_pct": c.get("storage_pct"), "value_date": c.get("value_date")} for c in surface["corps"]]
+    lake_rows = surface["lakes"]
+    # Feet above the top of the conservation pool is a newer field; the
+    # column appears once any listed lake publishes it.
+    has_pool_height = any(row["ft_above_cons_top"] is not None for row in lake_rows)
+    lake_columns = [("name", "Lake or project"), ("pct_full", "Conservation pool full (%)")]
+    if has_pool_height:
+        lake_columns.append(("ft_above_cons_top", "Above top of conservation pool (ft)"))
+    lake_columns += [("reading_date", "Reading date"), ("outflow_cfs", "Release (cfs)"), ("outflow_date", "Release date")]
+    within = f"within {show(req['trace_mi'])} miles of the site"
     summary = []
     if not trace.get("gages_known", False):
         summary.append("Streamgages on the river: not available (the river trace or its list of gages did not load).")
     elif surface["gages"]:
         g = surface["gages"][0]
         summary.append(f"Nearest gage: {g['name']}, {show(g['river_mi'], 1)} river miles {g['where'].lower()}, "
-                       f"flow {show(g['flow_cfs'])} cfs ({(g['condition'] or NOT_AVAILABLE).lower()} for the date).")
+                       f"flow {show(g['flow_cfs'])} cfs on {day_text(g['flow_date'])} "
+                       f"({(g['condition'] or NOT_AVAILABLE).lower()} for the date).")
     else:
         summary.append("No active streamgage was found on the traced river.")
     if req["cfs"] is not None:
         summary.append(f"The request is {show(req['cfs'], 2)} cfs.")
+    if no_low_flow:
+        summary.append("USGS has not published a 7Q10 low flow for these gages, so the table leaves out the "
+                       "7Q10 comparison; it appears when USGS publishes one.")
     return {
         "id": "surface", "title": "Surface water",
         "summary": summary,
@@ -333,14 +430,22 @@ def _surface_section(req, trace, surface, data):
             gage_table,
             table("model", "Flow estimates at the site", [("item", "Estimate"), ("value", "Value"), ("time", "Time")],
                   model_rows, ""),
-            table("corps", "Corps of Engineers reservoirs: Missouri River system release (main stem sites) and lakes within the trace distance",
-                  [("name", "Project"), ("outflow_cfs", "Release (cfs)"), ("pool_elev_ft", "Pool elevation (ft)"),
-                   ("storage_pct", "Conservation pool full (%)"), ("value_date", "Date")],
-                  corps_rows, "No Corps reservoir on the Missouri River main stem or within the trace distance."),
+            # The id stays "corps" so saved links and checks keep working.
+            table("corps", f"Lakes {within}"
+                  + (", and the Missouri River system release" if surface["on_missouri_mainstem"] else ""),
+                  lake_columns, lake_rows,
+                  f"No lake {within}" + ("." if surface["on_missouri_mainstem"]
+                                          else ", and the site's river is not the Missouri River.")),
         ],
-        "notes": ["Flows are provisional USGS data. 'Flow for the date' compares the daily mean with past flows on the same day of the year.",
-                  "The modeled flow is a NOAA National Water Model estimate, not a measurement."],
-        "sources": [source_line(data, "streamgages.geojson"), source_line(data, "corps_reservoirs.json"),
+        "notes": [n for n in [
+            "Flows are provisional USGS data. 'Flow for the date' compares the daily mean with past flows on the same day of the year.",
+            "The modeled flow is a NOAA National Water Model estimate, not a measurement.",
+            "Lake percent full is the same reading the Lakes tab shows. Releases are Corps of Engineers values with their own date; "
+            "the Missouri River system release is the flow from Gavins Point Dam (South Dakota), the lowest main stem dam.",
+            "Above top of conservation pool: a positive number means the lake is in its flood pool." if has_pool_height else None,
+        ] if n],
+        "sources": [source_line(data, "streamgages.geojson"), source_line(data, "lakes.geojson"),
+                    source_line(data, "corps_reservoirs.json"),
                     {"name": "National Water Model (NOAA National Water Prediction Service)", "publisher": "NOAA",
                      "data_date": (model.get("time") or "")[:10] or None, "retrieved": "live"},
                     {"name": "River trace (USGS Network-Linked Data Index)", "publisher": "USGS",
@@ -388,7 +493,7 @@ def _drought_section(drought, data):
     rows = [{"category": label, "pct": stats.get(key)} for key, label in labels] if stats else []
     return {
         "id": "drought", "title": "Drought",
-        "summary": [f"U.S. Drought Monitor at the site: {drought['site']}, map of {drought['map_date'] or NOT_AVAILABLE}."],
+        "summary": [drought_sentence(drought)],
         "tables": [table("drought", f"Share of {drought['county_name'] or 'the county'} by drought category",
                          [("category", "Category"), ("pct", "Percent of county area")], rows,
                          "County drought statistics not available.")],
@@ -499,7 +604,7 @@ def _search_section(req, trace, near):
                    ("river_mi", "River miles from site"), ("dist_mi", "Straight-line miles")],
                   trace_rows, "Nothing found along the traced river." if trace.get("available") else "River trace not available."),
             table("radius_gages", "Active streamgages in the radius",
-                  [("name", "Gage"), ("id", "Site ID"), ("dist_mi", "Miles away"), ("flow_cfs", "Daily mean flow (cfs)"),
+                  [("name", "Gage"), ("id", "Site ID"), ("dist_mi", "Miles away"), ("flow_cfs", "Flow (cfs)"),
                    ("flow_date", "Date"), ("percentile_class", "Flow for the date")],
                   [{"name": f["properties"]["name"], "id": f["properties"]["id"], "dist_mi": round(m, 1),
                     "flow_cfs": f["properties"].get("flow_cfs"), "flow_date": f["properties"].get("flow_date"),

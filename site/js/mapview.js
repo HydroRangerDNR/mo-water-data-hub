@@ -5,23 +5,58 @@
   listed in the report tables, so nobody needs the map to get an answer.
   Feature types differ by shape as well as color. Names open in a popup on
   click (not on hover), so they stay until closed (Escape or the close button).
+
+  Symbols: the data tabs already use circles, triangles, a diamond, arrows
+  and a rounded bar for readings (see SHAPES in components.js). So that no
+  shape means two things anywhere on the site, the survey's feature types
+  use shapes the data tabs do not: a square with a wave (streamgage), a
+  dam's cross-section (dam), a hexagon with a lightning bolt (power plant)
+  and a ring with a center dot (observation well).
 */
 "use strict";
 
 const COLORS = { navy: "#1E3A62", blue: "#005A92", gold: "#F2A900", red: "#A91E23" };
 
-// One small drawing per feature type.
+// One small drawing per feature type, on a 20 by 20 grid: gold with a navy
+// outline, and a navy mark inside where it helps tell them apart at 20 px.
 const SHAPES = {
-  gage: '<polygon points="10,3 17,16 3,16"/>',
-  dam: '<rect x="4" y="4" width="12" height="12"/>',
-  plant: '<polygon points="10,2 18,10 10,18 2,10"/>',
-  obs_well: '<circle cx="10" cy="10" r="6"/>',
+  gage: '<rect x="2.5" y="2.5" width="15" height="15" rx="2"/>' +
+    '<path d="M5 11 C6.7 8 8.3 8 10 11 S13.3 14 15 11" fill="none" stroke-width="1.8" stroke-linecap="round"/>',
+  dam: '<polygon points="7,4 13,4 18.5,16.5 1.5,16.5"/>',
+  plant: '<polygon points="18.5,10 14.25,17.4 5.75,17.4 1.5,10 5.75,2.6 14.25,2.6"/>' +
+    `<path d="M11 4.5 L6.5 11 H9.5 L8.7 15.5 L13.5 9 H10.5 Z" fill="${COLORS.navy}" stroke="none"/>`,
+  obs_well: '<circle cx="10" cy="10" r="7"/>' +
+    `<circle cx="10" cy="10" r="2.6" fill="${COLORS.navy}" stroke="none"/>`,
 };
 const LAYER_NAMES = { gage: "Streamgage", dam: "Dam", plant: "Power plant", obs_well: "Observation well" };
 
+/* The drawing for one feature type, as SVG text (used on the map and in the legend). */
+function symbolSvg(layer, size = 20) {
+  return `<svg viewBox="0 0 20 20" width="${size}" height="${size}" aria-hidden="true" focusable="false" ` +
+    `fill="${COLORS.gold}" stroke="${COLORS.navy}" stroke-width="1.5" stroke-linejoin="round">${SHAPES[layer] || SHAPES.obs_well}</svg>`;
+}
+
 function shapeIcon(layer) {
-  const svg = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="${COLORS.gold}" stroke="${COLORS.navy}" stroke-width="1.5">${SHAPES[layer] || SHAPES.obs_well}</svg>`;
-  return L.divIcon({ html: svg, className: "map-symbol", iconSize: [20, 20], iconAnchor: [10, 10] });
+  return L.divIcon({ html: symbolSvg(layer), className: "map-symbol", iconSize: [20, 20], iconAnchor: [10, 10] });
+}
+
+// The map legend: the site, the two directions of the river trace, then
+// each feature type. Order matches what a reader looks for first.
+const LEGEND_ITEMS = [
+  { key: "site", text: "Site",
+    svg: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6" fill="#fff" stroke="${COLORS.red}" stroke-width="3"/></svg>` },
+  { key: "up_line", text: "River upstream",
+    svg: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><line x1="2" y1="10" x2="18" y2="10" stroke="${COLORS.blue}" stroke-width="4"/></svg>` },
+  { key: "down_line", text: "River downstream",
+    svg: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><line x1="2" y1="10" x2="18" y2="10" stroke="${COLORS.navy}" stroke-width="4" stroke-dasharray="5 3"/></svg>` },
+  ...Object.keys(SHAPES).map((layer) => ({ key: layer, text: LAYER_NAMES[layer], svg: symbolSvg(layer) })),
+];
+
+/* The legend as a list. keys: which items to list (all when left out), so
+   the printable report can list only what its map shows. */
+function mapLegendHtml(keys) {
+  const items = keys ? LEGEND_ITEMS.filter((item) => keys.includes(item.key)) : LEGEND_ITEMS;
+  return `<ul class="legend" aria-label="Map legend">${items.map((item) => `<li>${item.svg}${escapeHtml(item.text)}</li>`).join("")}</ul>`;
 }
 
 /* Make a map in the element (or the element with this id), fitted to Missouri.

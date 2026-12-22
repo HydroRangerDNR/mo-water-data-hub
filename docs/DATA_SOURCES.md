@@ -26,6 +26,18 @@ it in `site/data/`. See `docs/DATA_CONTRACT.md` for each file's fields.
 | Corps of Engineers reservoir releases, lake levels and storage (CWMS Data API) | U.S. Army Corps of Engineers | https://cwms-data.usace.army.mil/cwms-data/ | 1 | 23 | U.S. government work, public domain |
 | U.S. Drought Monitor: county drought statistics and drought map | National Drought Mitigation Center (University of Nebraska-Lincoln), USDA and NOAA | https://usdmdataservices.unl.edu/api/CountyStatistics/GetDroughtSeverityStatisticsByAreaPercent | 1 | 115 | Public; credit "U.S. Drought Monitor, produced by NDMC, USDA and NOAA" |
 
+The streamgage source reads four public USGS services: daily mean flows
+(`https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily`), latest
+readings for gages without a recent daily mean (`.../collections/latest-continuous`),
+day-of-year flow statistics (`https://api.waterdata.usgs.gov/statistics/v0/observationNormals`),
+and 7Q10 low flows from GageStats, part of USGS StreamStats
+(`https://streamstats.usgs.gov/gagestatsservices/stations/<gage number>`).
+GageStats answers one gage per request, so its values are kept between runs
+and each gage is looked up again every 180 days. StreamStats has had long
+outages; the nightly job first sends one request with a 10-second limit and,
+if GageStats does not answer, skips the 7Q10 step for that night, keeps the
+values it already has and carries on.
+
 Privacy screening built into the pipeline:
 - Well records: only well type, depth, water level, yield and year are
   requested; owner, business, site address and driller fields are never

@@ -5,6 +5,9 @@
 
   The data source table is built from data/manifest.json, which the nightly
   job writes, so it always lists the sources and dates the site is using.
+  The "Report a problem" link is built from config.json's "repository"
+  (owner/name), so it follows the repository if it moves to another GitHub
+  organization.
 */
 "use strict";
 
@@ -28,14 +31,7 @@
   ];
 
   // ---- Small formatting helpers ---------------------------------------------------------
-
-  /* "2026-12-15" -> "Dec 15, 2026". The date is read as written, with no time zone shift. */
-  function dayText(ymd) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd || "");
-    if (!m) return null;
-    return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
-      .toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
-  }
+  // dayText ("2026-12-15" -> "Dec 15, 2026") is shared, from format.js.
 
   /* A UTC time -> its date in Missouri, such as "Dec 21, 2026". */
   function centralDay(utc) {
@@ -97,12 +93,20 @@
 
   // ---- The tab's contents -----------------------------------------------------------------
 
-  const TEMPLATE = `
+  /* The tab's title and opening line, drawn at once. */
+  const HEAD = `
     <h2 id="about-title">About the Missouri Water Data Hub</h2>
     <p class="view-intro">The hub brings public data on Missouri's lakes, streams, groundwater and drought together in
       one place, with a site survey that reports on the water available near a point. It is a Missouri Department of
       Natural Resources Water Resources Center public-data pilot.</p>
-    <div class="panel prose">
+    <div class="panel prose" id="about-body">
+      <p class="empty-state">Loading the list of data sources...</p>
+    </div>`;
+
+  /* The panel's contents, drawn in one step once the list of data sources
+     is known (sourcesBlock), so nothing below the list moves down when it
+     arrives. */
+  const bodyHtml = (sourcesBlock) => `
       <h3>How it works</h3>
       <ul>
         <li>The hub is a static website on GitHub Pages. There is no application server, no database and no sign-in.</li>
@@ -116,7 +120,7 @@
       </ul>
 
       <h3>Data sources and dates</h3>
-      <div id="about-sources"><p class="empty-state">Loading the list of data sources...</p></div>
+      <div id="about-sources">${sourcesBlock}</div>
       ${liveServicesHtml()}
       <p>Background map: streets, places, rivers and lakes from OpenStreetMap contributors, packaged by Protomaps and
         rebuilt monthly when the site is published.</p>
@@ -149,9 +153,10 @@
 
         <dt>7Q10 low flow</dt>
         <dd>The lowest average flow over 7 days in a row that is expected about once every 10 years. Permit writers and
-          water planners use it as a stream's dry-year flow. Values are USGS published statistics (GageStats, part of
-          StreamStats); a gage without one reads "not available". The site survey shows a requested amount as a percent
-          of the 7Q10.</dd>
+          water planners use it as a stream's dry-year flow. Values come from USGS published statistics (GageStats, part
+          of StreamStats) and appear for a gage once USGS publishes one; until then the gage's 7Q10 reads "not
+          available". Where a gage on the traced river has a 7Q10, the site survey also shows a requested amount as a
+          percent of it.</dd>
 
         <dt>Private well use (site survey)</dt>
         <dd>People within the search radius (2020 Census blocks whose Census interior point is inside it), minus the people in
@@ -188,17 +193,46 @@
       </ul>
       <p>If something on this site does not work for you, please contact the Missouri Department of Natural Resources
         Water Resources Center.</p>
-    </div>`;
+      <p id="about-issues" hidden></p>`;
+
+  /* The repository's GitHub Issues page, from config.json's "repository"
+     ("owner/name"), or null if it is missing or not in that form. */
+  function issuesUrl(config) {
+    const repository = config && typeof config.repository === "string" ? config.repository.trim() : "";
+    return /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repository) ? `https://github.com/${repository}/issues` : null;
+  }
+
+  /* Fill in the "Report a problem" line. Posting an issue needs a free GitHub
+     account, which the line says, so nobody is surprised by a sign-in page. */
+  function showIssuesLink(target) {
+    fetch("config.json")
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null)
+      .then((config) => {
+        const url = issuesUrl(config);
+        target.innerHTML = url
+          ? `<a href="${escapeHtml(url)}">Report a problem or an accessibility barrier</a> on the site's GitHub Issues page
+             (posting needs a free GitHub account; please do not include personal information).`
+          : "";
+        target.hidden = !url;
+      });
+  }
 
   Hub.views.about = {
     id: "about",
     label: "About",
     mount(container) {
-      container.innerHTML = TEMPLATE;
-      const target = container.querySelector("#about-sources");
+      container.innerHTML = HEAD;
+      const body = container.querySelector("#about-body");
+      // The shell has usually fetched manifest.json already (for the header),
+      // so this is normally immediate.
       return Hub.file("manifest.json")
-        .then((manifest) => { target.innerHTML = sourcesHtml(manifest); })
-        .catch(() => { target.innerHTML = '<p class="table-empty">The list of data sources is not available right now.</p>'; });
+        .then((manifest) => sourcesHtml(manifest))
+        .catch(() => '<p class="table-empty">The list of data sources is not available right now.</p>')
+        .then((sourcesBlock) => {
+          body.innerHTML = bodyHtml(sourcesBlock);
+          showIssuesLink(body.querySelector("#about-issues"));
+        });
     },
     update() {},
     shown() {},

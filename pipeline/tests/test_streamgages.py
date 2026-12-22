@@ -8,12 +8,20 @@ and the new data is not saved, so the website keeps the last good copy.
   known gages - two Missouri River gages that must always be there
   Streamflow tab - county, river basin, watershed and lookbacks are filled
            in for most gages, and most gages have a 400-day history file
+  flow kind - only a daily mean is ranked, and lb_today is the history's
+           daily mean for the data date
+  7Q10   - the GageStats reader, and a GageStats outage costing seconds only
 """
 
 import json
 import re
+import tempfile
+import time
 import unittest
+import urllib.error
 from datetime import date, datetime, timedelta
+from pathlib import Path
+from unittest import mock
 
 from pipeline.common import DATA_DIR
 from pipeline.hub_tabs import HISTORY_DAYS, HISTORY_DIR, LOOKBACK_FIELDS
@@ -24,7 +32,10 @@ from pipeline.usgs_water_data import MISSOURI_AREA_BBOX, percentile_class
 FIELDS = {"id", "name", "drainage_sqmi", "flow_cfs", "flow_date", "percentile",
           "percentile_class", "q7_10_cfs", "active",
           # Added for the hub's Streamflow tab.
-          "county", "river_basin", "huc8", *LOOKBACK_FIELDS}
+          "county", "river_basin", "huc8", *LOOKBACK_FIELDS,
+          # Added to say whether flow_cfs is a daily mean or a latest reading.
+          "flow_kind"}
+FLOW_KINDS = {streamgages.FLOW_DAILY_MEAN, streamgages.FLOW_LATEST_READING}
 HISTORY_FOLDER = HISTORY_DIR / "gages"
 # The history files of all tabs must stay under 15 MB together; the gages'
 # share is 8 MB (about 3.9 MB in December 2026).
@@ -65,8 +76,9 @@ class TestStreamgages(unittest.TestCase):
                 self.assertGreater(p["drainage_sqmi"], 0, p)
             if p["q7_10_cfs"] is not None:
                 self.assertGreaterEqual(p["q7_10_cfs"], 0, p)
+            self.assertIn(p["flow_kind"], FLOW_KINDS, p)
             if p["percentile"] is None:
-                self.assertIsNone(p["percentile_class"], p)
+                self.assertEqual(p["percentile_class"], streamgages.NOT_RANKED, p)
             else:
                 self.assertIsInstance(p["percentile"], int, p)
                 self.assertTrue(0 <= p["percentile"] <= 100, p)
@@ -141,13 +153,45 @@ class TestStreamgagesStreamflowTab(unittest.TestCase):
             self.assertGreaterEqual(filled, count * 0.8, field)
 
     def test_today_matches_latest_flow(self):
-        # "Today" is the data date, so a gage whose latest daily mean is from
-        # that day shows the same flow in flow_cfs and lb_today. (A few gages
-        # publish no daily mean; their flow is a recent reading instead.)
+        # "Today" is the data date, so every gage whose flow is the daily
+        # mean of that day shows the same flow in flow_cfs and lb_today.
         on_date = [f["properties"] for f in self.features
-                   if f["properties"]["flow_date"] == self.data_date]
-        same = sum(1 for p in on_date if p["lb_today"] == p["flow_cfs"])
-        self.assertGreaterEqual(same, len(on_date) * 0.9)
+                   if f["properties"]["flow_date"] == self.data_date
+                   and f["properties"]["flow_kind"] == streamgages.FLOW_DAILY_MEAN]
+        self.assertGreaterEqual(len(on_date), len(self.features) * 0.8)
+        for p in on_date:
+            self.assertEqual(p["lb_today"], p["flow_cfs"], p["id"])
+
+    def test_today_is_the_history_value_for_the_data_date(self):
+        # lb_today and the history chart must agree: lb_today is the daily
+        # mean of the data date itself, never a nearby day's.
+        checked = 0
+        for feature in self.features:
+            p = feature["properties"]
+            if p["lb_today"] is None:
+                continue
+            path = HISTORY_FOLDER / f"{p['id']}.json"
+            self.assertTrue(path.exists(), p["id"])
+            with open(path, encoding="utf-8") as f:
+                by_day = dict((day, value) for day, value in json.load(f)["series"])
+            self.assertIn(self.data_date, by_day, p["id"])
+            self.assertEqual(p["lb_today"], by_day[self.data_date], p["id"])
+            checked += 1
+        self.assertGreaterEqual(checked, len(self.features) * 0.8)
+
+    def test_only_daily_means_are_ranked(self):
+        # The flow statistics are built from daily means, so a single latest
+        # reading is never given a percentile.
+        for feature in self.features:
+            p = feature["properties"]
+            if p["flow_kind"] == streamgages.FLOW_LATEST_READING:
+                self.assertIsNone(p["percentile"], p)
+                self.assertEqual(p["percentile_class"], streamgages.NOT_RANKED, p)
+        # Readings stand in for daily means only now and then (15 of 493
+        # gages in December 2026); many more would mean the daily download broke.
+        readings = sum(1 for f in self.features
+                       if f["properties"]["flow_kind"] == streamgages.FLOW_LATEST_READING)
+        self.assertLessEqual(readings, len(self.features) * 0.2)
 
     def test_history_files(self):
         listed = {f["properties"]["id"]: f["properties"] for f in self.features}
@@ -230,6 +274,68 @@ class TestSevenQTenReader(unittest.TestCase):
     def test_no_7q10(self):
         self.assertIsNone(streamgages.seven_q_ten_from_station({"statistics": []}))
         self.assertIsNone(streamgages.seven_q_ten_from_station(None))
+
+
+class TestSevenQTenWhenGageStatsIsDown(unittest.TestCase):
+    """
+    USGS StreamStats (which runs GageStats) has had long outages in which
+    every request times out. The 7Q10 step must then make one quick request,
+    log one line, keep the saved values and let the run carry on. No real
+    web request is made here: the connection is replaced by one that times out.
+    """
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.cache_dir = Path(self.folder.name)
+        self.today = date(2026, 12, 21)
+        # One gage checked recently (from the cache), one never checked (due).
+        with open(self.cache_dir / "gagestats_7q10.json", "w", encoding="utf-8") as f:
+            json.dump({"sites": {"USGS-00000001": {"checked": "2026-12-01", "q7_10_cfs": 4.2}}}, f)
+        self.before = (self.cache_dir / "gagestats_7q10.json").read_bytes()
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def run_step(self, site_ids, urlopen):
+        printed = []
+        with mock.patch.object(streamgages, "CACHE_DIR", self.cache_dir), \
+                mock.patch.object(streamgages, "previous_published_7q10",
+                                  lambda: {"USGS-00000002": 7.5}), \
+                mock.patch.object(streamgages.urllib.request, "urlopen", urlopen), \
+                mock.patch("builtins.print", lambda *a, **k: printed.append(" ".join(map(str, a)))):
+            started = time.monotonic()
+            values = streamgages.seven_day_ten_year_low_flows(site_ids, self.today)
+            seconds = time.monotonic() - started
+        return values, printed, seconds
+
+    def test_outage_costs_one_request_and_keeps_saved_values(self):
+        calls = []
+
+        def timed_out(request, timeout=None):
+            calls.append(timeout)
+            raise urllib.error.URLError("timed out")
+
+        values, printed, seconds = self.run_step(["USGS-00000001", "USGS-00000002"], timed_out)
+        # One probe, with the short timeout, and no retries or pauses.
+        self.assertEqual(calls, [streamgages.GAGESTATS_PROBE_TIMEOUT_SECONDS])
+        self.assertLess(streamgages.GAGESTATS_PROBE_TIMEOUT_SECONDS, 30)
+        self.assertLess(seconds, 5)
+        # The cached value and last night's published value are both kept,
+        # and the saved cache is left exactly as it was.
+        self.assertEqual(values, {"USGS-00000001": 4.2, "USGS-00000002": 7.5})
+        self.assertEqual((self.cache_dir / "gagestats_7q10.json").read_bytes(), self.before)
+        # One clear line in the log.
+        self.assertEqual(len(printed), 1, printed)
+        self.assertIn("not answering", printed[0])
+        self.assertIn("timed out", printed[0])
+
+    def test_nothing_due_means_no_request(self):
+        def must_not_be_called(request, timeout=None):
+            raise AssertionError("GageStats was asked although nothing was due")
+
+        values, printed, _ = self.run_step(["USGS-00000001"], must_not_be_called)
+        self.assertEqual(values, {"USGS-00000001": 4.2})
+        self.assertEqual(len(printed), 1, printed)
 
 
 if __name__ == "__main__":

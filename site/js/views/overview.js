@@ -20,25 +20,30 @@
   const ui = window.HubUI;
   const esc = (text) => escapeHtml(text);
 
-  // The four topics, in the order they appear.
+  // The four topics, in the order they appear. loading: the topic's row of
+  // numbers without values, so its placeholder has the finished shape and
+  // the cards below do not move when the numbers arrive.
+  const LAKE_KEYS = ["1wk", "1yr"];
   const TOPICS = [
-    { id: "lakes", title: "Lakes", tab: "#/lakes", open: "Open Lakes", extra: { href: "#/groups", text: "Compare lake groups" } },
-    { id: "streamflow", title: "Streamflow", tab: "#/streamflow", open: "Open Streamflow" },
-    { id: "groundwater", title: "Groundwater", tab: "#/groundwater", open: "Open Groundwater" },
-    { id: "drought", title: "Drought", tab: "#/drought", open: "Open Drought" },
+    { id: "lakes", title: "Lakes", tab: "#/lakes", open: "Open Lakes", extra: { href: "#/groups", text: "Compare lake groups" }, loading: ui.summaryItems.lakes(LAKE_KEYS) },
+    { id: "streamflow", title: "Streamflow", tab: "#/streamflow", open: "Open Streamflow", loading: ui.summaryItems.streamflow() },
+    { id: "groundwater", title: "Groundwater", tab: "#/groundwater", open: "Open Groundwater", loading: ui.summaryItems.groundwater() },
+    { id: "drought", title: "Drought", tab: "#/drought", open: "Open Drought", loading: ui.summaryItems.drought() },
   ];
 
+  // Every card's head is the same: its title and one "Open" button. A
+  // topic's extra link (Lakes: "Compare lake groups") goes under the card's
+  // numbers, so the Lakes card's button sits where the others' do at
+  // every screen width.
   function frame(container) {
     const topics = TOPICS.map((t) => `
       <li class="panel hub-condition">
         <div class="hub-condition__head">
           <h3 id="overview-${t.id}-title">${esc(t.title)}</h3>
-          <div class="hub-condition__actions">
-            ${t.extra ? `<a href="${t.extra.href}">${esc(t.extra.text)}</a>` : ""}
-            <a class="button button--secondary" href="${t.tab}">${esc(t.open)}</a>
-          </div>
+          <a class="button button--secondary" href="${t.tab}">${esc(t.open)}</a>
         </div>
-        <div class="hub-condition__body" id="overview-${t.id}-body">${ui.loadingHtml(`Loading ${t.title.toLowerCase()}`, 2)}</div>
+        <div class="hub-condition__body" id="overview-${t.id}-body">${ui.summaryLoading(`Loading ${t.title.toLowerCase()}`, t.loading)}</div>
+        ${t.extra ? `<p class="hub-condition__more"><a href="${t.extra.href}">${esc(t.extra.text)}</a></p>` : ""}
       </li>`).join("");
     container.innerHTML = `
       <div class="hub-view">
@@ -81,7 +86,7 @@
 
   function loadAll() {
     ui.load("lake_groups.json").then((file) => {
-      const sum = ui.summaries.lakes(file, ["1wk", "1yr"]);
+      const sum = ui.summaries.lakes(file, LAKE_KEYS);
       fill("lakes", sum
         ? topicHtml(sum, "Statewide lake storage", ui.asOf(sum.group.as_of || ui.fileDate(file), { what: "Lake readings", source: ui.fileSource(file) }))
         : missingHtml("Statewide lake totals are"));

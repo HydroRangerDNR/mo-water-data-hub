@@ -23,8 +23,11 @@ Type: system sans (Segoe UI, Helvetica Neue, Arial); fixed rem scale 0.875 /
 ## Signature move
 The river trace: upstream drawn solid blue, downstream dashed navy, with the
 radius as a faint navy disc. Feature symbols differ
-by shape (triangle gage, square dam, diamond power plant, circle observation
-well) so color is never the only cue.
+by shape so color is never the only cue. Site survey: streamgage = square with a
+wave, dam = trapezoid, power plant = hexagon with a bolt, observation well = ring
+with a dot. Streamflow tab: triangles for below or above normal, circle for
+normal, diamond for not ranked. Groundwater: arrows. Drought: hatching per
+category. Lakes: circles filled to the percent full. No shape means two things.
 
 ## Layout
 Header (pilot label, title). Three work areas on desktop: site form (left),

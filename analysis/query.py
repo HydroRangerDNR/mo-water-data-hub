@@ -15,6 +15,7 @@ Rule used throughout: a value that is missing stays None and is shown as
 
 import json
 import math
+from datetime import date
 
 from analysis.geo import distance_miles, features_containing, locate_on_line
 from analysis.grid import cells_near
@@ -29,6 +30,7 @@ GAGE_NEAR_RIVER_MILES = 1.0            # a gage listed by the trace service must
 TRACE_REQUEST_MARGIN = 1.3             # ask the trace service for 30% extra river, then cut it at the exact distance
 NEAREST_OBS_WELLS_SHOWN = 3            # how many nearby observation wells to list when none is in the radius
 NEAREST_OBS_WELL_MAX_MILES = 25        # how far to look for an observation well if none is in the radius
+LAKE_MATCH_MILES = 2.0                 # a Corps release record and a lake on the Lakes tab are the same project when this close
 DEFAULT_RADIUS_MILES = 2
 DEFAULT_TRACE_MILES = 30
 RADIUS_LIMITS = (0.5, 5)
@@ -42,6 +44,8 @@ STATEWIDE_FILES = [
     "aquifers.geojson", "alluvium.geojson", "service_areas.geojson",
     "drought.geojson", "drought_by_county.json",
     "streamgages.geojson", "obs_wells.geojson", "dams.geojson", "corps_reservoirs.json",
+    # Lake percent full, read from the same file as the Lakes tab so the two always agree.
+    "lakes.geojson",
     "power_plants.geojson", "pws_by_county.json", "water_wells_public_by_county.json",
     "losing_streams.geojson",
 ]
@@ -53,6 +57,10 @@ NOT_AVAILABLE = "not available"
 
 # ---- Small formatting helpers ---------------------------------------------
 
+MINUS = "\u2212"  # a true minus sign, as the data tabs use; screen readers say "minus"
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
 def show(value, decimals=0, unit=""):
     """A number as text with commas, or "not available" when it is missing."""
     if value is None:
@@ -62,7 +70,25 @@ def show(value, decimals=0, unit=""):
         text = f"{value:.2g}"
     else:
         text = f"{value:,.{decimals}f}"
+    if text.startswith("-"):
+        text = MINUS + text[1:]
     return f"{text} {unit}".strip()
+
+
+def day_text(iso):
+    """
+    A date for sentences, such as "Dec 15, 2026": the same style the data
+    tabs use, so a date reads the same everywhere on the site. Accepts
+    YYYY-MM-DD or a longer ISO time (only the date part is used). Missing
+    gives "not available"; text that is not a date is returned as it is.
+    """
+    if not iso:
+        return NOT_AVAILABLE
+    try:
+        day = date.fromisoformat(str(iso)[:10])
+    except ValueError:
+        return str(iso)
+    return f"{MONTHS[day.month - 1]} {day.day}, {day.year}"
 
 
 def table(table_id, caption, columns, rows, empty_text):

@@ -7,17 +7,21 @@ red and the new data is not saved, so the website keeps the last good copy.
   fields  - exactly the fields in docs/DATA_CONTRACT.md, with sensible values
   groups  - a statewide group exists, and every group's percent full can be
             re-added from the lakes file (sum of storage / sum of capacity)
-  history - one file per lake, with at least 30 days when the lake has data
+  history - one file per lake, with at least 30 days when the lake has data,
+            and every lookback equals the chart's value for its date
+  headlines - dates written "Dec 21, 2026", never YYYY-MM-DD
   dates   - the data are recent
   method  - the percent-full arithmetic, checked on made-up numbers
 """
 
 import json
+import re
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from unittest import mock
 
 from pipeline.common import DATA_DIR
+from pipeline.hub_tabs import reading_near, sentence_date
 from pipeline.source_tools import central_today
 from pipeline.sources import lakes
 from pipeline.tests.helpers import age_days, load
@@ -25,11 +29,16 @@ from pipeline.tests.helpers import age_days, load
 # Written out here from docs/DATA_CONTRACT.md, so the check does not just
 # compare the source with itself.
 LOOKBACK_KEYS = ["today", "1wk", "1mo", "3mo", "6mo", "1yr"]
+LOOKBACK_DAYS = {"today": 0, "1wk": 7, "1mo": 30, "3mo": 91, "6mo": 182, "1yr": 365}
 LAKE_FIELDS = {
     "lake_id", "lake_name", "owner", "corps_district", "river_basin", "huc8", "county",
     "elev_ft", "obs_date", "top_cons_ft", "cons_storage_af", "cons_capacity_af",
     "pct_full", "pct_date", "outflow_cfs", "data_status", "headline",
+    # Added: latest level minus the top of the conservation pool, ft.
+    "ft_above_cons_top",
 } | {"lb_" + key for key in LOOKBACK_KEYS}
+# A date written YYYY-MM-DD; headlines must not contain one.
+ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 GROUP_FIELDS = {
     "group_id", "group_type", "group_name", "pct_full", "storage_af", "capacity_af",
     "lakes_counted", "lakes_total", "members", "as_of", "headline",
@@ -100,6 +109,13 @@ class TestLakes(unittest.TestCase):
                 self.assertTrue(is_date(p["obs_date"]), p)
             if p["outflow_cfs"] is not None:
                 self.assertTrue(0 <= p["outflow_cfs"] < 1_000_000, p)
+            if p["elev_ft"] is None or p["top_cons_ft"] is None:
+                self.assertIsNone(p["ft_above_cons_top"], p)
+            else:
+                # The two published numbers' difference, 2 decimals; negative
+                # when the lake is below the top of its conservation pool.
+                self.assertEqual(p["ft_above_cons_top"], round(p["elev_ft"] - p["top_cons_ft"], 2), p)
+                self.assertTrue(-100 < p["ft_above_cons_top"] < 100, p)
             if p["pct_full"] is not None:
                 self.assertTrue(0 <= p["pct_full"] <= MAX_PERCENT, p)
                 self.assertTrue(is_date(p["pct_date"]), p)
@@ -125,6 +141,14 @@ class TestLakes(unittest.TestCase):
         # Most lakes with a percent full today also have one a year ago.
         with_year = [p for p in self.props if p["pct_full"] is not None and p["lb_1yr"] is not None]
         self.assertGreaterEqual(len(with_year), lakes.MIN_LAKES_WITH_PERCENT)
+
+    def test_headline_dates(self):
+        # Sentences write dates the way the site shows them: "Dec 21, 2026".
+        for p in self.props:
+            self.assertIsNone(ISO_DATE.search(p["headline"]), p["headline"])
+            day = p["pct_date"] or p["obs_date"]
+            if day:
+                self.assertIn(sentence_date(day), p["headline"], p["lake_id"])
 
     def test_dates(self):
         # Refreshed every night, plus 2 days of slack for a missed night.
@@ -219,6 +243,8 @@ class TestLakeGroups(unittest.TestCase):
         self.assertLess(age_days(self.data), lakes.REFRESH_DAYS + 2)
         data_date = date.fromisoformat(self.data["metadata"]["data_date"])
         self.assertLessEqual(central_today() - data_date, timedelta(days=3))
+        for group in self.groups:
+            self.assertIsNone(ISO_DATE.search(group["headline"]), group["headline"])
 
 
 class TestLakeHistory(unittest.TestCase):
@@ -227,6 +253,26 @@ class TestLakeHistory(unittest.TestCase):
     def setUpClass(cls):
         lake_file = load(lakes.CHECK_FILE)
         cls.lake_props = {f["properties"]["lake_id"]: f["properties"] for f in lake_file["features"]}
+        cls.data_date = date.fromisoformat(lake_file["metadata"]["data_date"])
+
+    def test_lookbacks_match_the_chart(self):
+        # The lookbacks come from the same daily series the chart shows (the
+        # last reading of each day), counted back from the data date, so each
+        # equals the chart's value on its date (or the nearest within 3 days).
+        checked = 0
+        for lake_id, p in self.lake_props.items():
+            with open(lakes.HISTORY_FOLDER / f"{lake_id}.json", encoding="utf-8") as f:
+                history = json.load(f)
+            if history["metadata"]["unit"] != "percent":
+                continue  # a level chart (no storage published); lookbacks are percent full
+            by_day = {date.fromisoformat(day): value for day, value in history["series"]}
+            for key in LOOKBACK_KEYS:
+                expected = reading_near(by_day, self.data_date - timedelta(days=LOOKBACK_DAYS[key]))
+                self.assertEqual(p["lb_" + key], expected, (lake_id, key))
+                checked += 1
+            if p["pct_date"] == self.data_date.isoformat():
+                self.assertEqual(p["lb_today"], p["pct_full"], lake_id)
+        self.assertGreaterEqual(checked, lakes.MIN_LAKES_WITH_PERCENT * len(LOOKBACK_KEYS))
 
     def test_one_file_per_lake(self):
         names = {path.stem for path in lakes.HISTORY_FOLDER.glob("*.json")}

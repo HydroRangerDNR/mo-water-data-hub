@@ -10,11 +10,17 @@
       the legend and the table.
     - Filters: flow condition, river basin, county, and a name or ID search.
     - Table: the same gages, sortable, with flow, date, condition,
-      percentile, the 7Q10 low flow where published, and lookbacks.
+      percentile, the 7Q10 low flow where published, and lookbacks (each
+      lookback's date is in its column header).
     - Details: facts about the chosen gage, a chart of its daily flow
       (history/gages/<id>.json, with an optional log scale) and a link to
       the gage's page on the USGS website.
   A link such as #/streamflow?id=USGS-06893000 opens the tab with that gage chosen.
+
+  flow_cfs is usually the daily mean for flow_date. For some gages it is
+  the latest single reading instead, and flow_kind says so ("daily mean" or "latest reading"); the tab then says
+  "latest reading" next to the value. Older files without flow_kind are
+  shown as plain "flow".
 
   Data: streamgages.geojson (see docs/DATA_CONTRACT.md).
 */
@@ -24,6 +30,22 @@
   const ui = window.HubUI;
   const esc = (text) => escapeHtml(text);
   let explorer = null;
+  let dataDate = null; // the gage file's data date: lookback dates count back from it
+
+  const HELP = "Condition compares today's daily mean flow with flows on the same day in past years: normal is the 25th to 75th percentile. 7Q10 is the lowest 7-day average flow expected once in 10 years.";
+
+  const isLatestReading = (r) => r.flow_kind === "latest reading";
+  /* What flow_cfs is, as a label: "Latest reading", "Daily mean" or "Flow". */
+  function flowLabel(r) {
+    if (isLatestReading(r)) return "Latest reading";
+    if (r.flow_kind === "daily mean") return "Daily mean";
+    return "Flow";
+  }
+  /* "1,230 cfs on Dec 20, 2026", with "(latest reading)" when it is one. */
+  function flowText(r) {
+    if (ui.isMissing(r.flow_cfs)) return ui.NA;
+    return `${ui.withUnit(r.flow_cfs, "cfs")} on ${ui.dateText(r.flow_date)}${isLatestReading(r) ? " (latest reading, not a daily mean)" : ""}`;
+  }
 
 
   /* The class name and its symbol, as one table cell or legend entry. */
@@ -45,18 +67,24 @@
     { symbol: ui.symbol(ui.flowScale.unranked.shape, ui.flowScale.unranked.color), text: "Not ranked" },
   ]);
 
-  function columnsFor(records) {
+  function columnsFor(records, date) {
     // The 7Q10 low flow is published for only some gages; the column
     // appears when at least one gage has it.
     const any7q10 = records.some((r) => !ui.isMissing(r.q7_10_cfs));
+    const anyKind = records.some((r) => !ui.isMissing(r.flow_kind));
     return [
       { key: "name", label: "Streamgage", type: "text" },
       { key: "flow_cfs", label: "Flow (cfs)", type: "number" },
-      { key: "flow_date", label: "Reading date", type: "date" },
+      // The date says when the flow is a single latest reading rather than a daily mean.
+      { key: "flow_date", label: "Reading date", type: "date", text: (r) => `${ui.dateText(r.flow_date)}${isLatestReading(r) && !ui.isMissing(r.flow_date) ? ", latest reading" : ""}` },
+      ...(anyKind ? [{ key: "flow_kind", label: "Flow is", type: "text", csvOnly: true }] : []),
       { key: "condition", label: "Condition", type: "text", value: conditionRank, text: (r) => ui.flowScale.of(r.percentile_class).name, html: conditionHtml },
       { key: "percentile", label: "Percentile", type: "number", text: (r) => ui.number(r.percentile, 0) },
       ...(any7q10 ? [{ key: "q7_10_cfs", label: "7Q10 low flow (cfs)", type: "number" }] : []),
-      ...ui.LOOKBACKS.map((lb) => ({ key: `lb_${lb.key}`, label: `${lb.short} (cfs)`, type: "number" })),
+      ...ui.LOOKBACKS.map((lb) => ({
+        key: `lb_${lb.key}`, label: ui.lookbackHeader(lb, date, "cfs"), type: "number",
+        csvLabel: `Daily mean flow, ${lb.label} (${ui.lookbackDate(date, lb) || "date not available"}) (cfs)`,
+      })),
       { key: "county", label: "County", type: "text" },
       { key: "river_basin", label: "River basin", type: "text" },
       { key: "drainage_sqmi", label: "Drainage area (sq mi)", type: "number" },
@@ -66,18 +94,23 @@
 
   function details(r, body, stillWanted) {
     const c = ui.flowScale.of(r.percentile_class);
-    const conditionText = ui.isMissing(r.percentile_class)
-      ? "Not ranked (no percentile for this day)"
+    // "Not ranked" is now a class name in the data, so test the number itself.
+    const conditionText = ui.isMissing(r.percentile)
+      ? (r.flow_kind === "latest reading"
+        ? "Not ranked (ranks use daily means; this is a latest reading)"
+        : "Not ranked (no percentile for this day of the year)")
       : `${c.name} (${ui.ordinal(r.percentile)} for this day of the year)`;
     body.innerHTML = `
-      <p class="hub-lead">${esc(ui.isMissing(r.flow_cfs) ? "The latest flow is not available." : `Flow was ${ui.withUnit(r.flow_cfs, "cfs")} on ${ui.dateText(r.flow_date)}.`)}</p>
+      <p class="hub-lead">${esc(ui.isMissing(r.flow_cfs) ? "The latest flow is not available."
+        : isLatestReading(r) ? `The latest reading was ${ui.withUnit(r.flow_cfs, "cfs")} on ${ui.dateText(r.flow_date)} (a single reading, not a daily mean).`
+        : `${r.flow_kind === "daily mean" ? "Daily mean flow" : "Flow"} was ${ui.withUnit(r.flow_cfs, "cfs")} on ${ui.dateText(r.flow_date)}.`)}</p>
       ${ui.statRow([
-        { label: "Today", value: ui.withUnit("lb_today" in r ? r.lb_today : r.flow_cfs, "cfs") },
-        ...ui.LOOKBACKS.map((lb) => ({ label: lb.label, value: ui.withUnit(r[`lb_${lb.key}`], "cfs") })),
-      ], { label: "Daily mean flow, today back to a year ago" })}
+        { label: flowLabel(r), value: ui.withUnit(r.flow_cfs, "cfs"), note: ui.dateText(r.flow_date) },
+        ...ui.lookbackStats(dataDate, (lb) => ui.withUnit(r[`lb_${lb.key}`], "cfs")),
+      ], { label: "Flow, latest back to a year ago (lookbacks are daily means)" })}
       ${ui.facts([
         ["USGS ID", r.id],
-        ["Flow", ui.isMissing(r.flow_cfs) ? ui.NA : `${ui.withUnit(r.flow_cfs, "cfs")} on ${ui.dateText(r.flow_date)}`],
+        [r.flow_kind === "daily mean" ? "Daily mean flow" : "Flow", flowText(r)],
         ["Condition", null, `<span class="hub-with-symbol">${ui.symbol(c.shape, c.color, { size: 16 })}${esc(conditionText)}</span>`],
         ["7Q10 low flow", ui.withUnit(r.q7_10_cfs, "cfs")],
         ["Drainage area", ui.withUnit(r.drainage_sqmi, "sq mi")],
@@ -91,6 +124,7 @@
     ui.load(`history/gages/${encodeURIComponent(r.id)}.json`).then((file) => {
       if (!stillWanted()) return;
       if (!file || !Array.isArray(file.series)) {
+        slot.classList.add("is-empty");
         slot.innerHTML = ui.emptyHtml("Flow history not available.", "A year of daily flows for this gage is not published yet. The USGS page linked above has its full record.");
         return;
       }
@@ -112,7 +146,7 @@
     return `<p class="hub-lead">${esc(sum.lead)}</p>
       ${ui.statRow(sum.items, { label: "Active streamgages by flow condition" })}
       ${ui.asOf(ui.fileDate(file), { what: "Flow readings", source: ui.fileSource(file), note: `${ui.plural(records.length, "active gage", "active gages")}, in Missouri and about 30 miles beyond` })}
-      <p class="hub-help">Condition compares today's daily mean flow with flows on the same day in past years: normal is the 25th to 75th percentile. 7Q10 is the lowest 7-day average flow expected once in 10 years.</p>`;
+      <p class="hub-help">${esc(HELP)}</p>`;
   }
 
   async function loadData() {
@@ -126,8 +160,9 @@
       .filter((f) => f.properties && f.properties.active !== false)
       .map((f) => ({ ...f.properties, name: f.properties.name || f.properties.id, coords: f.geometry && f.geometry.coordinates }))
       .filter((r) => !ui.isMissing(r.id));
-    config.columns = columnsFor(records);
-    explorer.setData(records, summaryHtml(file, records));
+    dataDate = ui.fileDate(file);
+    config.columns = columnsFor(records, dataDate);
+    explorer.setData(records, summaryHtml(file, records), { dataDate });
   }
 
   const config = {
@@ -136,10 +171,12 @@
     intro: "Today's flow at each active USGS streamgage in and near Missouri, compared with the same day in past years.",
     noun: { one: "streamgage", many: "streamgages" },
     loadingText: "Loading streamgage readings",
+    summaryItems: ui.summaryItems.streamflow(),
+    help: HELP,
     mapLabel: "Map of active streamgages. Symbol shape and color show the flow condition. Every gage on the map is also in the table below.",
     legendHtml,
-    caption: "Active streamgages, flow and condition",
-    tableTitle: "Streamgages: today back to a year ago",
+    caption: "Active streamgages: flow, condition and lookbacks",
+    tableTitle: "Streamgages: latest flow back to a year ago",
     emptyDetails: ui.emptyHtml("No streamgage selected.", "Choose a gage on the map or a gage name in the table to see its flow, how it compares with normal, and a chart of its past year."),
     filters: [
       {
@@ -150,7 +187,7 @@
       { key: "county", label: "County", allLabel: "All counties", value: (r) => r.county, missingLabel: "County not available" },
     ],
     search: { label: "Search by gage name or ID", hint: "For example, Gasconade or 06934000.", text: (r) => `${r.name} ${r.id}` },
-    columns: columnsFor([]),
+    columns: columnsFor([], null),
     sort: { key: "name", dir: "ascending" },
     details,
     buildLayer: (map, records, onSelect) => ui.pointLayer(map, records, {
@@ -161,7 +198,7 @@
         return ui.symbol(c.shape, c.color, { size: 16, selected });
       },
       title: (r) => r.name,
-      popup: (r) => `<strong>${esc(r.name)}</strong><br>${esc(ui.withUnit(r.flow_cfs, "cfs"))} on ${esc(ui.dateText(r.flow_date))}<br>${esc(ui.flowScale.of(r.percentile_class).name)}`,
+      popup: (r) => `<strong>${esc(r.name)}</strong><br>${esc(flowText(r))}<br>${esc(ui.flowScale.of(r.percentile_class).name)}`,
       onSelect,
     }),
   };

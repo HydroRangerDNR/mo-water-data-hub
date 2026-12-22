@@ -12,11 +12,17 @@
                    so a missing file never stops a tab from working.
     Legends        the color and shape scales for lakes, streamflow,
                    groundwater and drought, used by the maps, the legends
-                   and the tables, so all three always agree.
-    asOf, statRow  the "data as of" date line and a compact row of numbers.
+                   and the tables, so all three always agree. Every scale
+                   has a cue besides color: shapes, the lake "fill level"
+                   circle (lakeGlyph) and the drought hatching.
+    Lookbacks      the 1 week to 1 year lookbacks and the date each one
+                   describes (data date minus 7, 30, 91, 182 or 365 days).
+    asOf, statRow  the "data as of" date line and a compact row of numbers;
+                   summaryLoading, a placeholder of the same shape.
     table          a sortable table where a row can be selected. Column
-                   headers are buttons; the first cell of each row is a
-                   button that selects the record (Enter or click).
+                   headers are buttons; the rows are one Tab stop, moved
+                   with the arrow keys; Enter or a click selects the record.
+                   "Download table (CSV)" saves the rows shown.
     filterSelect, searchBox   filters with visible labels.
     lineChart, bandChart      small charts drawn as plain SVG, each with its
                    numbers as a table, axis labels and units, and a readout
@@ -66,11 +72,14 @@
   }
 
   /* A change with its sign, such as "+1.01 ft" or "−0.57 ft". The minus is
-     a true minus sign, which screen readers read as "minus". */
+     a true minus sign, which screen readers read as "minus". The value is
+     rounded first, so a change too small to show reads "0.0", never
+     "+0.0" or "−0.0". */
   function signed(value, digits = 2, unit = "") {
     if (isMissing(value)) return NA;
-    const sign = value > 0 ? "+" : value < 0 ? "−" : "";
-    return `${sign}${number(Math.abs(value), digits)}${unit ? " " + unit : ""}`;
+    const rounded = Number(value.toFixed(digits));
+    const sign = rounded > 0 ? "+" : rounded < 0 ? "−" : "";
+    return `${sign}${number(Math.abs(rounded), digits)}${unit ? " " + unit : ""}`;
   }
 
   /* A YYYY-MM-DD date as "Dec 20, 2026". Read as a calendar date (UTC) so
@@ -122,6 +131,37 @@
     { key: "6mo", label: "6 months ago", short: "6 mo ago", days: 182 },
     { key: "1yr", label: "1 year ago", short: "1 yr ago", days: 365 },
   ];
+
+  /*
+    The date a lookback value describes. The nightly job takes each lookback
+    as the reading nearest to (data date minus N days), so that target date
+    is what every lookback number is labelled with.
+  */
+  function lookbackDate(dataDate, lb) {
+    return daysBefore(dataDate, lb.days);
+  }
+
+  /* "Dec 13", with the year added when it differs from the data date's
+     ("Dec 20, 2025"), for column headers where space is short. */
+  function shortDate(iso, refIso) {
+    if (isMissing(iso)) return NA;
+    const sameYear = !isMissing(refIso) && String(iso).slice(0, 4) === String(refIso).slice(0, 4);
+    return dateText(iso, sameYear ? { month: "short", day: "numeric" } : undefined);
+  }
+
+  /* A lookback column header with its date: "1 wk ago (Dec 13)", or
+     "1 wk ago (Dec 13), cfs" with a unit. Without a data date, just the
+     lookback ("1 wk ago, cfs"). */
+  function lookbackHeader(lb, dataDate, unit = "") {
+    const when = lookbackDate(dataDate, lb);
+    return `${lb.short}${when ? ` (${shortDate(when, dataDate)})` : ""}${unit ? `, ${unit}` : ""}`;
+  }
+
+  /* The lookback items for a details stat row: each value with its date.
+     valueOf(lb) gives the text for one lookback. */
+  function lookbackStats(dataDate, valueOf) {
+    return LOOKBACKS.map((lb) => ({ label: lb.label, value: valueOf(lb), note: dateText(lookbackDate(dataDate, lb)) }));
+  }
 
   // ---- Data ------------------------------------------------------------------
 
@@ -211,21 +251,60 @@
       `<g fill="${fill}" stroke="${INK}" stroke-width="1.4"${dash}>${SHAPES[shape] || SHAPES.circle}</g></svg>`;
   }
 
-  /* A filled square swatch (for drought categories and bars). */
-  function swatch(color) {
-    return `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><rect x="1.5" y="1.5" width="17" height="17" fill="${color}" stroke="${INK}" stroke-width="1.2"/></svg>`;
+  /* A filled square swatch (for drought categories and bars). fill may be a
+     color or a pattern reference such as "url(#hub-dm-2)". */
+  function swatch(color, fill = color) {
+    return `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><rect x="1.5" y="1.5" width="17" height="17" fill="${fill}" stroke="${INK}" stroke-width="1.2"/></svg>`;
   }
 
   // Lakes: percent of the conservation pool that is full. Brown (low) to
   // blue (high); this pairing stays distinct for the common kinds of color
-  // blindness. Gray with a dashed outline when not available.
+  // blindness. The middle bin is a mid gray rather than near-white, so it
+  // still shows on the light basemap. Color is never the only cue: each
+  // lake's circle is filled with water up to its percent full (lakeGlyph).
   const LAKE_BINS = [
-    { below: 50, color: "#A6611A", label: "Under 50% full" },
-    { below: 75, color: "#DFC27D", label: "50 to 75% full" },
-    { below: 90, color: "#F5F5F5", label: "75 to 90% full" },
-    { below: 99.95, color: "#92C5DE", label: "90 to 99% full" },
-    { below: Infinity, color: "#0571B0", label: "Full (100%)" },
+    { below: 50, color: "#A6611A", label: "Under 50% full", sample: 35 },
+    { below: 75, color: "#DFC27D", label: "50 to 75% full", sample: 62 },
+    { below: 90, color: "#BDBDBD", label: "75 to 90% full", sample: 82 },
+    { below: 99.95, color: "#92C5DE", label: "90 to 99% full", sample: 95 },
+    { below: Infinity, color: "#0571B0", label: "Full (100%)", sample: 100 },
   ];
+
+  /*
+    One lake as a circle that is filled with water up to its percent full,
+    like a gauge: the water's top edge is drawn as a dark line, so how full
+    a lake is can be read without telling colors apart. The water takes its
+    bin's color; the empty part is white. A lake without a reading is an
+    empty circle with a dashed outline. diameter is in pixels; selected
+    adds the navy selection ring used by every map.
+  */
+  function lakeGlyph(value, diameter, { selected = false } = {}) {
+    const ring = selected ? 4.5 : 0;
+    const pad = 1.5 + ring;
+    const r = diameter / 2;
+    const size = Math.ceil(diameter + pad * 2);
+    const c = size / 2;
+    const missing = isMissing(value);
+    const share = missing ? 0 : Math.max(0, Math.min(1, value / 100));
+    const color = lakeScale.color(value);
+    let water = "";
+    if (share >= 0.995) {
+      water = `<circle cx="${c}" cy="${c}" r="${r}" fill="${color}"/>`;
+    } else if (share > 0.005) {
+      // The water is the part of the circle below the line y0 (a circular
+      // segment): an arc from the left end of the line, round the bottom,
+      // to its right end. It is the larger arc when the line is above the middle.
+      const y0 = c + r - 2 * r * share;
+      const dx = Math.sqrt(Math.max(0, r * r - (y0 - c) ** 2));
+      const f = (v) => v.toFixed(2);
+      water = `<path d="M${f(c - dx)} ${f(y0)} A${r} ${r} 0 ${share > 0.5 ? 1 : 0} 0 ${f(c + dx)} ${f(y0)} Z" fill="${color}"/>` +
+        `<line x1="${f(c - dx)}" x2="${f(c + dx)}" y1="${f(y0)}" y2="${f(y0)}" stroke="${INK}" stroke-width="1.3"/>`;
+    }
+    const halo = selected ? `<circle cx="${c}" cy="${c}" r="${r + 3}" fill="none" stroke="#1E3A62" stroke-width="2.5"/>` : "";
+    return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true" focusable="false">${halo}` +
+      `<circle cx="${c}" cy="${c}" r="${r}" fill="#fff"/>${water}` +
+      `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${INK}" stroke-width="1.4"${missing ? ' stroke-dasharray="3 2"' : ""}/></svg>`;
+  }
   const lakeScale = {
     bins: LAKE_BINS,
     missing: { color: GRAY, label: "Percent full not available" },
@@ -276,15 +355,29 @@
   };
 
   // Drought: the official U.S. Drought Monitor colors, always shown with
-  // the category's name.
+  // the category's name. "None" is the Drought Monitor's own word for no
+  // drought area, used everywhere on the site.
+  // On the map and in its legend each category also has its own hatching
+  // (none, dots, sparse lines, dense lines, cross-hatching, dense
+  // cross-hatching), getting denser as drought gets worse, so the map can
+  // be read without telling colors apart.
   const DROUGHT = [
-    { cls: -1, key: "none", code: "None", name: "No drought", color: "#FFFFFF" },
+    { cls: -1, key: "none", code: "None", name: "None", color: "#FFFFFF" },
     { cls: 0, key: "d0", code: "D0", name: "Abnormally dry", color: "#FFFF00" },
     { cls: 1, key: "d1", code: "D1", name: "Moderate drought", color: "#FCD37F" },
     { cls: 2, key: "d2", code: "D2", name: "Severe drought", color: "#FFAA00" },
     { cls: 3, key: "d3", code: "D3", name: "Extreme drought", color: "#E60000" },
     { cls: 4, key: "d4", code: "D4", name: "Exceptional drought", color: "#730000" },
   ];
+  // The hatching drawn over each category's color (SVG pattern contents,
+  // in an 8 by 8 pixel tile). Lines are dark ink, white on the darkest red.
+  const DROUGHT_HATCH = {
+    0: `<circle cx="2" cy="2" r="1" fill="${INK}" fill-opacity="0.75"/><circle cx="6" cy="6" r="1" fill="${INK}" fill-opacity="0.75"/>`,
+    1: `<path d="M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6" stroke="${INK}" stroke-opacity="0.7" stroke-width="1"/>`,
+    2: `<path d="M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6 M-2 6 L6 -2 M2 10 L10 2" stroke="${INK}" stroke-opacity="0.75" stroke-width="1"/>`,
+    3: `<path d="M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6 M-2 6 L2 10 M0 0 L8 8 M6 -2 L10 2" stroke="${INK}" stroke-opacity="0.8" stroke-width="1"/>`,
+    4: `<path d="M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6 M-2 6 L6 -2 M2 10 L10 2 M-2 6 L2 10 M0 0 L8 8 M6 -2 L10 2 M2 -2 L10 6 M-2 2 L6 10" stroke="#fff" stroke-opacity="0.55" stroke-width="0.8"/>`,
+  };
   const droughtScale = {
     categories: DROUGHT,
     of(cls) {
@@ -294,6 +387,26 @@
       const c = this.of(cls);
       if (!c) return NA;
       return c.cls < 0 ? c.name : `${c.code} ${c.name}`;
+    },
+    /* The fill for a category: its hatched pattern (needs patternDefs() on
+       the page), plain white for None, gray when not available. */
+    fill(cls) {
+      const c = this.of(cls);
+      if (!c) return GRAY;
+      return DROUGHT_HATCH[c.cls] ? `url(#hub-dm-${c.cls})` : c.color;
+    },
+    /* The SVG patterns, once per page section that uses fill(). They are
+       drawn in a zero-size SVG (not display:none, which would stop
+       browsers drawing the patterns). */
+    patternDefs() {
+      const patterns = DROUGHT.filter((c) => DROUGHT_HATCH[c.cls]).map((c) =>
+        `<pattern id="hub-dm-${c.cls}" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="${c.color}"/>${DROUGHT_HATCH[c.cls]}</pattern>`).join("");
+      return `<svg class="hub-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>${patterns}</defs></svg>`;
+    },
+    /* The category's swatch with its hatching, for the legend and table. */
+    swatch(cls) {
+      const c = this.of(cls);
+      return swatch(c ? c.color : GRAY, this.fill(cls));
     },
   };
 
@@ -321,11 +434,35 @@
   function statRow(items, { label = null } = {}) {
     // A date note adds nothing when the value itself is not available.
     const showNote = (item) => item.note && item.note !== NA && item.value !== NA;
+    // While loading (value undefined), a gray bar stands in for the value
+    // and its date, about as wide as they will be (a percent and a date
+    // are about 8.6rem; item.width can say otherwise), so the row wraps
+    // the same way once the numbers arrive and nothing below it moves.
+    const valueHtml = (item) => item.value === undefined
+      ? `<span class="hub-stat__value"><span class="hub-skeleton hub-skeleton--inline" style="width:${item.width || (item.note ? 8.6 : 2.5)}rem"></span></span>`
+      : `<span class="hub-stat__value">${textHtml(item.value)}</span>${showNote(item) ? `<span class="hub-stat__note">${esc(item.note)}</span>` : ""}`;
     const parts = items.map((item) => `<div class="hub-stat">
         <dt>${item.symbol || ""}${esc(item.label)}</dt>
-        <dd><span class="hub-stat__value">${textHtml(item.value)}</span>${showNote(item) ? `<span class="hub-stat__note">${esc(item.note)}</span>` : ""}</dd>
+        <dd>${valueHtml(item)}</dd>
       </div>`).join("");
     return `<dl class="hub-stats"${label ? ` aria-label="${esc(label)}"` : ""}>${parts}</dl>`;
+  }
+
+  /*
+    A summary while its data load: the same parts as the finished summary
+    (lead sentence, row of numbers with their labels, date line, help
+    text), with the loading message in place of the sentence and gray bars
+    in place of the numbers. Because it has the same shape and height, the
+    page does not move when the real summary replaces it.
+      text   loading message ("Loading lake readings")
+      items  the stat items with value left undefined (labels known ahead)
+      help   the help text under the summary, if any
+  */
+  function summaryLoading(text, items = [], help = "") {
+    return `<p class="hub-lead hub-lead--loading">${esc(text)}</p>
+      ${items.length ? statRow(items) : ""}
+      <p class="hub-asof"><span class="hub-skeleton hub-skeleton--inline" style="width:min(26rem, 80%)"></span></p>
+      ${help ? `<p class="hub-help">${esc(help)}</p>` : ""}`;
   }
 
   /* A definition list of facts for the details panel: [[label, text], ...]. */
@@ -334,10 +471,11 @@
       `<div><dt>${esc(label)}</dt><dd>${html || textHtml(isMissing(text) ? NA : String(text))}</dd></div>`).join("")}</dl>`;
   }
 
-  /* A loading placeholder: gray bars where content will be (no animation). */
-  function loadingHtml(text, lines = 3) {
+  /* A loading placeholder: gray bars where content will be (no animation).
+     className adds a class, for example one that reserves the final height. */
+  function loadingHtml(text, lines = 3, className = "") {
     const bars = Array.from({ length: lines }, (_, i) => `<span class="hub-skeleton" style="width:${[88, 64, 76, 52][i % 4]}%"></span>`).join("");
-    return `<div class="hub-loading"><p class="hub-loading__text">${esc(text)}</p>${bars}</div>`;
+    return `<div class="hub-loading${className ? " " + className : ""}"><p class="hub-loading__text">${esc(text)}</p>${bars}</div>`;
   }
 
   /* An empty state that says what is missing and what to do next. */
@@ -351,30 +489,55 @@
     table(container, options) draws a table and returns controls for it.
     options:
       id          unique id prefix
-      caption     the table's name (a count of shown rows is added)
+      caption     the table's name (a count of shown rows is added). The
+                  caption is for screen readers; the panel's visible
+                  heading already names the table, so it is not shown twice.
       noun        { one: "lake", many: "lakes" }
       columns     [{ key, label, type: "text" | "number" | "date",
                      value(row) for sorting, text(row) shown as text,
-                     html(row) shown as HTML (already escaped) }]
+                     html(row) shown as HTML (already escaped),
+                     csv(row) the value written to the CSV file (optional),
+                     csvLabel the CSV column name when it should differ,
+                     csvOnly  true for a column that is only in the CSV }]
                   The first column names the record: it becomes the row
                   header, holding the button that selects the row.
-      rowId(row), sort: { key, dir: "ascending" | "descending" }
+      rowId(row), sort: { key, dir: "ascending" | "descending",
+                          then: [{ key, dir }] tie-breakers }
       onSelect(id) called when a row is chosen
       emptyHtml() what to say when no rows match
+      download    { name, date() } adds a "Download table (CSV)" button;
+                  the file is <name>-<date>.csv
+      selectText  what choosing a row does, for the help line (default
+                  "to see it on the map with its details")
     Controls: setRows(rows), select(id, { scroll }), setColumns(columns)
+
+    Keyboard: the rows are one stop in the Tab order (a "roving tab stop"):
+    only one row's button can be reached with Tab, and the Up and Down
+    arrows, Home, End, Page Up and Page Down move between rows. Enter or
+    Space selects the row. Without this, a table of 490 streamgages would
+    take 490 presses of Tab to get past. The column header buttons stay in
+    the Tab order.
   */
   function table(container, options) {
     const id = options.id;
     let columns = options.columns;
     let rows = [];
+    let sorted = [];
     let sortKey = (options.sort && options.sort.key) || columns[0].key;
     let sortDir = (options.sort && options.sort.dir) || "ascending";
+    const tieBreaks = (options.sort && options.sort.then) || [];
     let selected = null;
+    let active = null; // the row whose button is the table's one Tab stop
 
+    const many = options.noun.many;
     container.innerHTML = `
+      <div class="hub-table-tools">
+        <p class="hub-table-help" id="${id}-help">Choose a column header to sort, or a ${esc(options.noun.one)}'s name ${esc(options.selectText || "to see it on the map with its details")}. By keyboard, the rows are a single Tab stop: the Up and Down arrow keys (and Home, End, Page Up, Page Down) move between ${esc(many)}, and Enter selects one.</p>
+        ${options.download ? '<button type="button" class="button button--secondary hub-small-button hub-download">Download table (CSV)</button>' : ""}
+      </div>
       <div class="hub-table-wrap" role="region" aria-labelledby="${id}-caption" tabindex="0">
-        <table class="hub-table" id="${id}">
-          <caption id="${id}-caption"></caption>
+        <table class="hub-table" id="${id}" aria-describedby="${id}-help">
+          <caption id="${id}-caption" class="visually-hidden"></caption>
           <thead><tr></tr></thead>
           <tbody></tbody>
         </table>
@@ -385,7 +548,9 @@
     const headRow = container.querySelector("thead tr");
     const body = container.querySelector("tbody");
     const emptyEl = container.querySelector(".hub-table-empty");
+    const downloadButton = container.querySelector(".hub-download");
 
+    const shownColumns = () => columns.filter((c) => !c.csvOnly);
     const colByKey = () => new Map(columns.map((c) => [c.key, c]));
     const rawValue = (col, row) => (col.value ? col.value(row) : row[col.key]);
     const cellText = (col, row) => {
@@ -398,8 +563,9 @@
 
     // Missing values always sort last, in either direction, so the rows
     // with numbers stay together at the top.
-    function compare(a, b) {
-      const col = colByKey().get(sortKey);
+    function compareBy(key, dir, a, b) {
+      const col = colByKey().get(key);
+      if (!col) return 0;
       const va = rawValue(col, a);
       const vb = rawValue(col, b);
       const ma = isMissing(va);
@@ -408,16 +574,23 @@
       const order = typeof va === "number" && typeof vb === "number"
         ? va - vb
         : String(va).localeCompare(String(vb), "en-US", { numeric: true, sensitivity: "base" });
-      return sortDir === "ascending" ? order : -order;
+      return dir === "ascending" ? order : -order;
+    }
+    // Ties are broken by the table's tie-breakers (for example, the worse
+    // drought category first), then by name, so the order never looks random.
+    function compare(a, b) {
+      let order = compareBy(sortKey, sortDir, a, b);
+      for (const t of tieBreaks) order = order || compareBy(t.key, t.dir, a, b);
+      return order || compareBy(columns[0].key, "ascending", a, b);
     }
 
     function drawHead() {
-      headRow.innerHTML = columns.map((col) => {
-        const sorted = col.key === sortKey;
+      headRow.innerHTML = shownColumns().map((col) => {
+        const isSorted = col.key === sortKey;
         const cls = col.type === "number" ? ' class="num"' : "";
-        const arrow = !sorted ? "M5 6.5 L8 3 L11 6.5 M5 9.5 L8 13 L11 9.5" : sortDir === "ascending" ? "M4 10 L8 5 L12 10" : "M4 6 L8 11 L12 6";
-        return `<th scope="col"${cls}${sorted ? ` aria-sort="${sortDir}"` : ""}>` +
-          `<button type="button" class="hub-sort${sorted ? " is-sorted" : ""}" data-key="${esc(col.key)}">` +
+        const arrow = !isSorted ? "M5 6.5 L8 3 L11 6.5 M5 9.5 L8 13 L11 9.5" : sortDir === "ascending" ? "M4 10 L8 5 L12 10" : "M4 6 L8 11 L12 6";
+        return `<th scope="col"${cls}${isSorted ? ` aria-sort="${sortDir}"` : ""}>` +
+          `<button type="button" class="hub-sort${isSorted ? " is-sorted" : ""}" data-key="${esc(col.key)}">` +
           `<span>${esc(col.label)}</span>` +
           `<svg class="hub-sort__icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="${arrow}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>` +
           `</button></th>`;
@@ -425,28 +598,33 @@
     }
 
     function drawBody() {
-      const sortedRows = rows.slice().sort(compare);
-      body.innerHTML = sortedRows.map((row) => {
-        const rid = String(options.rowId(row));
+      sorted = rows.slice().sort(compare);
+      const ids = sorted.map((row) => String(options.rowId(row)));
+      // Keep the Tab stop on the same row when it is still shown; else on
+      // the selected row; else on the first row.
+      if (!ids.includes(active)) active = ids.includes(selected) ? selected : (ids[0] ?? null);
+      const cols = shownColumns();
+      body.innerHTML = sorted.map((row, r) => {
+        const rid = ids[r];
         const isSel = rid === selected;
-        const cells = columns.map((col, i) => {
+        const cells = cols.map((col, i) => {
           const text = cellText(col, row);
           const html = col.html ? col.html(row) : textHtml(text);
           const cls = [col.type === "number" ? "num" : "", text === NA ? "na" : "", col.className || ""].filter(Boolean).join(" ");
           if (i === 0) {
-            return `<th scope="row"${cls ? ` class="${cls}"` : ""}><button type="button" class="hub-row-button" data-id="${esc(rid)}" aria-pressed="${isSel}">${html}</button></th>`;
+            return `<th scope="row"${cls ? ` class="${cls}"` : ""}><button type="button" class="hub-row-button" data-id="${esc(rid)}" aria-pressed="${isSel}" tabindex="${rid === active ? 0 : -1}">${html}</button></th>`;
           }
           return `<td${cls ? ` class="${cls}"` : ""}>${html}</td>`;
         }).join("");
         return `<tr data-id="${esc(rid)}"${isSel ? ' class="is-selected"' : ""}>${cells}</tr>`;
       }).join("");
       const total = options.total ? options.total() : rows.length;
-      captionEl.innerHTML = `${esc(options.caption)} <span class="hub-caption-count">(${rows.length === total ? plural(total, options.noun.one, options.noun.many) : `${rows.length.toLocaleString("en-US")} of ${plural(total, options.noun.one, options.noun.many)} shown`})</span>` +
-        `<span class="visually-hidden">. Column headers are buttons that sort the table. Choose a ${esc(options.noun.one)}'s name to select it on the map and show its details.</span>`;
+      captionEl.textContent = `${options.caption} (${rows.length === total ? plural(total, options.noun.one, many) : `${rows.length.toLocaleString("en-US")} of ${plural(total, options.noun.one, many)} shown`})`;
       const none = rows.length === 0;
       wrap.hidden = none;
       emptyEl.hidden = !none;
-      if (none) emptyEl.innerHTML = options.emptyHtml ? options.emptyHtml() : emptyHtml(`No ${options.noun.many} to show.`, "");
+      if (downloadButton) downloadButton.disabled = none;
+      if (none) emptyEl.innerHTML = options.emptyHtml ? options.emptyHtml() : emptyHtml(`No ${many} to show.`, "");
     }
 
     headRow.addEventListener("click", (event) => {
@@ -468,17 +646,64 @@
     body.addEventListener("click", (event) => {
       if (event.target.closest("a")) return;
       const row = event.target.closest("tr[data-id]");
-      if (row && options.onSelect) options.onSelect(row.dataset.id);
+      if (!row) return;
+      setActive(row.dataset.id);
+      if (options.onSelect) options.onSelect(row.dataset.id);
     });
 
     // Height of the column headers, which stay at the top of the table's
     // scroll area (the header cells are what stay on screen, not the row).
-    const headHeight = () => wrap.clientTop + headRow.cells[0].offsetHeight;
+    const headHeight = () => wrap.clientTop + (headRow.cells[0] ? headRow.cells[0].offsetHeight : 0);
     function alignUnderHead(tr) {
       const gap = tr.getBoundingClientRect().top - (wrap.getBoundingClientRect().top + headHeight());
       // Rounded up, so the row above ends up fully behind the headers.
       wrap.scrollTop = Math.ceil(wrap.scrollTop + gap);
     }
+    /* Scroll the table's own area just enough to show the whole row below
+       the column headers. */
+    function keepInView(tr) {
+      const box = wrap.getBoundingClientRect();
+      const r = tr.getBoundingClientRect();
+      const top = box.top + headHeight();
+      const bottom = box.top + wrap.clientTop + wrap.clientHeight;
+      if (r.top < top) wrap.scrollTop -= Math.ceil(top - r.top);
+      else if (r.bottom > bottom) wrap.scrollTop += Math.ceil(r.bottom - bottom);
+    }
+
+    /* Move the table's one Tab stop to this row. */
+    function setActive(rid) {
+      if (rid === active) return;
+      const old = active === null ? null : body.querySelector(`.hub-row-button[data-id="${CSS.escape(active)}"]`);
+      if (old) old.tabIndex = -1;
+      active = rid;
+      const now = body.querySelector(`.hub-row-button[data-id="${CSS.escape(rid)}"]`);
+      if (now) now.tabIndex = 0;
+    }
+
+    // Arrow keys and friends move between rows (see the note above).
+    body.addEventListener("keydown", (event) => {
+      const button = event.target.closest(".hub-row-button");
+      if (!button || event.altKey || event.ctrlKey || event.metaKey) return;
+      const buttons = [...body.querySelectorAll(".hub-row-button")];
+      const i = buttons.indexOf(button);
+      const rowHeight = button.closest("tr").offsetHeight || 36;
+      // A page is the rows that fit in the table's scroll area, less one,
+      // so the row that had focus stays in view.
+      const page = Math.max(1, Math.floor((wrap.clientHeight - headHeight()) / rowHeight) - 1);
+      const target = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: buttons.length - 1, PageDown: i + page, PageUp: i - page }[event.key];
+      if (target === undefined) return;
+      event.preventDefault();
+      const next = buttons[Math.max(0, Math.min(buttons.length - 1, target))];
+      if (!next || next === button) return;
+      setActive(next.dataset.id);
+      const tr = next.closest("tr");
+      keepInView(tr);
+      next.focus({ preventScroll: true });
+      // If the table itself is partly off screen, scroll the page just
+      // enough to show the row (the table's own area is already right).
+      const r = tr.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) tr.scrollIntoView({ block: "nearest" });
+    });
 
     /* Mark one row as selected. scroll: bring it into view inside the
        table's own scroll area (the page itself does not jump). */
@@ -494,6 +719,8 @@
       if (!tr) return;
       tr.classList.add("is-selected");
       tr.querySelector(".hub-row-button").setAttribute("aria-pressed", "true");
+      // Tab into the rows lands on the chosen record.
+      setActive(selected);
       if (scroll && wrap.scrollHeight > wrap.clientHeight) {
         // If the row is out of view, scroll so it sits right under the
         // column headers. Lining it up exactly leaves no row half hidden
@@ -510,13 +737,68 @@
       }
     }
 
+    /* The shown rows, in the shown order, as CSV text (RFC 4180, CRLF line
+       ends). Headers carry units and dates; numbers are written plainly
+       (no thousands separators) and dates as YYYY-MM-DD so spreadsheets
+       read them as numbers and dates; a missing value is an empty cell. */
+    function csvText() {
+      const csvValue = (col, row) => {
+        if (col.csv) return col.csv(row);
+        const value = rawValue(col, row);
+        if (col.type === "number" && typeof value === "number") return value;
+        if (col.type === "date") return isMissing(value) ? null : String(value).slice(0, 10);
+        const text = cellText(col, row);
+        return text === NA ? null : text;
+      };
+      const lines = [columns.map((col) => csvCell(col.csvLabel || col.label)).join(",")];
+      for (const row of sorted) lines.push(columns.map((col) => csvCell(csvValue(col, row))).join(","));
+      return lines.join("\r\n") + "\r\n";
+    }
+
+    if (downloadButton) {
+      downloadButton.addEventListener("click", () => {
+        const date = options.download.date ? options.download.date() : null;
+        const name = `${options.download.name}${date ? "-" + date : ""}.csv`;
+        saveFile(name, csvText(), "text/csv;charset=utf-8");
+        announce(`Downloaded ${name}: ${plural(sorted.length, "row", "rows")}.`);
+      });
+    }
+
     drawHead();
     drawBody();
     return {
       setRows(newRows) { rows = newRows; drawBody(); },
       setColumns(newColumns) { columns = newColumns; if (!columns.some((c) => c.key === sortKey)) sortKey = columns[0].key; drawHead(); drawBody(); },
       select,
+      csvText,
     };
+  }
+
+  /*
+    One CSV cell. A cell that starts with = + - @ (or a tab or carriage
+    return) could run as a formula when the file is opened in a
+    spreadsheet, so it gets a leading apostrophe and is read as text. A
+    real number (such as -0.57) is safe and stays a number.
+  */
+  function csvCell(value) {
+    if (isMissing(value)) return "";
+    let text = String(value);
+    if (typeof value !== "number" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  }
+
+  /* Hand a file of text to the browser to save. The byte order mark lets
+     spreadsheet programs read the file as UTF-8 (for words like "−"). */
+  function saveFile(name, text, type) {
+    const url = URL.createObjectURL(new Blob(["\uFEFF", text], { type }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.hidden = true;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
 
   // ---- Filters ------------------------------------------------------------------
@@ -760,14 +1042,21 @@
       invert     larger values drawn lower, with a note saying so
       allowLog   offer a "log scale" button (for streamflow)
       note       a line under the chart
+      tableText(v)  text for a value in the chart's table of numbers
+                 (default: the plain number)
+    The history files hold about 400 days; the chart shows the past year
+    only (the latest date and 365 days before it), as its title says.
   */
   function lineChart(el, options) {
-    const points = (options.series || [])
+    const all = (options.series || [])
       .filter((p) => Array.isArray(p) && p.length >= 2 && !Number.isNaN(toTime(p[0])))
       .map(([date, value]) => ({ t: toTime(date), date, value: isMissing(value) ? null : Number(value) }))
       .sort((a, b) => a.t - b.t);
+    const yearStart = all.length ? all[all.length - 1].t - 365 * DAY_MS : 0;
+    const points = all.filter((p) => p.t >= yearStart);
     const values = points.map((p) => p.value).filter((v) => v !== null);
     if (points.length < 2 || values.length < 2) {
+      el.classList.add("is-empty");
       el.innerHTML = emptyHtml("History chart not available.", "There are not enough readings to draw a chart for this record yet.");
       return;
     }
@@ -819,7 +1108,7 @@
         dotValue: (p) => p.value,
         readout: (p) => `${dateText(p.date)}: ${valueText(p.value)}`,
         tableHead: ["Date", `${options.tableLabel || options.yLabel}`],
-        tableRow: (p) => [dateText(p.date), isMissing(p.value) ? NA : number(p.value)],
+        tableRow: (p) => [dateText(p.date), isMissing(p.value) ? NA : options.tableText ? options.tableText(p.value) : number(p.value)],
       });
       const toggle = el.querySelector(".hub-chart__controls button");
       if (toggle) {
@@ -915,6 +1204,10 @@
       icon(r, selected)  SVG for a shaped symbol (drawn as HTML markers), or
       circle(r, selected) Leaflet path style for a circle (radius in pixels)
       popup(r)   HTML for the popup that opens when the marker is clicked
+      label(r)   short text shown next to the selected record on the map
+                 (optional), so the chosen record can be found without
+                 relying on its color
+      zIndex(r)  stacking order for icon markers (higher is on top)
       onSelect(id)
     Returns { show(idSet), select(id), reveal(id) }.
   */
@@ -931,6 +1224,7 @@
         marker = L.circleMarker(ll, { ...options.circle(r, false), bubblingMouseEvents: false });
       } else {
         marker = L.marker(ll, { icon: divIcon(options.icon(r, false)), keyboard: false, title: options.title ? options.title(r) : "", riseOnHover: true });
+        if (options.zIndex) marker.setZIndexOffset(options.zIndex(r));
       }
       marker.bindPopup(() => options.popup(r), { autoPan: false, closeButton: true });
       marker.on("click", () => options.onSelect(rid, "map"));
@@ -950,8 +1244,10 @@
         if (on && group.hasLayer(entry.marker)) entry.marker.bringToFront();
       } else {
         entry.marker.setIcon(divIcon(options.icon(entry.record, on)));
-        entry.marker.setZIndexOffset(on ? 1000 : 0);
+        const base = options.zIndex ? options.zIndex(entry.record) : 0;
+        entry.marker.setZIndexOffset(on ? base + 5000 : base);
       }
+      showLabel(entry.marker, on ? options.label && options.label(entry.record) : null);
     }
 
     return {
@@ -981,9 +1277,19 @@
     };
   }
 
+  /* The short label next to the selected record (a permanent Leaflet
+     tooltip), or none when text is empty. It ignores the pointer, so it
+     never blocks a click on the map. */
+  function showLabel(layer, text) {
+    if (!text) { if (layer.getTooltip()) layer.unbindTooltip(); return; }
+    if (layer.getTooltip()) layer.unbindTooltip();
+    layer.bindTooltip(esc(text), { permanent: true, direction: "auto", offset: [10, 0], className: "hub-map-label", interactive: false, opacity: 1 });
+  }
+
   /*
     areaLayer(map, geojson, options): one shape per feature (counties).
-      id(feature), style(feature, selected, dimmed), popup(feature), onSelect(id)
+      id(feature), style(feature, selected, dimmed), popup(feature), onSelect(id),
+      label(feature) short text shown on the selected shape (optional)
     Shapes left out by a filter are dimmed, not removed, so the state keeps
     its outline. Returns { show(idSet), select(id), reveal(id) }.
   */
@@ -1005,6 +1311,7 @@
       if (!entry) return;
       entry.layer.setStyle(options.style(entry.feature, rid === selected, shown !== null && !shown.has(rid)));
       if (rid === selected) entry.layer.bringToFront();
+      showLabel(entry.layer, rid === selected && options.label ? options.label(entry.feature) : null);
     };
     return {
       show(ids) {
@@ -1040,31 +1347,46 @@
       id, title, intro           the tab's id, heading and description
       noun                       { one, many } ("lake", "lakes")
       loadingText                shown while the data load
+      summaryItems               the summary's stat items with no values,
+                                 for the loading placeholder (optional)
+      help                       the help text under the summary
       mapLabel                   the map's accessible name
       legendHtml                 legend under the map (built with HubUI.legend)
-      filters                    [{ key, label, allLabel, value(r), missingLabel }]
+      filters                    [{ key, label, allLabel, value(r), missingLabel, hint }]
       search                     { label, hint, text(r) } or null
       columns, sort              for the table
-      caption                    the table's name
+      caption                    the table's name (for screen readers)
+      tableTitle                 the table panel's visible heading
       emptyDetails               HTML for the details panel before a selection
       details(r, body)           fill the details panel for a record; returns its title
       buildLayer(map, records, onSelect)  returns a pointLayer or areaLayer
-    Returns { setData(records, summaryHtml), fail(html), params(p), shown(), extraEl }.
+    Returns { setData(records, summaryHtml, { dataDate }), fail(html), params(p), shown(), extraEl }.
+
+    No layout shift while loading: every placeholder has the shape and
+    height of what replaces it (the summary's parts, the filter fields
+    themselves, a table-sized box), so nothing on the page moves when the
+    data arrive.
   */
   function explorer(container, config) {
     const id = config.id;
+    // The filter fields are drawn right away, disabled, so the panel has its
+    // final height; they get their choices when the data arrive.
+    const filterFields = config.filters.map((f) => `<div class="field hub-field"><label for="${id}-filter-${f.key}">${esc(f.label)}</label>` +
+      `<select id="${id}-filter-${f.key}" disabled><option>${esc(f.allLabel)}</option></select>${f.hint ? `<p class="help">${esc(f.hint)}</p>` : ""}</div>`).join("") +
+      (config.search ? `<div class="field hub-field"><label for="${id}-search">${esc(config.search.label)}</label><input id="${id}-search" type="search" disabled>` +
+        `${config.search.hint ? `<p class="help">${esc(config.search.hint)}</p>` : ""}</div>` : "");
     container.innerHTML = `
       <div class="hub-view" aria-busy="true">
         <div class="hub-head">
           <h2 id="${id}-title" tabindex="-1">${esc(config.title)}</h2>
           <p class="hub-intro">${esc(config.intro)}</p>
         </div>
-        <div class="panel hub-summary" id="${id}-summary">${loadingHtml(config.loadingText, 2)}</div>
+        <div class="panel hub-summary" id="${id}-summary">${summaryLoading(config.loadingText, config.summaryItems || [], config.help || "")}</div>
         <div class="hub-grid">
           <section class="panel hub-filters" aria-labelledby="${id}-filters-title">
             <h3 class="hub-panel-title" id="${id}-filters-title">Filter ${esc(config.noun.many)}</h3>
-            <div class="hub-filter-fields">${loadingHtml("Loading filters", 2)}</div>
-            <p class="hub-count" role="status"></p>
+            <div class="hub-filter-fields">${filterFields}</div>
+            <p class="hub-count" role="status">Loading ${esc(config.noun.many)}…</p>
             <button type="button" class="button button--secondary hub-clear" hidden>Clear filters</button>
           </section>
           <section class="panel panel--map hub-mapbox" aria-labelledby="${id}-map-title">
@@ -1079,7 +1401,7 @@
         </div>
         <section class="panel hub-tablebox" aria-labelledby="${id}-table-title">
           <h3 class="hub-panel-title" id="${id}-table-title">${esc(config.tableTitle || config.caption)}</h3>
-          <div class="hub-table-slot">${loadingHtml(`Loading ${config.noun.many}`, 4)}</div>
+          <div class="hub-table-slot">${loadingHtml(`Loading ${config.noun.many}`, 4, "hub-loading--table")}</div>
         </section>
         <div class="hub-extra"></div>
       </div>`;
@@ -1090,11 +1412,12 @@
     const countEl = container.querySelector(".hub-count");
     const clearButton = container.querySelector(".hub-clear");
     const mapEl = container.querySelector(".hub-map");
+    const detailsPanel = container.querySelector(".hub-details");
     const detailsTitle = container.querySelector(`#${id}-details-title`);
     const detailsBody = container.querySelector(".hub-details__body");
     const tableSlot = container.querySelector(".hub-table-slot");
 
-    const state = { records: [], byId: new Map(), filters: {}, search: "", selected: null, pending: null, ready: false, token: 0 };
+    const state = { records: [], byId: new Map(), filters: {}, search: "", selected: null, pending: null, ready: false, token: 0, dataDate: null };
     let tbl = null;
     let layer = null;
 
@@ -1102,6 +1425,29 @@
     // tab is hidden now, shown() fits it to Missouri once it is visible.
     const map = makeMap(mapEl);
     let fitted = mapEl.clientWidth > 0;
+
+    /*
+      Keeping the map on Missouri while its tab is hidden.
+      A hidden map has no size. When the window is resized while the tab
+      is hidden, Leaflet measures the map as 0 by 0 and moves it; measuring
+      it again when the tab returns would then keep the wrong corner and
+      the map would drift off Missouri. So the view (center and zoom) is
+      remembered whenever the map moves while it is visible, and put back
+      when the tab is shown again. If the visitor never moved the map away
+      from the Missouri view, Missouri is fitted again at the new size.
+    */
+    let saved = null; // the last view while visible: { center, zoom }
+    let home = null; // the view right after fitting Missouri
+    const visible = () => mapEl.clientWidth > 0 && mapEl.clientHeight > 0;
+    const viewNow = () => ({ center: map.getCenter(), zoom: map.getZoom() });
+    const sameView = (a, b) => !!a && !!b && a.zoom === b.zoom && a.center.distanceTo(b.center) < 1;
+    function fitMissouri() {
+      map.fitBounds(MISSOURI, { animate: false });
+      home = viewNow();
+      saved = home;
+    }
+    map.on("moveend", () => { if (visible()) saved = viewNow(); });
+    if (fitted) { home = viewNow(); saved = home; }
 
     function matches(r) {
       for (const f of config.filters) {
@@ -1192,12 +1538,27 @@
       tbl.select(key, { scroll: from !== "table" });
       layer.select(key);
       if (from !== "map") layer.reveal(key);
+      // Where the clicked table row is on screen now. On narrower screens
+      // the details panel is above the table, so filling it pushes the
+      // row down; the page is then scrolled by the same amount, so the row
+      // the visitor chose stays under their pointer. (On wide screens the
+      // panel has a fixed height and nothing moves.)
+      const row = from === "table" ? container.querySelector(`#${id}-table tr[data-id="${CSS.escape(key)}"]`) : null;
+      const rowTop = row ? row.getBoundingClientRect().top : 0;
       const token = ++state.token;
       const title = config.details(record, detailsBody, () => token === state.token);
       detailsTitle.textContent = title;
+      // A new record's details start at the top of the panel.
+      detailsPanel.scrollTop = 0;
+      if (row) {
+        const moved = row.getBoundingClientRect().top - rowTop;
+        if (Math.abs(moved) >= 1) window.scrollBy(0, moved);
+      }
       if (from !== "address") setAddress(id, { id: key });
-      if (from === "map") announce(`${title} selected. Its details are shown with the map, and its row is marked in the table.`);
-      else if (from === "table") announce(`${title} selected. Details are shown next to the map.`);
+      // The Details panel is beside the map on wide screens and below it on
+      // narrow ones, so the message names the panel, not where it is.
+      if (from === "map") announce(`${title} selected. Its details are in the Details panel, and its row is marked in the table.`);
+      else if (from === "table") announce(`${title} selected. Its details are in the Details panel, and it is marked on the map.`);
       if (!matches(record)) {
         detailsBody.insertAdjacentHTML("afterbegin", `<p class="hub-note">This ${esc(config.noun.one)} is hidden by the current filters.</p>`);
       }
@@ -1211,10 +1572,12 @@
       map,
       extraEl: container.querySelector(".hub-extra"),
       summaryEl,
-      /* The data arrived: draw the filters, the map layer and the table. */
-      setData(records, summaryHtml) {
+      /* The data arrived: draw the filters, the map layer and the table.
+         dataDate: the file's data date, for the CSV file name. */
+      setData(records, summaryHtml, { dataDate = null } = {}) {
         state.records = records;
         state.byId = new Map(records.map((r) => [String(r.id), r]));
+        state.dataDate = dataDate;
         summaryEl.innerHTML = summaryHtml;
         buildFilters();
         layer = config.buildLayer(map, records, (rid) => onSelect(rid, "map"));
@@ -1228,6 +1591,7 @@
           rowId: (r) => r.id,
           total: () => state.records.length,
           onSelect: (rid) => onSelect(rid, "table"),
+          download: { name: id, date: () => state.dataDate },
           emptyHtml: () => state.records.length
             ? `${emptyHtml(`No ${config.noun.many} match these filters.`, `Choose "All" in a filter, clear the search, or use Clear filters to see every ${config.noun.one}.`)}`
             : emptyHtml(`No ${config.noun.many} are in the published data.`, "The nightly data refresh may not have run yet. The other tabs still work."),
@@ -1245,6 +1609,7 @@
       fail(html) {
         summaryEl.innerHTML = html;
         fieldsEl.innerHTML = `<p class="help">Filters appear when the data are available.</p>`;
+        countEl.textContent = "";
         tableSlot.innerHTML = html;
         state.ready = false;
         view.setAttribute("aria-busy", "false");
@@ -1254,14 +1619,20 @@
         const rid = param(p, "id");
         if (rid && rid !== state.selected) select(rid, "address");
       },
-      /* The tab became visible: let the map measure itself (once per size change). */
+      /* The tab became visible: let the map measure itself, then put back
+         the view it had (see "Keeping the map on Missouri" above). */
       shown() {
+        if (!visible()) return;
+        const before = saved;
         map.invalidateSize({ animate: false, pan: false });
-        if (!fitted && mapEl.clientWidth > 0) {
-          map.fitBounds(MISSOURI, { animate: false });
+        if (!fitted) {
+          fitMissouri();
           fitted = true;
           if (state.selected && layer) layer.reveal(state.selected);
+          return;
         }
+        if (!before || sameView(before, home)) fitMissouri();
+        else map.setView(before.center, before.zoom, { animate: false });
       },
     };
   }
@@ -1364,7 +1735,43 @@
     The headline sentence and the row of numbers for each topic. Overview
     and each tab both use these, so the same numbers always read the same.
     Each returns { lead, items } for statRow (or null when the data are missing).
+    summaryItems.<topic>() gives the same items without values, for the
+    loading placeholder, so the placeholder has the finished row's shape.
   */
+  const lakeItems = (group, keys) => [
+    { label: "Latest", value: group ? percent(group.pct_full) : undefined, note: group ? dateText(group.as_of) : true },
+    ...keys.map((k) => {
+      const lb = LOOKBACKS.find((l) => l.key === k);
+      return { label: lb.label, value: group ? percent(group[`lb_${k}`]) : undefined, note: group ? dateText(lookbackDate(group.as_of, lb)) : true };
+    }),
+    { label: "Lakes counted", value: !group ? undefined : isMissing(group.lakes_counted) ? NA : `${group.lakes_counted} of ${group.lakes_total}` },
+  ];
+  const flowItems = (c) => [
+    ...FLOW_CLASSES.map((k) => ({ symbol: symbol(k.shape, k.color, { size: 16 }), label: k.name, value: c ? String(c.counts.get(k.name)) : undefined })),
+    { symbol: symbol(FLOW_UNRANKED.shape, FLOW_UNRANKED.color, { size: 16 }), label: "Not ranked", value: c ? String(c.unranked) : undefined },
+  ];
+  // Wells with no 30-day trend are counted on their own, apart from the
+  // rising, steady and falling wells the headline is about.
+  const NO_TREND_LABEL = "No 30-day trend (not enough data)";
+  const trendItems = (c) => TRENDS.map((t) => ({
+    symbol: symbol(t.shape, t.color, { size: 16 }),
+    label: t.name === "Not enough data" ? NO_TREND_LABEL : t.name,
+    value: c ? String(c.counts.get(t.name)) : undefined,
+  }));
+  const droughtItems = (counties, state) => [
+    { label: "Missouri's area in D1 to D4", value: state ? percent(state.latest.value) : undefined, note: state ? dateText(state.latest.date) : true },
+    { label: "4 weeks earlier", value: state ? percent(state.week4.value) : undefined, note: state ? dateText(state.week4.date) : true },
+    { label: "1 year earlier", value: state ? percent(state.week52.value) : undefined, note: state ? dateText(state.week52.date) : true },
+    { label: "Counties worse over 4 weeks", value: !counties ? undefined : isMissing(counties.worse) ? NA : String(counties.worse) },
+    { label: "Counties better", value: !counties ? undefined : isMissing(counties.better) ? NA : String(counties.better) },
+  ];
+  const summaryItems = {
+    lakes: (keys = ["1wk", "1mo", "1yr"]) => lakeItems(null, keys),
+    streamflow: () => flowItems(null),
+    groundwater: () => trendItems(null),
+    drought: () => droughtItems(null, null),
+  };
+
   const summaries = {
     /* Lakes, from the Statewide row of lake_groups.json. keys: which lookbacks to show. */
     lakes(groupsFile, keys = ["1wk", "1mo", "1yr"]) {
@@ -1373,14 +1780,7 @@
       return {
         group,
         lead: isMissing(group.pct_full) ? "The statewide percent full is not available." : `Lakes statewide are ${percent(group.pct_full)} full.`,
-        items: [
-          { label: "Today", value: percent(group.pct_full), note: dateText(group.as_of) },
-          ...keys.map((k) => {
-            const lb = LOOKBACKS.find((l) => l.key === k);
-            return { label: lb.label, value: percent(group[`lb_${k}`]), note: dateText(daysBefore(group.as_of, lb.days)) };
-          }),
-          { label: "Lakes counted", value: isMissing(group.lakes_counted) ? NA : `${group.lakes_counted} of ${group.lakes_total}` },
-        ],
+        items: lakeItems(group, keys),
       };
     },
     /* Streamflow: active gages by flow condition. */
@@ -1390,20 +1790,28 @@
       return {
         counts: c,
         lead: `${c.counts.get("Normal").toLocaleString("en-US")} of ${plural(c.ranked, "ranked streamgage", "ranked streamgages")} are flowing in the normal range for this time of year.`,
-        items: [
-          ...FLOW_CLASSES.map((k) => ({ symbol: symbol(k.shape, k.color, { size: 16 }), label: k.name, value: String(c.counts.get(k.name)) })),
-          { symbol: symbol(FLOW_UNRANKED.shape, FLOW_UNRANKED.color, { size: 16 }), label: "Not ranked", value: String(c.unranked) },
-        ],
+        items: flowItems(c),
       };
     },
-    /* Groundwater: wells by 30-day trend. */
+    /*
+      Groundwater: wells by 30-day trend. The headline counts only the
+      wells that have a trend (rising, steady or falling): a well with too
+      few recent readings cannot be said to be rising or not, so counting
+      it would understate the share that rose. Those wells are counted
+      separately in the row of numbers.
+    */
     groundwater(wellFile) {
       if (!wellFile || !Array.isArray(wellFile.features)) return null;
       const c = trendCounts(wellFile.features);
+      const withTrend = ["Rising", "Steady", "Falling"].reduce((sum, name) => sum + c.counts.get(name), 0);
+      const rising = c.counts.get("Rising");
       return {
         counts: c,
-        lead: `Water levels are rising at ${c.counts.get("Rising").toLocaleString("en-US")} of ${plural(c.total, "observation well", "observation wells")} over the last 30 days.`,
-        items: TRENDS.map((t) => ({ symbol: symbol(t.shape, t.color, { size: 16 }), label: t.name, value: String(c.counts.get(t.name)) })),
+        withTrend,
+        lead: withTrend
+          ? `Water levels rose at ${rising.toLocaleString("en-US")} of the ${plural(withTrend, "well", "wells")} with a 30-day trend.`
+          : "None of the observation wells has enough recent readings for a 30-day trend.",
+        items: trendItems(c),
       };
     },
     /* Drought: counties with any D1 to D4, and the statewide share over time. */
@@ -1415,25 +1823,20 @@
         counties,
         state,
         lead: `${counties.withDrought} of ${counties.total} Missouri counties have some area in moderate drought or worse (D1 to D4).`,
-        items: [
-          { label: "Missouri's area in D1 to D4", value: percent(state.latest.value), note: dateText(state.latest.date) },
-          { label: "4 weeks earlier", value: percent(state.week4.value), note: dateText(state.week4.date) },
-          { label: "1 year earlier", value: percent(state.week52.value), note: dateText(state.week52.date) },
-          { label: "Counties worse over 4 weeks", value: isMissing(counties.worse) ? NA : String(counties.worse) },
-          { label: "Counties better", value: isMissing(counties.better) ? NA : String(counties.better) },
-        ],
+        items: droughtItems(counties, state),
       };
     },
   };
 
   window.HubUI = {
     NA, isMissing, number, percent, withUnit, signed, dateText, daysBefore, plural, textHtml, ordinal, statusHtml, LOOKBACKS,
+    lookbackDate, shortDate, lookbackHeader, lookbackStats,
     load, fileDate, fileSource, announce, setAddress, param,
-    symbol, swatch, legend, lakeScale, flowScale, trendScale, droughtScale,
-    asOf, statRow, facts, loadingHtml, emptyHtml,
-    table, filterSelect, searchBox, lineChart, bandChart,
+    symbol, swatch, legend, lakeScale, lakeGlyph, flowScale, trendScale, droughtScale,
+    asOf, statRow, summaryLoading, facts, loadingHtml, emptyHtml,
+    table, csvCell, filterSelect, searchBox, lineChart, bandChart,
     pointLayer, areaLayer, explorer, MISSOURI,
-    flowCounts, trendCounts, countyDrought, droughtStatewide, droughtCounties, summaries,
+    flowCounts, trendCounts, countyDrought, droughtStatewide, droughtCounties, summaries, summaryItems, NO_TREND_LABEL,
   };
   // The shell lists the building blocks as Hub.ui.
   window.Hub = window.Hub || {};

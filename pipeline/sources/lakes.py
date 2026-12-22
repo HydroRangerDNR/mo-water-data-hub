@@ -12,7 +12,9 @@ companies own and whose levels the Corps also publishes):
     The conservation pool is the part of the lake kept for water supply,
     recreation, hydropower and river flows. Water above it is flood storage,
     which is let out again, so it does not count toward "full".
-  - the same percent full 1 week, 1 month, 3 months, 6 months and 1 year ago.
+  - the same percent full 1 week, 1 month, 3 months, 6 months and 1 year ago,
+  - ft_above_cons_top: how far the latest level is above (or, if negative,
+    below) the top of the conservation pool on that reading's date.
 
 Why the site uses it: the Lakes tab shows each lake, and the Lake groups tab
 adds the lakes up statewide, by river basin and by Corps district, so a
@@ -40,6 +42,15 @@ Boundary Dataset service for river basin (4-digit hydrologic unit) names.
 County and 8-digit watershed come from the county and watershed files this
 pipeline already saves in site/data/. No key or account is needed.
 
+Lookbacks and the history chart use one daily series: the last reading of
+each Missouri calendar day. lb_today, lb_1wk ... lb_1yr count back from the
+file's data date (the date most lakes' latest readings are from) and each is
+that series' value on its date, or the nearest day within 3 days, so every
+lookback is a number the chart shows too.
+
+Headlines write dates the way the site does ("Dec 21, 2026"); the date
+fields themselves stay YYYY-MM-DD.
+
 Files written in site/data/:
   lakes.geojson               one point per lake (fields in docs/DATA_CONTRACT.md)
   lake_groups.json            statewide, river basin and Corps district totals
@@ -56,9 +67,10 @@ import json
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from pipeline.common import DATA_DIR, now_utc_text, write_geojson, write_json
+from pipeline.hub_tabs import LOOKBACKS, reading_near, sentence_date
 from pipeline.source_tools import (add_data_date, build_url, central_today, fetch_json_polite,
                                    to_central_date)
 # The reservoir source already reads one Corps release value well; reuse it.
@@ -95,10 +107,9 @@ HISTORY_DAYS = 400
 LATEST_DAYS = 10
 # A lake whose newest reading is older than this is marked "Stale".
 STALE_HOURS = 48
-# Look-back columns: (name, days back). Each is the reading nearest that
-# moment, if one is within 3 days of it; otherwise empty.
-LOOKBACKS = [("today", 0), ("1wk", 7), ("1mo", 30), ("3mo", 91), ("6mo", 182), ("1yr", 365)]
-LOOKBACK_WINDOW_HOURS = 72
+# Look-back columns (LOOKBACKS, shared with the other tabs): today, 1 week,
+# 1 month, 3, 6 and 12 months back, each the daily value on that date or
+# the nearest day within 3 days of it; otherwise empty.
 
 # The run fails (and keeps last night's files) below this many lakes with a percent full.
 MIN_LAKES_WITH_PERCENT = 8
@@ -225,14 +236,17 @@ def build():
                            f"(at least {MIN_LAKES_WITH_PERCENT} are needed)")
 
     tag_places(rows)
+    # The data date: the day most lakes' latest readings are from. The
+    # lookbacks count back from it, like the other tabs' lookbacks.
+    data_date = most_common_date([row["pct_date"] or row["obs_date"] for row in rows])
+    add_lookbacks(rows, data_date)
     for row in rows:
         row["headline"] = lake_headline(row)
     groups = build_groups(rows)
 
     features = [lake_feature(row) for row in rows]
     lakes_path = write_geojson(CHECK_FILE, features, SOURCE)
-    add_data_date(lakes_path, most_common_date(
-        [row["pct_date"] or row["obs_date"] for row in rows]))
+    add_data_date(lakes_path, data_date)
 
     groups_path = write_json(GROUPS_FILE, groups, SOURCE, record_count=len(groups))
     statewide = groups[0]
@@ -265,9 +279,12 @@ def empty_row(lake):
     """A lake with no readings: every value empty, status "not available"."""
     row = {
         "lake": lake, "lake_id": lake["lake_id"], "lake_name": lake["lake_name"],
-        "elev_ft": None, "obs_date": None, "top_cons_ft": None,
+        "elev_ft": None, "obs_date": None, "top_cons_ft": None, "ft_above_cons_top": None,
         "cons_storage_af": None, "cons_capacity_af": None, "pct_full": None, "pct_date": None,
         "outflow_cfs": None, "data_status": "not available",
+        # {date: (conservation storage, capacity)} from the last reading of
+        # each day: the one series behind both the lookbacks and the history.
+        "daily_parts": {},
         "lookback_parts": {key: None for key, _ in LOOKBACKS}, "history": [],
         # Percent full where storage is published, else lake level in feet.
         "history_unit": "percent" if lake["storage"] else "ft", "history_kind": "none",
@@ -279,7 +296,9 @@ def empty_row(lake):
 
 def read_lake(lake, deadline):
     """Download one lake's pool limits, level, storage and release, and work
-    out its percent full now and at each look-back date."""
+    out its percent full now and on each of the last 400 days. (The
+    lookbacks are picked from those days later, in add_lookbacks, once the
+    file's data date is known.)"""
     row = empty_row(lake)
     limits = fetch_pool_limits(lake, deadline)
     # A full 400 days of levels: they become the history for lakes without storage.
@@ -297,15 +316,24 @@ def read_lake(lake, deadline):
         """(conservation storage, conservation capacity) for one storage reading."""
         return conservation_parts(limits, storage_af, ms_to_utc(stamp_ms))
 
-    row["top_cons_ft"] = rounded(pick_limit(limits, "Elev", TOP_OF_POOL, now), 2)
     row["outflow_cfs"] = None if outflow is None else round(outflow["value"])
 
+    # The top of the conservation pool is taken for the time of the latest
+    # level reading (some lakes' tops change with the season), so that
+    # ft_above_cons_top compares the level with the top for the same date.
     newest_ms = None
+    top_moment = now
     if levels and levels[-1][0] >= recent_ms:
         stamp_ms, value = levels[-1]
         row["elev_ft"] = round(value, 2)
         row["obs_date"] = central_date_text(stamp_ms)
         newest_ms = stamp_ms
+        top_moment = ms_to_utc(stamp_ms)
+    row["top_cons_ft"] = rounded(pick_limit(limits, "Elev", TOP_OF_POOL, top_moment), 2)
+    if row["elev_ft"] is not None and row["top_cons_ft"] is not None:
+        # From the two published numbers, so anyone can check it from the file.
+        # Negative means the lake is below the top of its conservation pool.
+        row["ft_above_cons_top"] = round(row["elev_ft"] - row["top_cons_ft"], 2)
 
     if storage and storage[-1][0] >= recent_ms:
         stamp_ms, value = storage[-1]
@@ -314,15 +342,9 @@ def read_lake(lake, deadline):
             cons, cap = parts
             row["cons_storage_af"] = round(cons)
             row["cons_capacity_af"] = round(cap)
-            row["pct_full"] = round(100 * cons / cap, 1)
+            row["pct_full"] = percent_full(parts)
             row["pct_date"] = central_date_text(stamp_ms)
         newest_ms = max(newest_ms or 0, stamp_ms)
-
-    for key, days in LOOKBACKS:
-        reading = nearest_reading(storage, now_ms - days * DAY_MS)
-        parts = conservation(*reading) if reading else None
-        row["lookback_parts"][key] = parts
-        row["lb_" + key] = None if parts is None else round(100 * parts[0] / parts[1], 1)
 
     if newest_ms is None:
         row["data_status"] = "not available"
@@ -331,14 +353,17 @@ def read_lake(lake, deadline):
     else:
         row["data_status"] = "Current"
 
-    # History: percent full where storage is published, else the lake level.
+    # One value per day (the day's last reading), for the history chart and
+    # the lookbacks alike: percent full where storage is published, else the
+    # lake level.
     first_day = central_today() - timedelta(days=HISTORY_DAYS - 1)
-    percent_days = []
     for stamp_ms, value in last_reading_each_day(storage, first_day):
         parts = conservation(stamp_ms, value)
         if parts:
-            percent_days.append([central_date_text(stamp_ms), round(100 * parts[0] / parts[1], 1)])
-    if percent_days:
+            row["daily_parts"][to_central_date(ms_to_utc(stamp_ms))] = parts
+    if row["daily_parts"]:
+        percent_days = [[day.isoformat(), percent_full(parts)]
+                        for day, parts in sorted(row["daily_parts"].items())]
         row.update(history=percent_days, history_unit="percent", history_kind="percent")
     elif levels:
         row.update(history=[[central_date_text(stamp_ms), round(value, 2)]
@@ -494,6 +519,12 @@ def pick_limit(limits, kind, names, moment):
     return None
 
 
+def percent_full(parts):
+    """Percent full, 1 decimal, from (conservation storage, conservation capacity)."""
+    storage, capacity = parts
+    return round(100 * storage / capacity, 1)
+
+
 def conservation_parts(limits, storage_af, moment):
     """
     (conservation storage, conservation capacity) in acre-feet, or None when
@@ -511,17 +542,20 @@ def conservation_parts(limits, storage_af, moment):
 
 # ---- Readings over time ---------------------------------------------------------
 
-def nearest_reading(readings, target_ms):
-    """The reading closest in time to target_ms, if within 3 days; else None."""
-    best = None
-    for stamp_ms, value in readings:
-        if best is None or abs(stamp_ms - target_ms) < abs(best[0] - target_ms):
-            best = (stamp_ms, value)
-        elif stamp_ms > target_ms:
-            break  # readings are oldest first, so later ones are only farther away
-    if best is None or abs(best[0] - target_ms) > LOOKBACK_WINDOW_HOURS * HOUR_MS:
-        return None
-    return best
+def add_lookbacks(rows, data_date):
+    """
+    Percent full at each lookback for every lake, counting back from the
+    file's data date (YYYY-MM-DD). Each is taken from the lake's daily
+    series, the same values its history chart shows: the day's value, or
+    the nearest day's within 3 days (see pipeline/hub_tabs.py). The parts
+    (storage and capacity) are kept too, for the group totals.
+    """
+    today = date.fromisoformat(data_date)
+    for row in rows:
+        for key, days_back in LOOKBACKS:
+            parts = reading_near(row["daily_parts"], today - timedelta(days=days_back))
+            row["lookback_parts"][key] = parts
+            row["lb_" + key] = None if parts is None else percent_full(parts)
 
 
 def last_reading_each_day(readings, first_day):
@@ -633,14 +667,14 @@ def lake_headline(row):
     stale = row["data_status"] == "Stale"
     if row["pct_full"] is not None:
         if stale:
-            return (f"{name} was {row['pct_full']:.1f}% full on {row['pct_date']}, "
+            return (f"{name} was {row['pct_full']:.1f}% full on {sentence_date(row['pct_date'])}, "
                     f"the latest reading available.")
-        return f"{name} is {row['pct_full']:.1f}% full as of {row['pct_date']}."
+        return f"{name} is {row['pct_full']:.1f}% full as of {sentence_date(row['pct_date'])}."
     if row["elev_ft"] is not None:
         reason = ("because storage is not published for this lake" if not row["lake"]["storage"]
                   else "because no recent storage reading was published")
-        return (f"{name} was at {row['elev_ft']:.2f} ft above sea level on {row['obs_date']}; "
-                f"percent full is not available {reason}.")
+        return (f"{name} was at {row['elev_ft']:.2f} ft above sea level on "
+                f"{sentence_date(row['obs_date'])}; percent full is not available {reason}.")
     return f"{name}: lake data are not available right now."
 
 
@@ -659,6 +693,8 @@ def lake_feature(row):
         "elev_ft": row["elev_ft"],
         "obs_date": row["obs_date"],
         "top_cons_ft": row["top_cons_ft"],
+        # Added: the latest level minus the top of the conservation pool (ft).
+        "ft_above_cons_top": row["ft_above_cons_top"],
         "cons_storage_af": row["cons_storage_af"],
         "cons_capacity_af": row["cons_capacity_af"],
         "pct_full": row["pct_full"],
@@ -732,7 +768,7 @@ def make_group(group_id, group_type, group_name, subject, members):
         group["headline"] = f"{subject}: percent full is not available right now."
     else:
         lakes_word = "lake" if len(members) == 1 else "lakes"
-        group["headline"] = (f"{subject} are {pct:.1f}% full as of {as_of} "
+        group["headline"] = (f"{subject} are {pct:.1f}% full as of {sentence_date(as_of)} "
                              f"({len(counted)} of {len(members)} {lakes_word} counted).")
     return group
 

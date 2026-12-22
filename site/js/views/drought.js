@@ -5,12 +5,21 @@
   Missouri's drought over the past two years.
     - Summary line: counties with any moderate drought or worse, the
       statewide share of area in drought, and the 4-week change.
-    - Map: each county colored by its largest drought category, in the
-      official U.S. Drought Monitor colors. Every color has its name in
-      the legend, the table and the county's popup.
-    - Filters: climate division and largest category.
-    - Table: the same counties, sortable: largest category, the share of
-      area in each category, D1 to D4 percent, and the 4- and 12-week change.
+    - Map: each county colored by its main drought category, in the
+      official U.S. Drought Monitor colors, with a hatching per category
+      that gets denser as drought gets worse, so the map also reads
+      without color. Every category has its name in the legend, the table
+      and the county's popup.
+    - Filters: climate division and main drought category.
+    - Table: the same counties, sortable: main drought category, the share
+      of area in each category, D1 to D4 percent, and the 4- and 12-week
+      change. By default the worst counties come first: most area in D1 to
+      D4, then the worse main category.
+
+  "Main drought category (D0 to D4)" is the drought category covering the
+  most area in the county (dm_class), or None when the county has no area
+  in D0 to D4. It is not the largest share overall: a county that is
+  99.8% None and 0.2% D0 has D0 as its main drought category.
     - Details: one county's shares as bars with their numbers written out.
     - Chart: Missouri's area in each category, week by week, for the last
       two years (drought_state.json), with the numbers as a table.
@@ -26,41 +35,67 @@
   const esc = (text) => escapeHtml(text);
   const scale = ui.droughtScale;
   let explorer = null;
+  let mapDate = null; // the Drought Monitor map date: the change columns count back from it
+
+  const MAIN_LABEL = "Main drought category (D0 to D4)";
+  const MAIN_NOTE = "The drought category covering the most area; None when there is no drought area.";
+  const HELP = `The U.S. Drought Monitor is published each Thursday for conditions as of the Tuesday before. Categories run from D0 (abnormally dry) to D4 (exceptional drought). ${MAIN_LABEL}: ${MAIN_NOTE.charAt(0).toLowerCase()}${MAIN_NOTE.slice(1)} A 4-week change of half a percentage point or less counts as no change.`;
 
   /* The category's color swatch and its name, e.g. "D2 Severe drought". */
   function categoryHtml(cls) {
     const c = scale.of(cls);
-    if (!c) return `<span class="hub-with-symbol">${ui.swatch("#B8BEC6")}<span class="na">${ui.NA}</span></span>`;
-    return `<span class="hub-with-symbol">${ui.swatch(c.color)}${esc(scale.label(cls))}</span>`;
+    if (!c) return `<span class="hub-with-symbol">${scale.swatch(null)}<span class="na">${ui.NA}</span></span>`;
+    return `<span class="hub-with-symbol">${scale.swatch(cls)}${esc(scale.label(cls))}</span>`;
   }
 
-  /* "+12.0, worse" (percentage points of the county's area in D1 to D4). */
+  /* "+12.0, worse" (percentage points of the county's area in D1 to D4).
+     When the published trend is "No change" (a change of half a point or
+     less), that comes first, so a small change such as −0.1 does not read
+     as a change: "No change (−0.1)". */
   function changeText(value, word) {
     if (ui.isMissing(value)) return ui.NA;
+    if (word === "No change") return `No change (${ui.signed(value, 1)})`;
     return `${ui.signed(value, 1)}${word ? `, ${String(word).toLowerCase()}` : ""}`;
+  }
+
+  /* A change column header with the date it counts from:
+     "4-week change since Nov 17 (pts)". */
+  function changeHeader(weeks, date) {
+    const from = ui.daysBefore(date, weeks * 7);
+    return `${weeks}-week change${from ? ` since ${ui.shortDate(from, date)}` : ""} (pts)`;
   }
 
   // The order used by the climate division filter: by its number, "(4)".
   const divisionNumber = (value) => Number((String(value).match(/\((\d+)\)/) || [])[1]) || 99;
 
-  const legendHtml = ui.legend("Map legend: largest drought category in each county (U.S. Drought Monitor)", [
-    ...scale.categories.map((c) => ({ symbol: ui.swatch(c.color), text: scale.label(c.cls) })),
-    { symbol: ui.swatch("#B8BEC6"), text: "Not available" },
+  // The hatching patterns go in front of the legend; the map, the legend,
+  // the table and the details all use them.
+  const legendHtml = scale.patternDefs() + ui.legend(`Map legend: ${MAIN_LABEL} in each county (U.S. Drought Monitor)`, [
+    ...scale.categories.map((c) => ({ symbol: scale.swatch(c.cls), text: scale.label(c.cls) })),
+    { symbol: scale.swatch(null), text: "Not available" },
   ]);
 
   const shareColumns = scale.categories.map((c) => ({
     key: c.key, label: c.cls < 0 ? "None (%)" : `${c.code} (%)`, type: "number", text: (r) => ui.number(r[c.key], 1),
   }));
 
-  const columns = [
-    { key: "name", label: "County", type: "text" },
-    { key: "dm_class", label: "Largest category", type: "text", value: (r) => r.dm_class, text: (r) => scale.label(r.dm_class), html: (r) => categoryHtml(r.dm_class) },
-    ...shareColumns,
-    { key: "d1_d4", label: "D1 to D4 (%)", type: "number", text: (r) => ui.number(r.d1_d4, 1) },
-    { key: "change_4wk", label: "4-week change (pts)", type: "number", text: (r) => changeText(r.change_4wk, r.trend_4wk) },
-    { key: "change_12wk", label: "12-week change (pts)", type: "number", text: (r) => changeText(r.change_12wk) },
-    { key: "climate_division", label: "Climate division", type: "text", value: (r) => r.climate_division },
-  ];
+  /* The table columns. The change headers carry the date they count
+     from, so they are built once the map date is known. */
+  function columnsFor(date) {
+    return [
+      { key: "name", label: "County", type: "text" },
+      { key: "dm_class", label: MAIN_LABEL, type: "text", value: (r) => r.dm_class, text: (r) => scale.label(r.dm_class), html: (r) => categoryHtml(r.dm_class) },
+      ...shareColumns,
+      // Sorted by the value as shown (one decimal), so 100.01 and 100.0 tie
+      // and the worse main category decides, as a reader would expect.
+      { key: "d1_d4", label: "D1 to D4 (%)", type: "number", value: (r) => (ui.isMissing(r.d1_d4) ? null : Math.round(r.d1_d4 * 10) / 10), text: (r) => ui.number(r.d1_d4, 1), csv: (r) => r.d1_d4 },
+      { key: "change_4wk", label: changeHeader(4, date), type: "number", text: (r) => changeText(r.change_4wk, r.trend_4wk) },
+      { key: "trend_4wk", label: "4-week trend", type: "text", csvOnly: true },
+      { key: "change_12wk", label: changeHeader(12, date), type: "number", text: (r) => changeText(r.change_12wk) },
+      { key: "climate_division", label: "Climate division", type: "text", value: (r) => r.climate_division },
+      { key: "map_date", label: "Drought Monitor map date", type: "date", csvOnly: true },
+    ];
+  }
 
   function details(r, body) {
     const lead = r.headline || (ui.isMissing(r.d1_d4) ? null : `${ui.percent(r.d1_d4)} of ${r.name} is in moderate drought or worse (D1 to D4).`);
@@ -68,7 +103,7 @@
       const v = r[c.key];
       const width = ui.isMissing(v) ? 0 : Math.max(0, Math.min(100, v));
       return `<li class="hub-bar-row">
-          <span class="hub-bar-row__label">${ui.swatch(c.color)}${esc(scale.label(c.cls))}</span>
+          <span class="hub-bar-row__label">${scale.swatch(c.cls)}${esc(scale.label(c.cls))}</span>
           <span class="hub-bar-track" aria-hidden="true"><span class="hub-bar-fill hub-bar-fill--outlined" style="width:${width}%;background:${c.color}"></span></span>
           <span class="hub-bar-row__value">${ui.textHtml(ui.percent(v))}</span>
         </li>`;
@@ -76,7 +111,7 @@
     body.innerHTML = `
       ${lead ? `<p class="hub-lead">${esc(lead)}</p>` : ""}
       ${ui.facts([
-        ["Largest category", null, categoryHtml(r.dm_class)],
+        [MAIN_LABEL, null, categoryHtml(r.dm_class)],
         ["Moderate drought or worse (D1 to D4)", ui.isMissing(r.d1_d4) ? ui.NA : `${ui.percent(r.d1_d4)} of the county's area`],
         ["Change over 4 weeks", ui.isMissing(r.change_4wk) ? ui.NA : `${changeText(r.change_4wk, r.trend_4wk)} (percentage points of area in D1 to D4)`],
         ["Change over 12 weeks", ui.isMissing(r.change_12wk) ? ui.NA : `${changeText(r.change_12wk)} (percentage points)`],
@@ -94,7 +129,7 @@
     return `<p class="hub-lead">${esc(sum.lead)}</p>
       ${ui.statRow(sum.items, { label: "Drought in Missouri" })}
       ${ui.asOf(sum.counties.mapDate, { what: "Drought Monitor map", source: ui.fileSource(countyFile) })}
-      <p class="hub-help">The U.S. Drought Monitor is published each Thursday for conditions as of the Tuesday before. Categories run from D0 (abnormally dry) to D4 (exceptional drought).</p>`;
+      <p class="hub-help">${esc(HELP)}</p>`;
   }
 
   /* The statewide chart under the table: two years of weekly shares. */
@@ -152,7 +187,9 @@
         headline: rec ? rec.headline : null,
       };
     });
-    explorer.setData(records, summaryHtml(countyFile, stateFile));
+    mapDate = ui.droughtCounties(countyFile).mapDate;
+    config.columns = columnsFor(mapDate);
+    explorer.setData(records, summaryHtml(countyFile, stateFile), { dataDate: mapDate });
     drawStateChart(stateFile);
   }
 
@@ -162,7 +199,9 @@
     intro: "This week's U.S. Drought Monitor for each Missouri county, and Missouri's drought over the past two years.",
     noun: { one: "county", many: "counties" },
     loadingText: "Loading the Drought Monitor",
-    mapLabel: "Map of Missouri counties colored by their largest U.S. Drought Monitor category. Every county is also in the table below.",
+    summaryItems: ui.summaryItems.drought(),
+    help: HELP,
+    mapLabel: "Map of Missouri counties colored and hatched by their main U.S. Drought Monitor category. Every county is also in the table below.",
     legendHtml,
     caption: "Counties, share of area in each drought category",
     tableTitle: "Counties: drought categories and change",
@@ -170,14 +209,17 @@
     filters: [
       { key: "division", label: "Climate division", allLabel: "All of Missouri", value: (r) => r.climate_division, missingLabel: "Division not available", order: divisionNumber },
       {
-        key: "category", label: "Largest category", allLabel: "All categories",
+        key: "category", label: MAIN_LABEL, allLabel: "All categories", hint: MAIN_NOTE,
         value: (r) => (ui.isMissing(r.dm_class) ? null : String(r.dm_class)),
         optionLabel: (value) => scale.label(Number(value)), order: (value) => Number(value),
       },
     ],
     search: null,
-    columns,
-    sort: { key: "d1_d4", dir: "descending" },
+    columns: columnsFor(null),
+    // Worst first: most area in D1 to D4, then the worse main category,
+    // then the most area in D0 (so abnormally dry counties come before
+    // counties with none).
+    sort: { key: "d1_d4", dir: "descending", then: [{ key: "dm_class", dir: "descending" }, { key: "d0", dir: "descending" }] },
     details,
     buildLayer: (map, records, onSelect) => {
       const byId = new Map(records.map((r) => [String(r.id), r]));
@@ -187,12 +229,16 @@
           const r = byId.get(String(f.properties.geoid)) || {};
           const c = scale.of(r.dm_class);
           return {
-            fillColor: c ? c.color : "#B8BEC6",
+            fillColor: scale.fill(c ? c.cls : null),
             fillOpacity: dimmed ? 0.15 : 0.85,
             color: selected ? "#1E3A62" : "#6B7787",
             weight: selected ? 3.5 : 0.8,
             opacity: dimmed && !selected ? 0.4 : 1,
           };
+        },
+        label: (f) => {
+          const r = byId.get(String(f.properties.geoid)) || {};
+          return `${r.name || f.properties.name}: ${scale.label(r.dm_class)}`;
         },
         popup: (f) => {
           const r = byId.get(String(f.properties.geoid)) || {};

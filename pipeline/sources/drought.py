@@ -25,14 +25,21 @@ For the hub's Drought tab, each county in drought_by_county.json also has
   - cat_none, cat_d0 ... cat_d4: the percent of the county in each level
     ALONE (cat_d1 is D1 only), so the six add up to 100.
   - d1_d4_pct: the percent in moderate drought or worse (D1 to D4).
-  - dm_class and dm_label: the level with the largest share of the county
-    among D0 to D4, with ties going to the worse level; -1 ("None") when
-    no part of the county is D0 or worse.
+  - dm_class and dm_label: the county's main drought category, the level
+    with the largest share of the county among D0 to D4, with ties going
+    to the worse level; -1 ("None") when no part of the county is D0 or
+    worse. The share with no drought is left out of this choice, so a
+    county 92% clear and 8% D0 has D0 as its main category.
   - change_4wk and change_12wk: how many percentage points d1_d4_pct has
     changed since the maps 4 and 12 weeks earlier (positive = more drought),
+    rounded to 1 decimal (a change that rounds to zero is 0.0, never -0.0),
     and trend_4wk: "Worse" or "Better" when the 4-week change is more than
     half a point, otherwise "No change".
-  - headline: one plain sentence.
+  - headline: one plain sentence, for example "Cass County: main drought
+    category (D0 to D4) is D0 Abnormally dry, covering 8.0% of the county;
+    92.0% has no drought or abnormal dryness (Drought Monitor map of Dec
+    15, 2026)." Dates in sentences are written that way; the date fields
+    stay YYYY-MM-DD.
 and a third file, drought_state.json, lists Missouri's weekly percent of
 area in each level alone, for the last 104 weekly maps (two years).
 
@@ -46,7 +53,7 @@ import time
 from datetime import date, timedelta
 
 from pipeline.common import DATA_DIR, fetch_bytes, write_geojson, write_json
-from pipeline.hub_tabs import cached_table
+from pipeline.hub_tabs import cached_table, sentence_date
 from pipeline.source_tools import add_data_date, central_today, fetch_json_polite
 
 SOURCE = {
@@ -92,6 +99,9 @@ LEVELS = ("none", "d0", "d1", "d2", "d3", "d4")
 # A 4-week change in d1_d4_pct of more than this many percentage points
 # counts as "Worse" or "Better"; a smaller one as "No change".
 TREND_POINTS = 0.5
+# Changes are published to this many decimals (the Drought Monitor's shares
+# have 2, but a tenth of a percentage point is as fine as the map means).
+CHANGE_DECIMALS = 1
 
 MAP_FILE = "drought.geojson"
 COUNTY_FILE = "drought_by_county.json"
@@ -157,7 +167,7 @@ def build():
     print(f"Drought: saved {len(features)} drought levels to {map_path.name}, "
           f"{len(weeks)} weeks to {state_path.name} and "
           f"{len(counties)} counties to {county_path.name} (map date {map_date}); "
-          f"counties by largest level {classes}; {with_division} with a climate division; "
+          f"counties by main drought category {classes}; {with_division} with a climate division; "
           f"{time.monotonic() - started:.0f} s")
     return {"file": COUNTY_FILE, "records": len(counties), **SOURCE}
 
@@ -196,7 +206,7 @@ def county_statistics(today):
 
 
 # ---------------------------------------------------------------------------
-# The Drought tab: each level alone, largest level, changes, climate division
+# The Drought tab: each level alone, main category, changes, climate division
 # ---------------------------------------------------------------------------
 
 def add_hub_fields(counties, map_date, today):
@@ -238,7 +248,7 @@ def add_hub_fields(counties, map_date, today):
             "change_4wk": change_4wk,
             "change_12wk": change_since(now, d1_to_d4(twelve_weeks_back, fips)),
             "trend_4wk": trend_word(change_4wk),
-            "headline": county_headline(name, level, now, map_date),
+            "headline": county_headline(name, level, shares, now, map_date),
         })
 
 
@@ -277,12 +287,24 @@ def largest_level(shares):
 
 
 def change_since(now, earlier):
-    """Percentage points of change from earlier to now, or None if earlier is missing."""
-    return None if earlier is None else round(now - earlier, 2)
+    """
+    Percentage points of change from earlier to now, 1 decimal, or None if
+    earlier is missing. A change that rounds to zero is written 0.0: Python
+    would otherwise keep the sign of a tiny fall and publish -0.0, which a
+    reader sees as "fell by nothing".
+    """
+    if earlier is None:
+        return None
+    change = round(now - earlier, CHANGE_DECIMALS)
+    return 0.0 if change == 0 else change
 
 
 def trend_word(change):
-    """Worse, Better or No change from the 4-week change; None if unknown."""
+    """
+    Worse, Better or No change from the 4-week change; None if unknown.
+    Given the published (rounded) change, so the word always agrees with
+    the number shown beside it.
+    """
     if change is None:
         return None
     if change > TREND_POINTS:
@@ -292,12 +314,28 @@ def trend_word(change):
     return "No change"
 
 
-def county_headline(name, level, d1_d4, map_date):
-    """One plain sentence about a county's drought."""
+def county_headline(name, level, shares, d1_d4, map_date):
+    """
+    One plain sentence about a county's drought: its main drought category
+    (D0 to D4) and that category's share, then how much is in moderate
+    drought or worse (when any is) and how much has no drought at all.
+
+    It says "main drought category (D0 to D4)" rather than "largest
+    category" because the share with no drought is often larger: a county
+    92% clear and 8% abnormally dry has D0 as its main category.
+
+    shares: the percent of the county in each level alone ("none", "d0" ... "d4").
+    """
+    when = f"Drought Monitor map of {sentence_date(map_date)}"
     if level == -1:
-        return f"{name}: no drought or abnormal dryness on the Drought Monitor map of {map_date}."
-    return (f"{name}: {DM_LABELS[level]} is the largest category; {d1_d4:.1f}% of the county "
-            f"is in moderate drought or worse (Drought Monitor map of {map_date}).")
+        return f"{name}: no drought or abnormal dryness on the {when}."
+    main_share = shares[LEVELS[level + 1]]  # LEVELS starts with "none", then d0 ... d4
+    others = []
+    if d1_d4 > 0:
+        others.append(f"{d1_d4:.1f}% is in moderate drought or worse")
+    others.append(f"{shares['none']:.1f}% has no drought or abnormal dryness")
+    return (f"{name}: main drought category (D0 to D4) is {DM_LABELS[level]}, covering "
+            f"{main_share:.1f}% of the county; {' and '.join(others)} ({when}).")
 
 
 def county_names():

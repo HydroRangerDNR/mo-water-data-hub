@@ -16,7 +16,8 @@ function tableHtml(table, idPrefix = "table-") {
   const head = table.columns.map((c) => `<th scope="col"${numeric.has(c.key) ? ' class="num"' : ""}>${escapeHtml(c.label)}</th>`).join("");
   const body = table.rows.map((row) => "<tr>" + table.columns.map((c, i) => {
     const text = formatCell(c.key, row[c.key]);
-    const cls = [numeric.has(c.key) ? "num" : "", text === NOT_AVAILABLE ? "na" : ""].filter(Boolean).join(" ");
+    const cls = [numeric.has(c.key) ? "num" : "", isNoWrapColumn(c.key) ? "nowrap" : "",
+      text === NOT_AVAILABLE ? "na" : ""].filter(Boolean).join(" ");
     const tag = i === 0 ? 'th scope="row"' : "td";
     return `<${tag}${cls ? ` class="${cls}"` : ""}>${escapeHtml(text)}</${tag.split(" ")[0]}>`;
   }).join("") + "</tr>").join("");
@@ -29,7 +30,9 @@ function tableHtml(table, idPrefix = "table-") {
 function sourcesHtml(sources) {
   if (!sources || !sources.length) return "";
   const items = sources.map((s) => {
-    const date = s.data_date ? `data of ${escapeHtml(s.data_date)}` : (s.retrieved === "live" ? "live at query time" : `retrieved ${escapeHtml(s.retrieved || NOT_AVAILABLE)}`);
+    // Dates read "Dec 15, 2026", the same as everywhere else on the site.
+    const date = s.data_date ? `data of ${escapeHtml(dayText(s.data_date))}`
+      : (s.retrieved === "live" ? "live at query time" : `retrieved ${escapeHtml(s.retrieved ? dayText(s.retrieved) : NOT_AVAILABLE)}`);
     return `<li>${escapeHtml(s.name)}${s.publisher ? `, ${escapeHtml(s.publisher)}` : ""}: ${date}</li>`;
   }).join("");
   return `<details class="sources"><summary>Sources and dates</summary><ul>${items}</ul></details>`;
@@ -69,7 +72,8 @@ function reportCsv(report) {
       lines.push("", quote(`${section.title}: ${table.caption}`));
       lines.push(table.columns.map((c) => quote(c.label)).join(","));
       if (!table.rows.length) lines.push(quote(table.empty || "none found"));
-      for (const row of table.rows) lines.push(table.columns.map((c) => quote(formatCell(c.key, row[c.key]))).join(","));
+      // Spreadsheet values: YYYY-MM-DD dates and a plain minus, so they read back as dates and numbers.
+      for (const row of table.rows) lines.push(table.columns.map((c) => quote(formatCell(c.key, row[c.key], true))).join(","));
     }
   }
   return lines.join("\r\n");
