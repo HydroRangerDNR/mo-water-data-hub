@@ -27,6 +27,11 @@ it in `site/data/`. See `docs/DATA_CONTRACT.md` for each file's fields.
 | Groundwater observation wells: latest water levels | U.S. Geological Survey and Missouri Geological Survey | https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily | 1 | 427 | Missouri public record, published by the state |
 | Corps of Engineers reservoir releases, lake levels and storage (CWMS Data API) | U.S. Army Corps of Engineers | https://cwms-data.usace.army.mil/cwms-data/ | 1 | 23 | U.S. government work, public domain |
 | U.S. Drought Monitor: county drought statistics and drought map | National Drought Mitigation Center (University of Nebraska-Lincoln), USDA and NOAA | https://usdmdataservices.unl.edu/api/CountyStatistics/GetDroughtSeverityStatisticsByAreaPercent | 1 | 115 | Public; credit "U.S. Drought Monitor, produced by NDMC, USDA and NOAA" |
+| States (TIGERweb, current vintage): Missouri state line, detailed (`missouri_line.geojson`) | U.S. Census Bureau | https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0 | 365 | 1 | U.S. government work, public domain |
+| Counties (TIGERweb, current vintage), detailed (`missouri_counties_detailed.geojson`) | U.S. Census Bureau | https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1 | 30 | 115 | U.S. government work, public domain |
+| Streamgage flow statistics: monthly percentiles, median and record low (`gage_statistics.json`) | U.S. Geological Survey | https://api.waterdata.usgs.gov/statistics/v0/observationNormals | 30 | 327 | U.S. government work, public domain |
+| Governor's executive orders about drought, hand-kept list (`drought_declarations.json`) | Office of the Governor of Missouri; text published by the Missouri Secretary of State | `https://www.sos.mo.gov/library/reference/orders` | 1 (checked) | 9 | Missouri public record |
+| Missouri River navigation flow targets, hand-kept table (`navigation_targets.json`) | U.S. Army Corps of Engineers, Northwestern Division | `https://www.nwd-mr.usace.army.mil/rcc/reports/mmanual/MissouriMainstemMasterManual2018text.pdf` | 30 (checked) | 4 | U.S. government work, public domain |
 
 The streamgage source reads four public USGS services: daily mean flows
 (`https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily`), latest
@@ -58,6 +63,68 @@ Privacy screening built into the pipeline:
 - Public water systems: counts and population served by county only.
 - Each well, dam, plant and water system test fails if a field name suggests
   an owner, address or contact.
+
+## Added for the site survey (2026-12-22)
+
+**Detailed boundaries.** `missouri_line.geojson` (the state line as lines)
+and `missouri_counties_detailed.geojson` (county outlines) come from the
+same Census TIGERweb layers as the display files, but simplified by only
+0.0001 degree (about 10 m) instead of 100 to 200 m, so the site survey can
+measure distances to the state line and county lines and name the county
+right up to a line. If a file would exceed its size limit (1.5 MB for the
+line, 4 MB for the counties), the next coarser step is used and recorded
+in `offset_degrees`. Each county is simplified on its own, so neighbors'
+copies of a shared line can differ by up to about 10 m.
+
+**Flow statistics.** `gage_statistics.json` covers the streamgages in
+`streamgages.geojson` that are in Missouri or within 30 miles of the state
+line. It reads two parts of the public USGS Water Data Statistics API:
+day-of-year statistics (`https://api.waterdata.usgs.gov/statistics/v0/observationNormals`,
+shared with the Streamflow tab's saved copy in `pipeline/cache/`) and
+monthly minimums (`https://api.waterdata.usgs.gov/statistics/v0/observationIntervals`,
+50 gages per request). Only approved daily mean flows are used. USGS's own
+month-of-year percentiles are percentiles of one monthly median per year,
+not of daily flows, so a month's percentiles are computed as the median of
+that month's daily percentiles; the file's `method` field explains this
+and how close it came to the full daily record in a December 2026 check.
+The date of a record low is given when the published statistics can tell
+it; otherwise only its month (a record low of 0 cfs often lasted many
+days). Dating every record low to the day would take one request per
+gage, which the USGS limit of 1,000 requests an hour per computer without
+a key does not allow. If the statistics service does not answer, each gage
+it could not be asked about takes its entry from the reference copy in
+`pipeline/reference/gage_statistics.json` (made after a good build with
+`python -m pipeline.save_reference_copies`), and that
+entry's `statistics_date` shows its age.
+
+**Hand-kept tables.** Two tables come from official documents rather than
+data services, so a person types them into `pipeline/reference/` and the
+nightly job checks and publishes them unchanged. (Their addresses below
+are written as code so the link check does not open them: the Secretary
+of State's website turns away automated visitors, and the Corps documents
+are large PDF files.)
+
+- `drought_declarations.json`: the governor's executive orders about
+  drought from 2022 on, each read in full from the text the Missouri
+  Secretary of State publishes (`https://www.sos.mo.gov/library/reference/orders`).
+  For each order the list records whether its own text declares a state of
+  emergency and cites section 44.100, RSMo (all nine orders from 2022 to
+  Dec 22, 2026 are drought alerts or their extensions and do neither).
+  Each night the job also reads the first page of the governor's public
+  list of orders (`https://governor.mo.gov/actions/executive-orders`) and
+  prints a warning on the run's summary page if an order that mentions
+  drought, or extends a listed order, is not yet in the list. It never adds
+  anything itself. The check stops the run if an order marked "in force"
+  has passed the end date written in it, so a person must look for an
+  extension.
+- `navigation_targets.json`: the Missouri River navigation flow targets at
+  Sioux City, Omaha, Nebraska City and Kansas City, from the Corps of
+  Engineers' Missouri River Mainstem Reservoir System Master Water Control
+  Manual (2018 revision, Table VII-1 and Table VII-4), confirmed in Plate 3
+  of the 2025-2026 Annual Operating Plan
+  (`https://www.nwd-mr.usace.army.mil/rcc/reports/pdfs/finalAOP2025-2026.pdf`).
+  A value not found in those documents is null (the Nebraska City season
+  closing date).
 
 ## Added for the hub tabs
 | Data | Publisher | Source address | Used for |

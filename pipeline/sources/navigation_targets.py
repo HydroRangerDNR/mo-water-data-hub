@@ -122,7 +122,8 @@ def check_flow_pair(problems, where, full, minimum):
     """
     for name, value in (("full service", full), ("minimum service", minimum)):
         if value is not None and not (isinstance(value, int) and not isinstance(value, bool) and value > 0):
-            problems.append(f"{where}: {name} flow must be a positive whole number of cfs or null, found {value!r}")
+            problems.append(f"{where}: {name} flow must be a positive whole number of cfs or null, "
+                            f"found {value!r}")
     if isinstance(full, int) and isinstance(minimum, int) and minimum >= full:
         problems.append(f"{where}: minimum service ({minimum}) must be below full service ({full})")
 

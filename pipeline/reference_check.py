@@ -71,7 +71,8 @@ def stop_if_problems(problems, table_name):
     """Stop the run, listing every problem, if any were found."""
     if problems:
         listing = "\n  - ".join(problems)
-        raise RuntimeError(f"{table_name} has {len(problems)} problem(s); nothing was published:\n  - {listing}")
+        raise RuntimeError(f"{table_name} has {len(problems)} problem(s); "
+                           f"nothing was published:\n  - {listing}")
 
 
 def write_checked_copy(filename, body, source, record_count, data_date=None):

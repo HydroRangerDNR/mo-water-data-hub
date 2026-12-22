@@ -100,7 +100,8 @@ def county_features(raw_features):
         features.append({"type": "Feature",
                          "properties": {"name": name, "geoid": geoid},
                          "geometry": geometry})
-    if len(features) != EXPECTED_COUNTIES or len({f["properties"]["geoid"] for f in features}) != EXPECTED_COUNTIES:
+    different_codes = {f["properties"]["geoid"] for f in features}
+    if len(features) != EXPECTED_COUNTIES or len(different_codes) != EXPECTED_COUNTIES:
         raise RuntimeError(f"Expected {EXPECTED_COUNTIES} different counties, received {len(features)}")
     features.sort(key=lambda f: f["properties"]["name"])
     return features

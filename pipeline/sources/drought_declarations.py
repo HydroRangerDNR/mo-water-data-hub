@@ -208,7 +208,8 @@ def check_emergency_flag(problems, where, record):
     if flag not in (True, False, None):
         problems.append(f"{where}: states_emergency_under_44_100 must be true, false or null")
     if (flag is None) != (record.get("status") == "not verified"):
-        problems.append(f"{where}: states_emergency_under_44_100 is null exactly when status is 'not verified'")
+        problems.append(f"{where}: states_emergency_under_44_100 must be null exactly when "
+                        f"status is 'not verified'")
 
 
 def check_area(problems, where, record, counties):

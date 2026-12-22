@@ -1,5 +1,5 @@
 {
-  "refreshed_utc": "2026-12-22T13:59:35Z",
+  "refreshed_utc": "2026-12-22T21:17:31Z",
   "site_label": "MoDNR Water Resources Center public-data pilot",
   "datasets": [
     {
@@ -23,6 +23,28 @@
       "retrieved_utc": "2026-12-22T13:38:26Z",
       "data_date": null,
       "refresh_days": 365
+    },
+    {
+      "id": "missouri_line",
+      "file": "missouri_line.geojson",
+      "name": "States (TIGERweb, current vintage): Missouri state line, detailed",
+      "publisher": "U.S. Census Bureau",
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0",
+      "records": 1,
+      "retrieved_utc": "2026-12-22T21:17:30Z",
+      "data_date": "2026-01-01",
+      "refresh_days": 365
+    },
+    {
+      "id": "counties_detailed",
+      "file": "missouri_counties_detailed.geojson",
+      "name": "Counties (TIGERweb, current vintage), detailed",
+      "publisher": "U.S. Census Bureau",
+      "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1",
+      "records": 115,
+      "retrieved_utc": "2026-12-22T21:17:31Z",
+      "data_date": "2026-01-01",
+      "refresh_days": 30
     },
     {
       "id": "rivers",
@@ -188,6 +210,39 @@
       "retrieved_utc": "2026-12-22T13:45:58Z",
       "data_date": "2026-12-15",
       "refresh_days": 1
+    },
+    {
+      "id": "drought_declarations",
+      "file": "drought_declarations.json",
+      "name": "Governor's executive orders about drought (hand-kept list, checked each run)",
+      "publisher": "Office of the Governor of Missouri; text published by the Missouri Secretary of State",
+      "url": "https://www.sos.mo.gov/library/reference/orders",
+      "records": 9,
+      "retrieved_utc": "2026-12-22T21:17:31Z",
+      "data_date": "2026-12-22",
+      "refresh_days": 1
+    },
+    {
+      "id": "navigation_targets",
+      "file": "navigation_targets.json",
+      "name": "Missouri River navigation flow targets (Master Water Control Manual, 2018 revision)",
+      "publisher": "U.S. Army Corps of Engineers, Northwestern Division",
+      "url": "https://www.nwd-mr.usace.army.mil/rcc/reports/mmanual/MissouriMainstemMasterManual2018text.pdf",
+      "records": 4,
+      "retrieved_utc": "2026-12-22T21:17:31Z",
+      "data_date": "2026-12-22",
+      "refresh_days": 30
+    },
+    {
+      "id": "gage_statistics",
+      "file": "gage_statistics.json",
+      "name": "Streamgage flow statistics: monthly percentiles, median and record low",
+      "publisher": "U.S. Geological Survey",
+      "url": "https://api.waterdata.usgs.gov/statistics/v0/observationNormals",
+      "records": 327,
+      "retrieved_utc": "2026-12-22T21:17:14Z",
+      "data_date": "2026-12-22",
+      "refresh_days": 30
     }
   ]
 }
