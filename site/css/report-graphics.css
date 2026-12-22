@@ -1,0 +1,160 @@
+/*
+  Report graphics and saved surveys: the look of what js/graphics.js and
+  js/reviews.js draw. Loaded after style.css and uses its tokens only
+  (DESIGN.md, "The Counted Ink Rule"). Every class here starts with "hg-".
+
+  What is in this file, in order:
+    1. A graphic: the figure (caption, screening note, drawing, key,
+     summary), then its tables
+    2. Text inside the drawings (sizes match STYLES in graphics.js)
+    3. "Not available" in place of a drawing
+    4. The drawdown table's assumed values
+    5. The evidence board
+    6. Saved surveys and the "What changed" table
+    7. Narrow screens, reduced motion and paper
+
+  Nothing here moves: there are no animations or transitions, so the
+  reduced-motion setting needs no extra rule (style.css also switches off
+  any transition for visitors who ask for reduced motion).
+*/
+
+/* ---- 1. A figure ------------------------------------------------------------------- */
+/* One graphic's box: the figure, then its tables and note. */
+.hg-block { margin: var(--space-6) 0 var(--space-8); max-width: 60rem; }
+.hg-figure { margin: 0; }
+/* The caption opens the figure like a plate's head: the title, the serif
+   italic line saying what is shown with its date in navy, and the source. */
+.hg-cap { display: flex; flex-direction: column; gap: 2px; margin: 0 0 var(--space-3); padding-bottom: var(--space-2); border-bottom: 2px solid var(--navy); }
+.hg-cap__title { font-size: var(--text-base); font-weight: 700; line-height: 1.3; color: var(--navy); }
+.hg-cap__what { font-family: var(--font-plate); font-style: italic; font-size: var(--text-base); line-height: 1.35; color: var(--ink-soft); }
+.hg-cap__what time { font-weight: 600; color: var(--navy); }
+.hg-cap__source { font-size: var(--text-xs); line-height: 1.4; color: var(--ink-soft); }
+/* The screening label: a plain ruled box (no colored side bar). */
+.hg-screening {
+  margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule); border-radius: var(--radius); background: var(--tint-2);
+  font-size: var(--text-sm); font-weight: 650; color: var(--ink); max-width: 72ch;
+}
+/* The drawing fills its box; it is redrawn to fit when the box changes width. */
+.hg-plot { width: 100%; margin: 0 0 var(--space-2); }
+.hg-svg { display: block; width: 100%; height: auto; max-width: 100%; overflow: visible; }
+/* The key: a row of symbols and words under the drawing. */
+.hg-key {
+  list-style: none; margin: 0 0 var(--space-2); padding: var(--space-2) 0 0;
+  display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5);
+  border-top: 1px solid var(--rule-soft); font-size: var(--text-sm); line-height: 1.4; color: var(--ink);
+}
+.hg-key li { display: inline-flex; align-items: flex-start; gap: var(--space-2); max-width: 40rem; }
+.hg-key__mark { flex: none; margin-top: 1px; }
+.hg-key__plain { color: var(--ink-soft); }
+.hg-summary { margin: 0 0 var(--space-3); max-width: 72ch; font-size: var(--text-sm); color: var(--ink); }
+.hg-note { margin: 0 0 var(--space-3); max-width: 80ch; font-size: var(--text-sm); color: var(--ink-soft); }
+.hg-table { margin-top: var(--space-3); }
+/* Row names (a well record, a feature) keep a readable width when a table scrolls sideways. */
+.hg-table tbody th { min-width: 11rem; }
+.hg-details { margin: 0 0 var(--space-4); font-size: var(--text-sm); }
+.hg-details summary { cursor: pointer; color: var(--blue); font-weight: 600; min-height: 1.5rem; }
+.hg-details summary:hover { color: var(--navy); }
+.hg-details .table-wrap { max-height: 24rem; overflow-y: auto; }
+
+/* ---- 2. Text inside the drawings ----------------------------------------------------------
+   The sizes here are the ones graphics.js measures with (STYLES there).
+   Figures in drawings are proportional (not the page's tabular figures),
+   because that is how the browser measures text before it is drawn. */
+.hg-svg text { font-family: var(--font-ui); font-variant-numeric: normal; font-stretch: 100%; letter-spacing: 0; }
+.hg-strong { font-size: 13px; font-weight: 700; }
+.hg-label { font-size: 12.5px; font-weight: 600; }
+.hg-note, .hg-tick { font-size: 12px; font-weight: 400; }
+.hg-svg .hg-water { font-family: var(--font-plate); font-style: italic; font-size: 13.5px; font-weight: 600; letter-spacing: 0.035em; }
+/* Letter colors (the halo copies keep the ground color given in the drawing). */
+.hg-lbl.hg-strong, .hg-lbl.hg-label { fill: var(--ink); }
+.hg-lbl.hg-note, .hg-lbl.hg-tick { fill: var(--ink-soft); }
+.hg-lbl.hg-water { fill: var(--water-deep); }
+
+/* ---- 3. "Not available" in place of a drawing ------------------------------------------------ */
+.hg-missing {
+  margin: var(--space-4) 0 var(--space-6); padding: var(--space-3) var(--space-4); max-width: 60rem;
+  border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel);
+}
+.hg-missing__title { margin: 0 0 var(--space-1); font-weight: 700; color: var(--navy); }
+.hg-missing__note { margin: 0; color: var(--ink-soft); font-size: var(--text-sm); max-width: 72ch; }
+
+/* ---- 4. The drawdown table's assumed values ----------------------------------------------------- */
+.hg-ddtable { margin: var(--space-4) 0 var(--space-8); max-width: 60rem; }
+.hg-assumptions__title { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-base); }
+.hg-assumptions { display: grid; grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-3); font-size: var(--text-sm); }
+.hg-assumptions dt { font-weight: 650; color: var(--ink); }
+.hg-assumptions dd { margin: 0; color: var(--ink); max-width: 64ch; }
+
+/* ---- 5. The evidence board ---------------------------------------------------------------------
+   One ruled row per item of the statute, all set alike: nothing in color,
+   size or mark says more about one item than another. */
+.hg-board { max-width: 64rem; margin: var(--space-4) 0 var(--space-8); }
+.hg-board__list { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--rule); }
+.hg-entry {
+  display: grid; grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr); gap: var(--space-2) var(--space-6);
+  padding: var(--space-4) 0; border-top: 1px solid var(--rule);
+}
+.hg-entry__title { margin: 0 0 var(--space-1); font-size: var(--text-base); line-height: 1.35; color: var(--navy); }
+.hg-entry__cite { display: block; font-size: var(--text-sm); font-weight: 650; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.hg-entry__status { margin: 0; font-size: var(--text-sm); color: var(--ink); }
+.hg-entry__main { min-width: 0; }
+/* The statute's words, set apart by a quiet tint (no side bar). */
+.hg-entry__quote {
+  margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3);
+  background: var(--tint-2); border: 1px solid var(--rule-soft); border-radius: var(--radius);
+  font-size: var(--text-table); line-height: 1.5; color: var(--ink); max-width: 72ch;
+}
+.hg-entry__quote p { margin: 0; }
+.hg-entry__facts { margin: 0; padding-left: 1.1rem; list-style: disc; font-size: var(--text-table); max-width: 72ch; }
+.hg-entry__facts li { margin-bottom: var(--space-1); }
+.hg-entry__none { margin: 0; font-size: var(--text-table); color: var(--ink-soft); }
+
+/* ---- 6. Saved surveys and the "What changed" table -------------------------------------------------- */
+.hg-reviews { max-width: 40rem; }
+.hg-reviews__title { margin: 0 0 var(--space-2); font-size: var(--text-base); color: var(--navy); }
+.hg-reviews__subtitle { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-sm); font-weight: 700; color: var(--navy); }
+.hg-reviews__privacy { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--ink-soft); max-width: 64ch; }
+.hg-reviews__actions { margin-bottom: var(--space-3); }
+.hg-reviews__open { margin-bottom: var(--space-2); }
+.hg-reviews input[type="file"] { padding: var(--space-1); cursor: pointer; }
+.hg-reviews input[type="file"]::file-selector-button {
+  font: inherit; font-weight: 650; color: var(--navy); background: var(--panel);
+  border: 1px solid var(--navy); border-radius: var(--radius); padding: var(--space-1) var(--space-3); margin-right: var(--space-3); cursor: pointer;
+}
+.hg-reviews input[type="file"]::file-selector-button:hover { background: var(--tint); }
+.hg-reviews__status { margin: 0 0 var(--space-2); min-height: 1.5rem; font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
+.hg-reviews__status:focus { outline: none; }
+.hg-reviews__status--error { color: var(--red); }
+.hg-recent { list-style: none; margin: 0 0 var(--space-3); padding: 0; border-top: 1px solid var(--rule); }
+.hg-recent__item {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3);
+  min-height: 3rem; padding: var(--space-2) 0; border-bottom: 1px solid var(--rule-soft);
+}
+.hg-recent__text { display: flex; flex-direction: column; min-width: 0; }
+.hg-recent__name { font-weight: 600; overflow-wrap: anywhere; }
+.hg-recent__when { font-size: var(--text-sm); color: var(--ink-soft); }
+.hg-recent__buttons { display: inline-flex; gap: var(--space-2); }
+.hg-recent__buttons .button { min-height: 2.25rem; padding: var(--space-1) var(--space-3); }
+.hg-recent__empty { font-size: var(--text-sm); color: var(--ink-soft); }
+.hg-diff-count { margin: 0 0 var(--space-2); font-size: var(--text-sm); color: var(--ink); }
+.hg-diff .is-changed > * { font-weight: 650; }
+.hg-diff-empty { font-size: var(--text-sm); }
+
+/* ---- 7. Narrow screens and paper -------------------------------------------------------------------- */
+@media (max-width: 720px) {
+  .hg-entry { grid-template-columns: minmax(0, 1fr); }
+  .hg-assumptions { grid-template-columns: minmax(0, 1fr); }
+  .hg-assumptions dd { margin-bottom: var(--space-2); }
+}
+@media print {
+  .hg-block, .hg-ddtable, .hg-board { max-width: none; }
+  /* Each figure (caption, drawing, key, summary) stays on one page; tables may run on. */
+  .hg-figure, .hg-entry, .hg-missing { break-inside: avoid; }
+  .hg-table tbody th { min-width: 0; }
+  .hg-table table { font-size: 8.5pt; }
+  .hg-svg { width: 100% !important; height: auto !important; }
+  .hg-details, .hg-reviews { display: none !important; }
+  .hg-entry__quote { background: none; }
+  .hg-entry__facts a { color: var(--ink); text-decoration: none; }
+}

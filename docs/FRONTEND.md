@@ -188,6 +188,61 @@ rectangle around Missouri), and the words say "in and near Missouri"
 for them. Counts of counties include the City of St. Louis and say so
 ("114 counties and the City of St. Louis", `HubUI.countiesText`).
 
+## Report graphics and saved surveys (js/graphics.js, js/reviews.js)
+
+`js/graphics.js` (`window.HubGraphics`) draws the Site survey's report
+graphics by hand as SVG (no library) from the `graphics` object of a survey
+result (the engine's contract: one block per graphic, each with `source`,
+`as_of` and `note`). Each function returns a DOM node to place on the page:
+
+    borderRuler(result.graphics.border)        distances to Missouri's line, 30-mile band
+    riverProfile(result.graphics.profile)      the river strip by river mile
+    flowContext(result.graphics.flow)          daily flow over each month's usual range
+    wellsByBand(result.graphics.wells_bands)   well records by distance band and type
+    drawdownPlan(result.graphics.drawdown)     rings of equal estimated drop (concept B)
+    drawdownSection(result.graphics.drawdown)  cross-section (concept C)
+    drawdownTable(result.graphics.drawdown)    every nearby well's estimated drop
+    evidenceBoard(result.graphics.evidence, { level: 3 })   § 640.406 items, quoted, with facts
+
+- Each graphic is a `div.hg-block` holding a `<figure>` (its `<figcaption>`
+  says what is shown, the source and the date; the SVG has `role="img"`,
+  is labelled by the caption and described by a summary sentence; a key
+  follows) and, after the figure, real tables with every number drawn.
+- A missing or empty block gives the graphic's title with "not available"
+  and the block's note instead (the drawdown functions do the same when
+  `enabled` is false).
+- Labels are measured from the fonts before they are placed and take the
+  first clear spot (river strip: four label orders are tried and the best
+  kept; a label that cannot fit shows its number from the table). Halos are
+  separate text copies in the ground's color.
+- Drawings redraw to their box's width (phone layouts below 560 px) and at
+  680 px before printing (`HubGraphics.layoutForPrint()`; `redrawAll()`
+  redraws on screen). The figure stays whole on paper; tables may run on.
+- Colors come from the tokens in style.css; styles are in
+  `css/report-graphics.css` (classes start with `hg-`). Nothing animates.
+- Public supply wells are never drawn as points: drawings drop any well whose
+  type or label says public supply; the wells chart shows the county count.
+- Drawdown blocks may also carry `river_name`, `river_width_mi` and
+  `frame.center` (optional; the river is otherwise "River", 0.1 mi wide,
+  and the map centered on the site). Well types come from a well's `type`
+  or the words of its `label` (domestic, irrigation, industrial, high yield,
+  other).
+
+`js/reviews.js` (`window.HubReviews`) keeps saved surveys, all in the
+browser (nothing is sent anywhere):
+`saveToFile(pkg)` downloads `water-data-hub-survey-<date>.json`;
+`openFromFile(input)` reads a chosen file and rejects anything that is not a
+version 1 `mo-water-data-hub-survey` package with a plain message;
+`recent.list/add/get/remove/clear` keep up to 20 packages on this device
+(IndexedDB, or local storage where IndexedDB is not offered);
+`panel({ getPackage, onOpen, level })` is a ready-made panel (save, open a
+file, the recent list with Open and Delete, delete all); and
+`renderDiff(rows)` draws the table "What changed since this survey was
+saved" from the engine's diff rows.
+
+Load order: `js/format.js` before both. When a page loads them, add them
+(and `css/report-graphics.css`) to `APP_FILES` in `sw.js`.
+
 ## Installing and offline use
 
 The hub is a progressive web app: Edge, Chrome and phones can install it,
@@ -240,3 +295,9 @@ and it opens without a connection.
 - `keyboard.mjs`: with the keyboard only, tabs through the tab bar, opens
   Site survey with Enter, runs the sample survey, reaches and opens the
   printable report link.
+- `fixtures/graphics-check.mjs`: the graphics test page
+  (`fixtures/graphics-fixture.html` with `graphics-fixture.json`, the memo
+  site's numbers) at 1280 px, 390 px and on paper (PDF): axe, no label
+  overlapping another label or a symbol or running off its drawing, every
+  control reached with Tab, and the saved-surveys panel (save, reopen,
+  refuse a wrong file, delete). `scan.mjs` also scans that page.
