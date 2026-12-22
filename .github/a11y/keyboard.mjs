@@ -164,9 +164,18 @@ async function main() {
   if (!(await page.$("#report .report-group--drawdown"))) throw new Error("The drawdown screening section is missing from the report.");
   console.log("The report has the drawdown screening section.");
 
+  // 5b. The form has folded into "Scenario, as entered"; its Edit button
+  //     (Shift+Tab back from the results) opens it again, heading in focus.
+  await tabTo("edit-scenario", true);
+  await page.keyboard.press("Enter");
+  const afterEdit = await focused(page);
+  console.log(`Focus after "Edit the scenario": ${afterEdit}`);
+  const formOpen = await page.evaluate(() => !document.getElementById("scenario-edit").hidden && document.getElementById("form-title").textContent === "Describe the scenario");
+  if (!afterEdit.includes("#form-title") || !formOpen) throw new Error("Edit the scenario did not open the form with its heading in focus.");
+
   // 6. The printable report link can be reached with Tab, and opens with Enter.
   let reached = false;
-  for (let i = 0; i < 150 && !reached; i += 1) {
+  for (let i = 0; i < 200 && !reached; i += 1) {
     await page.keyboard.press("Tab");
     reached = (await focused(page)).includes("#open-print");
   }
