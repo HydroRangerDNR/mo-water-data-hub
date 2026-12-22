@@ -471,6 +471,87 @@
 .view--survey .headline li { padding: var(--space-2) 0; margin: 0; border-top: 1px solid var(--rule-soft); }
 .view--survey .headline li:last-child { border-bottom: 1px solid var(--rule-soft); }
 
+/* "Describe the scenario": the form in groups (fieldsets). Each group opens
+   under a soft rule with its name in navy (the panel-title size), so the
+   long form reads in parts; the browser's own fieldset box is removed. */
+.view--survey .form-intro { margin-bottom: var(--space-3); }
+.view--survey .form-group { margin: 0; padding: var(--space-4) 0 var(--space-1); border: 0; border-top: 1px solid var(--rule-soft); min-width: 0; }
+.view--survey .form-group:first-of-type { padding-top: 0; border-top: 0; }
+.view--survey .form-group > legend { float: left; width: 100%; padding: 0; margin: 0 0 var(--space-3); font-size: var(--text-base); font-weight: 700; color: var(--navy); line-height: 1.3; }
+.view--survey .form-group > legend + * { clear: both; }
+.view--survey .form-group > legend .unit { font-size: var(--text-sm); color: var(--ink-soft); font-weight: 400; }
+.view--survey .button--wide { width: 100%; margin-bottom: var(--space-3); }
+.view--survey .button:disabled { color: var(--ink-soft); border-color: var(--rule); background: var(--tint-2); cursor: not-allowed; }
+/* Selects look like the text boxes. */
+.view--survey select {
+  font: inherit; color: var(--ink); background: #fff; width: 100%; min-height: 2.5rem;
+  padding: var(--space-2); border: 1px solid var(--field); border-radius: var(--radius);
+}
+.view--survey select:hover { border-color: var(--ink-soft); }
+/* The other withdrawal points: one ruled row each, numbered by its legend. */
+.point-list { list-style: none; margin: 0 0 var(--space-3); padding: 0; }
+.point-row { padding: var(--space-3) 0 0; border-top: 1px dashed var(--rule); }
+.point-row:first-child { border-top: 0; padding-top: 0; }
+.point-row__set { margin: 0; padding: 0; border: 0; min-width: 0; }
+.point-row__set > legend { padding: 0; margin: 0 0 var(--space-2); font-size: var(--text-table); font-weight: 650; color: var(--ink); }
+/* Checkboxes: a 20 px box, with the label as a target at least 40 px tall. */
+.view--survey input[type="checkbox"] { width: 1.25rem; height: 1.25rem; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--navy); }
+/* Months of use: twelve boxes in a 4 by 3 grid of ruled cells. */
+.view--survey .months { margin: 0 0 var(--space-2); padding: 0; border: 0; min-width: 0; }
+.view--survey .months > legend { padding: 0; margin: 0 0 var(--space-2); font-weight: 600; font-size: 0.9375rem; }
+.month-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); margin-bottom: var(--space-2); }
+.month-check { display: flex; align-items: center; gap: var(--space-2); min-height: 2.5rem; padding: 0 var(--space-2); border: 1px solid var(--rule); border-radius: var(--radius); background: #fff; }
+.month-check:has(input:checked) { border-color: var(--navy); background: var(--tint-2); }
+.month-check label { flex: 1; font-weight: 600; font-size: var(--text-table); cursor: pointer; padding: var(--space-2) 0; }
+/* The opt-in: the box beside its label, the help under both. */
+.opt-in { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-3); align-items: start; margin: var(--space-2) 0 var(--space-3); padding: var(--space-3); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--tint-2); }
+.opt-in input[type="checkbox"] { margin-top: 0.15rem; }
+.opt-in label { line-height: 1.4; cursor: pointer; }
+.opt-in .help { grid-column: 2; margin: 0; }
+
+/* Saved surveys (js/reviews.js draws the panel): the actions and the file
+   field at the left, the recent list at the right; one column on phones. */
+.view--survey .survey-saved { max-width: none; margin-top: var(--space-4); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-8); align-items: start; padding: var(--space-5) var(--space-6); }
+.view--survey .survey-saved > * { grid-column: 1; min-width: 0; }
+.view--survey .survey-saved > .hg-reviews__subtitle, .view--survey .survey-saved > .hg-recent,
+.view--survey .survey-saved > .hg-recent__empty, .view--survey .survey-saved > .hg-recent__clear { grid-column: 2; }
+.view--survey .survey-saved > .hg-reviews__subtitle { grid-row: 1; margin-top: 0; }
+.view--survey .survey-saved > .hg-recent, .view--survey .survey-saved > .hg-recent__empty { grid-row: 2 / span 3; }
+.view--survey .survey-saved > .hg-recent__clear { grid-row: 5; justify-self: start; }
+
+/* The report on screen, by review question. Each group opens like a plate:
+   its title (the section-title size), a serif italic line saying what it
+   holds and the date of its data, and a navy rule. Each engine section
+   inside is set under a soft rule with a panel-sized title. */
+.survey-report .report__lede, .print-page .report__lede { max-width: 72ch; margin: var(--space-2) 0 var(--space-4); color: var(--ink-soft); font-size: var(--text-sm); }
+.report-toc { margin: 0 0 var(--space-6); padding: var(--space-3) 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.report-toc ol { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin: 0; padding: 0; list-style: none; counter-reset: toc; }
+.report-toc li { counter-increment: toc; font-size: var(--text-table); }
+.report-toc li::before { content: counter(toc) " "; color: var(--ink-soft); font-variant-numeric: tabular-nums; margin-right: var(--space-1); }
+.report-group { margin: var(--space-10) 0 0; }
+.report-group:first-child, .report-toc + .report-group { margin-top: 0; }
+.report-group__head { padding-bottom: var(--space-2); margin-bottom: var(--space-4); border-bottom: 2px solid var(--navy); }
+.report-group__title { margin: 0; font-size: var(--text-lg); line-height: 1.3; color: var(--navy); }
+.report-group__what { margin: var(--space-1) 0 0; max-width: 72ch; font-family: var(--font-plate); font-style: italic; font-size: var(--text-base); line-height: 1.4; color: var(--ink-soft); }
+.report-group__what time { font-weight: 600; color: var(--navy); white-space: nowrap; }
+.report-group .report-section { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--rule-soft); }
+.report-group__head + .report-section, .report-group__head + .report-screening + .report-section { margin-top: 0; padding-top: 0; border-top: 0; }
+.report-group .report-section > :is(h3, h4, h5, h6):first-child { margin: 0 0 var(--space-2); font-size: var(--text-base); font-weight: 700; color: var(--ink); line-height: 1.3; }
+.report-group--compare { padding: var(--space-4) var(--space-5); border: 1px solid var(--navy); border-radius: var(--radius); margin-bottom: var(--space-8); }
+.report-group--compare .report-group__title { font-size: var(--text-base); }
+.report-group--compare .report-group__what { font-family: var(--font-ui); font-style: normal; font-size: var(--text-sm); margin-bottom: var(--space-3); }
+/* The drawdown group's label: a plain ruled box (no side bar). */
+.report-screening { margin: 0 0 var(--space-4); padding: var(--space-3); max-width: 72ch; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--tint-2); font-size: var(--text-sm); }
+/* Statute quotations: the exact words in a ruled box, the citation and link under them. */
+.statute-quote { margin: 0 0 var(--space-3); padding: var(--space-3) var(--space-4); max-width: 72ch; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); }
+.statute-quote p { margin: 0; }
+.statute-quote .statute-quote__cite { margin-top: var(--space-1); font-size: var(--text-sm); color: var(--ink-soft); }
+.report-borrowed { margin-top: var(--space-4); }
+.table-wrap--pair { max-width: 48rem; }
+.report-group .report-section--lead { margin-top: 0; padding-top: 0; border-top: 0; }
+.report-engine { font-size: var(--text-sm); color: var(--ink-soft); max-width: 80ch; }
+.dates-table code { font-size: var(--text-sm); }
+
 /* About: each section opens under a rule, so the long page reads in parts. */
 .view--about .prose > h3 { margin-top: var(--space-10); padding-top: var(--space-6); border-top: 1px solid var(--rule-soft); }
 .view--about .prose > h3:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
@@ -496,6 +577,29 @@
 .print-page .report-section > h2 { font-size: var(--text-lg); margin-top: var(--space-8); padding-top: var(--space-6); }
 .print-page .report-section { margin-top: var(--space-8); }
 .print-page .site-header__inner { max-width: 60rem; }
+/* The report's cover: the head, the scenario's settings in two columns of
+   label and value, the map plate, the facts at a glance and a short box
+   saying what the report is. */
+.print-page .report-cover .hub-head { margin-bottom: var(--space-4); }
+.print-page .report-title { font-size: var(--text-xl); margin: 0; }
+.cover-settings__title { margin: 0 0 var(--space-1); font-size: var(--text-base); color: var(--navy); }
+.cover-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-6); margin: 0; border-top: 1px solid var(--navy); }
+.cover-settings > div { display: grid; grid-template-columns: minmax(9rem, 2fr) minmax(0, 3fr); gap: var(--space-2); padding: var(--space-1) 0; border-bottom: 1px solid var(--rule-soft); font-size: var(--text-sm); }
+.cover-settings dt { font-weight: 650; color: var(--ink); }
+.cover-settings dd { margin: 0; }
+.print-page .report-glance h3 { font-size: var(--text-lg); color: var(--navy); margin: var(--space-6) 0 var(--space-2); }
+.print-page .report-glance .headline { list-style: none; padding: 0; border-top: 2px solid var(--navy); }
+.print-page .report-glance .headline li { padding: var(--space-2) 0; margin: 0; border-bottom: 1px solid var(--rule-soft); }
+.report-about { margin: var(--space-6) 0 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--navy); border-radius: var(--radius); max-width: 72ch; font-size: var(--text-sm); }
+.report-about h3 { margin: 0 0 var(--space-1); font-size: var(--text-base); color: var(--navy); }
+.report-about p { margin: 0 0 var(--space-2); }
+.report-about p:last-child { margin-bottom: 0; }
+.print-page .survey-groups { margin-top: var(--space-10); }
+.print-page .report-group { margin-top: var(--space-12); }
+.method-list { margin: 0; }
+.method-list > div { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(0, 4fr); gap: var(--space-4); padding: var(--space-2) 0; border-bottom: 1px solid var(--rule-soft); }
+.method-list dt { font-weight: 650; color: var(--ink); }
+.method-list dd { margin: 0; max-width: 72ch; font-size: var(--text-sm); }
 
 /* ---- 11. Narrower screens ----
    At 1100px and below the lake groups' list goes under its bars. At 900px
@@ -517,6 +621,8 @@
   .view--survey .hub-mapbox { order: 2; }
   .view--survey .panel--findings { order: 3; }
   .view--survey .hub-side .hub-keybox { order: 4; }
+  .view--survey .survey-saved { grid-template-columns: minmax(0, 1fr); }
+  .view--survey .survey-saved > * { grid-column: 1 !important; grid-row: auto !important; }
 }
 /* Phones: one column, set for the hand. The map is a square-ish plate the
    width of the screen (no degree band: the map takes the room), then its
@@ -568,6 +674,11 @@
   .hub-group-list.is-loading { min-height: 67.5rem; }
   .hub-facts { grid-template-columns: minmax(7rem, 45%) minmax(0, 1fr); }
   .print-page .print-main { margin: 0; border: 0; }
+  .cover-settings { grid-template-columns: minmax(0, 1fr); }
+  .method-list > div { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .month-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .view--survey .survey-saved { padding: var(--space-4); }
+  .report-group { margin-top: var(--space-8); }
 }
 
 /* ---- Paper ---- */
@@ -585,4 +696,14 @@
   .sources summary::before { display: none; }
   .sources summary { color: var(--ink); }
   .hub-keytable tbody tr, .table-wrap tr { break-inside: avoid; }
+  /* The report on paper: the cover on its own page(s), then each review
+     question from the top of a new page; headings stay with what follows;
+     the list of sections (links) is left off. */
+  .print-page .report-toc { display: none; }
+  .print-page .survey-groups { margin-top: 0; }
+  .print-page .report-group { break-before: page; margin-top: 0; }
+  .print-page .report-group--compare { break-before: auto; margin-top: var(--space-6); }
+  .report-group__head, .report-section > :is(h2, h3, h4, h5, h6) { break-after: avoid; }
+  .statute-quote, .report-screening, .report-about, .method-list > div { break-inside: avoid; }
+  .cover-settings > div { break-inside: avoid; }
 }

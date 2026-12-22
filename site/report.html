@@ -1,10 +1,12 @@
 <!doctype html>
 <!--
-  Printable site report. Shows the last survey run on the Site survey tab
-  (index.html#/survey), kept in this browser tab's session storage, laid out
-  for paper. "Save as PDF" opens
-  the browser's print dialog, where "Save as PDF" (or "Microsoft Print to PDF")
-  creates the PDF file. Nothing is sent anywhere.
+  Printable site survey report. Shows the last survey run on the Site
+  survey tab (index.html#/survey), kept in this browser tab's session
+  storage, laid out for paper: a cover with the scenario, the map and the
+  facts at a glance, then the report by review question (js/report.js).
+  "Save as PDF or print" opens the browser's print dialog, where "Save as
+  PDF" (or "Microsoft Print to PDF") creates the PDF file. Nothing is sent
+  anywhere.
 -->
 <html lang="en">
 <head>
@@ -15,7 +17,7 @@
        service worker (offline use, sw.js) and the app manifest (installing
        the hub as an app) may come only from this site. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://api.water.usgs.gov https://api.water.noaa.gov https://api.waterdata.usgs.gov; object-src 'none'; base-uri 'self'; form-action 'self'">
-  <title>Site report: Missouri Water Data Hub (MoDNR Water Resources Center public-data pilot)</title>
+  <title>Site survey report: Missouri Water Data Hub (MoDNR Water Resources Center public-data pilot)</title>
   <meta name="theme-color" content="#1E3A62">
   <!-- Installing the hub as an app: its name, icons and colors
        (manifest.webmanifest), and the icon iPhones and iPads use. -->
@@ -28,6 +30,9 @@
   <link rel="stylesheet" href="css/style.css">
   <!-- The head, map frame, map key and ruled tables, drawn as on the tabs. -->
   <link rel="stylesheet" href="css/views.css">
+  <!-- The report graphics (border ruler, river strip, flow chart, wells,
+       drawdown screening, evidence board) and the "What changed" table. -->
+  <link rel="stylesheet" href="css/report-graphics.css">
 </head>
 <body class="print-page">
   <!-- The same masthead as the main page (navy on screen, white with a navy
@@ -41,7 +46,7 @@
           <path fill="none" stroke="#1E3A62" stroke-width="1.7" stroke-linecap="round" d="M4.6 8.6 C8.6 9.2 11.4 13.6 15.6 12.7 S21.9 11.0 25.6 12.2"/>
         </svg>
         <div class="site-header__titles">
-          <h1>Missouri Water Data Hub <span class="h1-sub">Site report</span></h1>
+          <h1>Missouri Water Data Hub <span class="h1-sub">Site survey report</span></h1>
           <p class="pilot-label">MoDNR Water Resources Center public-data pilot</p>
         </div>
       </div>
@@ -58,13 +63,18 @@
     </div>
   </main>
   <footer class="site-footer">
-    <p>Public data only. Each value lists its source and date. Missing values say "not available"; they are never shown as zero.</p>
+    <p>MoDNR Water Resources Center public-data pilot. Public data only. Each value lists its source and date. Missing values say "not available"; they are never shown as zero. This report describes; it decides no permit.</p>
   </footer>
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/protomaps-leaflet/protomaps-leaflet.js"></script>
   <script src="js/basemap.js"></script>
   <script src="js/format.js"></script>
   <script src="js/mapview.js"></script>
+  <!-- data.js reads the state line for the map's 30-mile band; graphics.js
+       and reviews.js draw the graphics and the "What changed" table. -->
+  <script src="js/data.js"></script>
+  <script src="js/graphics.js"></script>
+  <script src="js/reviews.js"></script>
   <script src="js/render.js"></script>
   <script src="js/report.js"></script>
   <!-- Offline use (the service worker; this page has no Install app button). -->

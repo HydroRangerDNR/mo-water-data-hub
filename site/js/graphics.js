@@ -112,6 +112,13 @@
     return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : NaN;
   }
 
+  /* A county's name with "County" once: the engine writes "Clay County";
+     a bare "Clay" gets the word added. */
+  function countyName(name) {
+    const text = String(name || "").trim();
+    return /\b(County|City)$/i.test(text) ? text : `${text} County`;
+  }
+
   /* Keep a value between a low and a high limit. */
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
@@ -524,7 +531,7 @@
     const sideText = (p) => (p.signed === null ? `distance ${NOT_AVAILABLE_TEXT}` : `${fmtMi(p.miles_to_line)} mi ${p.inside_missouri ? "inside" : "outside"} Missouri`);
     const countyText = (p) => {
       if (!p.inside_missouri && !p.county) return null;
-      const name = p.county ? `${p.county} County` : `County ${NOT_AVAILABLE_TEXT}`;
+      const name = p.county ? countyName(p.county) : `County ${NOT_AVAILABLE_TEXT}`;
       if (p.near_county_line && isNum(p.county_line_miles)) return `${name}; ${fmtMi(p.county_line_miles)} mi from a county line`;
       return name;
     };
@@ -649,12 +656,16 @@
       fmtMi(p.miles_to_line),
       p.signed === null ? NOT_AVAILABLE_TEXT : Math.abs(p.signed) <= band ? "Yes" : "No",
       p.near_threshold ? "Yes" : "No",
-      p.county ? `${p.county} County` : p.inside_missouri ? NOT_AVAILABLE_TEXT : "Outside Missouri",
-      fmtMi(p.county_line_miles),
+      p.county ? countyName(p.county) : p.inside_missouri ? NOT_AVAILABLE_TEXT : "Outside Missouri",
+      // Miles to the nearest county line, with the county across it when known.
+      isNum(p.county_line_miles) && p.nearest_other_county
+        ? `${fmtMi(p.county_line_miles)} (${p.line_is_state_line ? "state line" : countyName(p.nearest_other_county)})`
+        : p.county ? fmtMi(p.county_line_miles) : NOT_AVAILABLE_TEXT,
+      p.county ? (p.near_county_line ? "Yes: check the parcel" : "No") : NOT_AVAILABLE_TEXT,
       isNum(p.lat) && isNum(p.lon) ? `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`.replace(/-/g, "\u2212") : NOT_AVAILABLE_TEXT,
     ] }));
     const t = table(`Distances from Missouri's state line, with the ${fmt(band)}-mile band on each side`,
-      ["Point", "Role", "Side of the state line", "Miles to the line", `Within ${fmt(band)} mi`, `Within 1 mi of the ${fmt(band)}-mi mark`, "County", "Miles to a county line", "Latitude, longitude"],
+      ["Point", "Role", "Side of the state line", "Miles to the line", `Within ${fmt(band)} mi`, `Within 1 mi of the ${fmt(band)}-mi mark`, "County", "Miles to the nearest county line", "Within 0.25 mi of a county line", "Latitude, longitude"],
       rows, { numeric: [3, 7] });
     const summary = `A ruler of distance from Missouri's state line, inside Missouri to the left and outside to the right, with a band ${fmt(band)} miles wide on each side of the line. ` +
       points.map((p) => `${p.label || ROLE_NAMES[p.role]}: ${sideText(p)}${countyText(p) ? `, ${countyText(p)}` : ""}.`).join(" ");
@@ -1200,7 +1211,7 @@
       let y = ay + 50;
       // Public supply: one dashed box with the county count, never points.
       const psText = ps && isNum(ps.count)
-        ? `Public supply wells: ${fmt(ps.count)} in ${ps.county} County, counted by county only and never placed.`
+        ? `Public supply wells: ${fmt(ps.count)} in ${countyName(ps.county)}, counted by county only and never placed.`
         : "Public supply wells: county count not available; never placed.";
       const lines = wrap(psText, "note", W - x0 - 20);
       const boxH = 12 + lines.length * 15;
@@ -1225,14 +1236,14 @@
     });
     const t = table("Well records by distance band and type", ["Distance from the site", ...types.map((tp) => TYPE_NAMES[tp] || tp), "All records"], rows, { numeric: types.map((_, i) => i + 1).concat([types.length + 1]) });
     const psTable = table("Public supply wells, counted by county only (never placed)", ["County", "Public supply wells"],
-      [{ cells: [ps && ps.county ? `${ps.county} County` : NOT_AVAILABLE_TEXT, ps && isNum(ps.count) ? fmt(ps.count) : NOT_AVAILABLE_TEXT] }], { numeric: [1], fit: true });
+      [{ cells: [ps && ps.county ? countyName(ps.county) : NOT_AVAILABLE_TEXT, ps && isNum(ps.count) ? fmt(ps.count) : NOT_AVAILABLE_TEXT] }], { numeric: [1], fit: true });
     const allKnown = bands.reduce((a, b) => a + totalOf(b).sum, 0);
     const missingTypes = types.filter((tp) => bands.every((b) => !isNum((b.counts || {})[tp])));
     const summary = `Bars of well records by distance from the site, split by type: ${fmt(allKnown)} counted within ${fmt(Math.max(...bands.map((b) => b.to_mi)))} miles, ` +
       bands.map((b) => `${fmt(totalOf(b).sum)} at ${bandName(b)}`).join(", ") + "." +
       (missingTypes.length ? ` Counts for ${missingTypes.map((tp) => (TYPE_NAMES[tp] || tp).toLowerCase()).join(" and ")} are not available.` : "") +
       " Every count is in the table below." +
-      (ps && isNum(ps.count) ? ` Public supply wells: ${fmt(ps.count)} in ${ps.county} County, counted by county only.` : " Public supply wells: county count not available.");
+      (ps && isNum(ps.count) ? ` Public supply wells: ${fmt(ps.count)} in ${countyName(ps.county)}, counted by county only.` : " Public supply wells: county count not available.");
     return figure({ kind: "wells", title, what: "Water well records in distance bands from the site, by type", asOf: block.as_of, source: block.source, summary, note: block.note, key, tables: [t, psTable], draw });
   }
 

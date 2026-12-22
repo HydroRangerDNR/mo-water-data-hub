@@ -50,6 +50,15 @@ const LEGEND_ITEMS = [
   { key: "down_line", text: "River downstream",
     svg: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><line x1="2" y1="10" x2="18" y2="10" stroke="${COLORS.navy}" stroke-width="4" stroke-dasharray="5 3"/></svg>` },
   ...Object.keys(SHAPES).map((layer) => ({ key: layer, text: LAYER_NAMES[layer], svg: symbolSvg(layer) })),
+  // The scenario's other points (js/survey.js draws them with drawScenario below).
+  { key: "withdrawal", text: "Other withdrawal point",
+    svg: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="13" height="13" fill="#fff" stroke="${COLORS.red}" stroke-width="2.5"/></svg>` },
+  { key: "end_use", text: "End use, as entered",
+    svg: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6" fill="#fff" stroke="${COLORS.red}" stroke-width="2.5" stroke-dasharray="3.2 2.2"/></svg>` },
+  { key: "end_use_line", text: "Straight line to the end use",
+    svg: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><line x1="2" y1="10" x2="18" y2="10" stroke="${COLORS.red}" stroke-width="2.5" stroke-dasharray="1 4.5" stroke-linecap="round"/></svg>` },
+  { key: "band", text: "Within 30 miles of the state line",
+    svg: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><rect x="2" y="4" width="16" height="12" fill="${COLORS.navy}" fill-opacity="0.16" stroke="${COLORS.navy}" stroke-width="1" stroke-dasharray="2 2"/></svg>` },
 ];
 
 /* The legend as a list. keys: which items to list (all when left out), so
@@ -160,11 +169,21 @@ function drawSite(map, layerGroup, lat, lon) {
     .bindPopup("Site").addTo(layerGroup);
 }
 
-/* Draw a finished report's map layers and zoom to them. */
-function drawResults(map, layerGroup, mapData) {
+/* Draw a finished report's map layers and zoom to them.
+   extra (optional): { points: the scenario's points (other withdrawal
+   points and the end use, drawn by drawScenario), line: the state line
+   file, for the 30-mile band (drawBorderBand) }. The map zooms to fit the
+   search radius, the river trace and every scenario point, so an end use
+   outside Missouri is in view too. */
+function drawResults(map, layerGroup, mapData, extra = {}) {
   layerGroup.clearLayers();
   const [lat, lon] = mapData.site;
   const extent = L.latLngBounds([[lat, lon], [lat, lon]]);
+  if (extra.line) drawBorderBand(map, layerGroup, extra.line);
+  if (extra.points) {
+    const more = drawScenario(layerGroup, extra.points);
+    if (more.isValid()) extent.extend(more);
+  }
   const toLatLng = (coords) => coords.map((p) => [p[1], p[0]]);
 
   L.circle([lat, lon], {
@@ -189,4 +208,108 @@ function drawResults(map, layerGroup, mapData) {
   // Make sure the whole radius circle is in view too.
   extent.extend(L.latLng(lat, lon).toBounds(mapData.radius_mi * 2 * 1609.344));
   map.fitBounds(extent.pad(0.08), { animate: false });
+}
+
+/*
+  The scenario's other points: withdrawal points 2 to 5 (a red square with
+  the point's number) and the end use (a dashed red ring), with a dotted
+  red line from the main withdrawal point (the site) to the end use. The
+  end use may be outside Missouri. Every point is also listed, with its
+  distances, in the report's "Scenario and border" tables.
+  points: the survey's scenario points ({ label, role, lat, lon, main }).
+  Returns the area they cover, so the map can zoom to fit them.
+*/
+function drawScenario(layerGroup, points) {
+  const extent = L.latLngBounds([]);
+  const main = (points || []).find((p) => p.main) || null;
+  for (const point of points || []) {
+    if (point.main || !Number.isFinite(point.lat) || !Number.isFinite(point.lon)) continue;
+    extent.extend([point.lat, point.lon]);
+    if (point.role === "end_use") {
+      if (main) {
+        L.polyline([[main.lat, main.lon], [point.lat, point.lon]], {
+          color: COLORS.red, weight: 2.5, dashArray: "1 7", lineCap: "round", interactive: false,
+        }).addTo(layerGroup);
+      }
+      L.marker([point.lat, point.lon], { icon: L.divIcon({ html: LEGEND_ITEMS.find((i) => i.key === "end_use").svg, className: "map-symbol", iconSize: [20, 20], iconAnchor: [10, 10] }), keyboard: false, title: "End use, as entered" })
+        .bindPopup("End use, as entered").addTo(layerGroup);
+    } else {
+      // The point's number ("2" for "Withdrawal 2") inside its square.
+      const number = String(point.label || "").replace(/\D+/g, "") || "";
+      const svg = `<svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true" focusable="false"><rect x="2" y="2" width="18" height="18" fill="#fff" stroke="${COLORS.red}" stroke-width="2.5"/><text x="11" y="15.5" text-anchor="middle" font-size="12" font-weight="700" fill="${COLORS.navy}" font-family="Archivo, Arial, sans-serif">${escapeHtml(number)}</text></svg>`;
+      L.marker([point.lat, point.lon], { icon: L.divIcon({ html: svg, className: "map-symbol", iconSize: [22, 22], iconAnchor: [11, 11] }), keyboard: false, title: point.label || "Withdrawal point" })
+        .bindPopup(escapeHtml(point.label || "Withdrawal point")).addTo(layerGroup);
+    }
+  }
+  return extent;
+}
+
+/*
+  The band 30 miles wide on each side of Missouri's state line, as a pale
+  navy tint (drawn under the survey's symbols). It is the area within 30
+  miles of the line: circles of 30 miles drawn along the whole line, every
+  2 miles or less, joined into one shape (where circles overlap, the fill
+  is not darker, because the shape's "nonzero" fill joins them). Circles
+  are measured on the ground, so the band's edge is within about a tenth
+  of a mile of 30 miles. The exact distance of every point is in the
+  report's tables; the band is a picture of the rule's 30 miles.
+  line: the state line file (missouri_line.geojson, or the simpler
+  missouri_outline.geojson). Returns the layer, or null.
+*/
+const BAND_MILES = 30;
+function drawBorderBand(map, layerGroup, line, miles = BAND_MILES) {
+  const chains = [];
+  for (const feature of (line && line.features) || []) {
+    const g = feature.geometry || {};
+    if (g.type === "LineString") chains.push(g.coordinates);
+    else if (g.type === "MultiLineString") chains.push(...g.coordinates);
+    else if (g.type === "Polygon") chains.push(g.coordinates[0]);
+    else if (g.type === "MultiPolygon") for (const poly of g.coordinates) chains.push(poly[0]);
+  }
+  if (!chains.length) return null;
+  const MILES_PER_DEGREE_LAT = 69.05;
+  const STEP_MILES = 2;
+  const rings = [];
+  // One circle of `miles` around a point, as a ring of 36 corners, all drawn
+  // in the same direction (so the nonzero fill joins them).
+  const circle = (lat, lon) => {
+    const ring = [];
+    const dLat = miles / MILES_PER_DEGREE_LAT;
+    const dLon = miles / (MILES_PER_DEGREE_LAT * Math.cos(lat * Math.PI / 180));
+    for (let i = 0; i < 36; i += 1) {
+      const a = (i / 36) * 2 * Math.PI;
+      ring.push([lat + dLat * Math.sin(a), lon + dLon * Math.cos(a)]);
+    }
+    return ring;
+  };
+  for (const chain of chains) {
+    let carried = STEP_MILES; // miles walked since the last circle
+    for (let i = 0; i < chain.length; i += 1) {
+      const [lon, lat] = chain[i];
+      if (i === 0) { rings.push(circle(lat, lon)); carried = 0; continue; }
+      const [lon0, lat0] = chain[i - 1];
+      const dx = (lon - lon0) * MILES_PER_DEGREE_LAT * Math.cos(lat * Math.PI / 180);
+      const dy = (lat - lat0) * MILES_PER_DEGREE_LAT;
+      const length = Math.hypot(dx, dy);
+      // Circles along this piece of line, every STEP_MILES.
+      let at = STEP_MILES - carried;
+      while (at <= length) {
+        const share = at / length;
+        rings.push(circle(lat0 + (lat - lat0) * share, lon0 + (lon - lon0) * share));
+        at += STEP_MILES;
+      }
+      carried = length - (at - STEP_MILES);
+    }
+  }
+  // Its own layer of the map, above the faded neighboring states and
+  // below the river, the radius and every symbol.
+  if (!map.getPane("survey-band")) {
+    const pane = map.createPane("survey-band");
+    pane.style.zIndex = "397";
+    pane.style.pointerEvents = "none";
+  }
+  return L.polygon(rings, {
+    pane: "survey-band", stroke: false, fillColor: COLORS.navy, fillOpacity: 0.08, fillRule: "nonzero",
+    interactive: false, smoothFactor: 1.5,
+  }).addTo(layerGroup);
 }
