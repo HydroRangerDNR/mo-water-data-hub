@@ -217,7 +217,9 @@ strong, b { font-weight: 650; }
 .h1-sub { font-weight: 500; font-stretch: 100%; letter-spacing: 0.02em; color: var(--on-navy-soft); margin-left: var(--space-2); }
 /* The refresh line keeps one size from the first paint ("loading") to the
    date, so filling it in never moves the header. 18rem fits the longest
-   form, "Data refreshed Dec 21, 2026, 12:56 PM Central". */
+   form, "Data refreshed Dec 21, 2026, 12:56 PM Central". With no connection
+   the line reads "Offline: data as of ..." (a little longer; it sits at the
+   right end of the row, so nothing else moves). */
 .data-status {
   margin: 0; font-size: var(--text-sm); line-height: 1.5; color: var(--on-navy-soft);
   min-width: min(18rem, 100%); min-height: 1.3125rem; white-space: nowrap; text-align: right;
@@ -225,11 +227,36 @@ strong, b { font-weight: 650; }
 .data-status time { color: var(--on-navy); font-weight: 600; }
 
 /* Tab bar: a darker band of the same cloth. The open tab is white with a
-   gold rule under it (aria-current="page"); the others are light gray-blue. */
+   gold rule under it (aria-current="page"); the others are light gray-blue.
+   The row holds the tabs and, at its right, the "Install app" button
+   (shown only when the browser offers to install the hub; js/installable.js). */
 .tabs { background: var(--navy-deep); border-top: 1px solid var(--navy-line); }
+.tabs__row {
+  margin: 0 auto; padding: 0 calc(var(--gutter) - var(--space-3)); max-width: var(--page-width);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+}
+.tabs__nav { flex: 1 1 auto; min-width: 0; }
 .tabs__list {
-  list-style: none; margin: 0 auto; padding: 0 calc(var(--gutter) - var(--space-3)); max-width: var(--page-width);
+  list-style: none; margin: 0; padding: 0;
   display: flex; flex-wrap: wrap; column-gap: 0;
+}
+/* "Install app": a quiet outlined button on the tab bar's cloth (white
+   text, 13.4 to 1 on navy-deep; light slate border), gold focus ring as on
+   every navy surface. Never wider than its words, so the tabs keep their row. */
+.install-app {
+  flex: none; display: inline-flex; align-items: center; gap: var(--space-2);
+  min-height: 2rem; padding: var(--space-1) var(--space-3);
+  font: inherit; font-size: var(--text-sm); font-weight: 600; line-height: 1.2; white-space: nowrap;
+  color: var(--on-navy); background: transparent; border: 1px solid var(--on-navy-soft); border-radius: var(--radius);
+  cursor: pointer; transition: background-color var(--fast) ease-out;
+}
+.install-app:hover { background: var(--navy-2); }
+.install-app[hidden] { display: none; }
+/* Below 900 px the tabs and the button no longer fit in one row (the tabs
+   take about 725 px, the button about 120), so the button is not shown and
+   the browser's own install offer is used (js/installable.js). */
+@media (max-width: 900px) {
+  .install-app { display: none; }
 }
 .tabs__link {
   display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: var(--space-2) var(--space-3);
@@ -467,6 +494,7 @@ tbody th { font-weight: 400; }
   .data-status { text-align: left; }
   .h1-sub { display: block; margin-left: 0; }
   /* Every tab stays in view: two rows of four equal cells. */
+  .tabs__row { display: block; padding: 0; }
   .tabs__list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; }
   .tabs__link { padding: var(--space-2) var(--space-1); font-size: var(--text-sm); white-space: normal; text-align: center; line-height: 1.2; }
   .views { padding: var(--space-4) var(--gutter) var(--space-6); }

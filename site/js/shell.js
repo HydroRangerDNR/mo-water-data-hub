@@ -20,7 +20,9 @@
     - shows a plain message in a tab whose code is missing or fails, while
       the rest of the site keeps working;
     - shows when the data were last refreshed (from data/manifest.json), in
-      a header line that keeps one size so the page does not shift.
+      a header line that keeps one size so the page does not shift. With no
+      connection (the installed app, or the offline download package), the
+      line says "Offline: data as of <date>" instead.
 
   Each view file adds itself to Hub.views, for example
       Hub.views.lakes = { id, label, mount(container, params), update(params), shown() }.
@@ -43,6 +45,11 @@
 
   // ---- Data files: each one downloaded once per visit -----------------------------
   const fileCache = new Map();
+  // Data files answered from a copy saved on this computer instead of the
+  // internet. Such an answer carries the header "X-Hub-Offline-Copy": the
+  // service worker (sw.js) adds it when there is no connection, and the
+  // offline download package's small server (offline/) adds it always.
+  const offlineCopies = new Set();
 
   /* A file from this site's data/ folder, as JSON. The answer is kept, so
      asking again (from any tab) does not download the file again. A failed
@@ -51,6 +58,7 @@
     if (!fileCache.has(name)) {
       const request = fetch(`data/${name}`, fetchOptions).then((response) => {
         if (!response.ok) throw new Error(`data/${name}: HTTP ${response.status}`);
+        if (response.headers.get("X-Hub-Offline-Copy")) offlineCopies.add(name);
         return response.json();
       });
       request.catch(() => fileCache.delete(name));
@@ -299,21 +307,48 @@
     return `${day}, ${time} Central`;
   }
 
+  /* The header line: "Data refreshed <date>" online, or "Offline: data as
+     of <date>" when the data on screen came from a copy saved on this
+     computer, or the computer has lost its connection. */
+  let refreshedUtc = null;
+
+  function isOffline() {
+    return offlineCopies.has("manifest.json") || navigator.onLine === false;
+  }
+
+  function drawRefreshLine() {
+    const line = document.getElementById("data-status");
+    const text = refreshText(refreshedUtc);
+    if (!line || !text) return;
+    // A <time> element, so the exact moment is in the page for any tool that reads it.
+    const time = document.createElement("time");
+    time.dateTime = new Date(refreshedUtc).toISOString();
+    time.textContent = text;
+    line.replaceChildren(isOffline() ? "Offline: data as of " : "Data refreshed ", time);
+  }
+
   function showRefreshDate() {
     const line = document.getElementById("data-status");
     if (!line) return;
     // Asked fresh from the server (not the browser's stored copy), so the
     // time is the latest one; other tabs then reuse this answer.
     file("manifest.json", { cache: "no-store" }).then((manifest) => {
-      const utc = manifest && manifest.refreshed_utc;
-      const text = refreshText(utc);
-      if (!text) throw new Error("manifest.json has no refresh time");
-      // A <time> element, so the exact moment is in the page for any tool that reads it.
-      const time = document.createElement("time");
-      time.dateTime = new Date(utc).toISOString();
-      time.textContent = text;
-      line.replaceChildren("Data refreshed ", time);
+      refreshedUtc = manifest && manifest.refreshed_utc;
+      if (!refreshText(refreshedUtc)) throw new Error("manifest.json has no refresh time");
+      drawRefreshLine();
     }).catch(() => { line.textContent = "Data refresh time not available"; });
+
+    // The connection drops or returns while the page is open: update the
+    // line, and tell screen reader users.
+    window.addEventListener("offline", () => {
+      drawRefreshLine();
+      const text = refreshText(refreshedUtc);
+      announce(`You are offline. The hub shows the data it has${text ? `, as of ${text}` : ""}.`);
+    });
+    window.addEventListener("online", () => {
+      drawRefreshLine();
+      announce("You are back online.");
+    });
   }
 
   // ---- The shared Hub object -------------------------------------------------------------

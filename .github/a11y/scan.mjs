@@ -18,6 +18,8 @@
        criterion 4.1.1 (Parsing).
        It also runs the sample site survey and tests the Site survey tab
        with its results, and then the printable report (report.html).
+       The "Install app" button, which appears only when a browser offers
+       to install the hub, is shown for the test.
     5. Prints every problem found, saves the full results to a file
        (accessibility-report.json), and ends with an error if there is any
        problem, so the check shows red on the Actions tab.
@@ -180,6 +182,15 @@ async function scanPage(browser, pagePath, size) {
         null, { timeout: timeLeft() },
       ).catch(() => notes.push("The analysis engine had not finished starting; tested the tab as it was."));
     }
+
+    // The "Install app" button (index.html) appears only when the browser
+    // offers to install the hub, which this test browser does not do. Show
+    // it, so it is tested with the rest of the page. (On phone widths the
+    // page's styles keep it hidden.)
+    await page.evaluate(() => {
+      const button = document.getElementById("install-app");
+      if (button) button.hidden = false;
+    });
 
     // Step 4: run axe-core.
     const axe = await new AxeBuilder({ page })

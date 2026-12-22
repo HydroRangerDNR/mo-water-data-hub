@@ -11,10 +11,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Security policy: the browser may load code only from this site, and may
-       contact only the three public data services the survey uses. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://api.water.usgs.gov https://api.water.noaa.gov https://api.waterdata.usgs.gov; object-src 'none'; base-uri 'self'; form-action 'self'">
+       contact only the three public data services the survey uses. The
+       service worker (offline use, sw.js) and the app manifest (installing
+       the hub as an app) may come only from this site. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://api.water.usgs.gov https://api.water.noaa.gov https://api.waterdata.usgs.gov; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Site report: Missouri Water Data Hub (MoDNR Water Resources Center public-data pilot)</title>
   <meta name="theme-color" content="#1E3A62">
+  <!-- Installing the hub as an app: its name, icons and colors
+       (manifest.webmanifest), and the icon iPhones and iPads use. -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <!-- The fonts every page uses start downloading at once (see css/style.css). -->
   <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/source-serif-4-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -61,5 +67,7 @@
   <script src="js/mapview.js"></script>
   <script src="js/render.js"></script>
   <script src="js/report.js"></script>
+  <!-- Offline use (the service worker; this page has no Install app button). -->
+  <script src="js/installable.js"></script>
 </body>
 </html>
