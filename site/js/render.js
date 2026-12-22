@@ -464,6 +464,9 @@ function sectionNode(section, report, graphics, level, idPrefix, group, ctx = { 
       if (ctx.allMonths && engineMonths && engineMonths.rows.length) everyMonth.remove();
       else ctx.appendix.push(everyMonth);
     }
+    // The months since the reservoir system filled (when given) go in the appendix too.
+    const sinceFilled = ctx.paper ? node.querySelector(".hg-table--months-since") : null;
+    if (sinceFilled) ctx.appendix.push(sinceFilled);
     box.append(node);
   }
   const tables = (section.tables || []).filter((t) => !SCREEN_SKIP.has(`${section.id}/${t.id}`)

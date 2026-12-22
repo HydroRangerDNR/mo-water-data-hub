@@ -256,7 +256,7 @@
 
       <h3>Not included yet</h3>
       <ul>
-        <li>Registered major water users: pending a data agreement.</li>
+        <li>Registered major water users: not in public data.</li>
         <li>StreamStats low-flow estimates for streams without a gage: not yet connected. The site survey reads "not
           available" for them.</li>
       </ul>
