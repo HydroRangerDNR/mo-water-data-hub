@@ -548,6 +548,9 @@
 .statute-quote .statute-quote__cite { margin-top: var(--space-1); font-size: var(--text-sm); color: var(--ink-soft); }
 .report-borrowed { margin-top: var(--space-4); }
 .table-wrap--pair { max-width: 48rem; }
+/* On the Site survey tab the report is wider than the printed page, so a
+   graphic and its table may use more of it (wide tables need fewer line breaks). */
+.survey-report .hg-block { max-width: 72rem; }
 .report-group .report-section--lead { margin-top: 0; padding-top: 0; border-top: 0; }
 .report-engine { font-size: var(--text-sm); color: var(--ink-soft); max-width: 80ch; }
 .dates-table code { font-size: var(--text-sm); }

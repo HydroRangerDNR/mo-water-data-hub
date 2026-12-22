@@ -69,7 +69,7 @@ const SECTION_GRAPHICS = {
 };
 // Tables a graphic already shows in full (with its own table), left out on screen and paper.
 const SCREEN_SKIP = new Set(["scenario/border_points", "river/profile", "wells/wells_bands", "wells/wells_public",
-  "drawdown/drawdown_wells", "evidence/evidence"]);
+  "drawdown/drawdown_wells", "drawdown/drawdown_rings", "evidence/evidence"]);
 
 /* One results table. idPrefix keeps ids unique when a table appears twice on a page. */
 function tableHtml(table, idPrefix = "table-") {
