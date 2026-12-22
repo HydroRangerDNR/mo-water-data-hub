@@ -167,12 +167,15 @@
   .hg-entry__quote { background: none; }
   /* The evidence board on paper: the same two columns, set close. */
   .hg-board { margin: 6pt 0 8pt; }
-  .hg-entry { grid-template-columns: 1.75in minmax(0, 1fr); gap: 2pt 10pt; padding: 5pt 0; }
+  .hg-entry { grid-template-columns: 1.6in minmax(0, 1fr); gap: 2pt 10pt; padding: 4pt 0; }
+  /* A long entry may run onto the next page (its heading stays with its first lines). */
+  .hg-entry:has(.hg-entry__facts li:nth-child(5)) { break-inside: auto; }
+  .hg-entry__facts li { break-inside: avoid; }
   .hg-entry__title { font-size: 9.5pt; margin-bottom: 1pt; }
   .hg-entry__cite { font-size: 8.5pt; }
   .hg-entry__status { font-size: 8.5pt; }
-  .hg-entry__quote { margin-bottom: 3pt; padding: 2pt 6pt; font-size: 8.5pt; line-height: 1.35; }
-  .hg-entry__facts { font-size: 8.5pt; line-height: 1.35; }
+  .hg-entry__quote { margin-bottom: 3pt; padding: 2pt 6pt; font-size: 8pt; line-height: 1.3; }
+  .hg-entry__facts { font-size: 8pt; line-height: 1.3; }
   .hg-entry__facts li { margin-bottom: 0; }
   .hg-entry__see { margin-top: 2pt; font-size: 8pt; }
   .hg-entry__see a { color: var(--ink); }
@@ -190,6 +193,9 @@
      number it gives is in the figure's tables, so it is not printed. */
   .hg-summary { display: none; }
   .hg-screening { margin-bottom: 6pt; padding: 3pt 6pt; font-size: 9pt; }
+  /* Every well record, with its distance, is in the table of estimated drops
+     that follows, so the map's own list of records is not printed. */
+  .hg-table--onmap { display: none !important; }
   /* The drawdown map: 4.4 inches wide (drawn at that width, graphics.js),
      so under 3.8 inches tall, with its key in a column beside it. */
   .hg-figure--plan { display: grid; grid-template-columns: 4.4in minmax(0, 1fr); column-gap: 12pt; align-items: start; }

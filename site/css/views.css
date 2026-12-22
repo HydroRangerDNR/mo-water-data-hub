@@ -593,14 +593,14 @@
 .print-page .report-figure { margin: var(--space-6) 0; }
 .print-page .report-frame { padding: var(--space-2); border: 1px solid var(--navy); }
 .print-page .report-frame .map--print { border: 1px solid var(--navy); }
-/* The cover's map plate: the map 4.5 inches wide and 3.2 inches tall
+/* The cover's map plate: the map 4.5 inches wide and 3 inches tall
    with its key in a column beside it, the same size on screen as on paper
    (so the printed map shows exactly what the screen showed); one column
    on phones. */
 .print-page .report-figure { display: grid; grid-template-columns: 4.5in minmax(0, 1fr); gap: var(--space-2) var(--space-5); align-items: start; }
 .print-page .report-figure > figcaption { grid-column: 1 / -1; }
 .print-page .report-figure .hub-keypair { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
-.print-page .report-figure .map--print { height: 3.2in; min-height: 0; }
+.print-page .report-figure .map--print { height: 3in; min-height: 0; }
 .print-page .report-figure figcaption { margin-top: var(--space-2); font-size: var(--text-sm); color: var(--ink-soft); max-width: 80ch; }
 .print-page .report-section > h2 { font-size: var(--text-lg); margin-top: var(--space-8); padding-top: var(--space-6); }
 .print-page .report-section { margin-top: var(--space-8); }
@@ -773,13 +773,14 @@
   .print-page .method-list > div { grid-template-columns: 1.2in minmax(0, 1fr); padding: 2pt 0; gap: 8pt; font-size: 8pt; line-height: 1.3; }
   .print-page .method-list dd { font-size: 8pt; max-width: none; }
   /* The sources table: the source's name gets the most room, so rows wrap less. */
-  .print-page .sources-table th:first-child { width: 34%; }
-  .print-page .sources-table :is(th, td):nth-child(2) { width: 20%; }
-  .print-page .sources-table :is(th, td):last-child { width: 22%; }
+  .print-page .sources-table :is(th, td):nth-child(1) { width: 36%; }
+  .print-page .sources-table :is(th, td):nth-child(2) { width: 26%; }
+  .print-page .sources-table :is(th, td):is(:nth-child(3), :nth-child(4)) { width: 10%; }
+  .print-page .sources-table :is(th, td):nth-child(5) { width: 18%; }
   .print-page .report-about { margin-top: 10pt; padding: 6pt 8pt; max-width: none; }
   .print-page .report-engine { font-size: 8.5pt; }
 
-  /* The cover: the head, the scenario as entered, the map (3.2 in tall),
+  /* The cover: the head, the scenario as entered, the map (3 in tall),
      its key as two compact ruled lists (each feature's setting on the same
      line as its name), the facts at a glance and the short "What this
      report is" box. */
@@ -788,19 +789,21 @@
   .print-page .report-cover .hub-subtitle { font-size: 10.5pt; margin-top: 2pt; }
   .print-page .report-cover .hub-head__aside { font-size: 8pt; margin-top: 2pt; }
   .print-page .cover-settings__title { font-size: 11pt; }
-  .print-page .cover-settings > div { grid-template-columns: 1.2in minmax(0, 1fr); gap: 4pt; padding: 1.5pt 0; font-size: 8.5pt; line-height: 1.3; }
+  .print-page .cover-settings > div { grid-template-columns: 1.15in minmax(0, 1fr); gap: 4pt; padding: 1pt 0; font-size: 8pt; line-height: 1.25; }
   .print-page .report-figure { margin: 10pt 0 6pt; }
-  .print-page .report-figure .hub-keytable { font-size: 8.5pt; }
-  .print-page .hub-keytable tbody tr > * { height: auto; padding: 1.5pt 0; }
-  .print-page .hub-keytable thead th { padding-bottom: 2pt; }
-  .print-page .hub-keytable__symbol { width: 22pt; }
-  .print-page .hub-keytable__symbol svg { width: 14pt; height: 14pt; }
-  .print-page .hub-keytable__name { display: inline; margin-right: 6pt; }
-  .print-page .hub-keytable__range { display: inline; font-size: 8pt; }
-  .print-page .hub-keytable tbody .num { font-size: 9pt; }
-  .print-page .report-figure figcaption { margin-top: 2pt; font-size: 8pt; line-height: 1.3; max-width: none; }
-  .print-page .report-glance h3 { margin: 12pt 0 4pt; font-size: 13pt; }
-  .print-page .report-glance .headline li { padding: 2.5pt 0; }
+  .print-page .report-figure .hub-keytable { font-size: 8pt; line-height: 1.2; }
+  .print-page .report-figure .hub-keypair { gap: 6pt; }
+  .print-page .hub-keytable tbody tr > * { height: auto; padding: 1pt 0; }
+  .print-page .hub-keytable thead :is(th, td) { padding: 0 0 2pt; }
+  .print-page .hub-keytable__symbol { width: 18pt; }
+  .print-page .hub-keytable__symbol svg { width: 12pt; height: 12pt; }
+  .print-page .hub-keytable__name { display: inline; margin-right: 5pt; line-height: 1.2; }
+  .print-page .hub-keytable__range { display: inline; font-size: 7.5pt; line-height: 1.2; }
+  .print-page .hub-keytable tbody .num { font-size: 8.5pt; }
+  .print-page .report-figure figcaption { margin-top: 2pt; font-size: 7.5pt; line-height: 1.3; max-width: none; }
+  .print-page .report-glance h3 { margin: 8pt 0 3pt; font-size: 12pt; }
+  .print-page .report-glance .headline li { padding: 1.5pt 0; font-size: 8.5pt; line-height: 1.3; }
+  .print-page .report-about--short { margin-top: 6pt; padding: 4pt 8pt; font-size: 8.5pt; }
 }
 
 /* The printed report's pages (report.html only: its body uses the named

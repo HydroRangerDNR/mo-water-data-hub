@@ -1755,7 +1755,7 @@
     const ringTable = table("Rings of equal estimated drop, high end of the range", ["Ring", "Farthest point from the site within the map (mi)"],
       rings.map((r, i) => ({ cells: [`${fmt(r.feet, r.feet % 1 ? 1 : 0)} ft`, fmtMi(reach[i])] })), { numeric: [1], fit: true });
     const wellTable = table("Well records on the map", ["Well record", "Type", "Distance from the site (mi)", "On the map"],
-      wells.map((w) => ({ cells: [w.label || "Well record", WELL_NAMES[wellType(w)] || "Other", fmtMi(w.distance_mi), inFrame(w) ? "Yes" : "Beyond the map's edge"] })), { numeric: [2] });
+      wells.map((w) => ({ cells: [w.label || "Well record", WELL_NAMES[wellType(w)] || "Other", fmtMi(w.distance_mi), inFrame(w) ? "Yes" : "Beyond the map's edge"] })), { numeric: [2], className: "hg-table--onmap" });
     const oneFt = rings.findIndex((r) => r.feet === 1);
     const summary = `Map of the site, north up, with dashed rings of equal estimated long-term drop of ${rings.map((r) => fmt(r.feet, r.feet % 1 ? 1 : 0)).join(", ")} feet at the high end of the assumed range, ` +
       `cut at the river and stopped at the valley wall.${oneFt >= 0 ? ` Within the map, the 1-foot ring reaches about ${fmtMi(reach[oneFt])} miles from the site.` : ""} ` +
