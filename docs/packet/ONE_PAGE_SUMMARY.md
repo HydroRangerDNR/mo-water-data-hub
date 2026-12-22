@@ -32,7 +32,7 @@ available", never zero.
 EPA, the Census Bureau, the U.S. Drought Monitor and Missouri Department of
 Natural Resources public map services. Owner names and addresses are never
 requested. Public water supply well, intake, plant and tank locations are
-not shown. Registered major water users: pending data agreement.
+not shown. Registered major water users: not in public data.
 
 **How it works.** A static website on GitHub Pages. There is no application
 server, database, login or user data. The analysis is plain Python that

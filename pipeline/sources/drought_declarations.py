@@ -3,12 +3,12 @@ Source: the Missouri governor's executive orders about drought, kept by
 hand in pipeline/reference/drought_declarations.json.
 
 What it is used for: the site survey shows, as a dated fact, which drought
-orders the governor has signed and whether each one declares a state of
-emergency under section 44.100, RSMo. Section 640.406.12, RSMo, turns on
-such a state of emergency "based on drought conditions"; a "drought alert"
-under the Missouri Drought Mitigation and Response Plan may not be one, so
-the file records, from each order's own text, whether it declares a state
-of emergency and cites section 44.100.
+orders the governor has signed and whether each order's text declares a
+state of emergency citing section 44.100, RSMo. Section 640.406.12, RSMo,
+reads:
+  "Whenever a state of emergency is declared by the governor under section 44.100 for all or any part of the state, based on drought conditions, the department shall reevaluate any existing water exportation permit."
+The file records what each order's own text says; it does not decide what
+the statute requires.
 
 Why by hand: the orders are published as documents, not as data, so a
 person reads each order and types its facts into the reference file. This
@@ -36,9 +36,11 @@ declarations: one record per order, with
   area                           "statewide" or a list of Census county names
   area_geoids                    the 5-digit county codes of area (same order)
   area_note                      what the area list covers
-  states_emergency_under_44_100  true only if the order's text declares a
-                                 state of emergency and cites section 44.100;
-                                 false if it does neither; null if not verified
+  states_emergency_under_44_100  "Order's text declares a state of emergency
+                                 citing section 44.100": true only if the
+                                 order's text both declares a state of
+                                 emergency and cites section 44.100; false if
+                                 it does not; null if not verified
   extends, extended_by           links between an order and its extensions
   summary                        one neutral sentence
   url                            the order on the Secretary of State's website

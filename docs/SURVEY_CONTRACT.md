@@ -78,6 +78,7 @@ New keys:
 | `scenario` | The scenario, tidied (below). |
 | `border` | Every point's border and county facts (below). |
 | `graphics` | The data the graphics draw from (section 4). |
+| `evidence_intro` | The statute's lead-in to the seven .4 cards, for the page to show above the `.4(1)` card (context, not a card, so no status): `{cite: ".4", label: "§ 640.406.4", quote (exact text: "The director shall review each water exportation permit application and all supporting materials to ensure all the following conditions have been met prior to accepting a water exportation permit application for public comment and review by the commission:"), before: ".4(1)", covers: [".4(1)", ..., ".4(7)"], source (the Revisor's page)}`. |
 | `data_dates` | `{file name: date}` for every data file read: the date the data describe, else the day retrieved. Grid layers appear once as `"water_wells/"` and so on. Used by the saved package. |
 
 ### `scenario`
@@ -116,14 +117,14 @@ sections are marked *new*.
 | `location` | Site location | unchanged |
 | `surface` | Surface water | unchanged (column labels now "Amount as % of ...") |
 | `river` *new* | River profile | `profile`: each record on the traced river (river_mi signed, kind, label, detail). |
-| `flow` *new* | Flow context | `flow_context`: each nearest gage (today's flow and date, amount as % of it, lowest 10th percentile of the chosen months and its month, amount as % of it, median, years of record, record low and date). `flow_months`: percentiles by gage and chosen month. `nav_targets` (Missouri River only): each target with season and amount as % of it. |
+| `flow` *new* | Flow context | `flow_context`: each nearest gage (today's flow and date, amount as % of it, lowest 10th percentile of the chosen months and its month, amount as % of it). `flow_record`: for each gage, one row per fact and period (gage, item, cfs, date, amount as % of it): "Lowest daily flow, whole record (1928-2026)", on the Missouri River main stem also "Lowest daily flow since the reservoir system filled (Oct 1967-2026)", then the median daily flow for each period. `flow_months`: percentiles by gage, period ("Whole record (1928-2026)" or "Since the reservoir system filled (Oct 1967-2026)") and chosen month. `nav_targets` (Missouri River only): each target with season and amount as % of it. Notes: percentiles are medians of daily percentiles (approximate); today's flow is provisional; long records include years before upstream dams changed flows; on the main stem, the Master Manual's statement about 1967. |
 | `groundwater` | Groundwater | unchanged |
 | `wells` *new* | Wells by distance | `wells_bands`: each band (counts by type, total, in mapped alluvium). `wells_nearest`: nearest record of each type. `wells_public`: public supply well records in the county (count only). |
-| `drawdown` *new, only when on* | Drawdown screening | `drawdown_inputs`: every input with its value and basis. `drawdown_wells`: each well record in the radius (label, miles, estimated drop range or "across the river: no estimate", water above the bottom, depth, water level, year). `drawdown_rings`: each ring (feet, farthest reach, stopped at the river or valley wall). The first summary line is the label "Screening estimate with assumed aquifer values; not a finding." |
+| `drawdown` *new, only when on* | Drawdown screening | `drawdown_inputs`: every input with its value and basis. `drawdown_wells`: each well record in the radius (label, miles, estimated drop range or "across the river: no estimate", water above the bottom, depth, water level, year, note: "A river channel lies between the site and this well; the estimate does not account for it; staff check (channel name)." when the straight line from the site crosses another channel in the rivers file, else blank). `drawdown_rings`: each ring (feet, farthest reach, stopped at the river or valley wall). The first summary line is the label "Screening estimate with assumed aquifer values; not a finding." |
 | `drought` | Drought | unchanged |
-| `declarations` *new* | Drought declarations | `declarations`: orders in force for the county or the state (order, title, signed, ends, area, state of emergency under section 44.100). `declarations_recent`: up to 5 most recent orders naming the county, any status. Notes quote § 640.406.12. |
+| `declarations` *new* | Drought declarations | `declarations`: orders in force for the county or the state (order, title, signed, ends, area, and "Order's text declares a state of emergency citing section 44.100": Yes, No or "Not verified in the record"). `declarations_recent`: up to 5 most recent orders naming the county, any status. Notes quote § 640.406.12. |
 | `uses` | Existing water uses | unchanged |
-| `evidence` *new* | Evidence by § 640.406 item | `evidence`: each card (item, about, status, facts, statute text). |
+| `evidence` *new* | Evidence by § 640.406 item | `evidence`: each card (item, about, status, facts, statute text). The notes start with the § 640.406.4 lead-in, quoted. |
 | `search` | Everything found | unchanged |
 
 ## 4. `graphics`
@@ -154,7 +155,18 @@ available), `record_low_cfs`, `record_low_date`, `median_cfs`, `period`
 ("1928 to 2025"), `targets` (`[{label, cfs}]`, Missouri River gages only),
 `today_cfs`, `today_date`, `amount_cfs`, `amount_pct_today`,
 `low_p10_cfs`, `low_p10_month` (1 to 12), `amount_pct_low_p10`, `note`,
-`source`, `as_of`.
+`source`, `as_of`. Added for the two periods: `record_low_label` (the
+exact row label, "Lowest daily flow, whole record (1928-2026)");
+`regulated_monthly` (the same shape as `monthly`, for approved daily flows
+since October 1, 1967; `{}` except on Missouri River main-stem gages whose
+record began by 1967), `regulated_record_low_cfs`,
+`regulated_record_low_date`, `regulated_period` ("1967-10-01 to
+2026-08-16"), `regulated_median_cfs`, `regulated_record_low_label`
+("Lowest daily flow since the reservoir system filled (Oct 1967-2026)"),
+`regulated_low_p10_cfs`, `regulated_low_p10_month`,
+`amount_pct_regulated_low_p10` (all `null` when there is no such block).
+When `regulated_record_low_cfs` is present, show both record lows with
+their labels, and the chosen months' percentiles for both periods.
 
 **`graphics.wells_bands`**: `bands` (`[{from_mi, to_mi, counts: {domestic,
 high_yield, multi_family, other}, in_alluvium: {same keys}, total}]` for
@@ -179,16 +191,19 @@ wells: [], section: null, ...}`. When computed:
 | `river_line` | The longest piece of the river's center line inside the frame, `[[x, y], ...]`, or `null`. `river_lines` has every piece. |
 | `valley_wall` | The mapped alluvium holding the site, clipped to the frame, as one closed ring `[[x, y], ...]` (edges along the frame are the frame, not the wall); `valley_wall_lines` has only the true wall lines inside the frame, for stroking. `null` when the site is not in alluvium. |
 | `rings` | `[{feet, polygon}]` for 4, 2, 1 and 0.5 ft (high end), each polygon 120 points, closed by joining the last to the first; cut at the river and stopped at the valley wall. |
-| `wells` | Every well record in the radius: `label` ("High-yield well, 0.5 mi W"), `type` (`domestic`, `high_yield`, `multi_family` or `other`, for the symbol), `x`, `y`, `distance_mi`, `low_ft`, `high_ft` (`null` when `across_river` is true), `water_column_ft`, `depth_ft`, `water_level_ft`, `across_river`. |
-| `section` | The nearest well with an estimate: `nearest_label`, `distance_mi`, `low_ft`, `high_ft`, `water_column_ft`, `depth_ft`, `water_level_ft`, `year`, `river_distance_mi`, `aquifer_thickness_ft` (`null`: not in public data), `profile_high` (`{toward_well: [[miles, feet], ...], toward_river: [[miles, feet], ...]}`, the high-end drop along each line, for drawing the cone). |
+| `wells` | Every well record in the radius: `label` ("High-yield well, 0.5 mi W"), `type` (`domestic`, `high_yield`, `multi_family` or `other`, for the symbol), `x`, `y`, `distance_mi`, `low_ft`, `high_ft` (`null` when `across_river` is true), `water_column_ft`, `depth_ft`, `water_level_ft`, `across_river`, `channels_between` (names of other river channels in the rivers file, such as "Old Channel Missouri River", that the straight line from the site crosses; `[]` when none), `note` ("A river channel lies between the site and this well; the estimate does not account for it; staff check", or `null`). The estimate is kept; show the note on the well's row. |
+| `section` | The nearest well with an estimate: `nearest_label`, `distance_mi`, `low_ft`, `high_ft`, `water_column_ft`, `depth_ft`, `water_level_ft`, `year`, `channels_between`, `note` (as for `wells`), `river_distance_mi`, `aquifer_thickness_ft` (`null`: not in public data), `profile_high` (`{toward_well: [[miles, feet], ...], toward_river: [[miles, feet], ...]}`, the high-end drop along each line, for drawing the cone). |
 
 **`graphics.evidence`**: a list of cards in statute order (`.2(1)`, `.3`,
 `.4(1)` to `.4(7)`, `.12`): `cite`, `quote` (exact statute text),
 `heading`, `facts` (`[{text, section_id}]`, each `section_id` a section
 in `sections`), `status` (`"public facts"`, `"not in public data"` or
 `"staff determination"`, fixed by the item), `status_text` (the status in
-words: "Public facts on file", "Not in public data: applicant or staff",
-"Staff determination").
+words: "Public facts in this report", "Not in public data: applicant or
+staff", "Staff determination"). Headings include ".4(1) Water
+availability: volumes and withdrawal rates" and ".4(6) Conflict between
+out-of-state and in-state use". Show `evidence_intro` (section 3) above
+the `.4(1)` card.
 
 ## 5. Saved review package
 
@@ -224,7 +239,7 @@ survey still runs. The engine accepts these shapes.
 |---|---|
 | `missouri_line.geojson` | Features with LineString/MultiLineString (closed lines also give the inside/outside test) or Polygon/MultiPolygon geometry; `metadata.source`, `metadata.data_date`. |
 | `missouri_counties_detailed.geojson` | Polygon features with `name`, `geoid` (as `missouri_counties.geojson`). |
-| `gage_statistics.json` | `gages`: `{site number or id: {id, monthly: {"1".."12": {p10, p25, p50, p75, p90, years}}, median_cfs, record_low_cfs, record_low_date, begin_year, end_year}}`. |
+| `gage_statistics.json` | `gages`: `{site number or id: {id, monthly: {"1".."12": {p10, p25, p50, p75, p90, years}}, median_cfs, record_low_cfs, record_low_date, begin_year, end_year, regulated (optional: {period, begin_year, end_year, monthly, median_cfs, record_low_cfs, record_low_date, note})}}`. |
 | `navigation_targets.json` | `targets`: `[{location ("Kansas City, Missouri"), full_service_cfs, minimum_service_cfs, season_opening, season_closing (MM-DD)}]`; or `[{gage_id, label, cfs}]`. |
 | `drought_declarations.json` | `declarations`: `[{id, title, signed, expires, status, area (county names), area_geoids, area_note, states_emergency_under_44_100, url}]`; `metadata.data_date` is the date "in force" is judged on. |
 | `history/gages/<id>.json` | As the Streamflow tab's history files: `series`: `[[date, cfs], ...]`. |

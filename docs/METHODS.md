@@ -20,31 +20,43 @@ which side of the line it is on. § 640.406.2(1) and .3 refer to points
 "within thirty miles of the border of the state" (quoted in full in the
 report); the survey gives the distances and quotes the text.
 
-**Line used:** `missouri_line.geojson`, the full-resolution state line
-(U.S. Census Bureau, TIGERweb). If that file is not published, the
+**Line used:** `missouri_line.geojson`, the detailed Census line
+(generalized to about 10 m; U.S. Census Bureau, TIGERweb). If that file is
+not published, the
 simplified outline `missouri_outline.geojson` is used and every distance
 is labeled "approximate, simplified line".
 
-**How:** the distance is the shortest great-circle ("as the crow flies")
-distance from the point to any piece of the line, on a sphere of radius
-3,958.8 miles (the same as every other distance in the survey). The line's
-pieces are grouped in bundles of 32 with a box around each, and bundles
-farther than the best distance found so far are skipped (a speed step
-only; it never changes the answer). For points more than 5 miles from the
-line, the closest spot on the nearest piece is refined by a golden-section
-search on the great-circle distance.
+**How:** the distance is the shortest straight-line ("as the crow flies")
+distance from the point to any piece of the line, measured on the WGS84
+ellipsoid (the flattened earth model GPS coordinates use) with Vincenty's
+inverse method (T. Vincenty, 1975, "Direct and inverse solutions of
+geodesics on the ellipsoid with application of nested equations", Survey
+Review 23(176), 88-93), in `analysis/geo.py`, with only the Python
+standard library. Every other distance in the survey is measured the same
+way. The closest spot on each piece is found on a small flat map around
+the point that uses the ellipsoid's true size at that latitude. The
+line's pieces are grouped in bundles of 32 with a box around each, and
+bundles farther than the best distance found so far are skipped (a speed
+step only; it never changes the answer). For points more than 5 miles
+from the line, the closest spot on the nearest piece is refined by a
+golden-section search on the ellipsoid distance.
 
 **Checks:** against distances computed separately on the WGS84 ellipsoid
-(Shapely and pyproj, the line densified to 15 m), the survey reads about
-0.25% shorter, the difference between a sphere and the ellipsoid: 6.74
-against 6.76 miles at the Clay County test site, 1.53 against 1.53 miles
-in downtown Kansas City, and 148.3 against 148.6 miles at Wichita, Kansas.
+(Shapely and pyproj, the line densified to 15 m) on the same simplified
+outline, the survey agrees to within 0.001 mile: 6.760 miles at the Clay
+County test site, 1.534 miles in downtown Kansas City and 148.628 miles at
+Wichita, Kansas. The straight line from the Clay County test site to
+Wichita is 184.47 miles (pyproj gives the same to 0.0001 mile). Measuring
+on a round earth, as the survey did before December 22, 2026, can be off
+by up to about 0.3% in Missouri: east-west distances read short and
+north-south ones slightly long (184.25 miles to Wichita; 6.74 miles at the
+Clay County test site).
 
 **Inside or outside:** a point is inside Missouri when it is inside the
 state line's shape or inside a Missouri county (the two files are drawn a
 little differently, so a point inside either counts; the data files use
-the same rule). Withdrawal points must be inside Missouri; the end use may
-be anywhere.
+the same rule). The survey accepts withdrawal points only inside Missouri.
+The end use may be anywhere.
 
 **Flags:** a point within 1 mile of the 30-mile distance is flagged "check
 with a survey-grade line". The Census Bureau states that its boundary
@@ -58,8 +70,9 @@ https://www2.census.gov/geo/pdfs/maps-data/data/tiger/tgrshp2026/TGRSHP2026_Tech
 county notice in § 640.406.4(7), and how close the point is to a county
 line.
 
-**Lines used:** `missouri_counties_detailed.geojson` (full resolution) when
-published, else the simplified `missouri_counties.geojson` (labeled
+**Lines used:** `missouri_counties_detailed.geojson` (the detailed Census
+county lines, generalized to about 10 m) when published, else the
+simplified `missouri_counties.geojson` (labeled
 "approximate, simplified line"). The site location section uses the same
 file, so the report names one county.
 
@@ -70,9 +83,10 @@ boundary, measured as in section 1. The nearest other Missouri county is
 found the same way. When the nearest other county is more than 0.05 mile
 farther than the nearest county line, that line is the state line.
 
-**Flag:** a point within 0.25 mile of a county line is flagged "check the
-parcel". The Clay County test site is 0.10 mile from the Jackson County
-line on the simplified lines and 0.17 mile on the full-resolution lines.
+**Flag:** a point within 0.25 mile of a county line is flagged "check
+against a survey-grade line". The Clay County test site is 0.10 mile from
+the Jackson County line on the simplified lines and 0.17 mile on the
+detailed Census lines (generalized to about 10 m).
 
 ## 3. Wells by distance band (`analysis/wells.py`)
 
@@ -104,7 +118,30 @@ river:
   amount is X% of the lowest 10th-percentile flow of the chosen months
   (Aug)".
 - **Record low and median:** the lowest daily flow on record with its date,
-  and the median daily flow, from the same file.
+  and the median daily flow, from the same file, labeled with the years
+  of record: "Lowest daily flow, whole record (1928-2026)".
+- **Since the reservoir system filled (Missouri River main stem):** the
+  U.S. Army Corps of Engineers' Missouri River Mainstem Reservoir System
+  Master Water Control Manual (November 2018, section 1-04, page I-3,
+  https://www.nwd-mr.usace.army.mil/rcc/reports/mmanual/MissouriMainstemMasterManual2018text.pdf)
+  says the main-stem reservoir system "was originally filled and became
+  fully operational in 1967." For main-stem gages whose record began by
+  1967, `gage_statistics.json` also has a `regulated` block made the same
+  way from USGS approved daily mean flows since October 1, 1967 (each
+  calendar day's percentile by the Weibull plotting position, rank =
+  p x (n + 1), then the median over the month's days). The survey shows
+  both: "Lowest daily flow, whole record (1928-2026)" and "Lowest daily
+  flow since the reservoir system filled (Oct 1967-2026)", and the chosen
+  months' percentiles for both periods. At Kansas City: 1,500 cfs on
+  January 10, 1937, and 6,690 cfs on December 27, 1990 (both checked
+  against the full USGS daily record in December 2026).
+- **Notes printed with the numbers:** percentiles describe past daily mean
+  flows in each month, so about 10% of days were lower than the 10th
+  percentile; each month's value is the median of that month's daily
+  percentiles, so it is approximate. Today's flow is provisional; the
+  percentiles and the record low use only final, reviewed data. Records
+  that begin before 1967 are named, because long records include years
+  before upstream dams changed flows.
 - **Navigation targets:** on the Missouri River, the Corps of Engineers'
   full- and minimum-service flow targets from `navigation_targets.json`,
   matched to a gage when the target's place name (for example "Kansas
@@ -127,15 +164,19 @@ the trace distance; a lake listed in both files is shown once.
 
 ## 6. Drought declarations (`analysis/declarations.py`)
 
-§ 640.406.12 turns on a state of emergency declared by the governor under
-section 44.100 "based on drought conditions". A U.S. Drought Monitor
-category is a weekly map, not that act, so the two are shown side by side
-and never merged. From `drought_declarations.json`, the survey lists every
-order in force on the file's data date (signed on or before it and not yet
-expired, unless the file marks it expired) that names the site's county or
-the whole state, with whether it declares a state of emergency under
-section 44.100. For context it also lists the five most recent orders in
-the file that named the county, whatever their status.
+§ 640.406.12 reads:
+
+> "Whenever a state of emergency is declared by the governor under section 44.100 for all or any part of the state, based on drought conditions, the department shall reevaluate any existing water exportation permit."
+
+A U.S. Drought Monitor category is a weekly map, so the two are shown side
+by side and never merged. From
+`drought_declarations.json`, the survey lists every order in force on the
+file's data date (signed on or before it and not yet expired, unless the
+file marks it expired) that names the site's county or the whole state,
+with the column "Order's text declares a state of emergency citing section
+44.100" (Yes, No, or "Not verified in the record"), a fact a person
+recorded from each order's text. For context it also lists the five most
+recent orders in the file that named the county, whatever their status.
 
 ## 7. Drawdown screening (`analysis/drawdown.py`)
 
@@ -180,9 +221,16 @@ with every input printed.
 | Pumping time | 180 days (or as entered, or long term) | assumed default |
 | Transmissivity, Missouri River alluvium | 5,000 to 30,000 ft²/day (37,403 to 224,416 gal/day/ft) | assumed |
 | Storativity, Missouri River alluvium | 0.15 (specific yield of an unconfined sand and gravel aquifer) | assumed |
-| Distance to the river, low end | measured from the site to the river's center line | measured |
+| Distance to the river, low end | measured from the site to the river's center line in the hub's rivers file | measured |
 | Distance to the river, high end | the measured distance plus 1,800 ft, standing in for a river bed that passes water slowly | assumed |
 | Any other aquifer | no values on file; the screening reads "not available" unless transmissivity and storativity are entered | entered |
+
+The river distance is measured on the hub's simplified river line
+(`rivers.geojson`, simplified for a statewide map to keep its shape within
+about 100 m). At the Clay County test site it is 842 ft; the full national
+line (National Hydrography Dataset, medium resolution, unsimplified) gives
+about 750 ft. The high end of the range (measured plus 1,800 ft) covers
+that difference.
 
 None of these values was measured at a site. For context only: a U.S.
 Geological Survey study of a well field in the Missouri River alluvial
@@ -201,8 +249,15 @@ storativity and the near river; the high end the opposite.
 entered, 0.1 to 10 miles), placed by their public coordinates in miles east
 and north of the site. A record whose straight line from the site crosses
 the river gets no estimate ("across the river"), because the method holds
-the river's level fixed. Water above the bottom = depth less water level,
-both from the drilling record (not today's level), when both are recorded.
+the river's level fixed. A record whose straight line from the site
+crosses any other channel in the hub's rivers file (stream order 5 and
+larger, old channels included, such as the Old Channel Missouri River
+that the Clay-Jackson county line follows) keeps its estimate, and its row
+says: "A river channel lies between the site and this well; the estimate
+does not account for it; staff check". At the Clay County test site the
+nearest record (0.49 mile west-southwest) is one. Water above the bottom =
+depth less water level, both from the drilling record (not today's level),
+when both are recorded.
 
 **Rings of equal drop (plan view):** 4, 2, 1 and 0.5 ft, for the high end
 of the range. Each ring is traced along 120 rays from the site; on each ray
@@ -212,8 +267,8 @@ first reaches the river's center line or leaves the mapped alluvium that
 holds the site (the valley wall), so rings are cut at the river and
 stopped at the valley wall. Because each ray stops at its first crossing,
 alluvium reached only around a bend is left out. Rings are in miles east
-(x) and north (y) of the site. They are a screening picture, not an impact
-zone.
+(x) and north (y) of the site. They are a screening estimate, not an
+impact zone.
 
 **Cross-section:** the nearest well record with an estimate: its distance,
 range, water above the bottom, depth and water level, the site's distance
@@ -234,10 +289,15 @@ order. Each card holds the statute's exact words (copied from the
 statute; the tests compare them character for character with a saved
 copy, `analysis/tests/fixtures/wpa_640_406_quotes.txt`), a plain heading,
 facts taken from the report's sections (each linked to its section), and
-one of three fixed statuses: "public facts", "not in public data"
-(.4(2), .4(4), .4(5): information an applicant or staff would supply) and
-"staff determination" (.4(6)). The status is fixed by the item, never by
-the facts, and no card is rated, scored or colored.
+one of three fixed statuses: "public facts" (shown as "Public facts in
+this report"), "not in public data" (.4(2), .4(4), .4(5): information an
+applicant or staff would supply) and "staff determination" (.4(6)). The
+status is fixed by the item, never by the facts, and no card is rated,
+scored or colored. Above the .4(1) card the page shows the statute's
+lead-in to the seven conditions, quoted exactly (the result's
+`evidence_intro`):
+
+> "The director shall review each water exportation permit application and all supporting materials to ensure all the following conditions have been met prior to accepting a water exportation permit application for public comment and review by the commission:"
 
 ## 9. Saved review package (`analysis/review.py`)
 
