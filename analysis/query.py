@@ -48,9 +48,26 @@ STATEWIDE_FILES = [
     "lakes.geojson",
     "power_plants.geojson", "pws_by_county.json", "water_wells_public_by_county.json",
     "losing_streams.geojson",
+    # The state line, for every point's distance to it (analysis/border.py). When the
+    # full-resolution line (missouri_line.geojson, optional) is published, that is used instead.
+    "missouri_outline.geojson",
 ]
 # Large point layers split into grid squares (see analysis/grid.py).
 GRID_LAYERS = ["water_wells", "population_blocks", "karst"]
+# Well records are counted by distance band out to this many miles (analysis/wells.py),
+# so their grid squares are downloaded for this distance even when the radius is smaller.
+WELL_BAND_MILES = 10
+# Files the survey uses when they are published, and reads "not available" without.
+# A missing optional file never stops the query.
+OPTIONAL_FILES = [
+    "missouri_line.geojson",               # full-resolution state line (else the simplified outline, labeled)
+    "missouri_counties_detailed.geojson",  # full-resolution counties (else the simplified counties, labeled)
+    "gage_statistics.json",                # monthly flow percentiles and record lows by gage
+    "navigation_targets.json",             # Missouri River navigation flow targets
+    "drought_declarations.json",           # governor's drought declarations (section 640.406.12)
+]
+# Used only by the drawdown screening, to find the river's center line.
+DRAWDOWN_FILES = ["rivers.geojson"]
 
 NOT_AVAILABLE = "not available"
 
@@ -59,6 +76,20 @@ NOT_AVAILABLE = "not available"
 
 MINUS = "\u2212"  # a true minus sign, as the data tabs use; screen readers say "minus"
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def percent_text(value):
+    """
+    A percent (already rounded to 3 significant figures) as plain digits,
+    never in scientific notation: 0.00447 stays "0.00447". Missing reads
+    "not available".
+    """
+    if value is None:
+        return NOT_AVAILABLE
+    if isinstance(value, str):
+        return value
+    from decimal import Decimal
+    return format(Decimal(repr(float(value))).normalize(), "f")
 
 
 def show(value, decimals=0, unit=""):
@@ -139,32 +170,70 @@ def trace_request_km(trace_mi):
     return round(float(trace_mi) * 1.609344 * TRACE_REQUEST_MARGIN, 2)
 
 
-def files_needed(lat, lon, radius_mi, grid_indexes):
+def _grid_miles(layer, radius_mi):
+    """How far around the site a grid layer is read: the radius, or 10 miles for well records."""
+    return max(radius_mi, WELL_BAND_MILES) if layer == "water_wells" else radius_mi
+
+
+def required_files(lat, lon, radius_mi, grid_indexes):
+    """The files the query cannot run without: the statewide files and the grid squares."""
+    wanted = list(STATEWIDE_FILES)
+    for layer in GRID_LAYERS:
+        index = grid_indexes.get(layer) or {}
+        existing = index.get("cells", {})
+        for key in cells_near(lat, lon, _grid_miles(layer, radius_mi)):
+            if key in existing:
+                wanted.append(f"{layer}/{key}.json")
+    return wanted
+
+
+def files_needed(lat, lon, radius_mi, grid_indexes, scenario=None):
     """
     The data files the web page must download for this query.
 
     grid_indexes: {layer name: that layer's index.json}. Only grid squares
     that exist in a layer's index are requested (squares with no records
-    are never written).
+    are never written). Well records are requested out to 10 miles for the
+    distance bands.
+
+    The list ends with the optional files (OPTIONAL_FILES, and the rivers
+    file when the scenario turns on the drawdown screening). The page
+    downloads what it can; a missing optional file reads "not available".
     """
-    wanted = list(STATEWIDE_FILES)
-    for layer in GRID_LAYERS:
-        index = grid_indexes.get(layer) or {}
-        existing = index.get("cells", {})
-        for key in cells_near(lat, lon, radius_mi):
-            if key in existing:
-                wanted.append(f"{layer}/{key}.json")
+    wanted = required_files(lat, lon, radius_mi, grid_indexes) + list(OPTIONAL_FILES)
+    drawdown = (scenario or {}).get("drawdown")
+    if drawdown is True or (isinstance(drawdown, dict) and drawdown.get("enabled")):
+        wanted += DRAWDOWN_FILES
     return wanted
+
+
+def history_files_needed(data, live):
+    """
+    The daily flow history files (history/gages/<id>.json, the Streamflow
+    tab's chart files) for the active streamgages the river trace found.
+    The web page downloads these after the trace and before run_query; each
+    is optional (the flow chart then has no line).
+    """
+    nldi = (live or {}).get("nldi") or {}
+    active = {f["properties"]["id"] for f in features(data, "streamgages.geojson") if f["properties"].get("active")}
+    found = []
+    for key in ("um_sites", "dm_sites"):
+        for site in (nldi.get(key) or {}).get("features", []):
+            site_id = site.get("properties", {}).get("identifier")
+            if site_id in active and site_id not in found:
+                found.append(site_id)
+    return [f"history/gages/{site_id}.json" for site_id in sorted(found)]
 
 
 def missing_files(req, data):
     """
     The data files this query needs that are not in data. The web page
     passes in what it downloaded; anything listed here failed to load.
+    Optional files are not checked (they read "not available" instead).
     """
     indexes = {layer: data.get(f"{layer}/index.json") for layer in GRID_LAYERS}
     missing = [layer + "/index.json" for layer, index in indexes.items() if not index]
-    wanted = files_needed(req["lat"], req["lon"], req["radius_mi"], {k: v for k, v in indexes.items() if v})
+    wanted = required_files(req["lat"], req["lon"], req["radius_mi"], {k: v for k, v in indexes.items() if v})
     missing += [name for name in wanted if name not in data]
     return missing
 
@@ -187,10 +256,16 @@ def grid_rows(data, layer, lat, lon, radius_mi):
     return found
 
 
-# ---- Step 1: the request --------------------------------------------------
+# ---- Step 1: the scenario ---------------------------------------------------
 
 def step1_request(request):
-    """Check the inputs and convert gallons per day to cubic feet per second."""
+    """
+    Check the inputs and convert gallons per day to cubic feet per second.
+    The rest of the scenario (more withdrawal points, end use, peak rate,
+    months, source and transport as described, drawdown settings) is read
+    by analysis/scenario.py and kept in req["scenario"].
+    """
+    from analysis.scenario import read_scenario
     lat, lon = float(request["lat"]), float(request["lon"])
     problems = []
     if not (MISSOURI_BOX["south"] <= lat <= MISSOURI_BOX["north"]
@@ -203,8 +278,10 @@ def step1_request(request):
     gpd = request.get("gpd")
     gpd = float(gpd) if gpd not in (None, "") else None
     cfs = gpd / GALLONS_PER_DAY_PER_CFS if gpd is not None else None
+    scenario, scenario_problems = read_scenario(request, lat, lon, gpd)
+    problems += scenario_problems
     return {"lat": lat, "lon": lon, "radius_mi": radius, "trace_mi": trace,
-            "gpd": gpd, "cfs": cfs, "problems": problems}
+            "gpd": gpd, "cfs": cfs, "problems": problems, "scenario": scenario}
 
 
 # ---- Step 2: what the point sits in -------------------------------------
@@ -217,7 +294,10 @@ def step2_locate(req, data):
         hits = features_containing(lon, lat, features(data, filename))
         return hits[0]["properties"] if hits else None
 
-    county = first("missouri_counties.geojson")
+    # The county comes from the full-resolution county lines when they are
+    # published (the border check uses the same file), else the simplified ones.
+    detailed = features_containing(lon, lat, features(data, "missouri_counties_detailed.geojson"))
+    county = detailed[0]["properties"] if detailed else first("missouri_counties.geojson")
     if county is None:
         # Simplified county lines can miss a point that sits right on the
         # state line or a river boundary. Look about 100 m around it.
@@ -440,7 +520,9 @@ def _line_within(feature, lat, lon, radius):
 
 def run_query(request_json, data_json, live_json):
     """
-    Run steps 1 to 8 and build the report.
+    Run steps 1 to 8 and build the report, with the scenario, border and
+    county check, flow context, river profile, wells by distance, drought
+    declarations, drawdown screening (when turned on) and evidence board.
 
     Takes and returns JSON text, so the browser can hand data in and out of
     Python simply. Tests can call it with ordinary Python data too.
@@ -463,9 +545,18 @@ def run_query(request_json, data_json, live_json):
     place = step2_locate(req, data)
     if place["county"] is None:
         return json.dumps({"ok": False, "problems": ["The site must be inside Missouri."]})
+
+    # Every point's distance to the state line and its county. Withdrawal
+    # points must be inside Missouri; the end use may be anywhere.
+    from analysis.border import check_points
+    border = check_points(req["scenario"]["points"], data)
+    outside = [label for label in border["outside"] if label != "Withdrawal 1"]
+    if outside:
+        return json.dumps({"ok": False, "problems": [f"{label} must be inside Missouri." for label in outside]})
+
     trace = step3_trace(req, data, live)
     near = step4_radius(req, data)
 
     from analysis.report import build_report  # kept in its own file for readability
-    report = build_report(req, place, trace, near, data, live)
+    report = build_report(req, place, trace, near, data, live, border)
     return json.dumps(report)
