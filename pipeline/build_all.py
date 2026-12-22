@@ -23,9 +23,17 @@ from pipeline.sources import ALL_SOURCES
 
 
 def is_due(source, force):
-    """True if this source's data file is missing or older than its REFRESH_DAYS."""
+    """
+    True if this source's data file is missing or older than its REFRESH_DAYS,
+    or if a folder it must fill (NEEDS_FOLDERS, for example the chart
+    histories, which are not kept in the repository) is missing or empty.
+    """
     if force:
         return True
+    for folder in getattr(source, "NEEDS_FOLDERS", []):
+        path = DATA_DIR / folder
+        if not path.is_dir() or not any(path.iterdir()):
+            return True
     age = file_age_days(source.CHECK_FILE)
     return age is None or age >= source.REFRESH_DAYS - 0.25
 

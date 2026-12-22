@@ -71,6 +71,9 @@ CHECK_FILE = OUTPUT_FILE
 
 # Flows change every day; download them every night.
 REFRESH_DAYS = 1
+# The chart histories are not kept in the repository (see .gitignore), so this
+# source also runs whenever its history folder is missing.
+NEEDS_FOLDERS = ["history/gages"]
 
 # USGS code for stream discharge (flow), and for a daily mean value.
 DISCHARGE = "00060"

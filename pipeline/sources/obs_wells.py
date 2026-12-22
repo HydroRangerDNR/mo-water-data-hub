@@ -72,6 +72,9 @@ CHECK_FILE = OUTPUT_FILE
 
 # Recorder wells report every day; download every night.
 REFRESH_DAYS = 1
+# The chart histories are not kept in the repository (see .gitignore), so this
+# source also runs whenever its history folder is missing.
+NEEDS_FOLDERS = ["history/wells"]
 
 # USGS code for "depth to water level, feet below land surface".
 DEPTH_TO_WATER = "72019"

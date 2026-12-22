@@ -80,6 +80,9 @@ HISTORY_FOLDER = DATA_DIR / "history" / "lakes"
 
 # Lake levels change daily; download every night.
 REFRESH_DAYS = 1
+# The chart histories are not kept in the repository (see .gitignore), so this
+# source also runs whenever its history folder is missing.
+NEEDS_FOLDERS = ["history/lakes"]
 
 # U.S. Geological Survey watershed service, layer 2: 4-digit river basins.
 RIVER_BASIN_LAYER = "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/2"
