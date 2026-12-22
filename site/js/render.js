@@ -211,6 +211,8 @@ function surveyKeyHtml(report) {
    notes stay a plain list item. The quoted words are kept exactly as the
    engine gives them (copied from the statute). */
 const QUOTE_NOTE = /^(§ 640\.406[^:]*):\s*“([\s\S]+)”$/;
+/* A section's notes as HTML: statute quotations as quotations with their citation, the rest as a
+   list. */
 function notesHtml(notes) {
   const quotes = [], plain = [];
   for (const note of notes || []) {
@@ -383,6 +385,8 @@ function monthsSideBySide(table) {
   });
   return { ...table, caption: `${table.caption}: ${gages.join(" and ")}`, columns, rows };
 }
+/* True when this engine table goes in the printed report's appendix: the flow percentiles by
+   month, when the scenario covers every month. */
 function paperGoesToAppendix(sectionId, tableId, ctx) {
   return ctx.paper && ctx.allMonths && `${sectionId}/${tableId}` === "flow/flow_months";
 }
@@ -401,6 +405,8 @@ const FACT_WORDS = {
   "drawdown.nearest_high_ft": "Drawdown screening: nearest well, high end (ft)",
   "declarations.facts": "Drought declarations", "drought.site": "Drought Monitor at the site",
 };
+/* A saved survey's key fact id in plain words, for the "What changed" table ("wells.0_to_1_mi"
+   reads "Well records, 0 to 1 miles"). */
 function diffItemText(item) {
   const text = String(item || "");
   if (/^data date: /.test(text)) return `Data date: ${text.slice(11)}`;

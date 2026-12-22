@@ -128,6 +128,7 @@
     ];
   }
 
+  /* Fill the chosen county's details: a headline sentence and one bar for each drought category. */
   function details(r, body) {
     const lead = r.headline || (ui.isMissing(r.d1_d4) ? null : `${ui.percent(r.d1_d4)} of ${r.name} is in moderate drought or worse (D1 to D4).`);
     const bars = scale.categories.map((c) => {
@@ -200,6 +201,8 @@
     });
   }
 
+  /* Load the county outlines and the drought files, then fill the map, table and key (or say what
+     is missing). */
   async function loadData() {
     const [shapes, countyFile, stateFile] = await Promise.all([
       ui.load("missouri_counties.geojson"), ui.load("drought_by_county.json"), ui.load("drought_state.json"),

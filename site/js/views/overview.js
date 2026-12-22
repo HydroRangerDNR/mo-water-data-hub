@@ -357,6 +357,7 @@
   // County shapes are used twice (faint county lines on every layer, and
   // the drought fill), so they are asked for once.
   let countyShapes = null;
+  /* The county outlines, loaded once and shared by the layers that use them. */
   function shapeFile() {
     if (!countyShapes) countyShapes = ui.load("missouri_counties.geojson");
     return countyShapes;
@@ -380,6 +381,8 @@
 
   // ---- The page's frame ----------------------------------------------------------------
 
+  /* Write the Overview's frame: the layer buttons, the map plate and its key, waiting for their
+     data. */
   function frame(container, first) {
     const toggles = LAYERS.map((l) => `
       <li class="ov-layer">
@@ -462,6 +465,7 @@
   // are written partly over the neighboring states.
   const PANES = { "ov-areas": 380, "ov-rivers": 390, "ov-mask": 395, "ov-outline": 398, "ov-river-names": 640 };
 
+  /* Make the Overview map: its panes, its view of the whole state and its controls. */
   function buildMap() {
     const el = $("ov-map");
     // Quarter zoom steps, so the state can fill the frame at any screen size.
@@ -531,6 +535,7 @@
     parts.push("Background map: © OpenStreetMap contributors");
     $("ov-credit").textContent = `${parts.join(". ")}.`;
   }
+  /* Draw the county lines and Missouri's outline on the map. */
   async function drawStateLineNow() {
     const [outline, shapes] = await Promise.all([ui.load("missouri_outline.geojson"), shapeFile()]);
     const map = state.map;
@@ -577,6 +582,7 @@
     return Math.min(base * scale, 8);
   }
 
+  /* Draw the rivers, one layer per stream size, so bigger rivers draw wider. */
   async function drawRivers() {
     const file = await ui.load("rivers.geojson");
     if (!file || !Array.isArray(file.features)) return;
@@ -603,6 +609,7 @@
     addRiverNames(file.features);
   }
 
+  /* Set each river layer's width for the map's zoom. */
   function restyleRivers() {
     const zoom = state.map.getZoom();
     for (const { layer, order } of riverLayers) layer.setStyle({ weight: riverWeight(order, zoom) });
@@ -1004,6 +1011,7 @@
 
   // ---- Loading, showing and switching layers ------------------------------------------------
 
+  /* Load one layer's data once (later calls share the same answer) and fill its button's date. */
   function loadLayer(layer) {
     if (!state.loading.has(layer.id)) {
       const promise = layer.load().catch((error) => { console.info(`Overview: ${layer.id} not available (${error.message})`); return null; })
@@ -1154,6 +1162,7 @@
 
   // ---- The view ------------------------------------------------------------------------------
 
+  /* The layer named in the address (#/overview?layer=...), or the default one. */
   function layerFromParams(params) {
     const id = ui.param(params, "layer");
     return layerById.has(id) ? id : DEFAULT_LAYER;

@@ -293,6 +293,8 @@
     if (field && $(field)) $(field).focus();
   }
 
+  /* Start the Python engine in the background and say in the status line when it is ready (or that
+     it could not start). */
   function startEngine() {
     setStatus("Starting the analysis engine...");
     engine.load()
@@ -407,6 +409,7 @@
       .bindPopup("Withdrawal 1 (the site)").addTo(siteLayer);
   }
 
+  /* Put a latitude and longitude in the main withdrawal point's boxes and mark it on the map. */
   function fillSite(lat, lon) {
     placePoint("main", lat, lon);
   }
@@ -415,6 +418,7 @@
      once per address, so coming back to the tab never overwrites what the
      visitor has typed since. */
   let addressSite = "";
+  // Fill in the site named in the address, unless it was filled in already.
   function fillFromAddress(params) {
     const lat = Number(params && params.lat);
     const lon = Number(params && params.lon);
@@ -747,6 +751,7 @@
     own files are asked for; nothing is sent anywhere.
   */
   const OFFLINE_KEEP = /\/(vendor\/pyodide|py\/analysis|data)\//;
+  /* Keep a copy of every file this survey downloaded for offline use (see the note above). */
   async function keepForOffline() {
     try {
       if (!("serviceWorker" in navigator) || !window.caches || !window.isSecureContext) return;

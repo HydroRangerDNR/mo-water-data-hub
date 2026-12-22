@@ -556,6 +556,8 @@
     hidden from screen readers, and on phones the band is not drawn.
   */
   function frameTicks(map, box) {
+    /* Write the degree marks along the frame for the part of the map in view (nothing while the
+       map is hidden). */
     function draw() {
       const el = map.getContainer();
       const w = el.clientWidth;
@@ -762,6 +764,7 @@
       return order || compareBy(columns[0].key, "ascending", a, b);
     }
 
+    /* Draw the header row: one sort button per shown column, with an arrow showing the sort order. */
     function drawHead() {
       headRow.innerHTML = shownColumns().map((col) => {
         const isSorted = col.key === sortKey;
@@ -775,6 +778,7 @@
       }).join("");
     }
 
+    /* Draw the rows in the current sort order, keeping one row in the keyboard's Tab order. */
     function drawBody() {
       sorted = rows.slice().sort(compare);
       const ids = sorted.map((row) => String(options.rowId(row)));
@@ -833,6 +837,7 @@
     // Height of the column headers, which stay at the top of the table's
     // scroll area (the header cells are what stay on screen, not the row).
     const headHeight = () => wrap.clientTop + (headRow.cells[0] ? headRow.cells[0].offsetHeight : 0);
+    /* Scroll the table's own area so this row sits just under the column headers. */
     function alignUnderHead(tr) {
       const gap = tr.getBoundingClientRect().top - (wrap.getBoundingClientRect().top + headHeight());
       // Rounded up, so the row above ends up fully behind the headers.
@@ -1064,6 +1069,7 @@
     return ticks.filter((_, i) => i % every === 0);
   }
 
+  /* A month's short name for a chart axis ("Jan"), with the year when asked ("Jan 2026"). */
   function monthLabel(t, withYear) {
     return new Date(t).toLocaleDateString("en-US", { month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
   }
@@ -1244,6 +1250,8 @@
     const allowLog = !!options.allowLog && values.some((v) => v > 0);
     let useLog = false;
 
+    /* Draw the chart at its box's width: the scale (linear or logarithmic), the lines and the
+       labels. */
     function draw() {
       const usable = useLog ? values.filter((v) => v > 0) : values;
       let lo = Math.min(...usable);
@@ -1375,6 +1383,8 @@
   // Town and lake names are drawn above the data symbols, as on the
   // Overview, so a city's name stays readable among crowded symbols.
   const MAP_OPTIONS = { zoomSnap: 0.25, zoomDelta: 0.5, basemapLabelsAbove: true };
+  /* Make a map in this element with the tabs' usual settings (the shell's map maker, or
+     mapview.js's own on a page without the shell). */
   function makeMap(element) {
     const hub = window.Hub || {};
     if (typeof hub.makeMap === "function") return hub.makeMap(element, { ...MAP_OPTIONS });
@@ -1468,6 +1478,8 @@
       return L.divIcon({ html: svg, className: `map-symbol hub-symbol${chosen ? " hub-symbol--chosen" : ""}`, iconSize: [px, px], iconAnchor: [px / 2, px / 2], popupAnchor: [0, -px / 2] });
     }
 
+    /* Set one record's symbol to its plain or chosen look (on: chosen), raising a chosen circle
+       above its neighbours. */
     function style(entry, on) {
       if (options.circle) {
         entry.marker.setStyle(options.circle(entry.record, on));
@@ -1787,6 +1799,7 @@
        existed cannot say which records are in Missouri, so then every
        record is counted and the words say "in and near Missouri". */
     let flagged = true;
+    /* Count the shown records in each class of the map key, and those outside Missouri apart. */
     function updateKey(shown) {
       const counts = new Map();
       let outside = 0;
@@ -1805,6 +1818,7 @@
       });
     }
 
+    /* True when a record passes every filter that is set. */
     function matches(r) {
       for (const f of config.filters) {
         const want = state.filters[f.key];
@@ -1820,6 +1834,8 @@
       return true;
     }
 
+    /* Show only the records that pass the filters: in the table, on the map and in the key's
+       counts. */
     function applyFilters() {
       const shown = state.records.filter(matches);
       tbl.setRows(shown);
@@ -1834,6 +1850,7 @@
       clearButton.hidden = !any;
     }
 
+    /* Build the search box and the filter menus from the tab's settings. */
     function buildFilters() {
       fieldsEl.innerHTML = "";
       if (config.search) {
@@ -1927,6 +1944,7 @@
       }
     }
 
+    /* A record was chosen in the table, on the map or from the address: mark it everywhere. */
     function onSelect(rid, from) {
       select(rid, from || "table");
     }
@@ -2085,6 +2103,8 @@
     number never reads as 115 counties.
   */
   const ST_LOUIS_CITY = "29510";
+  /* A count of counties in words, naming the City of St. Louis apart when it is one of them ("3
+     counties and the City of St. Louis"). */
   function countiesText(total, hasCity) {
     return hasCity && total > 1
       ? `${plural(total - 1, "county", "counties")} and the City of St. Louis`

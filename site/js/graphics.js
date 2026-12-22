@@ -127,6 +127,7 @@
 
   /* A short unique id for each figure, so ids never repeat on a page. */
   let idCount = 0;
+  /* The next unused id with this prefix ("hg-3"). */
   function nextId(prefix) {
     idCount += 1;
     return `${prefix}-${idCount}`;
@@ -1101,6 +1102,8 @@
       const narrow = W < NARROW;
       // The vertical scale.
       let lo, hi, gridValues;
+      // niceUp(v): the first round number (1, 2 or 5 times a power of ten) at
+      // or above v, for the top of the scale and the step between grid lines.
       const niceUp = (v) => { const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 5, 10].map((m) => m * p).find((x) => x >= v * 0.999); };
       if (useLog) {
         lo = 10 ** Math.floor(Math.log10(Math.min(...values, amount || Infinity) * 0.98));
@@ -1519,6 +1522,8 @@
     // How far each ring reaches from the site, within the map.
     const reach = rings.map((r) => Math.max(0, ...r.polygon.filter((p) => Math.abs(p[0] - center[0]) <= fw / 2 && Math.abs(p[1] - center[1]) <= fh / 2).map((p) => Math.hypot(p[0], p[1]))));
 
+    /* Draw the drawdown map at a given width (W pixels): rings, river, valley wall, well records
+       and labels, then the scale bar and north arrow under it. */
     function draw(W, id) {
       const C = palette();
       const narrow = W < NARROW;
@@ -1784,7 +1789,9 @@
     const WTL = sec.water_level_ft, DEPTH = sec.depth_ft;
     const COL = isNum(sec.water_column_ft) ? sec.water_column_ft : DEPTH - WTL;
     const THICK = isNum(sec.aquifer_thickness_ft) ? sec.aquifer_thickness_ft : null;
+    // rn: feet from the site well to the nearest well record (half a mile when not known).
     const rn = (isNum(sec.distance_mi) ? sec.distance_mi : 0.5) * 5280;
+    // a: feet from the site well to the river (null when not known).
     const a = isNum(sec.river_distance_mi) ? sec.river_distance_mi * 5280 : null;
     const rateText = block.assumptions && isNum(block.assumptions.rate_gpd) ? `${fmt(block.assumptions.rate_gpd)} gal/day` : null;
     // The cone's shape: the river-fed (image well) form, scaled so it passes
@@ -1811,8 +1818,17 @@
       const k = (H - mt - mb) / zMax;
       // How far down the drawing a depth (feet below the ground) sits.
       const Y = (ft) => mt + ft * k;
+      // Where things sit across the drawing (pixels from the left edge; the
+      // distances between them are not to scale):
+      //   xr0, xr1  the river channel's left and right banks
+      //   xw        the well at the site
+      //   xn        the nearest well record
       const xr0 = 4, xr1 = Math.round(W * (narrow ? 0.17 : 0.14)), xw = Math.round(W * (narrow ? 0.36 : 0.34)), xn = Math.round(W * (narrow ? 0.6 : 0.66));
-      const xr = (x) => (x <= xw ? (xw - x) / (xw - xr1) * (a || rn * 0.4) : (x - xw) / (xn - xw) * rn); // feet from the site well (not to scale)
+      // xr(x): how many feet a point x pixels across is from the site well, on
+      // the river side (left of xw) or the far side (right of xw).
+      const xr = (x) => (x <= xw ? (xw - x) / (xw - xr1) * (a || rn * 0.4) : (x - xw) / (xn - xw) * rn);
+      // s0(x): the drop in the water level, in feet, x pixels across: none
+      // under the river, fading toward the river, the cone on the far side.
       const s0 = (x) => {
         if (x <= xr1) return 0;
         if (x < xw) {

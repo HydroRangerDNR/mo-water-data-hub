@@ -36,6 +36,7 @@ function symbolSvg(layer, size = 20) {
     `fill="${COLORS.gold}" stroke="${COLORS.navy}" stroke-width="1.5" stroke-linejoin="round">${SHAPES[layer] || SHAPES.obs_well}</svg>`;
 }
 
+/* A map marker drawn as this layer's symbol (the same SVG the key shows). */
 function shapeIcon(layer) {
   return L.divIcon({ html: symbolSvg(layer), className: "map-symbol", iconSize: [20, 20], iconAnchor: [10, 10] });
 }
@@ -113,15 +114,19 @@ function makeMap(elementId, options = {}) {
 const WHEEL_HINT_OFF = "Click the map to zoom with the mouse wheel, or use + and −";
 const WHEEL_HINT_ON = "Mouse wheel zooms the map until the pointer leaves it";
 
+/* The mouse wheel zooms the map only after the map is clicked, and stops when the pointer leaves
+   it, so the wheel scrolls the page as usual. */
 function zoomWithWheelOnlyAfterClick(map) {
   const container = map.getContainer();
   const hint = addWheelHint(map);
 
+  /* Let the wheel zoom the map, and say so in the hint line. */
   function turnOn() {
     if (map.scrollWheelZoom.enabled()) return;
     map.scrollWheelZoom.enable();
     if (hint) hint.textContent = WHEEL_HINT_ON;
   }
+  /* Give the wheel back to the page, and say so in the hint line. */
   function turnOff() {
     if (!map.scrollWheelZoom.enabled()) return;
     map.scrollWheelZoom.disable();
@@ -257,6 +262,8 @@ function drawScenario(layerGroup, points) {
   missouri_outline.geojson). Returns the layer, or null.
 */
 const BAND_MILES = 30;
+/* Shade the area within `miles` of Missouri's state line, on both sides, from the line's pieces
+   (line: the state line as GeoJSON). */
 function drawBorderBand(map, layerGroup, line, miles = BAND_MILES) {
   const chains = [];
   for (const feature of (line && line.features) || []) {

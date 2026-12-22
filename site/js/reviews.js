@@ -166,6 +166,8 @@
   /* Open the browser's database (IndexedDB). Resolves with null when the
      browser does not offer one, so the simple local storage is used instead. */
   let dbPromise = null;
+  /* Open this browser's saved-survey store once (IndexedDB); resolves with it, or null when the
+     browser has none. */
   function openDb() {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve) => {
