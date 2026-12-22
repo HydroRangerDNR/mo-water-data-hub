@@ -31,7 +31,7 @@ def percent(part, whole):
     """
     part as a percent of whole (to 3 significant figures). None if either is
     missing. When whole is zero (a dry stream or a 7Q10 of zero), any
-    request is more than all of it, which the report says in words.
+    amount is more than all of it, which the report says in words.
     """
     if part is None or whole is None:
         return None
@@ -253,8 +253,24 @@ def step8_drought(place, data):
 
 # ---- The report ------------------------------------------------------------------
 
-def build_report(req, place, trace, near, data, live):
-    """Run steps 5 to 8 and arrange everything into report sections."""
+def build_report(req, place, trace, near, data, live, border=None):
+    """
+    Run steps 5 to 8, then the scenario parts (border and county, flow
+    context, river profile, wells by distance, drought declarations,
+    drawdown screening, evidence board), and arrange everything into report
+    sections and the "graphics" data the page draws from.
+    """
+    from analysis import declarations as declarations_module
+    from analysis import drawdown as drawdown_module
+    from analysis import evidence as evidence_module
+    from analysis import flow as flow_module
+    from analysis import wells as wells_module
+    from analysis.border import border_graphic, check_points, scenario_section
+    from analysis.review import ENGINE_VERSION
+
+    scenario = req["scenario"]
+    if border is None:
+        border = check_points(scenario["points"], data)
     surface = step5_surface_water(req, trace, near, data, live)
     ground = step6_groundwater(req, near)
     private = step7_private_wells(req, near, data)
@@ -265,26 +281,82 @@ def build_report(req, place, trace, near, data, live):
     pws = ((data.get("pws_by_county.json") or {}).get("data") or {}).get(geoid) or {}
     public_wells = ((data.get("water_wells_public_by_county.json") or {}).get("data") or {}).get(geoid)
 
+    # The scenario parts.
+    context = flow_module.flow_context(req, scenario, surface, trace, data)
+    profile = flow_module.river_profile(req, trace, surface, data)
+    wells = wells_module.wells_by_band(req, data, place, border["points"][0])
+    declared = declarations_module.declaration_status(place, data)
+    screening = drawdown_module.screening(req, scenario, place, trace, data)
+    plants = plant_rows(trace, near)
+    cards = evidence_module.board({
+        "border": border, "scenario": scenario, "flow": context, "wells": wells, "plants": plants,
+        "private": private, "drawdown": screening, "declarations": declared, "drought": drought,
+    })
+
     sections = [
+        scenario_section(scenario, border, data),
         _site_section(req, place, trace, data),
         _surface_section(req, trace, surface, data),
+        flow_module.profile_section(req, profile, trace),
+        flow_module.flow_section(req, scenario, context, data),
         _groundwater_section(req, place, near, ground, data),
+        wells_module.wells_section(wells, data),
+    ]
+    if screening.get("enabled"):
+        sections.append(drawdown_module.drawdown_section(screening, data))
+    sections += [
         _drought_section(drought, data),
+        declarations_module.declarations_section(declared, drought, data, evidence_module.QUOTES[".12"]),
         _uses_section(req, trace, near, county, pws, public_wells, private, data),
+        evidence_module.evidence_section(cards),
         _search_section(req, trace, near),
     ]
     return {
         "ok": True,
+        "engine_version": ENGINE_VERSION,
         "request": {k: req[k] for k in ("lat", "lon", "radius_mi", "trace_mi", "gpd", "cfs")},
+        "scenario": scenario,
+        "border": border,
         "title": _title(place, trace),
-        "headline": _headline(req, place, trace, near, surface, drought, private),
+        "headline": _headline(req, place, trace, near, surface, drought, private, border),
         "sections": sections,
+        "graphics": {
+            "border": border_graphic(border),
+            "profile": flow_module.profile_graphic(req, profile, trace, surface),
+            "flow": flow_module.flow_graphic(req, scenario, context, data),
+            "wells_bands": wells_module.wells_graphic(wells, data),
+            "drawdown": drawdown_module.drawdown_graphic(screening, data),
+            "evidence": cards,
+        },
+        "data_dates": data_dates(data),
         "map": _map_layers(req, trace, near),
         "placeholders": [
             {"name": "Registered major water users", "status": "Pending data agreement"},
             {"name": "Missouri Mesonet soil moisture", "status": "Future"},
         ],
     }
+
+
+def data_dates(data):
+    """
+    The date of every data file the survey read, {file name: date}: the date
+    the data describe when the file gives one, else the day it was
+    retrieved. Grid squares and chart histories are dated by their layer's
+    index or are left out. Used by the saved review package.
+    """
+    dates = {}
+    for name, content in data.items():
+        if not isinstance(content, dict) or "metadata" not in content:
+            continue
+        if name.startswith("history/"):
+            continue
+        layer = name.split("/")[0]
+        if "/" in name and not name.endswith("index.json"):
+            continue  # a grid square: its layer's index.json carries the date
+        metadata = content.get("metadata") or {}
+        key = layer + "/" if name.endswith("/index.json") else name
+        dates[key] = metadata.get("data_date") or (metadata.get("retrieved_utc") or "")[:10] or None
+    return dict(sorted(dates.items()))
 
 
 def _title(place, trace):
@@ -296,11 +368,12 @@ def _title(place, trace):
     return county or "Site in Missouri"
 
 
-def _headline(req, place, trace, near, surface, drought, private):
+def _headline(req, place, trace, near, surface, drought, private, border=None):
     """Four or five plain sentences that answer "what is here" at a glance."""
     lines = []
+    lines += border_sentences(border)
     if req["gpd"] is not None:
-        lines.append(f"Request: {show(req['gpd'])} gallons per day ({show(req['cfs'], 2)} cubic feet per second).")
+        lines.append(f"Amount to compare: {show(req['gpd'])} gallons per day ({show(req['cfs'], 2)} cubic feet per second).")
     if trace.get("available"):
         gage_count = len([r for r in trace["rows"] if r["layer"] == "gage"])
         if trace.get("gages_known"):
@@ -321,6 +394,31 @@ def _headline(req, place, trace, near, surface, drought, private):
     note = state_line_note(near)
     if note:
         lines.append(note)
+    return lines
+
+
+def border_sentences(border):
+    """
+    The main withdrawal point's (and end use's) distance to the state line,
+    and a county-line flag: distances only, no ruling.
+    """
+    if not border or not border.get("points"):
+        return []
+    lines = []
+    main = border["points"][0]
+    how = ", measured on the approximate, simplified line" if border.get("line_approximate") else ""
+    where = (f"{show(main['miles_to_line'], 1)} miles from the Missouri state line{how}" if main["miles_to_line"] is not None
+             else "distance to the Missouri state line not available")
+    lines.append(f"Withdrawal 1: {where}" + (f", in {main['county']}." if main.get("county") else "."))
+    if main.get("near_county_line") and main.get("county_line_miles") is not None:
+        other = "the state line" if main.get("line_is_state_line") else (main.get("nearest_other_county") or "another county")
+        lines.append(f"Withdrawal 1 is {show(main['county_line_miles'], 2)} mile from the line with {other}; "
+                     "check the parcel.")
+    end_use = next((p for p in border["points"] if p["role"] == "end_use"), None)
+    if end_use:
+        side = "inside Missouri" if end_use["inside_missouri"] else "outside Missouri"
+        lines.append(f"End use: {side}, {show(end_use['miles_to_line'], 1)} miles from the state line; "
+                     f"{show(border.get('main_to_end_use_miles'), 1)} miles from Withdrawal 1.")
     return lines
 
 
@@ -385,8 +483,8 @@ def _surface_section(req, trace, surface, data):
     gage_columns = [("name", "Gage"), ("id", "Site ID"), ("where", "Where"), ("river_mi", "River miles"),
                     ("flow_cfs", "Flow (cfs)"), ("flow_kind", "Flow is a"), ("flow_date", "Date"), ("latest_cfs", "Latest reading (cfs)"),
                     ("condition", "Flow for the date"), ("q7_10_cfs", "7Q10 low flow (cfs)"),
-                    ("request_pct_of_low_flow", "Request as % of 7Q10"),
-                    ("request_pct_of_flow", "Request as % of latest daily mean flow")]
+                    ("request_pct_of_low_flow", "Amount as % of 7Q10"),
+                    ("request_pct_of_flow", "Amount as % of latest daily mean flow")]
     if no_low_flow:
         gage_columns = [c for c in gage_columns if c[0] not in ("q7_10_cfs", "request_pct_of_low_flow")]
     gage_table = table(
@@ -419,7 +517,7 @@ def _surface_section(req, trace, surface, data):
     else:
         summary.append("No active streamgage was found on the traced river.")
     if req["cfs"] is not None:
-        summary.append(f"The request is {show(req['cfs'], 2)} cfs.")
+        summary.append(f"The amount to compare is {show(req['cfs'], 2)} cfs.")
     if no_low_flow:
         summary.append("USGS has not published a 7Q10 low flow for these gages, so the table leaves out the "
                        "7Q10 comparison; it appears when USGS publishes one.")
@@ -502,8 +600,8 @@ def _drought_section(drought, data):
     }
 
 
-def _uses_section(req, trace, near, county, pws, public_wells, private, data):
-    """Existing uses: power plants, public water systems (counts), people and private wells."""
+def plant_rows(trace, near):
+    """Power plants on the traced river, then any others in the radius, as table rows."""
     plants = []
     seen = set()
     for row in trace.get("rows", []):
@@ -513,6 +611,12 @@ def _uses_section(req, trace, near, county, pws, public_wells, private, data):
     for miles, feature in near["plants"]:
         if feature["properties"]["plant_id"] not in seen:
             plants.append(_plant_row(feature["properties"], "Radius", None, miles))
+    return plants
+
+
+def _uses_section(req, trace, near, county, pws, public_wells, private, data):
+    """Existing uses: power plants, public water systems (counts), people and private wells."""
+    plants = plant_rows(trace, near)
     county_rows = [
         {"item": "Public water systems serving the county", "value": show(pws.get("systems"))},
         {"item": "Community water systems", "value": show(pws.get("community_systems"))},

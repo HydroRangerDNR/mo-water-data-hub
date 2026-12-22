@@ -1,0 +1,15 @@
+# Section 640.406 RSMo (Water Preservation Act, L. 2025 S.B. 82): exact text excerpts the report quotes.
+# Public text: Missouri Revisor of Statutes, https://revisor.mo.gov/main/OneSection.aspx?section=640.406
+# One quote per line: the subsection, a space, then the exact words in double quotes.
+.2(1) "If the withdrawal and end use of water resources are within thirty miles of the border of the state"
+.3 "It shall be unlawful for any person to withdraw water from any water resource for exportation outside the state of Missouri by use of a pipeline facility, unless the withdrawal and ultimate end use of the water by the pipeline facility is within thirty miles of the state border."
+.4 "The director shall review each water exportation permit application and all supporting materials to ensure all the following conditions have been met prior to accepting a water exportation permit application for public comment and review by the commission:"
+.4(1) "There are water resources available in the volumes and withdrawal rates requested by the applicant for export;"
+.4(2) "The applicant has demonstrated both a present need and beneficial use for the water resources."
+.4(3) "The volume and withdrawal rates requested by the applicant shall not interfere with existing and projected in-state beneficial uses;"
+.4(4) "The applicant has demonstrated that water in the amounts and rates requested can feasibly be exported to meet its intended beneficial uses;"
+.4(5) "The applicant has provided relevant information and the director and the commission confirmed that issuance of a water exportation permit is necessary for the beneficial use of the applicant or the applicant's customers, and the beneficial use at the end-use location is not reasonably attainable through a method other than granting a water exportation permit under this section;"
+.4(6) "In the event of a conflict between the beneficial use outside the state and the beneficial use needs in the state, the director and the commission shall prioritize the beneficial use needs of the state and its citizens over the applicant or other state;"
+.4(7) "Whenever a person applies for a water exportation permit or water exportation permit renewal, the department shall send a written notice within thirty business days after receiving the permit application to the county commission of the county where the water for exportation is located."
+.7 "This section shall be interpreted to allow one applicant to include multiple water withdrawals for exportation from various locations within one water exportation permit application."
+.12 "Whenever a state of emergency is declared by the governor under section 44.100 for all or any part of the state, based on drought conditions, the department shall reevaluate any existing water exportation permit."
