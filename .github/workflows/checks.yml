@@ -1,6 +1,6 @@
 # Safety checks on every change, and once a week.
 #
-# Six checks run side by side. Each one shows green (passed) or red (failed)
+# Seven checks run side by side. Each one shows green (passed) or red (failed)
 # on the repository's Actions tab:
 #   secret-scan          passwords, keys or tokens anywhere in the history
 #   internal-terms-scan  words that must never be published
@@ -8,6 +8,7 @@
 #   link-check           broken links in README.md, docs/ and the web pages
 #   sbom                 software bill of materials (the outside software used)
 #   dependency-scan      known security problems in that outside software
+#   analysis-tests       the analysis, data, offline-package and app-file tests
 #
 # Every outside tool is fixed to one exact version, so a check cannot change
 # without a reviewed edit to this repository: GitHub Actions by the full
@@ -230,7 +231,7 @@ jobs:
         run: osv-scanner scan source --recursive --x-disable-plugins sbom .
 
   analysis-tests:
-    name: Analysis and data tests (including the Sugar Creek sample site)
+    name: Analysis, data and offline tests (including the Sugar Creek sample site)
     runs-on: ubuntu-latest
     steps:
       - name: Get the repository files
@@ -245,4 +246,11 @@ jobs:
       # checks the Sugar Creek sample site against its reference values.
       - name: Run the analysis tests
         run: python -m unittest discover -s analysis/tests -t . -v
+
+      # The installable app and the offline download package: the offline
+      # copy's local web server (whole files and the pieces the background
+      # map asks for), the zip it is shipped in, the app manifest and icons,
+      # and the service worker's lists of files saved for offline use.
+      - name: Run the offline and installable-app tests
+        run: python -m unittest discover -s offline/tests -t . -v
 

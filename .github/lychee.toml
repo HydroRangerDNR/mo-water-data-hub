@@ -43,6 +43,10 @@ exclude = [
   # GitHub pages that work only for a signed-in person with access to the
   # repository (settings, editing, new issues and pull requests).
   '^https://github\.com/[^/]+/[^/]+/(settings|edit|new|compare|pulls/new|issues/new)([/?#]|$)',
+  # The offline download package (offline/README.md): a file of about
+  # 200 MB that is replaced on each publish. Checking it would download it
+  # every time, and it does not exist until the first publish makes it.
+  '^https://github\.com/[^/]+/[^/]+/releases/download/offline-latest/',
   # Sign-in pages, which only work inside a person's web browser session.
   '^https://(login\.microsoftonline\.com|login\.live\.com|accounts\.google\.com)/',
   '^https://github\.com/login',

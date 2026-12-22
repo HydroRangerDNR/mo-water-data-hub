@@ -6,6 +6,12 @@
 #   - by hand from the Actions tab.
 # Once a month it also rebuilds the background map file, which is too
 # large to keep in the repository (see the "Background map" steps below).
+#
+# Two jobs, one after the other:
+#   deploy            builds the site and publishes it to GitHub Pages;
+#   offline-package   zips the same published site, with launchers, into
+#                     the offline download package and puts it on the
+#                     repository's "offline-latest" release (offline/).
 
 name: Publish website
 
@@ -22,10 +28,10 @@ on:
         type: boolean
         default: false
 
+# Each job below lists the permissions it needs; anything not listed is
+# switched off.
 permissions:
   contents: read
-  pages: write    # needed to publish to GitHub Pages
-  id-token: write # needed so GitHub Pages can confirm the request came from this repository
 
 # Only one publish at a time; a newer one waits for the current one.
 concurrency:
@@ -37,6 +43,13 @@ jobs:
     # After a nightly refresh, publish only if the refresh succeeded.
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read  # read the repository's files
+      pages: write    # needed to publish to GitHub Pages
+      id-token: write # needed so GitHub Pages can confirm the request came from this repository
+    # The commit published, for the offline-package job.
+    outputs:
+      commit: ${{ steps.commit.outputs.id }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
@@ -45,6 +58,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+
+      - name: Note which commit is being published
+        id: commit
+        run: echo "id=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Set up GitHub Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
@@ -113,6 +130,12 @@ jobs:
       - name: Copy the analysis code into the site
         run: mkdir -p site/py/analysis && cp analysis/*.py site/py/analysis/
 
+      # The installed app and offline use (site/sw.js): a new version number
+      # on each publish makes browsers fetch the new app files. The number
+      # is the first 12 characters of the commit id.
+      - name: Stamp the version into the service worker
+        run: bash .github/scripts/stamp_service_worker.sh site "$(git rev-parse --short=12 HEAD)"
+
       - name: Package the site folder
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
@@ -142,3 +165,50 @@ jobs:
         id: deployment-retry
         if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # ---- Offline download package ---------------------------------------------
+  # Zips the site that was just published (the same files, with the
+  # background map and chart histories) together with the launchers in
+  # offline/, and puts the zip on the repository's "offline-latest"
+  # release, replacing the previous one. See offline/README.md.
+  # If this job fails, the website is already published; the previous zip
+  # stays on the release.
+  offline-package:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # create and update the "offline-latest" release and its file
+      actions: read   # download the site package that the deploy job made in this run
+    steps:
+      # The commit the deploy job published, for the launchers and scripts.
+      - name: Get the published commit's files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.deploy.outputs.commit }}
+
+      # The deploy job's site package ("github-pages", a .tar file of site/).
+      # GitHub may need a moment to list it, so try up to 5 times.
+      - name: Download the published site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for try in 1 2 3 4 5; do
+            if gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name github-pages --dir "$RUNNER_TEMP/pages"; then
+              break
+            fi
+            if [ "$try" = 5 ]; then echo "::error::Could not download the site package."; exit 1; fi
+            echo "Not available yet; trying again in 20 seconds."
+            sleep 20
+          done
+          mkdir -p "$RUNNER_TEMP/site"
+          tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C "$RUNNER_TEMP/site"
+
+      - name: Build the offline download package
+        run: python3 offline/build_offline_zip.py "$RUNNER_TEMP/site" "$RUNNER_TEMP/Missouri-Water-Data-Hub-offline.zip"
+
+      - name: Put the package on the offline-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.deploy.outputs.commit }}
+        run: bash .github/scripts/publish_offline_release.sh "$RUNNER_TEMP/Missouri-Water-Data-Hub-offline.zip" "$COMMIT"
