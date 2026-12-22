@@ -13,24 +13,27 @@
     2. If the survey was a saved survey run again: what changed since it
        was saved.
     3. The report itself, by review question (surveyReportNode in
-       js/render.js, shared with the Site survey tab): scenario and border,
-       river and flow, groundwater and wells, drawdown screening (only when
-       it was turned on), drought, existing uses, the evidence board,
-       everything found, and the sources and data dates. Each graphic is
-       followed by its table.
-    4. Method notes and limits.
-  On paper each group starts a new page, the graphics are redrawn at the
-  paper's width first (HubGraphics.layoutForPrint) and every "Sources and
-  dates" list is opened.
+       js/render.js, shared with the Site survey tab, here in its paper
+       layout): scenario and border, river and flow, groundwater and wells,
+       drawdown screening (only when it was turned on), drought, existing
+       uses and the evidence board. Each graphic is followed by its table.
+    4. The appendix: everything found, the flows for every month, the
+       sources and data dates (one table for the whole report) and the
+       method notes and limits.
+  On paper a new page starts only before the river, the drawdown
+  screening, the evidence board and the appendix; each page carries a
+  running head and "Page n of N" (css/views.css, @page). The graphics are
+  redrawn at the paper's width first (HubGraphics.layoutForPrint).
 */
 "use strict";
 
 const saved = sessionStorage.getItem("wdh-last-report");
 
-/* Print (or save as PDF): open every source list and redraw the graphics
-   at the paper's width first, so labels keep their size on paper. */
+/* Print (or save as PDF): redraw the graphics at the paper's width first,
+   so labels keep their size on paper. (The sources of every section are
+   gathered in one table in the appendix, so the per-section lists stay shut
+   and are not printed.) */
 document.getElementById("print").addEventListener("click", () => {
-  document.querySelectorAll("details.sources").forEach((d) => { d.open = true; });
   if (window.HubGraphics) window.HubGraphics.layoutForPrint();
   window.print();
 });
@@ -105,14 +108,14 @@ function methodsHtml() {
     ["Evidence board", "Facts from this report filed under the part of § 640.406 RSMo each bears on. Items that turn on information an applicant or staff would supply say \"Not in public data: applicant or staff\"; items for staff and the commission say \"Staff determination\". No item is rated."],
     ["Missing values", "A value that is not available reads \"not available\"; it is never shown as zero."],
   ];
-  return `<section class="report-group report-group--methods" id="r-group-methods" aria-labelledby="r-group-methods-h">
+  return `<section class="report-group report-group--methods report-group--sub" id="r-group-methods" aria-labelledby="r-group-methods-h">
       <div class="report-group__head">
-        <h2 id="r-group-methods-h" class="report-group__title">Method notes and limits</h2>
+        <h3 id="r-group-methods-h" class="report-group__title">Method notes and limits</h3>
         <p class="report-group__what">How the numbers are made and what this report cannot say</p>
       </div>
       <dl class="method-list">${items.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("")}</dl>
       <div class="report-about">
-        <h3>What this report is</h3>
+        <h4>What this report is</h4>
         <p>This report gathers public facts that bear on the questions in § 640.406 RSMo (the Water Preservation Act, 2025), with the source and date of each. It describes; it makes no determination about any permit, application or water use, and it rates no scenario and no water user. Statute text is quoted exactly from the <a href="${STATUTE_URL}">Missouri Revisor of Statutes</a>.</p>
         <p>MoDNR Water Resources Center public-data pilot.</p>
       </div>
@@ -147,11 +150,11 @@ if (saved) {
       <section class="report-glance" aria-labelledby="glance"><h3 id="glance">At a glance</h3>${headlineHtml(report)}</section>
       <p class="report-about report-about--short"><strong>What this report is.</strong> Public facts that bear on the questions in § 640.406 RSMo, each with its source and date. It describes; it decides no permit and rates nothing. MoDNR Water Resources Center public-data pilot.</p>
     </div>`;
-  // The report itself, by review question (headings h2, sections h3).
-  root.append(surveyReportNode(report, { level: 2, idPrefix: "r-", compare: report.compare || null }));
-  root.insertAdjacentHTML("beforeend", methodsHtml());
-  // Open every "Sources and dates" list so it prints.
-  document.querySelectorAll("details.sources").forEach((d) => { d.open = true; });
+  // The report itself, by review question (headings h2, sections h3), laid
+  // out for paper: the method notes close its appendix.
+  root.append(surveyReportNode(report, { level: 2, idPrefix: "r-", compare: report.compare || null, paper: true }));
+  const appendix = root.querySelector(".report-group--appendix") || root;
+  appendix.insertAdjacentHTML("beforeend", methodsHtml());
   const map = makeMap("report-map", { zoomControl: false, keyboard: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, touchZoom: false });
   const layer = L.layerGroup().addTo(map);
   drawResults(map, layer, report.map, { points: (report.scenario && report.scenario.points) || [] });

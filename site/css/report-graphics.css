@@ -109,6 +109,10 @@
 .hg-entry__facts { margin: 0; padding-left: 1.1rem; list-style: disc; font-size: var(--text-table); max-width: 72ch; }
 .hg-entry__facts li { margin-bottom: var(--space-1); }
 .hg-entry__none { margin: 0; font-size: var(--text-table); color: var(--ink-soft); }
+/* The facts are plain sentences; one link under them leads to the section that holds them. */
+.hg-entry__see { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--ink-soft); }
+/* The statute's lead-in to the items of subsection 4: its words only. */
+.hg-entry--lead .hg-entry__quote { margin-bottom: 0; }
 
 /* ---- 6. Saved surveys and the "What changed" table -------------------------------------------------- */
 .hg-reviews { max-width: 40rem; }
@@ -152,9 +156,38 @@
   /* Each figure (caption, drawing, key, summary) stays on one page; tables may run on. */
   .hg-figure, .hg-entry, .hg-missing { break-inside: avoid; }
   .hg-table tbody th { min-width: 0; }
-  .hg-table table { font-size: 8.5pt; }
   .hg-svg { width: 100% !important; height: auto !important; }
   .hg-details, .hg-reviews { display: none !important; }
   .hg-entry__quote { background: none; }
-  .hg-entry__facts a { color: var(--ink); text-decoration: none; }
+  /* The evidence board on paper: the same two columns, set close. */
+  .hg-board { margin: 6pt 0 8pt; }
+  .hg-entry { grid-template-columns: 1.75in minmax(0, 1fr); gap: 2pt 10pt; padding: 5pt 0; }
+  .hg-entry__title { font-size: 9.5pt; margin-bottom: 1pt; }
+  .hg-entry__cite { font-size: 8.5pt; }
+  .hg-entry__status { font-size: 8.5pt; }
+  .hg-entry__quote { margin-bottom: 3pt; padding: 2pt 6pt; font-size: 8.5pt; line-height: 1.35; }
+  .hg-entry__facts { font-size: 8.5pt; line-height: 1.35; }
+  .hg-entry__facts li { margin-bottom: 0; }
+  .hg-entry__see { margin-top: 2pt; font-size: 8pt; }
+  .hg-entry__see a { color: var(--ink); }
+  /* Tighter figures on paper: caption, drawing, key and summary close together. */
+  .hg-block { margin: 10pt 0 12pt; }
+  .hg-cap { margin-bottom: 6pt; padding-bottom: 3pt; }
+  .hg-cap__title { font-size: 11pt; }
+  .hg-cap__what { font-size: 9.5pt; }
+  .hg-cap__source { font-size: 8pt; }
+  .hg-plot { margin-bottom: 2pt; }
+  .hg-key { padding-top: 3pt; margin-bottom: 3pt; gap: 1pt 12pt; font-size: 8.5pt; }
+  .hg-note { margin-bottom: 6pt; font-size: 8pt; }
+  /* A figure's one-paragraph description is its text alternative on
+     screen (and stays its description for screen readers); on paper every
+     number it gives is in the figure's tables, so it is not printed. */
+  .hg-summary { display: none; }
+  .hg-screening { margin-bottom: 6pt; padding: 3pt 6pt; font-size: 9pt; }
+  /* The drawdown map: 4.4 inches wide (drawn at that width, graphics.js),
+     so under 3.8 inches tall, with its key in a column beside it. */
+  .hg-figure--plan { display: grid; grid-template-columns: 4.4in minmax(0, 1fr); column-gap: 12pt; align-items: start; }
+  .hg-figure--plan > * { grid-column: 1 / -1; }
+  .hg-figure--plan > .hg-plot { grid-column: 1; }
+  .hg-figure--plan > .hg-key { grid-column: 2; flex-direction: column; flex-wrap: nowrap; gap: 4pt; padding-top: 0; border-top: 0; }
 }

@@ -14,7 +14,8 @@
                             the nearest well's water column (screening)
     drawdownTable(block)    every nearby well's estimated drop, as a table
     evidenceBoard(cards)    the statute's conditions, quoted, with the facts
-                            the survey holds for each (no ratings)
+                            the survey holds for each and one link to the
+                            section that holds them (no ratings)
 
   The rules every picture follows (WCAG 2.2 AA and the project's rules):
   - Each picture is a <figure>. Its <figcaption> says what is shown, the
@@ -384,12 +385,19 @@
     }
   }
 
-  /* Redraw every figure at the paper width, so labels keep their size on paper. */
+  // True from the moment a page is laid out for paper until printing ends;
+  // a few drawings are set a little shorter on paper (flow chart, cross-section).
+  let printing = false;
+
+  /* Redraw every figure at the paper width, so labels keep their size on
+     paper. A figure with its own paper width (the drawdown map, which
+     prints with its key beside it) uses that instead. */
   function layoutForPrint(width = PRINT_WIDTH) {
-    for (const fig of live) if (fig.plot.isConnected) fig.render(width);
+    printing = true;
+    for (const fig of live) if (fig.plot.isConnected) fig.render(fig.printWidth || width);
   }
   window.addEventListener("beforeprint", () => layoutForPrint());
-  window.addEventListener("afterprint", () => redrawAll());
+  window.addEventListener("afterprint", () => { printing = false; redrawAll(); });
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => { widthCache.clear(); redrawAll(); });
     document.fonts.addEventListener?.("loadingdone", () => { widthCache.clear(); redrawAll(); });
@@ -427,7 +435,7 @@
     fig.append(plot);
     const summaryId = `${id}-sum`;
     const state = {
-      plot, width: 0,
+      plot, width: 0, printWidth: o.printWidth || null,
       render(width) {
         const w = Math.max(280, Math.round(width));
         state.width = w;
@@ -452,11 +460,17 @@
     A table in a scrolling box (keyboard users can scroll it: it takes focus
     and is named by its caption). head: column names; rows: lists of cells,
     the first cell is the row's header. A cell is text, a number already
-    formatted, or { text, num, na } to set alignment.
+    formatted, or { text, num, na } to set alignment. options: numeric
+    (the columns set right as numbers), fit (the box as wide as the table),
+    className (extra classes for the box).
+    A table of more than 8 columns and at most 5 rows also gets a copy
+    turned on its side, for paper only (see turnedTable); then the two are
+    returned together.
   */
   function table(captionText, head, rows, options = {}) {
     const id = nextId("hgt");
-    const wrapBox = el("div", { class: `table-wrap hg-table${options.fit ? " table-wrap--fit" : ""}`, role: "region", "aria-labelledby": `${id}-cap`, tabindex: "0" });
+    const turned = head.length > 8 && rows.length > 0 && rows.length <= 5;
+    const wrapBox = el("div", { class: `table-wrap hg-table${options.fit ? " table-wrap--fit" : ""}${turned ? " table-wrap--wide" : ""}${options.className ? ` ${options.className}` : ""}`, role: "region", "aria-labelledby": `${id}-cap`, tabindex: "0" });
     const t = el("table", { id });
     t.append(el("caption", { id: `${id}-cap`, text: captionText }));
     const thead = el("thead");
@@ -477,7 +491,43 @@
     }
     t.append(tbody);
     wrapBox.append(t);
-    return wrapBox;
+    if (!turned) return wrapBox;
+    const both = document.createDocumentFragment();
+    both.append(wrapBox, turnedTable(captionText, head, rows, `${id}-turned`));
+    return both;
+  }
+
+  /*
+    The print-only copy of a wide, short table, turned on its side: each
+    column becomes a row (its name at the left) and each row a column
+    (named by the row's first cell). On screen it is not shown at all
+    (display: none, so screen readers skip it); on paper the wide table is
+    hidden instead (report-graphics.css), so each table prints once.
+  */
+  function turnedTable(captionText, head, rows, id) {
+    const box = el("div", { class: "table-wrap hg-table table-wrap--turned" });
+    const t = el("table", { id });
+    t.append(el("caption", { text: captionText }));
+    // The words of one cell ("not available" when empty).
+    const textOf = (cell) => {
+      const c = cell && typeof cell === "object" ? cell : { text: cell };
+      return c.text === null || c.text === undefined || c.text === "" ? NOT_AVAILABLE_TEXT : String(c.text);
+    };
+    const hr = el("tr", {}, [el("th", { scope: "col", text: head[0] })]);
+    for (const row of rows) hr.append(el("th", { scope: "col", text: textOf(row.cells[0]) }));
+    t.append(el("thead", {}, [hr]));
+    const tbody = el("tbody");
+    head.slice(1).forEach((name, j) => {
+      const tr = el("tr", {}, [el("th", { scope: "row", text: name })]);
+      for (const row of rows) {
+        const text = textOf(row.cells[j + 1]);
+        tr.append(el("td", { class: text === NOT_AVAILABLE_TEXT ? "na" : null, text }));
+      }
+      tbody.append(tr);
+    });
+    t.append(tbody);
+    box.append(t);
+    return box;
   }
 
   /* What shows in place of a picture whose data are missing: a navy title
@@ -977,7 +1027,7 @@
       if (amount !== null) refs.push({ v: amount, text: narrow ? fmtCfs(amount) : `Amount ${fmtCfs(amount)}`, style: "strong", isAmount: true });
       const mr = Math.ceil(Math.max(30, ...refs.map((r) => textWidth(r.text, r.style)))) + 26;
       const mt = 26 + (someMonths ? 10 : 0), mb = 46;
-      const ph = narrow ? 230 : 280;
+      const ph = printing ? 200 : narrow ? 230 : 280;   // the plot's height (shorter on paper)
       const pw = W - ml - mr;
       const amountGap = amount !== null ? 22 : 0;       // room at the right of the plot for the amount's bar
       const H = mt + ph + mb;
@@ -1103,7 +1153,7 @@
       monthRows.push({ cells: [MONTHS_LONG[m - 1], fmtCfs(st.p10), fmtCfs(st.p25), fmtCfs(st.p50), fmtCfs(st.p75), fmtCfs(st.p90), months.length ? (months.includes(m) ? "Yes" : "No") : NOT_AVAILABLE_TEXT] });
     }
     const monthTable = monthRows.length ? table("Usual flow for each month (percentiles of daily mean flow), cubic feet per second",
-      ["Month", "10th percentile", "25th", "Median", "75th", "90th", "In the scenario"], monthRows, { numeric: [1, 2, 3, 4, 5] }) : null;
+      ["Month", "10th percentile", "25th", "Median", "75th", "90th", "In the scenario"], monthRows, { numeric: [1, 2, 3, 4, 5], className: "hg-table--months" }) : null;
     let daily = null;
     if (series.length) {
       daily = el("details", { class: "hg-details" });
@@ -1255,6 +1305,35 @@
     return isNum(v[0][0]) ? [v] : v.filter((l) => Array.isArray(l) && l.length > 1);
   }
 
+  /*
+    Join pieces of a line whose ends meet (within `tol` miles), so a river
+    cut into pieces by the engine draws as one unbroken line. A piece may
+    meet the next one end to start, or either may run the other way.
+  */
+  function joinLines(lines, tol = 0.01) {
+    const pieces = lines.map((l) => l.slice());
+    const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= tol;
+    let joined = true;
+    while (joined) {
+      joined = false;
+      for (let i = 0; i < pieces.length && !joined; i++) {
+        for (let j = 0; j < pieces.length && !joined; j++) {
+          if (i === j) continue;
+          const a = pieces[i], b = pieces[j];
+          // Turn b around when its far end is the one that meets a's end.
+          let next = null;
+          if (near(a[a.length - 1], b[0])) next = b;
+          else if (near(a[a.length - 1], b[b.length - 1])) next = b.slice().reverse();
+          if (!next) continue;
+          pieces[i] = a.concat(next.slice(1));
+          pieces.splice(j, 1);
+          joined = true;
+        }
+      }
+    }
+    return pieces;
+  }
+
   /* The shortest distance from a point to a line made of points. */
   function distToLine(p, line) {
     let best = Infinity;
@@ -1289,8 +1368,12 @@
     if (!block.frame || !isNum(block.frame.width_mi) || !isNum(block.frame.height_mi)) return notAvailable(title, block.note, "plan");
     const fw = block.frame.width_mi, fh = block.frame.height_mi;
     const center = Array.isArray(block.frame.center) ? block.frame.center : [0, 0];
-    const rivers = asLines(block.river_line);
-    const walls = asLines(block.valley_wall);
+    // Every piece of the river (the engine may cut it where it leaves the
+    // frame or bends), joined where the pieces meet, so it crosses the map.
+    const rivers = joinLines(asLines(block.river_lines || block.river_line));
+    // The valley wall's real segments (valley_wall_lines); the older single
+    // outline (valley_wall) runs along the frame's edges, so it is the fallback only.
+    const walls = joinLines(asLines(block.valley_wall_lines || block.valley_wall));
     // Rings with a value and a shape, the largest drop (the innermost ring) first.
     const rings = (block.rings || []).filter((r) => isNum(r.feet) && Array.isArray(r.polygon) && r.polygon.length > 2).slice().sort((a, b) => b.feet - a.feet);
     // Well records with a place on the map; public supply wells are never drawn.
@@ -1542,7 +1625,9 @@
     const summary = `Map of the site, north up, with dashed rings of equal estimated long-term drop of ${rings.map((r) => fmt(r.feet, r.feet % 1 ? 1 : 0)).join(", ")} feet at the high end of the assumed range, ` +
       `cut at the river and stopped at the valley wall.${oneFt >= 0 ? ` Within the map, the 1-foot ring reaches about ${fmtMi(reach[oneFt])} miles from the site.` : ""} ` +
       `${wells.filter(inFrame).length} well records are drawn by type. ${block.label || "Screening estimate with assumed aquifer values; not a finding."}`;
-    return figure({ kind: "plan", title, what: `Rings of equal estimated drop around the site, ${fmt(fw, 1)} by ${fmt(fh, 1)} miles`, asOf: block.as_of, source: block.source,
+    // On paper the map is drawn 420 pixels (4.4 inches) wide, so it is under
+    // 3.8 inches tall with its key beside it (report-graphics.css).
+    return figure({ kind: "plan", printWidth: 420, title, what: `Rings of equal estimated drop around the site, ${fmt(fw, 1)} by ${fmt(fh, 1)} miles`, asOf: block.as_of, source: block.source,
       screening: block.label || "Screening estimate with assumed aquifer values; not a finding", summary, note: block.note, key, tables: [ringTable, wellTable], draw });
   }
 
@@ -1587,7 +1672,7 @@
       const narrow = W < NARROW;
       const zMax = Math.max(THICK ? THICK + 18 : DEPTH * 1.3, DEPTH + 14, WTL + sec.high_ft * 3 + 10);
       const mt = 72, mb = 8;
-      const H = narrow ? 300 : 320;
+      const H = printing ? 270 : narrow ? 300 : 320;     // the drawing's height (shorter on paper)
       const k = (H - mt - mb) / zMax;
       // How far down the drawing a depth (feet below the ground) sits.
       const Y = (ft) => mt + ft * k;
@@ -1796,34 +1881,89 @@
   };
   const STATUTE_URL = "https://revisor.mo.gov/main/OneSection.aspx?section=640.406";
 
+  // The report's sections by id, for the "See:" link of each entry when the
+  // page does not pass the titles (options.sections) itself.
+  const SECTION_NAMES = {
+    scenario: "Scenario and border", location: "Site location", surface: "Surface water", river: "River profile",
+    flow: "Flow context", groundwater: "Groundwater", wells: "Wells by distance", drawdown: "Drawdown screening",
+    drought: "Drought", declarations: "Drought declarations", uses: "Existing water uses", search: "Everything found",
+  };
+
+  /* True when an evidence item is the statute's lead-in to the items of
+     subsection 4 (cite ".4", status "context"), not an item of its own. */
+  function isLeadIn(c) {
+    return Boolean(c) && String(c.status || "") === "context" && /^(§\s*640\.406)?\.4$/.test(String(c.cite || "").trim());
+  }
+
+  /* The lead-in, as one row of the board: the citation and the statute's
+     words, quoted exactly as the engine gives them. intro: text, or
+     { cite, heading, quote }. Returns null when there is no quote. */
+  function leadInEntry(intro, level) {
+    const o = typeof intro === "string" ? { quote: intro } : intro || {};
+    if (!o.quote) return null;
+    const cite = /^§/.test(o.cite || "") ? o.cite : `§ 640.406${o.cite || ".4"}`;
+    const id = nextId("hge");
+    const li = el("li", { class: "hg-entry hg-entry--lead" });
+    const head = el(`h${level}`, { class: "hg-entry__title", id: `${id}-h` }, [el("span", { class: "hg-entry__cite", text: cite }), " ", o.heading || "The items that follow"]);
+    li.append(el("div", { class: "hg-entry__side" }, [head]));
+    li.append(el("div", { class: "hg-entry__main" }, [el("blockquote", { class: "hg-entry__quote", cite: STATUTE_URL }, [el("p", { text: o.quote })])]));
+    return li;
+  }
+
   /*
     evidenceBoard(cards, options): one entry per item of § 640.406: the
-    statute's words quoted exactly, a plain heading, the facts this survey
-    holds (each linked to its part of the report), and where the rest comes
-    from. Every entry looks the same: no ratings, no colors, no marks that
-    could read as passing or failing. options.level sets the heading level
-    (3 unless given).
+    statute's words quoted exactly, a plain heading, where the facts come
+    from (its status), the facts this survey holds as plain sentences, and
+    one "See:" link to the part of the report that holds most of them.
+    Every entry looks the same: no ratings, no colors, no marks that could
+    read as passing or failing.
+    options:
+      level     heading level of each entry (3 unless given)
+      sections  { section id: title } of the page's report, for the "See:" links
+      intro     the statute's lead-in to the items of subsection 4 (text or
+                { cite, heading, quote }); an item with cite ".4" and status
+                "context" in the cards serves too. It is set above the first
+                ".4(...)" entry; nothing extra is drawn when there is none.
   */
   function evidenceBoard(cards, options = {}) {
     const title = "Facts by item of § 640.406";
     if (!Array.isArray(cards) || !cards.length) return notAvailable(title, "This survey has no evidence entries.", "board");
     const level = clamp(Number(options.level) || 3, 2, 6);
+    const names = { ...SECTION_NAMES, ...(options.sections || {}) };
+    const intro = options.intro || cards.find(isLeadIn) || null;
     const box = el("div", { class: "hg-board" });
     const list = el("ol", { class: "hg-board__list" });
-    for (const c of cards) {
+    let introDone = false;
+    for (const c of cards.filter((card) => !isLeadIn(card))) {
+      // The lead-in goes just above the first item of subsection 4.
+      if (intro && !introDone && /^(§\s*640\.406)?\.4\(/.test(String(c.cite || ""))) {
+        const lead = leadInEntry(intro, level);
+        if (lead) list.append(lead);
+        introDone = true;
+      }
       const id = nextId("hge");
       const li = el("li", { class: "hg-entry" });
       const cite = /^§/.test(c.cite || "") ? c.cite : `§ 640.406${c.cite || ""}`;
       const head = el(`h${level}`, { class: "hg-entry__title", id: `${id}-h` }, [el("span", { class: "hg-entry__cite", text: cite }), " ", c.heading || ""]);
-      const side = el("div", { class: "hg-entry__side" }, [head, el("p", { class: "hg-entry__status", text: STATUS_TEXT[c.status] || c.status || NOT_AVAILABLE_TEXT })]);
+      // The status in the board's own words, so every entry says it the same way.
+      const status = STATUS_TEXT[c.status] || c.status_text || c.status || NOT_AVAILABLE_TEXT;
+      const side = el("div", { class: "hg-entry__side" }, [head, el("p", { class: "hg-entry__status", text: status })]);
       const main = el("div", { class: "hg-entry__main" });
       if (c.quote) main.append(el("blockquote", { class: "hg-entry__quote", cite: STATUTE_URL }, [el("p", { text: c.quote })]));
-      // The facts that have words.
+      // The facts that have words, as plain sentences.
       const facts = (c.facts || []).filter((f) => f && f.text);
       if (facts.length) {
         const ul = el("ul", { class: "hg-entry__facts", "aria-label": `Facts for ${cite}` });
-        for (const f of facts) ul.append(el("li", {}, [f.section_id ? el("a", { href: `#${f.section_id}`, text: f.text }) : f.text]));
+        for (const f of facts) ul.append(el("li", { text: f.text }));
         main.append(ul);
+        // One link, to the section that holds most of this entry's facts.
+        const counts = new Map();
+        for (const f of facts) if (f.section_id) counts.set(f.section_id, (counts.get(f.section_id) || 0) + 1);
+        const target = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+        if (target) {
+          const name = names[target[0]] || "the section";
+          main.append(el("p", { class: "hg-entry__see" }, ["See: ", el("a", { href: `#${target[0]}`, text: name })]));
+        }
       } else {
         main.append(el("p", { class: "hg-entry__none", text: "No facts on this item in public data." }));
       }

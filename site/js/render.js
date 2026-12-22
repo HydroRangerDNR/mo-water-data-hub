@@ -71,24 +71,71 @@ const SECTION_GRAPHICS = {
 const SCREEN_SKIP = new Set(["scenario/border_points", "river/profile", "wells/wells_bands", "wells/wells_public",
   "drawdown/drawdown_wells", "drawdown/drawdown_rings", "evidence/evidence"]);
 
+/* A table wider than this many columns, with no more than TURN_MAX_ROWS
+   rows, is printed turned on its side (see turnedTableHtml), so it fits
+   the paper's width. */
+const TURN_MIN_COLUMNS = 9;
+const TURN_MAX_ROWS = 5;
+
+/* True when a table is wide and short enough to print turned on its side. */
+function printsTurned(columnCount, rowCount) {
+  return columnCount >= TURN_MIN_COLUMNS && rowCount > 0 && rowCount <= TURN_MAX_ROWS;
+}
+
 /* One results table. idPrefix keeps ids unique when a table appears twice on a page. */
 function tableHtml(table, idPrefix = "table-") {
   if (!table.rows.length) {
     return `<p class="table-empty"><strong>${escapeHtml(table.caption)}:</strong> ${escapeHtml(table.empty || "none found")}</p>`;
   }
   const numeric = new Set(table.columns.filter((c) => isNumericColumn(table.rows, c.key)).map((c) => c.key));
-  const head = table.columns.map((c) => `<th scope="col"${numeric.has(c.key) ? ' class="num"' : ""}>${escapeHtml(c.label)}</th>`).join("");
-  const body = table.rows.map((row) => "<tr>" + table.columns.map((c, i) => {
+  // Each cell's words and its classes (right-aligned number, kept on one line, "not available").
+  const cellOf = (c, row) => {
     const text = formatCell(c.key, row[c.key]);
     const cls = [numeric.has(c.key) ? "num" : "", isNoWrapColumn(c.key) ? "nowrap" : "",
       text === NOT_AVAILABLE ? "na" : ""].filter(Boolean).join(" ");
+    return { text, cls };
+  };
+  const head = table.columns.map((c) => `<th scope="col"${numeric.has(c.key) ? ' class="num"' : ""}>${escapeHtml(c.label)}</th>`).join("");
+  const body = table.rows.map((row) => "<tr>" + table.columns.map((c, i) => {
+    const { text, cls } = cellOf(c, row);
     const tag = i === 0 ? 'th scope="row"' : "td";
     return `<${tag}${cls ? ` class="${cls}"` : ""}>${escapeHtml(text)}</${tag.split(" ")[0]}>`;
   }).join("") + "</tr>").join("");
   // Two-column tables (item and value) sit at a readable width, not the page's.
   const narrow = table.columns.length <= 2 ? " table-wrap--pair" : "";
-  return `<div class="table-wrap${narrow}" role="region" aria-label="${escapeHtml(table.caption)}" tabindex="0">
+  const turned = printsTurned(table.columns.length, table.rows.length);
+  const wide = `<div class="table-wrap${narrow}${turned ? " table-wrap--wide" : ""}" role="region" aria-label="${escapeHtml(table.caption)}" tabindex="0">
     <table id="${idPrefix}${escapeHtml(table.id)}"><caption>${escapeHtml(table.caption)}</caption>
+    <thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  if (!turned) return wide;
+  // The same table turned on its side, for paper only.
+  const rowNames = table.rows.map((row) => cellOf(table.columns[0], row).text);
+  const lines = table.columns.slice(1).map((c) => [c.label, table.rows.map((row) => cellOf(c, row))]);
+  return wide + turnedTableHtml(table.caption, table.columns[0].label, rowNames, lines, `${idPrefix}${table.id}-turned`);
+}
+
+/*
+  A print-only copy of a wide, short table, turned on its side: each of
+  the table's columns becomes a row (its name at the left) and each of its
+  rows becomes a column (named by the row's first cell). On screen this
+  copy is not shown at all (display: none, so screen readers skip it too);
+  on paper the wide table is hidden instead, so each table prints once.
+    caption    the table's caption
+    corner     the name of the first column (it heads the row names)
+    rowNames   the first cell of each original row
+    lines      [column name, [{ text, cls } for each original row]]
+    id         the copy's own id
+*/
+function turnedTableHtml(caption, corner, rowNames, lines, id) {
+  const head = `<th scope="col">${escapeHtml(corner)}</th>` + rowNames.map((n) => `<th scope="col">${escapeHtml(n)}</th>`).join("");
+  // Each record's values now run down a column, so numbers are set left like the words beside them.
+  const cell = (c) => {
+    const cls = String(c.cls || "").replace(/\bnum\b/, "").trim();
+    return `<td${cls ? ` class="${cls}"` : ""}>${escapeHtml(c.text)}</td>`;
+  };
+  const body = lines.map(([name, cells]) => `<tr><th scope="row">${escapeHtml(name)}</th>${cells.map(cell).join("")}</tr>`).join("");
+  return `<div class="table-wrap table-wrap--turned">
+    <table id="${escapeHtml(id)}"><caption>${escapeHtml(caption)}</caption>
     <thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
@@ -197,14 +244,21 @@ function nodeFromHtml(markup) {
     idPrefix  added to every id, so a page can hold two reports
     compare   { saved, rows } when the survey is a saved survey run again:
               the table "What changed since this survey was saved" comes first
+    paper     true for the printable report (report.html): the report is
+              laid out for paper (see PAPER below), with an appendix at the
+              end holding everything found, the flows for every month and
+              the sources and data dates
   Returns a <div class="survey-groups">.
 */
-function surveyReportNode(report, { level = 3, idPrefix = "", compare = null } = {}) {
+function surveyReportNode(report, { level = 3, idPrefix = "", compare = null, paper = false } = {}) {
   const h = (n) => `h${Math.min(6, n)}`;
   const byId = new Map(report.sections.map((s) => [s.id, s]));
   const graphics = report.graphics || {};
   const root = document.createElement("div");
   root.className = "survey-groups";
+  // On paper, tables that belong in the appendix are gathered here as the
+  // groups are built (see sectionNode), then set in the appendix.
+  const ctx = { paper, allMonths: scenarioHasAllMonths(report), appendix: [] };
 
   // Saved survey run again: what changed comes first.
   if (compare && Array.isArray(compare.rows)) {
@@ -215,34 +269,122 @@ function surveyReportNode(report, { level = 3, idPrefix = "", compare = null } =
     root.append(box);
   }
 
-  // The groups this report has (drawdown only when it was turned on).
-  const groups = REPORT_GROUPS.filter((g) => !g.optional || g.sections.some((id) => byId.has(id)));
+  // The groups this report has (drawdown only when it was turned on). On
+  // paper, "Everything found" goes in the appendix instead.
+  const groups = REPORT_GROUPS.filter((g) => (!g.optional || g.sections.some((id) => byId.has(id))) && !(paper && g.id === "found"));
   // A short list of the groups, as links, so the reader can jump to one.
+  const tail = paper ? [["appendix", "Appendix: everything found, every month, sources"]] : [["sources", "Sources and data dates"]];
   const toc = nodeFromHtml(`<nav class="report-toc" aria-label="Report sections"><ol>${groups.map((g) =>
-    `<li><a href="#${idPrefix}group-${g.id}">${escapeHtml(g.title)}</a></li>`).join("")}<li><a href="#${idPrefix}group-sources">Sources and data dates</a></li></ol></nav>`);
+    `<li><a href="#${idPrefix}group-${g.id}">${escapeHtml(g.title)}</a></li>`).join("")}${tail.map(([id, title]) =>
+    `<li><a href="#${idPrefix}group-${id}">${escapeHtml(title)}</a></li>`).join("")}</ol></nav>`);
   root.append(toc);
 
-  for (const group of groups) {
-    const sections = group.sections.map((id) => byId.get(id)).filter(Boolean);
-    const date = groupDate(sections);
-    const box = nodeFromHtml(`<section class="report-group report-group--${group.id}" id="${idPrefix}group-${group.id}" aria-labelledby="${idPrefix}group-${group.id}-h">
-        <div class="report-group__head">
-          <${h(level)} id="${idPrefix}group-${group.id}-h" class="report-group__title" tabindex="-1">${escapeHtml(group.title)}</${h(level)}>
-          <p class="report-group__what">${escapeHtml(group.what)}${date ? `; data of <time datetime="${date}">${escapeHtml(dayText(date))}</time>` : ""}</p>
-        </div></section>`);
-    if (group.id === "drawdown") {
-      box.append(nodeFromHtml(`<p class="report-screening"><strong>Screening estimate with assumed aquifer values; not a finding.</strong> Turned on in the scenario. The aquifer values are assumed, not measured at the site; an aquifer test would replace them.</p>`));
-    }
-    for (const section of sections) box.append(sectionNode(section, report, graphics, level + 1, idPrefix, group));
-    // Tables borrowed from another section (the private well estimate sits with the wells).
-    for (const [sectionId, tableId] of group.borrow || []) {
-      const table = (byId.get(sectionId)?.tables || []).find((t) => t.id === tableId);
-      if (table) box.append(nodeFromHtml(`<div class="report-borrowed">${tableHtml(table, `${idPrefix}table-`)}</div>`));
-    }
-    root.append(box);
+  for (const group of groups) root.append(groupNode(group, report, graphics, level, idPrefix, ctx));
+  if (!paper) {
+    root.append(sourcesGroupNode(report, level, idPrefix));
+    return root;
   }
-  root.append(sourcesGroupNode(report, level, idPrefix));
+
+  // The appendix (paper only): everything found, the flows for every month,
+  // then the sources and data dates, each one heading level below "Appendix".
+  // report.js adds the method notes at its end.
+  const appendix = nodeFromHtml(`<section class="report-group report-group--appendix" id="${idPrefix}group-appendix" aria-labelledby="${idPrefix}group-appendix-h">
+      <div class="report-group__head">
+        <${h(level)} id="${idPrefix}group-appendix-h" class="report-group__title" tabindex="-1">Appendix</${h(level)}>
+        <p class="report-group__what">Every record found, the flows for every month, the sources and data dates, and the method notes</p>
+      </div></section>`);
+  const found = REPORT_GROUPS.find((g) => g.id === "found");
+  if (found.sections.some((id) => byId.has(id))) appendix.append(groupNode(found, report, graphics, level + 1, idPrefix, ctx, true));
+  if (ctx.appendix.length) {
+    const months = nodeFromHtml(`<section class="report-group report-group--sub report-group--months" id="${idPrefix}group-months" aria-labelledby="${idPrefix}group-months-h">
+        <div class="report-group__head">
+          <${h(level + 1)} id="${idPrefix}group-months-h" class="report-group__title">Flow for every month</${h(level + 1)}>
+          <p class="report-group__what">Daily flow percentiles by month at the gages on the traced river</p>
+        </div></section>`);
+    for (const item of ctx.appendix) months.append(typeof item === "string" ? nodeFromHtml(item) : item);
+    appendix.append(months);
+  }
+  appendix.append(sourcesGroupNode(report, level + 1, idPrefix, true));
+  root.append(appendix);
   return root;
+}
+
+/* True when the scenario covers every month (or names none, which means all). */
+function scenarioHasAllMonths(report) {
+  const months = (report.graphics && report.graphics.flow && report.graphics.flow.months)
+    || (report.scenario && report.scenario.months) || [];
+  return !Array.isArray(months) || months.length === 0 || months.length >= 12;
+}
+
+/*
+  One group of the report (one review question): its head (title, what it
+  answers, the date of its data), then its sections. sub: the group sits
+  inside the appendix, so it is set as a part of it (class report-group--sub).
+*/
+function groupNode(group, report, graphics, level, idPrefix, ctx, sub = false) {
+  const h = (n) => `h${Math.min(6, n)}`;
+  const byId = new Map(report.sections.map((s) => [s.id, s]));
+  const sections = group.sections.map((id) => byId.get(id)).filter(Boolean);
+  const date = groupDate(sections);
+  const box = nodeFromHtml(`<section class="report-group report-group--${group.id}${sub ? " report-group--sub" : ""}" id="${idPrefix}group-${group.id}" aria-labelledby="${idPrefix}group-${group.id}-h">
+      <div class="report-group__head">
+        <${h(level)} id="${idPrefix}group-${group.id}-h" class="report-group__title" tabindex="-1">${escapeHtml(group.title)}</${h(level)}>
+        <p class="report-group__what">${escapeHtml(group.what)}${date ? `; data of <time datetime="${date}">${escapeHtml(dayText(date))}</time>` : ""}</p>
+      </div></section>`);
+  if (group.id === "drawdown") {
+    box.append(nodeFromHtml(`<p class="report-screening"><strong>Screening estimate with assumed aquifer values; not a finding.</strong> Turned on in the scenario. The aquifer values are assumed, not measured at the site; an aquifer test would replace them.</p>`));
+  }
+  for (const section of sections) box.append(sectionNode(section, report, graphics, level + 1, idPrefix, group, ctx));
+  // Tables borrowed from another section (the private well estimate sits with the wells).
+  for (const [sectionId, tableId] of group.borrow || []) {
+    const table = (byId.get(sectionId)?.tables || []).find((t) => t.id === tableId);
+    if (table) box.append(nodeFromHtml(`<div class="report-borrowed">${tableHtml(table, `${idPrefix}table-`)}</div>`));
+  }
+  return box;
+}
+
+/*
+  PAPER: how the printable report differs from the Site survey tab, so it
+  fits about a dozen pages without losing a result:
+  - The scenario's own table is left out (the cover lists the scenario as entered).
+  - The flow percentiles for the scenario's months stay with the flow; when
+    the scenario covers every month they are an all-month table and go in
+    the appendix instead. The flow chart's own month-by-month table (every
+    month at the nearest gage) goes in the appendix, or is left out when
+    the engine's table there already holds the same numbers.
+  Statute quotations, the per-section source lists and the extra screening
+  labels are hidden on paper by the print styles (css/views.css), not here.
+*/
+const PAPER_SKIP = new Set(["scenario/scenario"]);
+
+/*
+  The engine's table of flow percentiles by month (one row per gage and
+  month) set for paper with one row per month and each gage's percentiles
+  side by side, so the gages' months line up and the table takes half the
+  rows. Every value is kept. With one gage (or rows not by gage and month)
+  the table is returned as it is.
+*/
+function monthsSideBySide(table) {
+  const gages = [...new Set(table.rows.map((r) => r.gage))];
+  const months = [...new Set(table.rows.map((r) => r.month))];
+  if (gages.length < 2 || gages.length > 2 || !months.length) return table;
+  const values = table.columns.filter((c) => c.key !== "gage" && c.key !== "month");
+  // A short name for each gage ("Kansas City" from "Missouri River at Kansas City, MO").
+  const short = (g) => String(g || "").replace(/^.* (at|near|above|below) /, "").replace(/, [A-Z]{2}$/, "");
+  const columns = [{ key: "month", label: "Month" }];
+  gages.forEach((g, i) => values.forEach((c) => columns.push({ key: `g${i}_${c.key}`, label: `${short(g)}: ${c.label}` })));
+  const rows = months.map((m) => {
+    const row = { month: m };
+    gages.forEach((g, i) => {
+      const found = table.rows.find((r) => r.gage === g && r.month === m) || {};
+      values.forEach((c) => { row[`g${i}_${c.key}`] = found[c.key]; });
+    });
+    return row;
+  });
+  return { ...table, caption: `${table.caption}: ${gages.join(" and ")}`, columns, rows };
+}
+function paperGoesToAppendix(sectionId, tableId, ctx) {
+  return ctx.paper && ctx.allMonths && `${sectionId}/${tableId}` === "flow/flow_months";
 }
 
 /* A key fact's id from a saved survey ("withdrawal_1.miles_to_state_line")
@@ -276,8 +418,9 @@ function diffItemText(item) {
 
 /* One engine section: heading, summary sentences, its graphics, its tables
    (less those a graphic shows), notes (statute quotes as quotations) and
-   sources. */
-function sectionNode(section, report, graphics, level, idPrefix, group) {
+   sources. ctx (from surveyReportNode): { paper, allMonths, appendix }; on
+   paper some tables move to the appendix (see PAPER above). */
+function sectionNode(section, report, graphics, level, idPrefix, group, ctx = { paper: false, appendix: [] }) {
   const h = `h${Math.min(6, level)}`;
   // A section with the same title as its group (Scenario and border,
   // Drawdown screening) needs no second heading: the group's names it.
@@ -294,7 +437,15 @@ function sectionNode(section, report, graphics, level, idPrefix, group) {
     if (!G || typeof G[fn] !== "function") continue;
     let node = null;
     try {
-      node = fn === "evidenceBoard" ? G.evidenceBoard(graphics[key], { level: Math.min(6, level + 1) }) : G[fn](graphics[key]);
+      node = fn === "evidenceBoard"
+        ? G.evidenceBoard(graphics[key], {
+          level: Math.min(6, level + 1),
+          // Section titles for each entry's "See:" link, and the statute's
+          // lead-in to the items of subsection 4 when the engine gives it.
+          sections: Object.fromEntries(report.sections.map((s) => [s.id, s.title])),
+          intro: graphics.evidence_intro || report.evidence_intro || null,
+        })
+        : G[fn](graphics[key]);
     } catch (error) {
       console.warn(`Graphic ${fn} could not be drawn:`, error);
     }
@@ -305,11 +456,22 @@ function sectionNode(section, report, graphics, level, idPrefix, group) {
       const target = link.getAttribute("href").slice(1);
       if (report.sections.some((s) => s.id === target)) link.setAttribute("href", `#${idPrefix}section-${target}`);
     }
+    // On paper, the flow chart's table of every month goes in the appendix,
+    // or is left out when the engine's table there holds the same numbers.
+    const everyMonth = ctx.paper ? node.querySelector(".hg-table--months") : null;
+    if (everyMonth) {
+      const engineMonths = (section.tables || []).find((t) => t.id === "flow_months");
+      if (ctx.allMonths && engineMonths && engineMonths.rows.length) everyMonth.remove();
+      else ctx.appendix.push(everyMonth);
+    }
     box.append(node);
   }
   const tables = (section.tables || []).filter((t) => !SCREEN_SKIP.has(`${section.id}/${t.id}`)
-    && !(section.id === "uses" && t.id === "private"));
-  const rest = tables.map((t) => tableHtml(t, `${idPrefix}table-`)).join("") + notesHtml(section.notes) + sourcesHtml(section.sources);
+    && !(section.id === "uses" && t.id === "private")
+    && !(ctx.paper && PAPER_SKIP.has(`${section.id}/${t.id}`)));
+  const html = (t) => tableHtml(t, `${idPrefix}table-`);
+  for (const t of tables) if (paperGoesToAppendix(section.id, t.id, ctx)) ctx.appendix.push(tableHtml(monthsSideBySide(t), `${idPrefix}table-`));
+  const rest = tables.filter((t) => !paperGoesToAppendix(section.id, t.id, ctx)).map(html).join("") + notesHtml(section.notes) + sourcesHtml(section.sources);
   const holder = document.createElement("div");
   holder.innerHTML = rest;
   box.append(...holder.childNodes);
@@ -317,8 +479,9 @@ function sectionNode(section, report, graphics, level, idPrefix, group) {
 }
 
 /* Every source of every section once, with its dates, and the date of every
-   data file the survey read (the same dates a saved survey keeps). */
-function sourcesGroupNode(report, level, idPrefix) {
+   data file the survey read (the same dates a saved survey keeps). sub: it
+   sits inside the printable report's appendix (class report-group--sub). */
+function sourcesGroupNode(report, level, idPrefix, sub = false) {
   const h = (n) => `h${Math.min(6, n)}`;
   const seen = new Map();
   for (const section of report.sections) {
@@ -333,8 +496,14 @@ function sourcesGroupNode(report, level, idPrefix) {
       <td class="nowrap">${s.retrieved === "live" ? "live" : s.retrieved ? escapeHtml(dayText(s.retrieved)) : `<span class="na">${NOT_AVAILABLE}</span>`}</td>
       <td>${escapeHtml(s.used.join("; "))}</td></tr>`).join("");
   const dates = Object.entries(report.data_dates || {}).sort(([a], [b]) => a.localeCompare(b));
-  const dateRows = dates.map(([file, date]) => `<tr><th scope="row"><code>${escapeHtml(file)}</code></th><td class="nowrap">${date ? escapeHtml(dayText(date)) : `<span class="na">${NOT_AVAILABLE}</span>`}</td></tr>`).join("");
-  return nodeFromHtml(`<section class="report-group report-group--sources" id="${idPrefix}group-sources" aria-labelledby="${idPrefix}group-sources-h">
+  // One file and its date, as a row header and a cell.
+  const datePair = ([file, date]) => `<th scope="row"><code>${escapeHtml(file)}</code></th><td class="nowrap">${date ? escapeHtml(dayText(date)) : `<span class="na">${NOT_AVAILABLE}</span>`}</td>`;
+  // In the printed appendix (sub) the list runs in two halves side by side,
+  // so its 25 or so files take half the paper; on screen it is one list.
+  const half = sub ? Math.ceil(dates.length / 2) : dates.length;
+  const dateRows = dates.slice(0, half).map((d, i) => `<tr>${datePair(d)}${sub ? (dates[half + i] ? datePair(dates[half + i]) : "<td></td><td></td>") : ""}</tr>`).join("");
+  const dateHead = `<th scope="col">File</th><th scope="col">Date</th>`.repeat(sub ? 2 : 1);
+  return nodeFromHtml(`<section class="report-group report-group--sources${sub ? " report-group--sub" : ""}" id="${idPrefix}group-sources" aria-labelledby="${idPrefix}group-sources-h">
       <div class="report-group__head">
         <${h(level)} id="${idPrefix}group-sources-h" class="report-group__title" tabindex="-1">Sources and data dates</${h(level)}>
         <p class="report-group__what">Public data only; each source with the date of its data and the day it was downloaded</p>
@@ -345,7 +514,7 @@ function sourcesGroupNode(report, level, idPrefix) {
         <tbody>${sourceRows}</tbody></table></div>
       ${dates.length ? `<div class="table-wrap table-wrap--fit" role="region" aria-labelledby="${idPrefix}dates-cap" tabindex="0"><table class="dates-table">
         <caption id="${idPrefix}dates-cap">Data files this survey read, with the date of each (kept in a saved survey)</caption>
-        <thead><tr><th scope="col">File</th><th scope="col">Date</th></tr></thead><tbody>${dateRows}</tbody></table></div>` : ""}
+        <thead><tr>${dateHead}</tr></thead><tbody>${dateRows}</tbody></table></div>` : ""}
       <p class="report-engine">Analysis engine ${escapeHtml(report.engine_version || NOT_AVAILABLE)}. Live river trace and flows: U.S. Geological Survey and National Weather Service services, read when the survey ran. Statute: § 640.406 RSMo, <a href="${STATUTE_URL}">Missouri Revisor of Statutes</a>.</p>
     </section>`);
 }
