@@ -120,9 +120,28 @@ class ServiceWorkerTests(unittest.TestCase):
         for name in data_files:
             self.assertTrue((SITE / "data" / name).is_file(), f"sw.js lists data/{name}, which is not in site/data/")
 
+    def test_survey_data_files_exist_and_are_used(self):
+        # The Site survey's newer statewide files are saved at install: each
+        # must exist in site/data and be one the survey engine reads.
+        survey_files = listed("SURVEY_DATA_FILES")
+        self.assertTrue(survey_files)
+        engine = (SITE.parent / "analysis" / "query.py").read_text(encoding="utf-8")
+        for name in survey_files:
+            self.assertTrue((SITE / "data" / name).is_file(), f"sw.js lists data/{name}, which is not in site/data/")
+            self.assertIn(f'"{name}"', engine, f"{name} is not read by analysis/query.py")
+
+    def test_every_python_module_is_loaded_by_the_page(self):
+        # engine.js must copy every analysis module into Python, or the
+        # survey fails on an import (and the offline copy would lack it).
+        engine_js = (SITE / "js" / "engine.js").read_text(encoding="utf-8")
+        block = re.search(r"const PYTHON_FILES = \[(.*?)\];", engine_js, re.S).group(1)
+        loaded = set(re.findall(r'"([^"]+\.py)"', block))
+        modules = {path.name for path in (SITE.parent / "analysis").glob("*.py")}
+        self.assertEqual(sorted(modules - loaded), [], "add these to PYTHON_FILES in site/js/engine.js")
+
     def test_python_is_never_saved_in_advance(self):
         # Only the Site survey may download Python (see .github/a11y/scan.mjs).
-        for name in listed("APP_FILES") + listed("DATA_FILES"):
+        for name in listed("APP_FILES") + listed("DATA_FILES") + listed("SURVEY_DATA_FILES"):
             self.assertFalse(name.startswith(("vendor/pyodide/", "py/")), name)
 
 

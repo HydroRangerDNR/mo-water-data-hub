@@ -26,8 +26,9 @@
        "Offline: data as of <date>" in its header (site/js/shell.js). The
        data tabs' own files (DATA_FILES below) are saved when the service
        worker is installed, so every data tab works offline even if it was
-       never opened. Other data files (chart histories, Site survey data)
-       are saved when they are first used.
+       never opened, and so are the Site survey's newer statewide files
+       (SURVEY_DATA_FILES). Other data files (chart histories, the rest of
+       the Site survey's data) are saved when they are first used.
 
     3. Python for the Site survey (vendor/pyodide/, about 13 MB). Never
        downloaded in advance: saved the first time the Site survey starts
@@ -87,6 +88,7 @@ const APP_FILES = [
   "css/style.css",
   "css/views.css",
   "css/overview.css",
+  "css/report-graphics.css",
   "js/basemap.js",
   "js/format.js",
   "js/mapview.js",
@@ -101,6 +103,8 @@ const APP_FILES = [
   "js/views/about.js",
   "js/data.js",
   "js/engine.js",
+  "js/graphics.js",
+  "js/reviews.js",
   "js/render.js",
   "js/survey.js",
   "js/report.js",
@@ -136,6 +140,21 @@ const DATA_FILES = [
   "rivers.geojson",
 ];
 
+// The Site survey's newer statewide files (about 1.1 MB together): the
+// detailed state line and counties (distances to the line and the 30-mile
+// band), flow statistics by gage, navigation flow targets and the
+// governor's drought orders. Saved at install too, so a survey started
+// offline has them even if this browser never ran one online. The other
+// files a survey reads (grid squares, chart histories, larger layers) are
+// saved the first time a survey uses them.
+const SURVEY_DATA_FILES = [
+  "missouri_line.geojson",
+  "missouri_counties_detailed.geojson",
+  "gage_statistics.json",
+  "navigation_targets.json",
+  "drought_declarations.json",
+];
+
 // ---- The background map ----------------------------------------------------------------
 const MAP_FILE = "basemap/missouri.pmtiles";
 // At most this many pieces of the map are kept (the oldest are removed
@@ -157,7 +176,7 @@ self.addEventListener("install", (event) => {
     // Data files: a missing one (for example one not published yet) is
     // skipped; the tab that uses it says so.
     const data = await caches.open(DATA_CACHE);
-    await Promise.all(DATA_FILES.map(async (name) => {
+    await Promise.all([...DATA_FILES, ...SURVEY_DATA_FILES].map(async (name) => {
       try {
         const response = await fetch(new Request(`data/${name}`, { cache: "reload" }));
         if (response.ok) await data.put(new URL(`data/${name}`, self.location).href, response);
