@@ -105,8 +105,9 @@
 
   /* The panel's opening paragraph, kept when the rest of the panel arrives. */
   const LEAD = `<p class="lead">The hub brings public data on Missouri's lakes, streams, groundwater and drought together in
-        one place, with a site survey that reports on the water available near a point. It is a Missouri Department of
-        Natural Resources Water Resources Center public-data pilot.</p>`;
+        one place, with a site survey that gathers the public facts bearing on the questions in § 640.406 RSMo (the
+        Water Preservation Act, 2025) for a point and a scenario. The survey never decides a permit. The hub is a
+        Missouri Department of Natural Resources Water Resources Center public-data pilot.</p>`;
 
   /* The tab's head (the same as every tab's: title, serif subtitle with
      the date of the data, navy rule), drawn at once. */
@@ -134,9 +135,31 @@
         <li>The tabs read those saved files. Every number shows the date of its data.</li>
         <li>The Site survey runs its analysis as Python inside your browser, using Pyodide. Python is downloaded only
           when you open the Site survey tab. During a survey your browser asks three public services directly for the
-          river trace and current flows; only the site's location is sent to them.</li>
+          river trace and current flows; only the main withdrawal point's location is sent to them.</li>
         <li>If a source does not answer, that part reads "not available" and everything else still works.</li>
         <li>The hub can also be installed as an app, or downloaded for use with no connection (see below).</li>
+      </ul>
+
+      <h3>The Site survey and § 640.406 RSMo</h3>
+      <p>The Site survey gathers public facts that bear on the questions in
+        <a href="https://revisor.mo.gov/main/OneSection.aspx?section=640.406">§ 640.406 RSMo</a> (the Water
+        Preservation Act, 2025) for a scenario someone describes: one to five withdrawal points, an end use, an amount
+        to compare, the months of use, and the source and transport as described. It never decides a permit, and it
+        does not rate the scenario, any water user or any item of the statute.</p>
+      <ul>
+        <li>The report is arranged by review question: the scenario and Missouri's state line (with the 30-mile band
+          on each side), the river and its flows, groundwater and wells by distance, an optional drawdown screening,
+          drought (the weekly Drought Monitor and the governor's drought orders, as separate facts), existing uses,
+          and an evidence board that files each fact under the part of § 640.406 it bears on, with the statute's words
+          quoted exactly.</li>
+        <li>Items that turn on information only an applicant or staff would have say "Not in public data: applicant or
+          staff"; items for staff and the commission say "Staff determination".</li>
+        <li>The drawdown screening is off unless chosen. It uses assumed aquifer values and is labeled "Screening
+          estimate with assumed aquifer values; not a finding".</li>
+        <li><strong>Saved surveys.</strong> "Save this survey to a file" downloads a small file with the scenario as
+          entered, the date of each data file and the key facts. "Open a saved survey file" puts the scenario back,
+          runs it again on today's data and shows "What changed since this survey was saved". Recent surveys are kept
+          in this browser. Nothing leaves your device.</li>
       </ul>
 
       <h3>Use the hub as an app, or offline</h3>
@@ -219,8 +242,8 @@
         <dd>The lowest average flow over 7 days in a row that is expected about once every 10 years. Permit writers and
           water planners use it as a stream's dry-year flow. Values come from USGS published statistics (GageStats, part
           of StreamStats) and appear for a gage once USGS publishes one; until then the gage's 7Q10 reads "not
-          available". Where a gage on the traced river has a 7Q10, the site survey also shows a requested amount as a
-          percent of it.</dd>
+          available". Where a gage on the traced river has a 7Q10, the site survey also shows the amount to compare as
+          a percent of it.</dd>
 
         <dt>Private well use (site survey)</dt>
         <dd>People within the search radius (2020 Census blocks whose Census interior point is inside it), minus the people in
@@ -234,7 +257,6 @@
       <h3>Not included yet</h3>
       <ul>
         <li>Registered major water users: pending a data agreement.</li>
-        <li>Missouri Mesonet soil moisture: planned for the future.</li>
         <li>StreamStats low-flow estimates for streams without a gage: not yet connected. The site survey reads "not
           available" for them.</li>
       </ul>

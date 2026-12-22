@@ -4,10 +4,10 @@ Format based on the ITI VPAT 2.5 (WCAG edition).
 
 - **Product:** Missouri Water Data Hub (MoDNR Water Resources Center public-data pilot), pages `index.html` (site survey) and `report.html` (printable report)
 - **Standard:** WCAG 2.2 Level A and AA, plus WCAG 2.1 success criterion 4.1.1
-- **Report date:** December 21, 2026
+- **Report date:** December 22, 2026 (updated for the scenario form, the report by review question, its graphics and saved surveys)
 - **Evaluation methods:**
-  1. Automated: axe-core 4.14.1 through Playwright (`.github/a11y/scan.mjs`), tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa plus the 4.1.1 rules. Eight scans: both pages, empty and after a real sample survey, at 1280 px and 390 px. Result: 0 violations.
-  2. Automated keyboard-only test (`.github/a11y/keyboard.mjs`): a full survey run with Tab, typing and Enter; checks focus order and that focus moves to the results. Result: pass.
+  1. Automated: axe-core 4.14.1 through Playwright (`.github/a11y/scan.mjs`), tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa plus the 4.1.1 rules. Every tab and page at 1280 px and 390 px; the Site survey after the sample survey; the scenario form filled in (a second withdrawal point, an end use outside Missouri, the drawdown screening on); the results and the printable report with the drawdown screening; a saved survey opened and run again ("What changed since this survey was saved"); and the graphics test page. Result: 0 violations (32 scans).
+  2. Automated keyboard-only test (`.github/a11y/keyboard.mjs`): a whole scenario described and run with Tab, typing, Space and Enter (main point, an added withdrawal point, an end use, months, the drawdown screening); checks focus order through the form, that focus moves to the new point after "Add another withdrawal point" and to the results after the survey, and that the printable report opens. Result: pass.
   3. Reflow check at 320 px wide after a survey: no horizontal page scrolling (tables scroll inside their own region). Result: pass.
   4. Design review of colors (contrast ratios recorded in `DESIGN.md`), labels, headings and status messages.
 - **Not yet done:** testing by a person with screen readers (NVDA, JAWS, VoiceOver) and Missouri's published manual test procedure. Criteria that need a person are marked "Not Evaluated" below until then.
@@ -18,14 +18,14 @@ Conformance terms: **Supports**, **Partially Supports**, **Does Not Support**, *
 
 | Criterion | Conformance | Remarks |
 |---|---|---|
-| 1.1.1 Non-text Content | Supports | Map region has a text label; every map feature is listed in tables; legend symbols are decorative with text labels. |
+| 1.1.1 Non-text Content | Supports | Map region has a text label; every map feature and scenario point is listed in tables; legend symbols are decorative with text labels. Each report graphic (SVG) is labelled by its caption, described by a summary sentence and followed by a table with every number it shows. |
 | 1.2.1 to 1.2.3 Audio and video | Not Applicable | No audio or video. |
 | 1.3.1 Info and Relationships | Supports | Headings, labeled fields, tables with captions and row and column headers. |
 | 1.3.2 Meaningful Sequence | Supports | Reading order follows the form, map, findings, report. |
 | 1.3.3 Sensory Characteristics | Supports | Instructions do not rely on shape, color or position alone. |
-| 1.4.1 Use of Color | Supports | Map symbols differ by shape; upstream and downstream lines differ by solid and dashed. |
+| 1.4.1 Use of Color | Supports | Map symbols differ by shape (the main withdrawal point a ring, other withdrawal points numbered squares, the end use a dashed ring); upstream and downstream lines differ by solid and dashed; graphics use patterns and dashes as well as color; the "What changed" table says "Changed" in words. |
 | 1.4.2 Audio Control | Not Applicable | No audio. |
-| 2.1.1 Keyboard | Supports | Full survey by keyboard (automated test). Site can be placed by typing coordinates or "Use map center"; map pans and zooms with keys. |
+| 2.1.1 Keyboard | Supports | Full survey by keyboard (automated test). Every point can be placed by typing coordinates (and the main point by "Use map center"); map pans and zooms with keys. Saved surveys open from a labelled file field and the recent list's buttons. |
 | 2.1.2 No Keyboard Trap | Supports | Tab moves through and out of the map (automated test). |
 | 2.1.4 Character Key Shortcuts | Supports | Map keys (arrows, plus, minus) work only while the map has focus. |
 | 2.2.1 Timing Adjustable | Not Applicable | No time limits for the user. |

@@ -21,7 +21,25 @@ Actions tab, then **Nightly data refresh**, then **Run workflow**. Tick
 All in `analysis/query.py`, near the top: default radius (2 miles) and river
 trace (30 miles), their limits, the river corridor (half a mile each side),
 the private well use rate (100 gallons per person per day) and the
-observation well search distance (25 miles).
+observation well search distance (25 miles). The 30-mile band and the
+"near" flags are in `analysis/border.py`; the drawdown screening's assumed
+aquifer values are in `analysis/drawdown.py` (`AQUIFER_VALUES`).
+
+## Using the Site survey
+The Site survey gathers public facts that bear on the questions in
+§ 640.406 RSMo (the Water Preservation Act, 2025). It never decides a permit.
+Under **Describe the scenario**: the main withdrawal point (type it, or
+**Place on map**, or **Use map center**), up to 4 more withdrawal points
+(**Add another withdrawal point**), an optional end use (may be outside
+Missouri) and its description, the amount to compare (gallons per day) and
+an optional peak rate, the months of use, the source and transport as
+described, the search radius and river trace, and the opt-in **Include
+screening estimate of well drawdown (assumed aquifer values)**. The report
+is arranged by review question; **Open printable report (PDF)** lays it out
+for paper. **Save this survey to a file** keeps the scenario, the data dates
+and key facts in a small file; **Open a saved survey file** runs it again on
+today's data and shows "What changed since this survey was saved". Recent
+surveys are kept in the browser. Nothing leaves the device.
 
 ## Run it on your own computer (optional)
 Needs Python 3.12 or later. From the top folder of the repository:
@@ -30,6 +48,7 @@ Needs Python 3.12 or later. From the top folder of the repository:
 python -m pipeline.build_all                 (add --all to refresh every source)
 python -m unittest discover -s pipeline/tests -t . -v
 python -m unittest discover -s analysis/tests -t . -v
+python -m unittest discover -s offline/tests -t . -v
 mkdir -p site/py/analysis && cp analysis/*.py site/py/analysis/
 python -m http.server --directory site 8000
 ```
@@ -77,7 +96,11 @@ How it works (details in `site/sw.js`, which is commented line by line):
   (`.github/scripts/stamp_service_worker.sh`). The browser notices the change
   on the next visit, saves the new app files and deletes the old ones.
 - **Python** for the Site survey (about 13 MB) is saved the first time the
-  Site survey is used online, never before.
+  Site survey is used online, never before. After each survey, any file the
+  survey used that the service worker had not saved yet (on a first visit it
+  starts after the page loads) is asked for again through it, so a survey
+  also runs offline after one online visit. The survey's newer statewide
+  files (`SURVEY_DATA_FILES` in `sw.js`) are saved at install.
 - **Background map:** never saved whole (about 180 MB); only the pieces for
   areas already viewed. Elsewhere, offline, the data show on a plain background.
 - **Live services** (USGS river trace, NOAA modeled flow, USGS current flows)

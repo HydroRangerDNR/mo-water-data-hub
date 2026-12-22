@@ -9,14 +9,22 @@ basemap file, Pyodide 314.0.8 running plain-Python analysis in the browser.
 No server, no build step, no frameworks.
 
 ## Users
-People checking water availability, existing uses and location facts for a
-point in Missouri, for example before planning a large water withdrawal.
-Includes keyboard-only and screen reader users, and people on phones.
+A reviewer, or a member of the public, looking at the public facts behind
+the questions in § 640.406 RSMo (the Water Preservation Act, 2025) for a
+point in Missouri: water available, existing uses, wells, drought and where
+the points lie relative to the state line. Also anyone checking lakes,
+streams, groundwater and drought on the data tabs. Includes keyboard-only
+and screen reader users, and people on phones.
 
 ## Purpose
-Place a point, set a search radius and a downstream distance, and get a
-site report (on screen, printable as PDF, and as CSV) covering available
-water, existing uses and site location, from public data only.
+Describe a scenario (withdrawal points, an optional end use, an amount to
+compare, months of use, source and transport as described), set a search
+radius and a river trace, and get a site survey report (on screen,
+printable as PDF, and as CSV) of the public facts that bear on the
+questions in § 640.406 RSMo, arranged by review question, from public data
+only. The survey describes; it never decides a permit and rates nothing.
+A survey can be saved to a file, reopened, run again on newer data and
+compared; nothing leaves the device.
 
 ## Positioning
 "MoDNR Water Resources Center public-data pilot."

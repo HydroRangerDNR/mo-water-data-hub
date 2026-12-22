@@ -5,9 +5,14 @@
 Live site: see `public_url` in [`site/config.json`](site/config.json).
 
 ## What it will do
-A visitor places a site in Missouri (on the map, or by typing a latitude and
-longitude), sets a search radius and a downstream distance, and gets a site
-report on screen and as a PDF. The report covers:
+A visitor describes a scenario in Missouri (a withdrawal point placed on the
+map or typed as a latitude and longitude, up to 4 more withdrawal points, an
+optional end use, an amount to compare and the months of use), sets a search
+radius and a downstream distance, and gets a site survey report on screen and
+as a PDF. The survey gathers the public facts that bear on the questions in
+§ 640.406 RSMo (the Water Preservation Act, 2025), arranged by review
+question; it never decides a permit. A survey can be saved to a file on the
+visitor's device, opened again, rerun and compared. The report covers:
 
 - **Available water**: streamflow, groundwater levels, reservoirs and drought.
 - **Existing uses**: dams, power plants and their water use, wells, people and

@@ -21,7 +21,9 @@ below, and write its view file.
     js/shell.js                                 window.Hub and the router
     js/components.js                            window.HubUI (Hub.ui)
     js/views/overview.js ... drought.js         the data tabs
-    js/data.js, js/engine.js, js/render.js      Site survey helpers
+    js/data.js, js/engine.js                    Site survey: data and the Python engine
+    js/graphics.js, js/reviews.js               report graphics, saved surveys (need format.js)
+    js/render.js                                the report by review question (HTML)
     js/survey.js                                Hub.views.survey
     js/views/about.js                           Hub.views.about
     js/installable.js                           offline use and the Install app button
@@ -31,12 +33,16 @@ as an app), `sw.js` (the service worker: offline use) and `icons/` (the
 app icons). See "Installing and offline use" below.
 
 Styles: `css/style.css` (tokens, header and tab bar, forms, tables, Site
-survey, About, printable report), `css/overview.css` (the Overview's plate)
+survey, About, printable report), `css/report-graphics.css` (the report
+graphics and saved surveys, classes `hg-`), `css/overview.css` (the Overview's plate)
 and `css/views.css` (the data tabs, and the parts of the Site survey, About
 and printable report drawn the same way: the tab head, the map frame, the
 map key, ruled tables and source lists). `report.html` is the printable
-site report; it loads style.css and views.css, and its "Back" link opens
-`index.html#/survey`.
+site survey report (a cover with the scenario, the map and the facts at a
+glance; then the report by review question, one group per page on paper;
+then method notes and limits). It loads style.css, views.css and
+report-graphics.css, calls `HubGraphics.layoutForPrint()` before printing,
+and its "Back" link opens `index.html#/survey`.
 
 Shared look across tabs (DESIGN.md, "The State Water Atlas"):
 - Every tab opens with the same head (`HubUI.headHtml`): the title (`<h2>`,
@@ -143,9 +149,67 @@ The Site survey tab starts the Python engine (Pyodide, about 13 MB) with
 `engine.load()` the first time it opens; no other tab downloads it. Its
 address can carry a site to fill in: `#/survey?lat=39.13274&lon=-94.43694`
 (the survey still runs only when the visitor chooses "Run site survey").
+`engine.js` loads every module in `analysis/` (`PYTHON_FILES`; an offline
+test checks none is missing) and offers `filesNeeded` (the scenario is the
+5th argument), `historyFilesNeeded` (after the river trace; those files are
+downloaded before `runQuery`), `runQuery`, `buildPackage`, `readPackage`
+and `diff` (docs/SURVEY_CONTRACT.md).
+
+The Site survey says what it is for: it gathers public facts that bear on
+the questions in § 640.406 RSMo (the Water Preservation Act, 2025) and never
+decides a permit (the tab's head, the report's lead line, the printed
+report's cover and its "What this report is" box).
+
+**Describe the scenario** (the form, in fieldsets): the main withdrawal
+point (typed, "Place on map" or "Use map center"; the sample site link
+fills the Sugar Creek defaults), "Add another withdrawal point" (up to 4;
+each row has its latitude, longitude, "Place on map" and "Remove"; focus
+moves to the new row's latitude, and after Remove to the next row or the Add
+button), the end use (typed or placed; may be outside Missouri; "Clear end
+use") and its description, "Amount to compare" (gallons per day) and an
+optional peak rate (gallons per minute), months of use (12 checkboxes, all
+by default), source and transport "as described", the search radius and
+river trace, and the opt-in "Include screening estimate of well drawdown
+(assumed aquifer values)". Every map action has a typed way. A problem is
+written under "Run site survey" (`role="alert"`), the field is marked
+`aria-invalid` and focused; the engine's own problems ("Withdrawal 2 must
+be inside Missouri.") are shown the same way. Before a survey runs, the
+points typed or placed are drawn on the map.
+
+The map also draws the other withdrawal points (numbered red squares), the
+end use (dashed red ring) with a dotted red line from the main point, and
+the band 30 miles wide on each side of the state line (`drawBorderBand` in
+`mapview.js`: circles of 30 miles along the detailed state line joined into
+one pale navy shape). It zooms to fit every point, so an end use outside
+Missouri is in view. The key lists each of these.
+
+**The report, by review question** (`surveyReportNode` in `render.js`,
+shared by the tab and `report.html`): Scenario and border (border ruler,
+scenario, county facts, .2(1) and .3 quoted), River and flow (river profile,
+flow context, gages, model, lakes), Groundwater and wells (observation
+wells, wells by band, nearest of each type, private well estimate),
+Drawdown screening (only when turned on, labeled; plan, cross-section,
+per-well table), Drought (Drought Monitor and the governor's orders as
+separate facts, .12 quoted), Existing uses, Evidence board (all cards; each
+fact links to its section), Everything found, and Sources and data dates
+(every source once, and every data file's date). Each graphic carries its
+own table, so the engine's table with the same rows is left out on screen
+and paper (`SCREEN_SKIP`); the CSV keeps every table. A statute quote in a
+section's notes is set as a quotation with a link to the Revisor's page.
+
+**Saved surveys** (`HubReviews.panel`, under the hero row): "Save this
+survey to a file" (the engine's package, stamped with the time saved and the
+app version read from `sw.js`), "Open a saved survey file" and "Recent
+surveys on this device" (Open, Delete). Opening one puts its scenario in
+the form, runs it again on today's data and shows "What changed since this
+survey was saved" (`HubReviews.renderDiff`, with the fact ids in plain words)
+at the top of the report, on screen and in the printable report. Nothing
+leaves the device.
 
 Each finished survey is kept in session storage (`wdh-last-report`, this
-browser tab only) for the printable report. When the Site survey tab is
+browser tab only) for the printable report, with the scenario as entered
+(`entered`), the saved-survey package (`package`) and any comparison
+(`compare`). When the Site survey tab is
 built and that copy exists (for example after "Back to the site survey" on
 `report.html`, or a reload), the tab shows it again: map, findings and
 full report, with the form filled in with its settings. Python is then not
@@ -269,6 +333,13 @@ and it opens without a connection.
   `APP_VERSION` (`.github/scripts/stamp_service_worker.sh`), which makes
   browsers replace the saved app files. An unpublished copy (`"dev"`) asks
   the server first for its app files too, so local edits show at once.
+- The Site survey's newer statewide files (detailed line and counties, flow
+  statistics, navigation targets, drought orders) are in `SURVEY_DATA_FILES`
+  and are saved at install too. After each survey, `keepForOffline` in
+  `survey.js` asks again, through the service worker, for any Python or
+  data file the survey used that it has not saved yet (on a first visit the
+  service worker starts after the page has loaded), so a survey runs
+  offline after one online visit.
 - **When adding a page, script, style or font, add it to `APP_FILES` in
   `sw.js`; when a data tab loads a new data file, add it to `DATA_FILES`.**
   `offline/tests/test_app_files.py` fails if one is missing.
@@ -289,12 +360,16 @@ and it opens without a connection.
 
 - `scan.mjs`: axe-core (WCAG 2.2 AA plus 4.1.1) on every tab in the tab
   bar and every other page, at 1280 px and 390 px, with the Install app
-  button shown; then the Site survey after the sample survey, and the
-  printable report. A tab other than Site survey that downloads Pyodide or
+  button shown; then the Site survey after the sample survey and the
+  printable report; the scenario form filled in; the results and the
+  printable report with the drawdown screening; and a saved survey opened
+  and run again with "What changed". A tab other than Site survey that downloads Pyodide or
   the Python files fails the scan.
 - `keyboard.mjs`: with the keyboard only, tabs through the tab bar, opens
-  Site survey with Enter, runs the sample survey, reaches and opens the
-  printable report link.
+  Site survey with Enter, checks the order of the scenario form, fills in a
+  whole scenario (main point, an added withdrawal point, an end use, a month
+  cleared, the drawdown screening on) and runs it, then reaches and opens
+  the printable report link.
 - `fixtures/graphics-check.mjs`: the graphics test page
   (`fixtures/graphics-fixture.html` with `graphics-fixture.json`, the memo
   site's numbers) at 1280 px, 390 px and on paper (PDF): axe, no label
