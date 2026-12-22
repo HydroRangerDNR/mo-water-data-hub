@@ -283,9 +283,11 @@ async function scanSurveyResults(browser, size) {
     await page.waitForSelector(".report-group", { timeout: READY_TIMEOUT_MS });
     await scanStep();
 
-    // 2. The fuller scenario, filled in (the tab shows the last survey again first).
+    // 2. The fuller scenario, filled in (the tab shows the last survey again
+    //    first, with the form folded: "Edit the scenario" opens it).
     await page.goto(new URL(PYTHON_TAB, SITE_URL).href, { waitUntil: "load", timeout: READY_TIMEOUT_MS });
     await page.waitForSelector("#report:not([hidden])", { timeout: READY_TIMEOUT_MS });
+    await page.click("#edit-scenario");
     await page.fill("#lat", SCENARIO.lat);
     await page.fill("#lon", SCENARIO.lon);
     await page.click("#add-point");
@@ -314,7 +316,9 @@ async function scanSurveyResults(browser, size) {
     ]);
     const saved = join(tmpdir(), `wdh-scan-${size.name}-${Date.now()}.json`);
     await download.saveAs(saved);
-    await page.setInputFiles("#saved-surveys input[type=file]", saved);
+    // "Open a saved survey" is at the top of the scenario form (open it first).
+    await page.click("#edit-scenario");
+    await page.setInputFiles("#open-saved input[type=file]", saved);
     await page.waitForSelector(".report-group--compare", { timeout: SURVEY_TIMEOUT_MS });
     await scanStep();
   } catch (error) {

@@ -65,6 +65,8 @@
     ];
   }
 
+  /* Write the tab's frame: the head, the summary, the bars and the list, each waiting for its
+     data. */
   function frame(container) {
     container.innerHTML = `
       <div class="hub-view" aria-busy="true">
@@ -187,6 +189,7 @@
     if (from === "chart" || from === "table") ui.announce(`${g.name} selected. Its totals and member lakes are shown in the panel titled ${g.name}.`);
   }
 
+  /* Switch between grouping by river basin and by Corps district: redraw the bars and the table. */
   function applyType(type) {
     state.type = type;
     drawBars();
@@ -194,6 +197,8 @@
     tbl.select(state.selected);
   }
 
+  /* Load the lake group totals and the lakes, then draw the bars and the table (or say what is
+     missing). */
   async function loadData() {
     const [groupsFile, lakesFile] = await Promise.all([ui.load("lake_groups.json"), ui.load("lakes.geojson")]);
     el.view.setAttribute("aria-busy", "false");

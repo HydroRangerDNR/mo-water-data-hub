@@ -14,7 +14,8 @@
                             the nearest well's water column (screening)
     drawdownTable(block)    every nearby well's estimated drop, as a table
     evidenceBoard(cards)    the statute's conditions, quoted, with the facts
-                            the survey holds for each (no ratings)
+                            the survey holds for each and one link to the
+                            section that holds them (no ratings)
 
   The rules every picture follows (WCAG 2.2 AA and the project's rules):
   - Each picture is a <figure>. Its <figcaption> says what is shown, the
@@ -126,6 +127,7 @@
 
   /* A short unique id for each figure, so ids never repeat on a page. */
   let idCount = 0;
+  /* The next unused id with this prefix ("hg-3"). */
   function nextId(prefix) {
     idCount += 1;
     return `${prefix}-${idCount}`;
@@ -384,12 +386,19 @@
     }
   }
 
-  /* Redraw every figure at the paper width, so labels keep their size on paper. */
+  // True from the moment a page is laid out for paper until printing ends;
+  // a few drawings are set a little shorter on paper (flow chart, cross-section).
+  let printing = false;
+
+  /* Redraw every figure at the paper width, so labels keep their size on
+     paper. A figure with its own paper width (the drawdown map, which
+     prints with its key beside it) uses that instead. */
   function layoutForPrint(width = PRINT_WIDTH) {
-    for (const fig of live) if (fig.plot.isConnected) fig.render(width);
+    printing = true;
+    for (const fig of live) if (fig.plot.isConnected) fig.render(fig.printWidth || width);
   }
   window.addEventListener("beforeprint", () => layoutForPrint());
-  window.addEventListener("afterprint", () => redrawAll());
+  window.addEventListener("afterprint", () => { printing = false; redrawAll(); });
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => { widthCache.clear(); redrawAll(); });
     document.fonts.addEventListener?.("loadingdone", () => { widthCache.clear(); redrawAll(); });
@@ -427,7 +436,7 @@
     fig.append(plot);
     const summaryId = `${id}-sum`;
     const state = {
-      plot, width: 0,
+      plot, width: 0, printWidth: o.printWidth || null,
       render(width) {
         const w = Math.max(280, Math.round(width));
         state.width = w;
@@ -452,11 +461,17 @@
     A table in a scrolling box (keyboard users can scroll it: it takes focus
     and is named by its caption). head: column names; rows: lists of cells,
     the first cell is the row's header. A cell is text, a number already
-    formatted, or { text, num, na } to set alignment.
+    formatted, or { text, num, na } to set alignment. options: numeric
+    (the columns set right as numbers), fit (the box as wide as the table),
+    className (extra classes for the box).
+    A table of more than 8 columns and at most 5 rows also gets a copy
+    turned on its side, for paper only (see turnedTable); then the two are
+    returned together.
   */
   function table(captionText, head, rows, options = {}) {
     const id = nextId("hgt");
-    const wrapBox = el("div", { class: `table-wrap hg-table${options.fit ? " table-wrap--fit" : ""}`, role: "region", "aria-labelledby": `${id}-cap`, tabindex: "0" });
+    const turned = head.length > 8 && rows.length > 0 && rows.length <= 5;
+    const wrapBox = el("div", { class: `table-wrap hg-table${options.fit ? " table-wrap--fit" : ""}${turned ? " table-wrap--wide" : ""}${options.className ? ` ${options.className}` : ""}`, role: "region", "aria-labelledby": `${id}-cap`, tabindex: "0" });
     const t = el("table", { id });
     t.append(el("caption", { id: `${id}-cap`, text: captionText }));
     const thead = el("thead");
@@ -477,7 +492,43 @@
     }
     t.append(tbody);
     wrapBox.append(t);
-    return wrapBox;
+    if (!turned) return wrapBox;
+    const both = document.createDocumentFragment();
+    both.append(wrapBox, turnedTable(captionText, head, rows, `${id}-turned`));
+    return both;
+  }
+
+  /*
+    The print-only copy of a wide, short table, turned on its side: each
+    column becomes a row (its name at the left) and each row a column
+    (named by the row's first cell). On screen it is not shown at all
+    (display: none, so screen readers skip it); on paper the wide table is
+    hidden instead (report-graphics.css), so each table prints once.
+  */
+  function turnedTable(captionText, head, rows, id) {
+    const box = el("div", { class: "table-wrap hg-table table-wrap--turned" });
+    const t = el("table", { id });
+    t.append(el("caption", { text: captionText }));
+    // The words of one cell ("not available" when empty).
+    const textOf = (cell) => {
+      const c = cell && typeof cell === "object" ? cell : { text: cell };
+      return c.text === null || c.text === undefined || c.text === "" ? NOT_AVAILABLE_TEXT : String(c.text);
+    };
+    const hr = el("tr", {}, [el("th", { scope: "col", text: head[0] })]);
+    for (const row of rows) hr.append(el("th", { scope: "col", text: textOf(row.cells[0]) }));
+    t.append(el("thead", {}, [hr]));
+    const tbody = el("tbody");
+    head.slice(1).forEach((name, j) => {
+      const tr = el("tr", {}, [el("th", { scope: "row", text: name })]);
+      for (const row of rows) {
+        const text = textOf(row.cells[j + 1]);
+        tr.append(el("td", { class: text === NOT_AVAILABLE_TEXT ? "na" : null, text }));
+      }
+      tbody.append(tr);
+    });
+    t.append(tbody);
+    box.append(t);
+    return box;
   }
 
   /* What shows in place of a picture whose data are missing: a navy title
@@ -487,6 +538,13 @@
     box.append(el("p", { class: "hg-missing__title", text: `${title}: not available` }));
     box.append(el("p", { class: "hg-missing__note", text: note || "This survey has no data for this part." }));
     return box;
+  }
+
+  /* The one arrowhead every drawing uses (the river's flow on the strip and
+     in its key, the water moving in the cross-section): a solid triangle
+     8 pixels long and 9 wide, its tip at (x + 8, y), pointing right. */
+  function arrowHead(x, y) {
+    return `M${x.toFixed(1)} ${(y - 4.5).toFixed(1)}l8 4.5l-8 4.5z`;
   }
 
   /* A list of lines as an SVG path ("M x y L x y ..."). */
@@ -527,8 +585,13 @@
     const points = block.points.map((p) => ({ ...p, signed: isNum(p.miles_to_line) ? (p.inside_missouri ? -p.miles_to_line : p.miles_to_line) : null }));
     const drawn = points.filter((p) => p.signed !== null);
 
-    // One line of words for each point, used in the picture and the summary.
+    // One line of words for each point, used in the picture and the summary:
+    // which side of the line it is on and how far ("6.72 mi inside Missouri").
     const sideText = (p) => (p.signed === null ? `distance ${NOT_AVAILABLE_TEXT}` : `${fmtMi(p.miles_to_line)} mi ${p.inside_missouri ? "inside" : "outside"} Missouri`);
+    // The county line of a point's label: its county, and how far the
+    // nearest county line is when it is close enough to check the parcel
+    // ("Clay County; 0.17 mi from a county line"). A point outside Missouri
+    // with no county gets no county line at all (null).
     const countyText = (p) => {
       if (!p.inside_missouri && !p.county) return null;
       const name = p.county ? countyName(p.county) : `County ${NOT_AVAILABLE_TEXT}`;
@@ -566,49 +629,78 @@
       };
 
       // Labels: one block per point (name, distance, county, and a note when
-      // it is within a mile of the 30-mile line), placed in the first clear row.
+      // it is within a mile of the 30-mile line), in rows above the ruler,
+      // each with a leader straight down to its mark. Missouri's state line
+      // runs the full height of the drawing and no label ever crosses it: a
+      // point inside Missouri has its label to the left of the line (set to
+      // end at its mark), a point outside has it to the right, and the words
+      // are wrapped to fit that side. The band is drawn under the labels'
+      // rows, so its edges cross no label either.
+      const edgeL = 2, edgeR = W - 2, linePad = 5;
       const blocks = drawn.map((p) => {
-        const lines = [["strong", p.label || ROLE_NAMES[p.role] || "Point"], ["note", sideText(p)]];
+        const mx = X(p.signed);
+        // The room on this point's side of the state line.
+        const inside = p.signed < 0;
+        // (A point very near the line keeps a sliver of room past its own mark.)
+        const left = inside ? edgeL : Math.min(xLine + linePad, mx - 2);
+        const right = inside ? Math.max(xLine - linePad, mx + 2) : edgeR;
+        // Anchors in order of preference: inside points end at their mark
+        // (the words run away from the line), outside points start at it,
+        // unless the frame's edge leaves too little room that way.
+        const room = {
+          end: Math.min(mx + 6, right) - left,
+          start: right - Math.max(mx - 6, left),
+          middle: 2 * Math.min(mx - left, right - mx),
+        };
+        const order = inside ? ["end", "start", "middle"] : ["start", "end", "middle"];
         const c = countyText(p);
-        if (c) lines.push(...wrap(c, "note", narrow ? 150 : 260).map((t) => ["note", t]));
-        if (p.near_threshold) lines.push(["note", `within 1 mi of the ${fmt(band)}-mile line`]);
-        return { p, lines, mx: X(p.signed) };
+        const words = [["strong", p.label || ROLE_NAMES[p.role] || "Point"], ["note", sideText(p)]];
+        if (c) words.push(["note", c]);
+        if (p.near_threshold) words.push(["note", `within 1 mi of the ${fmt(band)}-mile line`]);
+        // The lines of the label wrapped to a width, each line in its style.
+        const linesAt = (width) => words.flatMap(([style, text]) => wrap(text, style, width).map((t) => [style, t]));
+        const options = order.map((anchor) => {
+          const width = Math.max(40, Math.min(narrow ? 170 : 270, room[anchor]));
+          const x = anchor === "end" ? Math.min(mx + 6, right) : anchor === "start" ? Math.max(mx - 6, left) : mx;
+          return { anchor, x, lines: linesAt(width), width };
+        }).filter((o) => o.width >= 60 || o.anchor === "middle");
+        return { p, mx, left, right, options };
       });
       // Labels sit in rows above the ruler; each has a leader straight down
       // to its mark, which must not cross another label.
       const rowsTop = 40, step = 15, FAR = 10000;
-      const placer = makePlacer([2, 0, W - 2, FAR]);
-      placer.line([[xLine, 0], [xLine, FAR]], 1.5);
+      const placer = makePlacer([edgeL, 0, edgeR, FAR]);
+      placer.line([[xLine, 0], [xLine, FAR]], 2);
       blocks.sort((a, b) => a.mx - b.mx);
       for (const b of blocks) {
         let best = null;
-        // First try spots clear of everything; then spots where only the state line passes under the label.
-        for (const strict of [true, false]) {
-          for (let row = 0; row < 10 && !best; row++) {
-            const y = rowsTop + row * 18;
-            for (const [anchor, dx] of [["start", -6], ["end", 6], ["middle", 0]]) {
-              const bx = blockBox(b.lines, anchor, b.mx + dx, y, step);
-              if ((strict ? placer.hits(bx, 3) : placer.boxHits(bx, 3)) !== 0) continue;
-              if (!placer.leaderClear([b.mx, bx[3] + 3], [b.mx, FAR])) continue;
-              best = { anchor, lx: b.mx + dx, y, box: bx };
-              break;
-            }
+        for (let row = 0; row < 12 && !best; row++) {
+          const y = rowsTop + row * 18;
+          for (const o of b.options) {
+            const bx = blockBox(o.lines, o.anchor, o.x, y, step);
+            // The block must stay on its side of the state line and meet its leader.
+            if (bx[0] < b.left - 0.5 || bx[2] > b.right + 0.5 || bx[0] > b.mx || bx[2] < b.mx) continue;
+            if (placer.hits(bx, 3) !== 0) continue;
+            if (!placer.leaderClear([b.mx, bx[3] + 3], [b.mx, FAR])) continue;
+            best = { anchor: o.anchor, lx: o.x, y, box: bx, lines: o.lines };
+            break;
           }
-          if (best) break;
         }
         if (!best) {
-          const anchor = b.mx > W / 2 ? "end" : "start";
-          const lx = b.mx + (anchor === "end" ? 6 : -6), y = rowsTop + 10 * 18;
-          best = { anchor, lx, y, box: blockBox(b.lines, anchor, lx, y, step) };
+          // No clear row: the first option, under every other label (still on its side of the line).
+          const o = b.options[0];
+          const y = rowsTop + 12 * 18;
+          best = { anchor: o.anchor, lx: o.x, y, box: blockBox(o.lines, o.anchor, o.x, y, step), lines: o.lines };
         }
         placer.box(best.box);
         placer.line([[b.mx, best.box[3] + 3], [b.mx, FAR]], 0.5);
         Object.assign(b, best);
       }
       const labelsBottom = Math.max(rowsTop + 20, ...blocks.map((b) => b.box[3]));
-      const markerY = labelsBottom + 26;
+      // The band runs from just under the labels to the ruler.
+      const bandTop = labelsBottom + 8;
+      const markerY = bandTop + (printing ? 26 : 34);    // a little shorter on paper
       const axisY = markerY + 18;
-      const bandTop = 28;
       const H = axisY + (narrow ? 50 : 40);
       const hatch = `${id}-hatch`;
       let s = `<defs><pattern id="${hatch}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fff"/><line x1="0" y1="0" x2="0" y2="7" stroke="${C.navy}" stroke-width="1.2" stroke-opacity="0.24"/></pattern></defs>`;
@@ -616,8 +708,8 @@
       const xb0 = X(-band), xb1 = X(band);
       s += `<rect x="${xb0.toFixed(1)}" y="${bandTop}" width="${(xb1 - xb0).toFixed(1)}" height="${axisY - bandTop}" fill="url(#${hatch})"/>`;
       s += `<path d="M${xb0.toFixed(1)} ${bandTop}V${axisY}M${xb1.toFixed(1)} ${bandTop}V${axisY}" stroke="${C.navy}" stroke-width="1" stroke-dasharray="5 4" fill="none"/>`;
-      // Missouri's state line, and the two sides named at the top.
-      s += `<line x1="${xLine.toFixed(1)}" y1="${bandTop - 6}" x2="${xLine.toFixed(1)}" y2="${axisY}" stroke="${C.navy}" stroke-width="2.5"/>`;
+      // Missouri's state line, from the top of the drawing to the ruler, and the two sides named at the top.
+      s += `<line x1="${xLine.toFixed(1)}" y1="22" x2="${xLine.toFixed(1)}" y2="${axisY}" stroke="${C.navy}" stroke-width="2.5"/>`;
       s += label(xLine - 8, 14, "Inside Missouri", "label", "end", "#fff");
       s += label(xLine + 8, 14, "Outside Missouri", "label", "start", "#fff");
       // The ruler: ticks every 10 miles in the true-scale part (20 when crowded).
@@ -634,10 +726,13 @@
       if (R.broken) s += breakMark(coreX0 + coreW + gap / 2);
       if (L.broken) s += breakMark(coreX0 - gap / 2);
       s += label(narrow ? padL : xLine, axisY + 36, narrow ? "Miles from the state line" : "Miles from Missouri's state line", "tick", narrow ? "start" : "middle", "#fff");
-      // The band's name, at the top of the band on the outside half.
+      // The band's name, inside the band on the outside half, when it is clear
+      // of the leaders and the band's edge (the key names the band too).
       const bandName = `${fmt(band)}-mile band, each side`;
       const bnBox = textBox(bandName, "note", "start", xLine + 6, bandTop + 14);
-      if (placer.hits(bnBox, 2) === 0 && bnBox[2] < xb1 - 2) { s += label(xLine + 6, bandTop + 14, bandName, "note", "start", "#fff"); placer.box(bnBox); }
+      placer.line([[xb0, bandTop], [xb0, axisY]], 1);
+      placer.line([[xb1, bandTop], [xb1, axisY]], 1);
+      if (placer.hits(bnBox, 2) === 0) { s += label(xLine + 6, bandTop + 14, bandName, "note", "start", "#fff"); placer.box(bnBox); }
       // Each point: leader up to its label, then its symbol on the ruler.
       for (const b of blocks) {
         const kind = b.p.role === "end_use" ? "end_use" : "site";
@@ -688,10 +783,13 @@
   /*
     riverProfile(block): the river as a straight strip, upstream at left and
     downstream at right, the site at river mile 0. Streamgages and lakes sit
-    above the river, power plants, dams and joining rivers below, each at its
-    river mile with its name and detail. Symbols closer than their width are
-    set side by side. A label that finds no clear spot shows its number from
-    the table instead.
+    above the river, power plants, dams and joining rivers below, each on a
+    short vertical stem at its river mile, with its name and detail on a
+    vertical leader, read outward from the site. Features of one kind closer
+    than a symbol's width share one symbol and one label ("2 dams", "29.0
+    and 29.1 mi downstream"); a feature of another kind that close sits one
+    step farther from the river. A label that finds no clear spot shows its
+    number from the table instead.
   */
   function riverProfile(block) {
     const title = "Along the river";
@@ -711,151 +809,187 @@
       const padL = 16, padR = 26;
       // Where a river mile sits across the strip (upstream at left).
       const X = (mi) => padL + (mi + up) / (up + down) * (W - padL - padR);
-      const RY = 0, SYM = 16, symOff = 21;
-      // Symbol places: on each side, symbols closer than their size are spread apart.
-      const spread = (list) => {
-        const xs = list.map((it) => X(it.river_mi));
-        const groups = [];
-        xs.forEach((x, i) => {
-          const g = groups[groups.length - 1];
-          if (g && x - (g.end) < SYM + 2) { g.items.push(i); g.end = x; } else groups.push({ items: [i], end: x });
-        });
-        const out = xs.slice();
-        for (const g of groups) {
-          if (g.items.length < 2) continue;
-          const mean = g.items.reduce((a, i) => a + xs[i], 0) / g.items.length;
-          g.items.forEach((i, j) => { out[i] = mean + (j - (g.items.length - 1) / 2) * (SYM + 2); });
-        }
-        return out.map((x) => clamp(x, padL, W - padR));
-      };
-      const top = items.filter((it) => TOP_KINDS.has(it.kind) && it.kind !== "site");
-      const bottom = items.filter((it) => !TOP_KINDS.has(it.kind));
-      const topX = spread(top), bottomX = spread(bottom.filter((it) => it.kind !== "confluence"));
-      let bi = 0;
+      const RY = 0, SYM = 16, symOff = 21, tierStep = SYM + 6;
+
+      // 1. Marks. Features of the same kind closer than one symbol's width
+      //    become one mark with one label ("2 dams", "29.0 and 29.1 mi"). A
+      //    mark of another kind that would touch its neighbour is set one
+      //    tier farther from the river, on the same vertical stem, so every
+      //    stem and leader stays vertical and every symbol sits at its river mile.
       const marks = [];
-      top.forEach((it, i) => marks.push({ it, x: topX[i], y: RY - symOff, side: -1 }));
-      bottom.forEach((it) => {
-        if (it.kind === "confluence") marks.push({ it, x: X(it.river_mi) - 18, y: RY + 26, side: 1 });
-        else marks.push({ it, x: bottomX[bi++], y: RY + symOff, side: 1 });
-      });
-      if (siteItem) marks.push({ it: siteItem, x: X(0), y: RY, side: -1, site: true });
-      /* What is drawn before any label: the river, the symbols, the joining rivers. */
+      for (const side of [-1, 1]) {
+        const list = items.filter((it) => it.kind !== "site" && (TOP_KINDS.has(it.kind) ? -1 : 1) === side);
+        const groups = [];
+        for (const it of list) {
+          const g = groups[groups.length - 1];
+          const x = X(it.river_mi);
+          if (g && g.kind === it.kind && it.kind !== "confluence" && x - g.xs[g.xs.length - 1] < SYM) { g.items.push(it); g.xs.push(x); }
+          else groups.push({ kind: it.kind, items: [it], xs: [x] });
+        }
+        const placedX = [];   // [x, tier] of the marks on this side so far
+        for (const g of groups) {
+          const x = g.xs.reduce((a, v) => a + v, 0) / g.xs.length;
+          let tier = 0;
+          if (g.kind !== "confluence") {
+            while (placedX.some(([px, pt]) => pt === tier && Math.abs(px - x) < SYM + 2)) tier += 1;
+            placedX.push([x, tier]);
+          }
+          const y = g.kind === "confluence" ? RY + 26 : RY + side * (symOff + tier * tierStep);
+          marks.push({ g, it: g.items[0], x, y, side, tier, kind: g.kind });
+        }
+      }
+      if (siteItem) marks.push({ g: { items: [siteItem], kind: "site" }, it: siteItem, x: X(0), y: RY, side: -1, tier: 0, kind: "site", site: true });
+
+      // The words of a mark's label: its name, then its detail wrapped.
+      const PLURAL_NAMES = { gage: "streamgages", dam: "dams", power_plant: "power plants", lake: "lakes" };
+      const maxW = narrow ? 150 : 230;
+      const wordsOf = (m) => {
+        if (m.site) return { name: "Site, river mile 0", detail: amountText || m.it.detail, style: "strong" };
+        const n = m.g.items.length;
+        if (n > 1) {
+          const miles = m.g.items.map((it) => fmt(Math.abs(it.river_mi), 1));
+          const list = miles.length === 2 ? miles.join(" and ") : `${miles.slice(0, -1).join(", ")} and ${miles[miles.length - 1]}`;
+          return { name: `${n} ${PLURAL_NAMES[m.kind] || "features"}`, detail: `${list} mi ${m.g.items[0].river_mi < 0 ? "upstream" : "downstream"}`, style: "strong" };
+        }
+        return { name: m.it.label || KIND_NAMES[m.it.kind], detail: m.it.detail, style: m.kind === "confluence" ? "water" : "strong" };
+      };
+
+      /* What is drawn before any label: the river, the stems, the symbols, the joining rivers. */
       const basePlacer = () => {
         const pl = makePlacer([2, -2000, W - 2, 2000]);
-        pl.line([[X(-up), RY], [X(down), RY]], 3);
-        for (const m of marks) if (!m.site && m.it.kind !== "confluence") pl.box([m.x - SYM / 2 - 1, m.y - SYM / 2 - 1, m.x + SYM / 2 + 1, m.y + SYM / 2 + 1]);
-        for (const m of marks) if (m.site) pl.box([m.x - 9, m.y - 9, m.x + 9, m.y + 9]);
-        for (const m of marks) if (m.it.kind === "confluence") pl.line([[m.x, RY + 26], [m.x + 18, RY + 3]], 1.5);
+        pl.line([[X(-up), RY], [X(down) + 10, RY]], 5);
+        for (const m of marks) {
+          if (m.site) { pl.box([m.x - 9, m.y - 9, m.x + 9, m.y + 9]); continue; }
+          if (m.kind === "confluence") { pl.line([[m.x, RY + 26], [m.x + 18, RY + 3]], 1.5); continue; }
+          pl.box([m.x - SYM / 2 - 1, m.y - SYM / 2 - 1, m.x + SYM / 2 + 1, m.y + SYM / 2 + 1]);
+          pl.line([[m.x, RY], [m.x, m.y]], 0.5);
+        }
         return pl;
       };
-      const maxW = narrow ? 150 : 230;
       const step = 15;
-      // Labels are placed one at a time; the order matters in crowded stretches.
-      // Four orders are tried (from the site outward, from the ends inward, left
-      // to right, right to left; the site always first) and the one that gives
-      // the most full labels is kept.
+
+      // 2. Labels, placed one at a time; the order matters in crowded
+      //    stretches. Four orders are tried (from the site outward, from the
+      //    ends inward, left to right, right to left; the site always first)
+      //    and the one that gives the most full labels, then the shortest
+      //    leaders, is kept.
       const bySite = (f) => (a, b) => (a.site ? -1 : b.site ? 1 : f(a, b));
       const orders = [
-        marks.slice().sort(bySite((a, b) => Math.abs(a.it.river_mi) - Math.abs(b.it.river_mi))),
-        marks.slice().sort(bySite((a, b) => Math.abs(b.it.river_mi) - Math.abs(a.it.river_mi))),
+        marks.slice().sort(bySite((a, b) => Math.abs(b.x - X(0)) - Math.abs(a.x - X(0)))),
+        marks.slice().sort(bySite((a, b) => Math.abs(a.x - X(0)) - Math.abs(b.x - X(0)))),
         marks.slice().sort(bySite((a, b) => a.x - b.x)),
         marks.slice().sort(bySite((a, b) => b.x - a.x)),
       ];
       let chosen = null;
-      for (const order of orders) {
-        const tryOut = placeAll(order);
-        if (!chosen || tryOut.score > chosen.score) chosen = tryOut;
+      for (const start of orders) {
+        // A mark whose label found no room is moved to the front (after the
+        // site) and the order tried again, up to three times: a label placed
+        // first takes the row nearest the river, so its leader stays clear.
+        let order = start;
+        for (let pass = 0; pass < 4; pass++) {
+          const tryOut = placeAll(order);
+          if (!chosen || tryOut.score > chosen.score || (tryOut.score === chosen.score && tryOut.lead < chosen.lead)) chosen = tryOut;
+          const missed = order.filter((m) => !tryOut.placed.some((p) => p.m === m && p.lines.length > 1));
+          if (!missed.length) break;
+          order = [...order.filter((m) => m.site), ...missed.filter((m) => !m.site), ...order.filter((m) => !m.site && !missed.includes(m))];
+        }
       }
       const placer = chosen.placer, placed = chosen.placed;
-      /* Place every label in one order; score: 3 for a full label, 2 for the
-         name alone, 1 for a number, and a large penalty for none. */
+
+      /* Place every label in one order. Score: 3 for a full label, 2 for the
+         name alone, 1 for a number, a large penalty for none; lead: the
+         total length of the leaders (shorter is better). Labels run outward
+         from the site (upstream ones end at their mark and read to the left,
+         downstream ones start at it and read to the right) unless the
+         frame's edge leaves no room that way. Leaders are vertical. */
       function placeAll(order) {
-      const placer = basePlacer();
-      const placed = [];
-      let score = 0;
-      const done = new Set();
-      for (const m of order) {
-        const name = m.site ? `Site, river mile 0` : m.it.label || KIND_NAMES[m.it.kind];
-        const detail = m.site ? (amountText || m.it.detail) : m.it.detail;
-        const nameStyle = m.it.kind === "confluence" ? "water" : "strong";
-        const full = [[nameStyle, name], ...wrap(detail, "note", maxW).map((t) => ["note", t])];
-        // The full label, then the name alone, then (last resort) the item's number from the table.
-        const tries = [full, [[nameStyle, name]], [["strong", String(m.it.__no)]]];
-        let best = null, level = 0;
-        const edge = m.site ? 10 : m.it.kind === "confluence" ? 3 : SYM / 2 + 3;
-        for (const [ti, lines] of tries.entries()) {
-          const h = (lines.length - 1) * step;
-          let bestCost = Infinity;
-          if (ti === 2) {
-            // A number fits beside its symbol, with no leader.
-            for (const [anchor, dx] of [["start", SYM / 2 + 4], ["end", -SYM / 2 - 4]]) {
-              const bx = textBox(lines[0][1], "strong", anchor, m.x + dx, m.y + 4.5);
-              if (placer.hits(bx, 2) === 0) { best = { lines, anchor, x: m.x + dx, y: m.y + 4.5, box: bx, lead: null }; break; }
+        const pl = basePlacer();
+        const out = [];
+        let score = 0, lead = 0;
+        const done = new Set();
+        for (const m of order) {
+          const { name, detail, style } = wordsOf(m);
+          const full = [[style, name], ...wrap(detail, "note", maxW).map((t) => ["note", t])];
+          // The full label, then the name alone, then (last resort) the item's number from the table.
+          const tries = [full, [[style, name]], [["strong", String(m.it.__no)]]];
+          const outward = m.site ? ["start", "end", "middle"] : m.it.river_mi < 0 ? ["end", "middle", "start"] : ["start", "middle", "end"];
+          const edge = m.site ? 10 : m.kind === "confluence" ? 3 : SYM / 2 + 3;
+          // For each try, the best spot and whether it would stand in the
+          // way of a mark not yet labelled. The first try with a spot that
+          // blocks nothing wins (a long label gives way to a shorter one
+          // rather than leave a neighbour unlabelled); failing that, the
+          // first try with any spot. The number is tried only when neither
+          // the full label nor the name fits anywhere.
+          let best = null, level = 0, fallback = null;
+          for (const [ti, lines] of tries.entries()) {
+            if (ti === 2 && fallback) break;    // a number only when no name fits at all
+            const h = (lines.length - 1) * step;
+            let bestCost = Infinity;
+            best = null;
+            for (let row = 0; row < 18; row++) {
+              outward.forEach((anchor, ai) => {
+                const dx = anchor === "start" ? -6 : anchor === "end" ? 6 : 0;
+                // Above: the block's last line sits above the symbol; below: its first line under it.
+                const y = m.side < 0 ? m.y - edge - 6 - row * 8 - h : m.y + edge + 12 + row * 8;
+                const bx = blockBox(lines, anchor, m.x + dx, y, step);
+                if (bx[0] > m.x - 1 || bx[2] < m.x + 1) return;      // the leader must meet the block
+                if (pl.hits(bx, 5)) return;              // 5 px clear of everything, so separate labels never read as one
+                const p0 = [m.x, m.side < 0 ? m.y - edge : m.y + edge];
+                const p1 = [m.x, m.side < 0 ? bx[3] + 2 : bx[1] - 2];
+                if (Math.abs(p1[1] - p0[1]) > 3 && !pl.leaderClear(p0, p1)) return;
+                // Prefer short leaders, the outward side, and spots that leave
+                // room for the leaders of marks not yet labelled.
+                const blocked = marks.filter((o) => o !== m && !done.has(o) && o.side === m.side && o.x >= bx[0] - 3 && o.x <= bx[2] + 3).length;
+                const cost = row + ai * 3 + blocked * 6;
+                if (cost < bestCost) { bestCost = cost; best = { lines, anchor, x: m.x + dx, y, box: bx, lead: [p0, p1], blocked, level: 3 - ti }; }
+              });
+              if (bestCost <= row) break;    // no deeper row can do better
             }
-            if (best) { level = 1; break; }
+            if (best && !best.blocked) { level = best.level; break; }
+            if (best && !fallback) fallback = best;
+            best = null;
           }
-          for (let row = 0; row < 18; row++) {
-            for (const [anchor, dx] of [["start", -6], ["end", 6], ["middle", 0], ["start", 8], ["end", -8]]) {
-              // Above: the block's last line sits above the symbol; below: its first line under it.
-              const y = m.side < 0 ? m.y - edge - 6 - row * 8 - h : m.y + edge + 12 + row * 8;
-              const bx = blockBox(lines, anchor, m.x + dx, y, step);
-              if (bx[0] > m.x + 1 || bx[2] < m.x - 1) continue;      // the leader must meet the block
-              if (placer.hits(bx, 3)) continue;
-              const p0 = [m.x, m.side < 0 ? m.y - edge : m.y + edge];
-              const p1 = [m.x, m.side < 0 ? bx[3] + 2 : bx[1] - 2];
-              if (Math.abs(p1[1] - p0[1]) > 3 && !placer.leaderClear(p0, p1)) continue;
-              // Prefer short leaders, and spots that leave room for the leaders of
-              // symbols not yet labelled (a label over another symbol blocks its leader).
-              const blocked = marks.filter((o) => o !== m && !done.has(o) && o.side === m.side && o.x >= bx[0] - 3 && o.x <= bx[2] + 3).length;
-              const cost = row + blocked * 6;
-              if (cost < bestCost) { bestCost = cost; best = { lines, anchor, x: m.x + dx, y, box: bx, lead: [p0, p1] }; }
-            }
-            if (bestCost <= row) break;    // no deeper row can do better
-          }
-          if (best) { level = 3 - ti; break; }
+          if (!best && fallback) { best = fallback; level = fallback.level; }
+          done.add(m);
+          if (!best) { score -= 20; continue; }
+          score += level;
+          lead += Math.abs(best.lead[1][1] - best.lead[0][1]);
+          pl.box(best.box);
+          pl.line(best.lead, 0.5);
+          out.push({ m, ...best });
         }
-        done.add(m);
-        if (!best) { score -= 20; continue; }
-        score += level;
-        placer.box(best.box);
-        if (best.lead) placer.line(best.lead, 0.5);
-        placed.push({ m, ...best });
+        return { placer: pl, placed: out, score, lead };
       }
-      return { placer, placed, score };
-      }
-      // Height: the drawing runs from its highest label to its lowest, then the axis.
-      const minY = Math.min(RY - 40, ...placed.map((p) => p.box[1]));
-      const maxY = Math.max(RY + 40, ...placed.map((p) => p.box[3]));
+
+      // 3. Draw. Height: from the highest label to the lowest, then the ruler.
+      const minY = Math.min(RY - 40, ...placed.map((p) => p.box[1]), ...marks.map((m) => m.y - SYM));
+      const maxY = Math.max(RY + 40, ...placed.map((p) => p.box[3]), ...marks.map((m) => m.y + SYM));
       const ty = -minY + 10;
       const axisY = maxY + 28;
       const H = axisY - minY + 10 + 46;
-
       let s = `<g transform="translate(0 ${ty.toFixed(1)})">`;
-      // The site's hairline, from the top to the ruler, broken around labels.
-      s += brokenVLine(X(0), minY + 4, axisY, placed.map((p) => p.box).concat(marks.filter((m) => !m.site).map((m) => [m.x - SYM / 2, m.y - SYM / 2, m.x + SYM / 2, m.y + SYM / 2])),
+      // The site's line: dotted red from the river down to "site" on the ruler, broken around labels.
+      s += brokenVLine(X(0), RY + 10, axisY, placed.map((p) => p.box).concat(marks.filter((m) => !m.site && m.kind !== "confluence").map((m) => [m.x - SYM / 2, m.y - SYM / 2, m.x + SYM / 2, m.y + SYM / 2])),
         `stroke="${C.red}" stroke-width="1" stroke-dasharray="2 3"`);
       // The river: solid blue upstream, dashed navy downstream (as on the survey map), arrow for the flow.
       s += `<rect x="${X(-up).toFixed(1)}" y="${RY - 4}" width="${(X(down) - X(-up)).toFixed(1)}" height="8" fill="${C.waterFill}"/>`;
       s += `<line x1="${X(-up).toFixed(1)}" y1="${RY}" x2="${X(0).toFixed(1)}" y2="${RY}" stroke="${C.blue}" stroke-width="2.5"/>`;
       s += `<line x1="${X(0).toFixed(1)}" y1="${RY}" x2="${X(down).toFixed(1)}" y2="${RY}" stroke="${C.navy}" stroke-width="2.5" stroke-dasharray="6 3"/>`;
-      s += `<path d="M${(X(down) + 2).toFixed(1)} ${RY - 5}l9 5l-9 5z" fill="${C.navy}"/>`;
+      s += `<path d="${arrowHead(X(down) + 1, RY)}" fill="${C.navy}"/>`;
       // Joining rivers.
-      for (const m of marks) if (m.it.kind === "confluence") s += `<path d="M${m.x.toFixed(1)} ${RY + 26}L${(m.x + 18).toFixed(1)} ${RY + 3}" stroke="${C.water}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
-      // Leaders, then symbols, then labels.
-      for (const p of placed) if (p.lead && Math.abs(p.lead[1][1] - p.lead[0][1]) > 2) s += `<line x1="${p.lead[0][0].toFixed(1)}" y1="${p.lead[0][1].toFixed(1)}" x2="${p.lead[1][0].toFixed(1)}" y2="${p.lead[1][1].toFixed(1)}" stroke="${C.navy}" stroke-width="1"/>`;
+      for (const m of marks) if (m.kind === "confluence") s += `<path d="M${m.x.toFixed(1)} ${RY + 26}L${(m.x + 18).toFixed(1)} ${RY + 3}" stroke="${C.water}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
+      // Stems from the river to each symbol, then leaders, symbols and labels.
       for (const m of marks) {
-        if (m.it.kind === "confluence") continue;
-        if (!m.site) {
-          const trueX = X(m.it.river_mi);
-          s += `<line x1="${trueX.toFixed(1)}" y1="${RY + (m.side < 0 ? -4 : 4)}" x2="${m.x.toFixed(1)}" y2="${(m.y - m.side * (SYM / 2)).toFixed(1)}" stroke="${C.navy}" stroke-width="1"/>`;
-        }
-        s += symbol(m.site ? "site" : m.it.kind, m.x, m.y, m.site ? 18 : SYM, C);
+        if (m.site || m.kind === "confluence") continue;
+        s += `<line x1="${m.x.toFixed(1)}" y1="${RY + m.side * 4}" x2="${m.x.toFixed(1)}" y2="${(m.y - m.side * (SYM / 2)).toFixed(1)}" stroke="${C.navy}" stroke-width="1"/>`;
       }
+      for (const p of placed) if (Math.abs(p.lead[1][1] - p.lead[0][1]) > 2) s += `<line x1="${p.lead[0][0].toFixed(1)}" y1="${p.lead[0][1].toFixed(1)}" x2="${p.lead[1][0].toFixed(1)}" y2="${p.lead[1][1].toFixed(1)}" stroke="${C.navy}" stroke-width="1"/>`;
+      for (const m of marks) if (m.kind !== "confluence") s += symbol(m.site ? "site" : m.kind, m.x, m.y, m.site ? 18 : SYM, C);
       for (const p of placed) s += labelBlock(p.lines, p.anchor, p.x, p.y, "#fff", step);
       // The river's name, below the river near the upstream end, where it is clear.
       for (let x = X(-up) + 2; x < X(down) - 60; x += 12) {
         const bx = textBox(river, "water", "start", x, RY + 22);
-        if (placer.hits(bx, 2) === 0) { s += label(x, RY + 22, river, "water", "start", "#fff"); placer.box(bx); break; }
+        if (placer.hits(bx, 4) === 0) { s += label(x, RY + 22, river, "water", "start", "#fff"); placer.box(bx); break; }
       }
       // Ruler in river miles.
       s += `<line x1="${X(-up).toFixed(1)}" y1="${axisY}" x2="${X(down).toFixed(1)}" y2="${axisY}" stroke="${C.inkSoft}" stroke-width="1"/>`;
@@ -899,12 +1033,12 @@
     const keyItems = [
       [keySwatch(symbol("site", 11, 8, 14, C0)), "Site"],
       [keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.blue}" stroke-width="2.5"/>`), "River upstream"],
-      [keySwatch(`<line x1="1" y1="8" x2="15" y2="8" stroke="${C0.navy}" stroke-width="2.5" stroke-dasharray="5 3"/><path d="M15 3l6 5l-6 5z" fill="${C0.navy}"/>`), "River downstream, arrow shows the flow"],
+      [keySwatch(`<line x1="1" y1="8" x2="14" y2="8" stroke="${C0.navy}" stroke-width="2.5" stroke-dasharray="5 3"/><path d="${arrowHead(14, 8)}" fill="${C0.navy}"/>`), "River downstream, arrow shows the flow"],
     ];
     for (const k of ["gage", "power_plant", "dam", "lake"]) if (kinds.has(k)) keyItems.push([keySwatch(symbol(k, 11, 8, 15, C0)), KIND_NAMES[k]]);
     if (kinds.has("confluence")) keyItems.push([keySwatch(`<path d="M4 14L18 3" stroke="${C0.water}" stroke-width="3" stroke-linecap="round"/>`), "A river joining"]);
     const key = keyList(keyItems, "Key to the river strip");
-    key.append(el("li", { class: "hg-key__plain", text: "Where a name does not fit, the strip shows the feature's number from the table below." }));
+    key.append(el("li", { class: "hg-key__plain", text: "Features of one kind closer than a symbol's width share one symbol and one label. Where a name does not fit, the strip shows the feature's number from the table below." }));
     return figure({ kind: "profile", title, what: `Features on the ${river} within ${fmt(up)} river miles up and ${fmt(down)} down, by river mile`, asOf: block.as_of, source: block.source, summary, note: block.note, key, tables: [t], draw });
   }
 
@@ -940,9 +1074,24 @@
       shownMonths.push({ y: d.getUTCFullYear(), m: d.getUTCMonth() });
       d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
     }
+    // Since the reservoir system filled (when the engine gives it): each
+    // month's percentiles and the lowest daily flow for those years only,
+    // shown beside the whole record's. Absent, nothing extra is drawn.
+    const regMonthly = block.regulated_monthly && typeof block.regulated_monthly === "object" && Object.keys(block.regulated_monthly).length ? block.regulated_monthly : null;
+    const regLow = isNum(block.regulated_record_low_cfs) ? block.regulated_record_low_cfs : null;
+    const regPeriod = block.regulated_period || null;
+    const regYear = String(regPeriod || "").match(/\d{4}/);           // "1967" from "1967 to 2026"
+    const sinceFilled = `since the reservoir system filled${regPeriod ? ` (${regPeriod})` : ""}`;
+    const wholeRecord = `whole record${block.period ? ` (${block.period})` : ""}`;
     const values = series.map((p) => p.cfs);
-    for (const sm of shownMonths) { const st = monthly[String(sm.m + 1)]; if (st) for (const k of ["p10", "p25", "p50", "p75", "p90"]) if (isNum(st[k])) values.push(st[k]); }
+    for (const sm of shownMonths) {
+      for (const table of [monthly, regMonthly || {}]) {
+        const st = table[String(sm.m + 1)];
+        if (st) for (const k of ["p10", "p25", "p50", "p75", "p90"]) if (isNum(st[k])) values.push(st[k]);
+      }
+    }
     if (isNum(block.record_low_cfs)) values.push(block.record_low_cfs);
+    if (regLow !== null) values.push(regLow);
     for (const t of targets) values.push(t.cfs);
     const top = Math.max(...values, amount || 0);
     const useLog = amount !== null ? amount / top < 0.02 : (Math.min(...values) / top) < 0.05;
@@ -953,6 +1102,8 @@
       const narrow = W < NARROW;
       // The vertical scale.
       let lo, hi, gridValues;
+      // niceUp(v): the first round number (1, 2 or 5 times a power of ten) at
+      // or above v, for the top of the scale and the step between grid lines.
       const niceUp = (v) => { const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 5, 10].map((m) => m * p).find((x) => x >= v * 0.999); };
       if (useLog) {
         lo = 10 ** Math.floor(Math.log10(Math.min(...values, amount || Infinity) * 0.98));
@@ -974,10 +1125,11 @@
       if (last) refs.push({ v: last.cfs, text: narrow ? fmtCfs(last.cfs) : `${day(last.date).replace(/, \d{4}$/, "")}: ${fmtCfs(last.cfs)}`, style: "strong" });
       for (const t of targets) refs.push({ v: t.cfs, text: narrow ? fmtCfs(t.cfs) : `Target ${fmtCfs(t.cfs)}`, style: "note" });
       if (isNum(block.record_low_cfs)) refs.push({ v: block.record_low_cfs, text: narrow ? fmtCfs(block.record_low_cfs) : `Record low ${fmtCfs(block.record_low_cfs)}`, style: "note" });
+      if (regLow !== null) refs.push({ v: regLow, text: narrow ? fmtCfs(regLow) : `Low since ${regYear ? regYear[0] : "filled"} ${fmtCfs(regLow)}`, style: "note" });
       if (amount !== null) refs.push({ v: amount, text: narrow ? fmtCfs(amount) : `Amount ${fmtCfs(amount)}`, style: "strong", isAmount: true });
       const mr = Math.ceil(Math.max(30, ...refs.map((r) => textWidth(r.text, r.style)))) + 26;
       const mt = 26 + (someMonths ? 10 : 0), mb = 46;
-      const ph = narrow ? 230 : 280;
+      const ph = printing ? 200 : narrow ? 230 : 280;   // the plot's height (shorter on paper)
       const pw = W - ml - mr;
       const amountGap = amount !== null ? 22 : 0;       // room at the right of the plot for the amount's bar
       const H = mt + ph + mb;
@@ -1017,6 +1169,13 @@
         if (isNum(st.p25) && isNum(st.p75)) s += `<rect x="${xa.toFixed(1)}" y="${Y(st.p75).toFixed(1)}" width="${(xb - xa).toFixed(1)}" height="${(Y(st.p25) - Y(st.p75)).toFixed(1)}" fill="${C.waterFill}"/>`;
         if (isNum(st.p50)) s += `<line x1="${xa.toFixed(1)}" y1="${Y(st.p50).toFixed(1)}" x2="${xb.toFixed(1)}" y2="${Y(st.p50).toFixed(1)}" stroke="${C.waterDeep}" stroke-width="1.25"/>`;
       }
+      // Each month's median since the reservoir system filled, dashed navy.
+      if (regMonthly) {
+        for (const me of monthEdges) {
+          const st = regMonthly[String(me.m + 1)];
+          if (st && isNum(st.p50)) s += `<line x1="${X(me.a).toFixed(1)}" y1="${Y(st.p50).toFixed(1)}" x2="${X(me.b).toFixed(1)}" y2="${Y(st.p50).toFixed(1)}" stroke="${C.navy}" stroke-width="1.25" stroke-dasharray="4 2.5"/>`;
+        }
+      }
       // Scenario months: a navy bar above the plot over each month the scenario covers.
       if (someMonths) {
         for (const me of monthEdges) if (months.includes(me.m + 1)) s += `<rect x="${X(me.a).toFixed(1)}" y="${mt - 9}" width="${(X(me.b) - X(me.a)).toFixed(1)}" height="5" fill="${C.navy}"/>`;
@@ -1024,6 +1183,8 @@
       // Reference lines: targets dashed navy, the record low dotted ink.
       for (const t of targets) s += `<line x1="${ml}" y1="${Y(t.cfs).toFixed(1)}" x2="${(ml + pw).toFixed(1)}" y2="${Y(t.cfs).toFixed(1)}" stroke="${C.navy}" stroke-width="1.25" stroke-dasharray="7 4"/>`;
       if (isNum(block.record_low_cfs)) s += `<line x1="${ml}" y1="${Y(block.record_low_cfs).toFixed(1)}" x2="${(ml + pw).toFixed(1)}" y2="${Y(block.record_low_cfs).toFixed(1)}" stroke="${C.ink}" stroke-width="1.25" stroke-dasharray="1.5 3"/>`;
+      // The lowest flow since the reservoir system filled: a dot-dash ink line.
+      if (regLow !== null) s += `<line x1="${ml}" y1="${Y(regLow).toFixed(1)}" x2="${(ml + pw).toFixed(1)}" y2="${Y(regLow).toFixed(1)}" stroke="${C.ink}" stroke-width="1.25" stroke-dasharray="8 3 1.5 3"/>`;
       // The daily flow, broken where days are missing, and its last day marked.
       if (series.length) {
         let d = "", prev = null;
@@ -1079,7 +1240,9 @@
     keyItems.push([keySwatch(`<rect x="1" y="1" width="20" height="14" fill="${C0.waterFill}" fill-opacity="0.45"/><rect x="1" y="4.5" width="20" height="7" fill="${C0.waterFill}"/><line x1="1" y1="8" x2="21" y2="8" stroke="${C0.waterDeep}" stroke-width="1.25"/>`),
       "Usual range for the month: 10th to 90th percentile (light), 25th to 75th (darker), median (line)"]);
     if (targets.length) keyItems.push([keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.navy}" stroke-width="1.25" stroke-dasharray="7 4"/>`), targets.map((t) => `${t.label}, ${fmtCfs(t.cfs)} cfs`).join("; ")]);
-    if (isNum(block.record_low_cfs)) keyItems.push([keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.ink}" stroke-width="1.25" stroke-dasharray="1.5 3"/>`), `Lowest daily flow on record, ${fmtCfs(block.record_low_cfs)} cfs (${day(block.record_low_date)})`]);
+    if (regMonthly) keyItems.push([keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.navy}" stroke-width="1.25" stroke-dasharray="4 2.5"/>`), `Median for the month ${sinceFilled}`]);
+    if (isNum(block.record_low_cfs)) keyItems.push([keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.ink}" stroke-width="1.25" stroke-dasharray="1.5 3"/>`), `Lowest daily flow, ${wholeRecord}: ${fmtCfs(block.record_low_cfs)} cfs (${day(block.record_low_date)})`]);
+    if (regLow !== null) keyItems.push([keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.ink}" stroke-width="1.25" stroke-dasharray="8 3 1.5 3"/>`), `Lowest daily flow ${sinceFilled}: ${fmtCfs(regLow)} cfs${block.regulated_record_low_date ? ` (${day(block.regulated_record_low_date)})` : ""}`]);
     if (amount !== null) keyItems.push([keySwatch(`<rect x="7" y="2" width="8" height="13" fill="${C0.navy}"/>`), `Amount of the scenario, ${fmtCfs(amount)} cfs, to scale`]);
     if (someMonths) keyItems.push([keySwatch(`<rect x="1" y="5" width="20" height="5" fill="${C0.navy}"/>`), "Months in the scenario"]);
     const key = keyList(keyItems, "Key to the flow chart");
@@ -1093,7 +1256,13 @@
       refRows.push({ cells: ["Lowest daily mean in the chart", fmtCfs(loP.cfs), day(loP.date)] });
     }
     for (const t of targets) refRows.push({ cells: [t.label, fmtCfs(t.cfs), "not dated"] });
-    refRows.push({ cells: ["Lowest daily flow on record", fmtCfs(block.record_low_cfs), block.record_low_date ? day(block.record_low_date) : NOT_AVAILABLE_TEXT] });
+    if (regLow !== null || regMonthly) {
+      // Both periods, each named, when the engine gives the later one.
+      refRows.push({ cells: [`Lowest daily flow, ${wholeRecord}`, fmtCfs(block.record_low_cfs), block.record_low_date ? day(block.record_low_date) : NOT_AVAILABLE_TEXT] });
+      refRows.push({ cells: [`Lowest daily flow ${sinceFilled}`, fmtCfs(regLow), block.regulated_record_low_date ? day(block.regulated_record_low_date) : NOT_AVAILABLE_TEXT] });
+    } else {
+      refRows.push({ cells: ["Lowest daily flow on record", fmtCfs(block.record_low_cfs), block.record_low_date ? day(block.record_low_date) : NOT_AVAILABLE_TEXT] });
+    }
     refRows.push({ cells: ["Amount of the scenario", amount === null ? NOT_AVAILABLE_TEXT : fmtCfs(amount), "as entered"] });
     const refTable = table(`Flow values at ${block.gage_label || "the gage"}, cubic feet per second`, ["Value", "Cubic feet per second", "Date"], refRows, { numeric: [1], fit: true });
     const monthRows = [];
@@ -1103,7 +1272,16 @@
       monthRows.push({ cells: [MONTHS_LONG[m - 1], fmtCfs(st.p10), fmtCfs(st.p25), fmtCfs(st.p50), fmtCfs(st.p75), fmtCfs(st.p90), months.length ? (months.includes(m) ? "Yes" : "No") : NOT_AVAILABLE_TEXT] });
     }
     const monthTable = monthRows.length ? table("Usual flow for each month (percentiles of daily mean flow), cubic feet per second",
-      ["Month", "10th percentile", "25th", "Median", "75th", "90th", "In the scenario"], monthRows, { numeric: [1, 2, 3, 4, 5] }) : null;
+      ["Month", "10th percentile", "25th", "Median", "75th", "90th", "In the scenario"], monthRows, { numeric: [1, 2, 3, 4, 5], className: "hg-table--months" }) : null;
+    // The same table for the years since the reservoir system filled, when given.
+    const regRows = [];
+    for (let m = 1; m <= 12 && regMonthly; m++) {
+      const st = regMonthly[String(m)];
+      if (!st) continue;
+      regRows.push({ cells: [MONTHS_LONG[m - 1], fmtCfs(st.p10), fmtCfs(st.p25), fmtCfs(st.p50), fmtCfs(st.p75), fmtCfs(st.p90), months.length ? (months.includes(m) ? "Yes" : "No") : NOT_AVAILABLE_TEXT] });
+    }
+    const regTable = regRows.length ? table(`Usual flow for each month ${sinceFilled} (percentiles of daily mean flow), cubic feet per second`,
+      ["Month", "10th percentile", "25th", "Median", "75th", "90th", "In the scenario"], regRows, { numeric: [1, 2, 3, 4, 5], className: "hg-table--months-since" }) : null;
     let daily = null;
     if (series.length) {
       daily = el("details", { class: "hg-details" });
@@ -1115,9 +1293,11 @@
     const summary = `${series.length ? `Daily mean flow at ${block.gage_label || "the gage"} from ${day(series[0].date)} to ${day(last.date)}, ${fmtCfs(last.cfs)} cfs on the last day` : `Usual flow by month at ${block.gage_label || "the gage"}; no daily values`}, ` +
       `drawn on a ${useLog ? "logarithmic" : "linear"} scale over each month's usual range.` +
       (targets.length ? ` Targets: ${targets.map((t) => `${t.label} ${fmtCfs(t.cfs)} cfs`).join(", ")}.` : "") +
-      (isNum(block.record_low_cfs) ? ` Lowest daily flow on record: ${fmtCfs(block.record_low_cfs)} cfs (${day(block.record_low_date)}).` : "") +
+      (isNum(block.record_low_cfs) ? ` Lowest daily flow, ${wholeRecord}: ${fmtCfs(block.record_low_cfs)} cfs (${day(block.record_low_date)}).` : "") +
+      (regLow !== null ? ` Lowest daily flow ${sinceFilled}: ${fmtCfs(regLow)} cfs${block.regulated_record_low_date ? ` (${day(block.regulated_record_low_date)})` : ""}.` : "") +
+      (regMonthly ? " A dashed line marks each month's median for those years." : "") +
       share + (someMonths ? ` Months in the scenario: ${months.map((m) => MONTHS_LONG[m - 1]).join(", ")}.` : "");
-    return figure({ kind: "flow", title, what: `Daily mean flow at ${block.gage_label || "the gage"}${block.gage_id ? ` (USGS ${block.gage_id})` : ""} and its usual range by month`, asOf: block.as_of, source: block.source, summary, note: block.note, key, tables: [refTable, monthTable, daily], draw });
+    return figure({ kind: "flow", title, what: `Daily mean flow at ${block.gage_label || "the gage"}${block.gage_id ? ` (${/^USGS/.test(block.gage_id) ? "" : "USGS "}${block.gage_id})` : ""} and its usual range by month`, asOf: block.as_of, source: block.source, summary, note: block.note, key, tables: [refTable, monthTable, regTable, daily], draw });
   }
 
   // ---- 9. Wells by distance band ---------------------------------------------------------
@@ -1220,10 +1400,13 @@
       return { svg: s, height: y + boxH + 4 };
     }
 
-    // Key: each type's fill.
+    // Key: each type's fill, for the types the bars draw (a type with no
+    // record in any band draws nothing, so it is left out of the key; the
+    // table still lists it with its zeros).
     const C0 = palette();
     const kid = nextId("hgk");
-    const keyItems = types.map((t) => {
+    const drawnTypes = types.filter((t) => bands.some((b) => { const v = (b.counts || {})[t]; return !isNum(v) || v > 0; }));
+    const keyItems = drawnTypes.map((t) => {
       const f = typeFill(t, kid, C0);
       const none = bands.every((b) => !isNum((b.counts || {})[t]));
       return [keySwatch(`<defs>${f.def}</defs><rect x="1" y="2" width="20" height="12" fill="${f.fill}" stroke="${f.stroke === "none" ? C0.outline : f.stroke}" stroke-width="1"/>`), `${TYPE_NAMES[t] || t}${none ? " (not available)" : ""}`];
@@ -1255,6 +1438,35 @@
     return isNum(v[0][0]) ? [v] : v.filter((l) => Array.isArray(l) && l.length > 1);
   }
 
+  /*
+    Join pieces of a line whose ends meet (within `tol` miles), so a river
+    cut into pieces by the engine draws as one unbroken line. A piece may
+    meet the next one end to start, or either may run the other way.
+  */
+  function joinLines(lines, tol = 0.01) {
+    const pieces = lines.map((l) => l.slice());
+    const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= tol;
+    let joined = true;
+    while (joined) {
+      joined = false;
+      for (let i = 0; i < pieces.length && !joined; i++) {
+        for (let j = 0; j < pieces.length && !joined; j++) {
+          if (i === j) continue;
+          const a = pieces[i], b = pieces[j];
+          // Turn b around when its far end is the one that meets a's end.
+          let next = null;
+          if (near(a[a.length - 1], b[0])) next = b;
+          else if (near(a[a.length - 1], b[b.length - 1])) next = b.slice().reverse();
+          if (!next) continue;
+          pieces[i] = a.concat(next.slice(1));
+          pieces.splice(j, 1);
+          joined = true;
+        }
+      }
+    }
+    return pieces;
+  }
+
   /* The shortest distance from a point to a line made of points. */
   function distToLine(p, line) {
     let best = Infinity;
@@ -1266,6 +1478,11 @@
       best = Math.min(best, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy));
     }
     return best;
+  }
+
+  /* "1 well record is drawn by type." or "3 well records are drawn by type." */
+  function wellsDrawnText(n) {
+    return n === 1 ? "1 well record is drawn by type." : `${fmt(n)} well records are drawn by type.`;
   }
 
   /* A message used when the screening view is off or has no data. */
@@ -1289,8 +1506,12 @@
     if (!block.frame || !isNum(block.frame.width_mi) || !isNum(block.frame.height_mi)) return notAvailable(title, block.note, "plan");
     const fw = block.frame.width_mi, fh = block.frame.height_mi;
     const center = Array.isArray(block.frame.center) ? block.frame.center : [0, 0];
-    const rivers = asLines(block.river_line);
-    const walls = asLines(block.valley_wall);
+    // Every piece of the river (the engine may cut it where it leaves the
+    // frame or bends), joined where the pieces meet, so it crosses the map.
+    const rivers = joinLines(asLines(block.river_lines || block.river_line));
+    // The valley wall's real segments (valley_wall_lines); the older single
+    // outline (valley_wall) runs along the frame's edges, so it is the fallback only.
+    const walls = joinLines(asLines(block.valley_wall_lines || block.valley_wall));
     // Rings with a value and a shape, the largest drop (the innermost ring) first.
     const rings = (block.rings || []).filter((r) => isNum(r.feet) && Array.isArray(r.polygon) && r.polygon.length > 2).slice().sort((a, b) => b.feet - a.feet);
     // Well records with a place on the map; public supply wells are never drawn.
@@ -1301,6 +1522,8 @@
     // How far each ring reaches from the site, within the map.
     const reach = rings.map((r) => Math.max(0, ...r.polygon.filter((p) => Math.abs(p[0] - center[0]) <= fw / 2 && Math.abs(p[1] - center[1]) <= fh / 2).map((p) => Math.hypot(p[0], p[1]))));
 
+    /* Draw the drawdown map at a given width (W pixels): rings, river, valley wall, well records
+       and labels, then the scale bar and north arrow under it. */
     function draw(W, id) {
       const C = palette();
       const narrow = W < NARROW;
@@ -1537,12 +1760,14 @@
     const ringTable = table("Rings of equal estimated drop, high end of the range", ["Ring", "Farthest point from the site within the map (mi)"],
       rings.map((r, i) => ({ cells: [`${fmt(r.feet, r.feet % 1 ? 1 : 0)} ft`, fmtMi(reach[i])] })), { numeric: [1], fit: true });
     const wellTable = table("Well records on the map", ["Well record", "Type", "Distance from the site (mi)", "On the map"],
-      wells.map((w) => ({ cells: [w.label || "Well record", WELL_NAMES[wellType(w)] || "Other", fmtMi(w.distance_mi), inFrame(w) ? "Yes" : "Beyond the map's edge"] })), { numeric: [2] });
+      wells.map((w) => ({ cells: [w.label || "Well record", WELL_NAMES[wellType(w)] || "Other", fmtMi(w.distance_mi), inFrame(w) ? "Yes" : "Beyond the map's edge"] })), { numeric: [2], className: "hg-table--onmap" });
     const oneFt = rings.findIndex((r) => r.feet === 1);
     const summary = `Map of the site, north up, with dashed rings of equal estimated long-term drop of ${rings.map((r) => fmt(r.feet, r.feet % 1 ? 1 : 0)).join(", ")} feet at the high end of the assumed range, ` +
       `cut at the river and stopped at the valley wall.${oneFt >= 0 ? ` Within the map, the 1-foot ring reaches about ${fmtMi(reach[oneFt])} miles from the site.` : ""} ` +
-      `${wells.filter(inFrame).length} well records are drawn by type. ${block.label || "Screening estimate with assumed aquifer values; not a finding."}`;
-    return figure({ kind: "plan", title, what: `Rings of equal estimated drop around the site, ${fmt(fw, 1)} by ${fmt(fh, 1)} miles`, asOf: block.as_of, source: block.source,
+      `${wellsDrawnText(wells.filter(inFrame).length)} ${block.label || "Screening estimate with assumed aquifer values; not a finding."}`;
+    // On paper the map is drawn 420 pixels (4.4 inches) wide, so it is under
+    // 3.8 inches tall with its key beside it (report-graphics.css).
+    return figure({ kind: "plan", printWidth: 420, title, what: `Rings of equal estimated drop around the site, ${fmt(fw, 1)} by ${fmt(fh, 1)} miles`, asOf: block.as_of, source: block.source,
       screening: block.label || "Screening estimate with assumed aquifer values; not a finding", summary, note: block.note, key, tables: [ringTable, wellTable], draw });
   }
 
@@ -1564,7 +1789,9 @@
     const WTL = sec.water_level_ft, DEPTH = sec.depth_ft;
     const COL = isNum(sec.water_column_ft) ? sec.water_column_ft : DEPTH - WTL;
     const THICK = isNum(sec.aquifer_thickness_ft) ? sec.aquifer_thickness_ft : null;
+    // rn: feet from the site well to the nearest well record (half a mile when not known).
     const rn = (isNum(sec.distance_mi) ? sec.distance_mi : 0.5) * 5280;
+    // a: feet from the site well to the river (null when not known).
     const a = isNum(sec.river_distance_mi) ? sec.river_distance_mi * 5280 : null;
     const rateText = block.assumptions && isNum(block.assumptions.rate_gpd) ? `${fmt(block.assumptions.rate_gpd)} gal/day` : null;
     // The cone's shape: the river-fed (image well) form, scaled so it passes
@@ -1587,12 +1814,21 @@
       const narrow = W < NARROW;
       const zMax = Math.max(THICK ? THICK + 18 : DEPTH * 1.3, DEPTH + 14, WTL + sec.high_ft * 3 + 10);
       const mt = 72, mb = 8;
-      const H = narrow ? 300 : 320;
+      const H = printing ? 270 : narrow ? 300 : 320;     // the drawing's height (shorter on paper)
       const k = (H - mt - mb) / zMax;
       // How far down the drawing a depth (feet below the ground) sits.
       const Y = (ft) => mt + ft * k;
+      // Where things sit across the drawing (pixels from the left edge; the
+      // distances between them are not to scale):
+      //   xr0, xr1  the river channel's left and right banks
+      //   xw        the well at the site
+      //   xn        the nearest well record
       const xr0 = 4, xr1 = Math.round(W * (narrow ? 0.17 : 0.14)), xw = Math.round(W * (narrow ? 0.36 : 0.34)), xn = Math.round(W * (narrow ? 0.6 : 0.66));
-      const xr = (x) => (x <= xw ? (xw - x) / (xw - xr1) * (a || rn * 0.4) : (x - xw) / (xn - xw) * rn); // feet from the site well (not to scale)
+      // xr(x): how many feet a point x pixels across is from the site well, on
+      // the river side (left of xw) or the far side (right of xw).
+      const xr = (x) => (x <= xw ? (xw - x) / (xw - xr1) * (a || rn * 0.4) : (x - xw) / (xn - xw) * rn);
+      // s0(x): the drop in the water level, in feet, x pixels across: none
+      // under the river, fading toward the river, the cone on the far side.
       const s0 = (x) => {
         if (x <= xr1) return 0;
         if (x < xw) {
@@ -1608,7 +1844,7 @@
         `<pattern id="${ids.sand}" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#fff"/><circle cx="2" cy="2" r="1.05" fill="${C.field}" fill-opacity="0.5"/><circle cx="6.5" cy="6.5" r="0.85" fill="${C.field}" fill-opacity="0.4"/></pattern>` +
         `<pattern id="${ids.rock}" width="16" height="10" patternUnits="userSpaceOnUse"><rect width="16" height="10" fill="${C.landOut}"/><path d="M0 9.5H16M8 0V9.5" stroke="${C.field}" stroke-opacity="0.5" stroke-width="0.8"/></pattern>` +
         `<pattern id="${ids.hatch}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#fff"/><line x1="0" y1="0" x2="0" y2="4" stroke="${C.navy}" stroke-width="1.6"/></pattern>` +
-        `<marker id="${ids.arrow}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${C.waterDeep}"/></marker>` +
+        `<marker id="${ids.arrow}" viewBox="0 0 8 9" refX="7" refY="4.5" markerWidth="8" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="${arrowHead(0, 4.5)}" fill="${C.waterDeep}"/></marker>` +
         `<clipPath id="${ids.chan}"><path d="${chan}"/></clipPath></defs>`;
       const placer = makePlacer([2, 2, W - 2, H - 2]);
       // Ground: dry soil above the water level, sand and gravel below, bedrock under it.
@@ -1633,10 +1869,11 @@
       placer.line([[xr1, Y(WTL)], [W, Y(WTL)]], 0.7);
       placer.line([[0, Y(0)], [W, Y(0)]], 0.8);
       if (THICK) placer.line([[0, bottomAq], [W, bottomAq]], 0.5);
-      // River water moving through the sand and gravel to the well.
+      // River water moving through the sand and gravel to the well: three
+      // arrows of the same length, one under another.
       const flowDepths = [0.45, 0.62, 0.79].map((f) => WTL + (Math.min(THICK || zMax, zMax) - WTL) * f);
-      flowDepths.forEach((ft, i) => {
-        const x1 = xr1 - 12 + i * 5, x2 = xw - 12;
+      flowDepths.forEach((ft) => {
+        const x1 = xr1 - 6, x2 = xw - 12;
         const d = `M${x1} ${Y(ft).toFixed(1)}Q${((x1 + x2) / 2).toFixed(1)} ${(Y(ft) - 7).toFixed(1)} ${x2} ${Y(ft - 3).toFixed(1)}`;
         s += `<path d="${d}" fill="none" stroke="${C.waterDeep}" stroke-width="1.5" marker-end="url(#${ids.arrow})"/>`;
         placer.line([[x1, Y(ft)], [(x1 + x2) / 2, Y(ft) - 5], [x2, Y(ft - 3)]], 1);
@@ -1672,7 +1909,7 @@
       s += dim(xw + 8, xn - 10, `${fmtMi(sec.distance_mi)} mi`);
       // Labels above the ground: the note on its own line, then the three names.
       const top1 = 14, top2 = 36;
-      const depthNote = narrow ? "Depths to scale; distances not" : "Depths to scale; distances not to scale";
+      const depthNote = narrow ? "Distances not to scale" : "Depths to scale; distances not to scale";
       s += label(W - 4, top1, depthNote, "note", "end", "#fff"); placer.box(textBox(depthNote, "note", "end", W - 4, top1));
       const names = [
         [xr0, "start", block.river_name || "River", "water"],
@@ -1796,34 +2033,89 @@
   };
   const STATUTE_URL = "https://revisor.mo.gov/main/OneSection.aspx?section=640.406";
 
+  // The report's sections by id, for the "See:" link of each entry when the
+  // page does not pass the titles (options.sections) itself.
+  const SECTION_NAMES = {
+    scenario: "Scenario and border", location: "Site location", surface: "Surface water", river: "River profile",
+    flow: "Flow context", groundwater: "Groundwater", wells: "Wells by distance", drawdown: "Drawdown screening",
+    drought: "Drought", declarations: "Drought declarations", uses: "Existing water uses", search: "Everything found",
+  };
+
+  /* True when an evidence item is the statute's lead-in to the items of
+     subsection 4 (cite ".4", status "context"), not an item of its own. */
+  function isLeadIn(c) {
+    return Boolean(c) && String(c.status || "") === "context" && /^(§\s*640\.406)?\.4$/.test(String(c.cite || "").trim());
+  }
+
+  /* The lead-in, as one row of the board: the citation and the statute's
+     words, quoted exactly as the engine gives them. intro: text, or
+     { cite, heading, quote }. Returns null when there is no quote. */
+  function leadInEntry(intro, level) {
+    const o = typeof intro === "string" ? { quote: intro } : intro || {};
+    if (!o.quote) return null;
+    const cite = /^§/.test(o.cite || "") ? o.cite : `§ 640.406${o.cite || ".4"}`;
+    const id = nextId("hge");
+    const li = el("li", { class: "hg-entry hg-entry--lead" });
+    const head = el(`h${level}`, { class: "hg-entry__title", id: `${id}-h` }, [el("span", { class: "hg-entry__cite", text: cite }), o.heading ? ` ${o.heading}` : ""]);
+    li.append(el("div", { class: "hg-entry__side" }, [head]));
+    li.append(el("div", { class: "hg-entry__main" }, [el("blockquote", { class: "hg-entry__quote", cite: STATUTE_URL }, [el("p", { text: o.quote })])]));
+    return li;
+  }
+
   /*
     evidenceBoard(cards, options): one entry per item of § 640.406: the
-    statute's words quoted exactly, a plain heading, the facts this survey
-    holds (each linked to its part of the report), and where the rest comes
-    from. Every entry looks the same: no ratings, no colors, no marks that
-    could read as passing or failing. options.level sets the heading level
-    (3 unless given).
+    statute's words quoted exactly, a plain heading, where the facts come
+    from (its status), the facts this survey holds as plain sentences, and
+    one "See:" link to the part of the report that holds most of them.
+    Every entry looks the same: no ratings, no colors, no marks that could
+    read as passing or failing.
+    options:
+      level     heading level of each entry (3 unless given)
+      sections  { section id: title } of the page's report, for the "See:" links
+      intro     the statute's lead-in to the items of subsection 4 (text or
+                { cite, heading, quote }); an item with cite ".4" and status
+                "context" in the cards serves too. It is set above the first
+                ".4(...)" entry; nothing extra is drawn when there is none.
   */
   function evidenceBoard(cards, options = {}) {
     const title = "Facts by item of § 640.406";
     if (!Array.isArray(cards) || !cards.length) return notAvailable(title, "This survey has no evidence entries.", "board");
     const level = clamp(Number(options.level) || 3, 2, 6);
+    const names = { ...SECTION_NAMES, ...(options.sections || {}) };
+    const intro = options.intro || cards.find(isLeadIn) || null;
     const box = el("div", { class: "hg-board" });
     const list = el("ol", { class: "hg-board__list" });
-    for (const c of cards) {
+    let introDone = false;
+    for (const c of cards.filter((card) => !isLeadIn(card))) {
+      // The lead-in goes just above the first item of subsection 4.
+      if (intro && !introDone && /^(§\s*640\.406)?\.4\(/.test(String(c.cite || ""))) {
+        const lead = leadInEntry(intro, level);
+        if (lead) list.append(lead);
+        introDone = true;
+      }
       const id = nextId("hge");
       const li = el("li", { class: "hg-entry" });
       const cite = /^§/.test(c.cite || "") ? c.cite : `§ 640.406${c.cite || ""}`;
       const head = el(`h${level}`, { class: "hg-entry__title", id: `${id}-h` }, [el("span", { class: "hg-entry__cite", text: cite }), " ", c.heading || ""]);
-      const side = el("div", { class: "hg-entry__side" }, [head, el("p", { class: "hg-entry__status", text: STATUS_TEXT[c.status] || c.status || NOT_AVAILABLE_TEXT })]);
+      // The status in the board's own words, so every entry says it the same way.
+      const status = STATUS_TEXT[c.status] || c.status_text || c.status || NOT_AVAILABLE_TEXT;
+      const side = el("div", { class: "hg-entry__side" }, [head, el("p", { class: "hg-entry__status", text: status })]);
       const main = el("div", { class: "hg-entry__main" });
       if (c.quote) main.append(el("blockquote", { class: "hg-entry__quote", cite: STATUTE_URL }, [el("p", { text: c.quote })]));
-      // The facts that have words.
+      // The facts that have words, as plain sentences.
       const facts = (c.facts || []).filter((f) => f && f.text);
       if (facts.length) {
         const ul = el("ul", { class: "hg-entry__facts", "aria-label": `Facts for ${cite}` });
-        for (const f of facts) ul.append(el("li", {}, [f.section_id ? el("a", { href: `#${f.section_id}`, text: f.text }) : f.text]));
+        for (const f of facts) ul.append(el("li", { text: f.text }));
         main.append(ul);
+        // One link, to the section that holds most of this entry's facts.
+        const counts = new Map();
+        for (const f of facts) if (f.section_id) counts.set(f.section_id, (counts.get(f.section_id) || 0) + 1);
+        const target = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+        if (target) {
+          const name = names[target[0]] || "the section";
+          main.append(el("p", { class: "hg-entry__see" }, ["See: ", el("a", { href: `#${target[0]}`, text: name })]));
+        }
       } else {
         main.append(el("p", { class: "hg-entry__none", text: "No facts on this item in public data." }));
       }

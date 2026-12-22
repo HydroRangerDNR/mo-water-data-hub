@@ -106,6 +106,8 @@
     ];
   }
 
+  /* Fill the chosen well's details: its latest water level, how it compares with past levels, its
+     trend and its chart. */
   function details(r, body, stillWanted) {
     const t = ui.trendScale.of(r.trend);
     const compared = ui.isMissing(r.percentile_class)
@@ -167,6 +169,7 @@
     };
   }
 
+  /* Load the observation well file, then fill the map, table and key (or say it is missing). */
   async function loadData() {
     const file = await ui.load("obs_wells.geojson");
     if (!file || !Array.isArray(file.features)) {

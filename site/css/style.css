@@ -440,6 +440,12 @@ tbody th { font-weight: 400; }
 }
 .table-wrap thead th { border-bottom-color: var(--field); }
 .table-wrap .num { text-align: right; }
+/* A number column's name may wrap (its numbers stay on one line), so a
+   long name never makes the table wider than its numbers need. */
+.table-wrap thead th.num { white-space: normal; }
+/* A wide, short table's copy turned on its side (render.js and
+   graphics.js) is for paper only; see "Paper" below. */
+.table-wrap--turned { display: none; }
 /* The box's own border closes the table, so the last row and column draw no line of their own. */
 .table-wrap tbody tr:last-child > * { border-bottom: 0; }
 .table-wrap tr > :last-child { border-right: 0; }
@@ -527,5 +533,24 @@ tbody th { font-weight: 400; }
   h2, h3, h4 { break-after: avoid; }
   .table-wrap { overflow: visible; }
   .table-wrap tbody tr:hover > * { background: none; }
+  /* Every table on paper: the page's width at most, 8 pt type, rows only
+     as tall as their words, so tables take little paper and none is cut
+     at the right margin. */
+  .table-wrap, .table-wrap--fit { max-width: 100%; }
+  .table-wrap table { width: 100%; font-size: 8pt; line-height: 1.25; }
+  .table-wrap--fit table { width: auto; max-width: 100%; }
+  .table-wrap caption { padding: 3pt 4pt; }
+  .table-wrap th, .table-wrap td { height: auto; padding: 1.5pt 4pt; }
+  /* A wide, short table prints turned on its side instead (each table once). */
+  .table-wrap--wide { display: none !important; }
+  .table-wrap--turned { display: block; }
+  /* Turned on its side, a table of one or two records is long and narrow:
+     it runs in two columns, its header row repeated at the top of each. */
+  .table-wrap--turned:has(tbody tr:nth-child(7)):not(:has(thead th:nth-child(4))) { columns: 2; column-gap: 12pt; border: 0; }
+  .table-wrap--turned:has(tbody tr:nth-child(7)):not(:has(thead th:nth-child(4))) table { border: 1px solid var(--rule); }
+  .table-wrap--turned:has(tbody tr:nth-child(7)):not(:has(thead th:nth-child(4))) :is(th, td):first-child { width: 44%; }
+  /* So does a list of items and values (two columns) of six rows or more. */
+  .table-wrap:not(.table-wrap--turned):has(tbody tr:nth-child(6)):not(:has(thead th:nth-child(3))) { width: 100%; columns: 2; column-gap: 12pt; border: 0; }
+  .table-wrap:not(.table-wrap--turned):has(tbody tr:nth-child(6)):not(:has(thead th:nth-child(3))) table { width: 100%; border: 1px solid var(--rule); }
   a { color: var(--ink); }
 }

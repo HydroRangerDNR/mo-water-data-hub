@@ -46,6 +46,7 @@
     return when.toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "America/Chicago" });
   }
 
+  /* How often a source is refreshed, in words ("Daily", "Every 7 days"), or null when not known. */
   function refreshText(days) {
     if (!(days > 0)) return null;
     return days === 1 ? "Daily" : `Every ${days} days`;
@@ -70,6 +71,8 @@
 
   // ---- The data source tables -------------------------------------------------------------
 
+  /* The table of data sources: each file's name, publisher, data date, the day it was downloaded
+     and how often it is refreshed. */
   function sourcesHtml(manifest) {
     const datasets = (manifest && manifest.datasets) || [];
     const refreshed = manifest && manifest.refreshed_utc ? formatTime(manifest.refreshed_utc) : NA;
@@ -91,11 +94,13 @@
         : '<p class="table-empty">The list of data sources is not available right now.</p>'}`;
   }
 
+  /* The table of public services the site survey asks live, and what each is used for. */
   function liveServicesHtml() {
     const rows = LIVE_SERVICES.map(([name, publisher, use]) => `<tr>${cell(name, { header: true })}${cell(publisher)}${cell(use)}</tr>`);
     return tableBlock("Asked live during a site survey", [["Service"], ["Publisher"], ["Used for"]], rows);
   }
 
+  /* The table of percentile classes and the percentiles each covers. */
   function percentileTableHtml() {
     const rows = PERCENTILE_CLASSES.map(([name, range]) => `<tr>${cell(name, { header: true })}${cell(range)}</tr>`);
     return tableBlock("Percentile classes", [["Class"], ["Percentile"]], rows);
@@ -256,7 +261,7 @@
 
       <h3>Not included yet</h3>
       <ul>
-        <li>Registered major water users: pending a data agreement.</li>
+        <li>Registered major water users: not in public data.</li>
         <li>StreamStats low-flow estimates for streams without a gage: not yet connected. The site survey reads "not
           available" for them.</li>
       </ul>

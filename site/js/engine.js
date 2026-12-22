@@ -51,6 +51,8 @@ engine.load = function load() {
   return engine.ready;
 };
 
+/* Start the Python engine once: load Pyodide's loader, start Python, and load the analysis files
+   into it. */
 async function startPython() {
   // 1. Pyodide's loader script, added to the page only now.
   if (typeof loadPyodide !== "function") {

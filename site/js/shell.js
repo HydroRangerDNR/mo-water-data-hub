@@ -157,6 +157,7 @@
     if (hadFocus && !entry.section.hidden) headingOf(entry.section).focus({ preventScroll: true });
   }
 
+  /* Make text safe to put inside HTML (the five characters HTML treats specially become entities). */
   function escapeText(text) {
     return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
@@ -312,10 +313,14 @@
      computer, or the computer has lost its connection. */
   let refreshedUtc = null;
 
+  /* True when the hub is working from its offline copy (the data file came from the device, or the
+     browser says it is offline). */
   function isOffline() {
     return offlineCopies.has("manifest.json") || navigator.onLine === false;
   }
 
+  /* Write "Data refreshed" and its time in the masthead ("Offline: data as of" when working
+     from the offline copy). */
   function drawRefreshLine() {
     const line = document.getElementById("data-status");
     const text = refreshText(refreshedUtc);
@@ -327,6 +332,7 @@
     line.replaceChildren(isOffline() ? "Offline: data as of " : "Data refreshed ", time);
   }
 
+  /* Read the time of the last nightly data refresh and show it in the masthead. */
   function showRefreshDate() {
     const line = document.getElementById("data-status");
     if (!line) return;

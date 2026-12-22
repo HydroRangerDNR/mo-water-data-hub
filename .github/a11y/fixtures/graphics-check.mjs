@@ -126,7 +126,9 @@ async function keyboardCheck(page) {
 // ---- Step 6: the saved-surveys panel works ------------------------------------------------
 async function reviewsCheck(page) {
   const problems = [];
-  const status = page.locator(".hg-reviews__status");
+  // The panel's messages: news in its status line, problems in an alert
+  // (role="alert") beside the file field or the buttons; read both.
+  const status = { textContent: async () => (await page.locator(".hg-reviews__status, .hg-reviews__alert").allTextContents()).join(" ").trim() };
   const items = page.locator(".hg-recent__item");
   // Save: a file named water-data-hub-survey-<date>.json, and one entry in the recent list.
   const [download] = await Promise.all([page.waitForEvent("download"), page.click("text=Save this survey to a file")]);
@@ -140,6 +142,8 @@ async function reviewsCheck(page) {
   await input.setInputFiles({ name: "notes.json", mimeType: "application/json", buffer: Buffer.from('{"kind":"something else","version":1}') });
   await page.waitForTimeout(150);
   if (!/not a saved Water Data Hub survey/.test(await status.textContent())) problems.push(`wrong-kind file message: ${await status.textContent()}`);
+  // A file that cannot be opened is reported in an alert (read out at once).
+  if (!/not a saved Water Data Hub survey/.test((await page.locator(".hg-reviews [role=alert]").allTextContents()).join(" "))) problems.push("the file-open problem is not in an alert");
   await input.setInputFiles({ name: "broken.json", mimeType: "application/json", buffer: Buffer.from("{not json") });
   await page.waitForTimeout(150);
   if (!/could not be read/.test(await status.textContent())) problems.push(`broken file message: ${await status.textContent()}`);
@@ -202,7 +206,7 @@ async function main() {
       await page.waitForTimeout(200);
       const printLabels = await page.evaluate(findLabelProblems);
       const pdf = join(SHOTS_DIR, "graphics-print.pdf");
-      await page.pdf({ path: pdf, format: "Letter", margin: { top: "0.6in", bottom: "0.6in", left: "0.6in", right: "0.6in" }, printBackground: true });
+      await page.pdf({ path: pdf, format: "Letter", margin: { top: "0.6in", bottom: "0.6in", left: "0.6in", right: "0.6in" }, printBackground: true, tagged: true });
       results.push({ screen: "print", errors: [], axe: [], labels: printLabels, keys: { wanted: 0, reached: 0, missed: [] }, reviews: [], shot: pdf });
     }
     await context.close();

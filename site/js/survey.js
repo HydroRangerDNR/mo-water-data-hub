@@ -88,14 +88,24 @@
     })}
 
     <!-- The hero row, as on the data tabs: a column at the left with the
-         form (first, so keyboard users reach it before the map), the
-         findings and the map key, and the framed map at the right. The
-         column scrolls on its own when it is longer than the map. -->
+         form (first, so keyboard users reach it before the map), the facts
+         at a glance and the map key, and the framed map at the right. The
+         page scrolls as one (the column has no scroll box of its own); on
+         wide screens the map stays in view beside the column. -->
     <div class="hub-hero">
       <div class="hub-side">
-        <!-- 1. Describe the scenario: every map action can also be done here. -->
+        <!-- 1. Describe the scenario: every map action can also be done here.
+             After a survey runs, the form folds into a short "Scenario, as
+             entered" summary with an Edit button, so the results lead the column. -->
         <section class="panel panel--form" aria-labelledby="form-title">
-          <h3 id="form-title">Describe the scenario</h3>
+          <h3 id="form-title" tabindex="-1">Describe the scenario</h3>
+          <!-- Open a saved survey: the file field (js/reviews.js puts it here). -->
+          <div id="open-saved" class="open-saved"></div>
+          <div id="scenario-summary" class="scenario-summary" hidden>
+            <dl id="scenario-summary-list" class="scenario-summary__list"></dl>
+            <button type="button" id="edit-scenario" class="button button--secondary">Edit the scenario</button>
+          </div>
+          <div id="scenario-edit">
           <p class="help form-intro">Enter the scenario as it is described. Only the main withdrawal point is needed; everything else is optional.</p>
           <form id="site-form" novalidate>
             <fieldset class="form-group" id="main-point">
@@ -217,12 +227,13 @@
             <button type="submit" id="run" class="button button--primary">Run site survey</button>
             <p id="form-error" class="message message--error" role="alert"></p>
           </form>
+          </div>
           <p id="engine-status" class="engine-status" role="status">Starting the analysis engine...</p>
         </section>
 
-        <!-- 2. Findings at a glance (focus moves here when a survey ends). -->
+        <!-- 2. Facts at a glance (focus moves here when a survey ends). -->
         <section class="panel panel--findings" aria-labelledby="results" id="findings">
-          <h3 id="results" tabindex="-1">Findings</h3>
+          <h3 id="results" tabindex="-1">Facts at a glance</h3>
           <div id="findings-body">
             <p class="empty-state">Describe the scenario and choose <strong>Run site survey</strong>. You will get the border and county facts, the river and its flows, wells by distance, drought, existing uses and the facts filed by item of § 640.406, and a full report you can save as a PDF.</p>
           </div>
@@ -282,6 +293,8 @@
     if (field && $(field)) $(field).focus();
   }
 
+  /* Start the Python engine in the background and say in the status line when it is ready (or that
+     it could not start). */
   function startEngine() {
     setStatus("Starting the analysis engine...");
     engine.load()
@@ -396,6 +409,7 @@
       .bindPopup("Withdrawal 1 (the site)").addTo(siteLayer);
   }
 
+  /* Put a latitude and longitude in the main withdrawal point's boxes and mark it on the map. */
   function fillSite(lat, lon) {
     placePoint("main", lat, lon);
   }
@@ -404,6 +418,7 @@
      once per address, so coming back to the tab never overwrites what the
      visitor has typed since. */
   let addressSite = "";
+  // Fill in the site named in the address, unless it was filled in already.
   function fillFromAddress(params) {
     const lat = Number(params && params.lat);
     const lon = Number(params && params.lon);
@@ -445,6 +460,13 @@
       : "Each must be in Missouri. The survey checks each one's distance from the state line and its county.";
   }
 
+  /*
+    The other withdrawal points' buttons and boxes: "Add another withdrawal
+    point" adds an empty row (up to 4) and puts the cursor in it; typing
+    keeps the list of points up to date; pasting "39.1, -94.4" into a
+    latitude box fills both boxes; "Place on map" and "Remove" work on their
+    own row, and after a removal the cursor stays near where it was.
+  */
   function wireExtras() {
     $("add-point").addEventListener("click", () => {
       if (extras.length >= MAX_EXTRA_POINTS) return;
@@ -539,6 +561,12 @@
 
     wireExtras();
     $("site-form").addEventListener("submit", (event) => { event.preventDefault(); runSurvey(); });
+    // "Edit the scenario": open the folded form again, its heading in focus.
+    $("edit-scenario").addEventListener("click", () => {
+      foldForm(false);
+      $("form-title").focus();
+      setStatus("The scenario form is open. Change it and choose Run site survey.");
+    });
 
     $("download-csv").addEventListener("click", () => {
       if (!lastReport) return;
@@ -641,7 +669,7 @@
      results. */
   async function runSurvey({ compareWith = null } = {}) {
     const request = readForm();
-    if (request.error) { showFormError(request.error, request.field); return; }
+    if (request.error) { foldForm(false); showFormError(request.error, request.field); return; }
     showFormError("", null);
     setPicking(null);
     drawDraft();
@@ -651,6 +679,8 @@
     $("survey-key").innerHTML = surveyKeyHtml(null);
     $("findings-body").innerHTML = '<p class="empty-state">Running the survey...</p>';
     $("run").disabled = true;
+    // Nothing to save until this survey has finished.
+    if (reviewsPanel && reviewsPanel.setSaveEnabled) reviewsPanel.setSaveEnabled(false);
     try {
       setStatus("Starting the analysis engine...");
       await engine.load();
@@ -683,6 +713,7 @@
         // The engine's sentences say which point or value to fix.
         const problems = report.problems || [];
         const field = /Withdrawal (\d)/.exec(problems.join(" "));
+        foldForm(false);   // the form opens again, so the field to fix is in view
         showFormError(problems.join(" "), field && field[1] !== "1" ? `extra-${Number(field[1]) - 2}-lat` : /End use/.test(problems.join(" ")) ? "end-lat" : "lat");
         $("findings-body").innerHTML = '<p class="empty-state">No results. Fix the scenario and run the survey again.</p>';
         setStatus("Ready.");
@@ -701,6 +732,7 @@
     } catch (error) {
       console.error(error);
       $("findings-body").innerHTML = '<p class="empty-state">No results. Something went wrong running the survey; please try again.</p>';
+      foldForm(false);
       setStatus("Something went wrong running the survey. Please try again.");
     } finally {
       $("run").disabled = false;
@@ -719,6 +751,7 @@
     own files are asked for; nothing is sent anywhere.
   */
   const OFFLINE_KEEP = /\/(vendor\/pyodide|py\/analysis|data)\//;
+  /* Keep a copy of every file this survey downloaded for offline use (see the note above). */
   async function keepForOffline() {
     try {
       if (!("serviceWorker" in navigator) || !window.caches || !window.isSecureContext) return;
@@ -739,6 +772,46 @@
     } catch (error) {
       console.info("Could not keep every survey file for offline use:", error);
     }
+  }
+
+  // ---- The form, folded after a survey ------------------------------------------------------
+  /*
+    After a survey runs, the form folds into a short summary, "Scenario, as
+    entered", with an "Edit the scenario" button, so the facts at a glance
+    lead the column. folded: true to fold (report: the finished survey, for
+    the summary), false to open the form again. The form stays in the page
+    while folded (hidden), so its values are kept and can be run again.
+  */
+  function foldForm(folded, report = lastReport) {
+    if (folded && report) $("scenario-summary-list").innerHTML = scenarioSummaryHtml(report);
+    const fold = Boolean(folded && report);
+    $("scenario-summary").hidden = !fold;
+    $("scenario-edit").hidden = fold;
+    // "Open a saved survey" belongs to the open form (Edit brings it back).
+    $("open-saved").hidden = fold;
+    $("form-title").textContent = fold ? "Scenario, as entered" : "Describe the scenario";
+  }
+
+  /* The summary's rows (label and value), from the scenario as entered. */
+  function scenarioSummaryHtml(report) {
+    const r = report.entered || report.request || {};
+    const sc = report.scenario || {};
+    const coords = (lat, lon) => `${Number(lat).toFixed(5)}, ${Number(lon).toFixed(5)}`.replace(/-/g, "\u2212");
+    const others = Array.isArray(r.withdrawals) ? r.withdrawals : [];
+    const end = r.end_use && Number.isFinite(Number(r.end_use.lat)) ? r.end_use : null;
+    const months = Array.isArray(r.months) && r.months.length && r.months.length < 12
+      ? r.months.map((m) => MONTHS[m - 1].slice(0, 3)).join(", ") : "All months";
+    const rows = [
+      ["Main withdrawal point", coords(r.lat, r.lon)],
+      // Other withdrawal points only when there are some, to keep the summary short.
+      ...(others.length ? [["Other withdrawal points", others.map((p) => coords(p.lat, p.lon)).join("; ")]] : []),
+      ["End use", end ? `${coords(end.lat, end.lon)}${r.end_use_description ? `; ${r.end_use_description}` : ""}` : "none entered"],
+      ["Amount to compare", r.gpd === null || r.gpd === undefined ? "not entered" : `${Number(r.gpd).toLocaleString("en-US")} gallons per day`],
+      ["Months of use", sc.months_text || months],
+      ["Search", `${r.radius_mi} mile radius; ${r.trace_mi} river miles up and down`],
+      ["Drawdown screening", r.drawdown ? "On" : "Off"],
+    ];
+    return rows.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("");
   }
 
   // ---- Show the results -------------------------------------------------------------------
@@ -766,6 +839,10 @@
     // The map key counts what this survey drew (same rows as before, so
     // the panel keeps its height).
     $("survey-key").innerHTML = surveyKeyHtml(report);
+    // The form folds into its summary, so the facts lead the column; and the
+    // survey can now be saved.
+    foldForm(true, report);
+    if (reviewsPanel && reviewsPanel.setSaveEnabled) reviewsPanel.setSaveEnabled(true);
     // The report's groups sit under the "Site report" heading (h3), so they are h4.
     const body = $("report-body");
     body.replaceChildren(surveyReportNode(report, { level: 4, compare: report.compare || null }));
@@ -828,9 +905,15 @@
     runSurvey({ compareWith: pkg });
   }
 
+  /*
+    Saved surveys (js/reviews.js): the panel under the map saves the survey
+    on screen to a file (only once a survey has run) and lists the recent
+    surveys; its "Open a saved survey" file field is set at the top of the
+    scenario form instead, where a visitor starts.
+  */
   function setUpSavedSurveys() {
     if (!window.HubReviews) return;
-    reviewsPanel = window.HubReviews.panel({ level: 3, getPackage: packageToSave, onOpen: openSaved });
+    reviewsPanel = window.HubReviews.panel({ level: 3, getPackage: packageToSave, onOpen: openSaved, openTarget: $("open-saved") });
     // The panel is a <section> with its own heading; it replaces the placeholder.
     const slot = $("saved-surveys");
     reviewsPanel.id = "saved-surveys";

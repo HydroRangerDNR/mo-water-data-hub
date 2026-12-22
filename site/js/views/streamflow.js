@@ -71,6 +71,7 @@
     range: c === ui.flowScale.unranked ? "no percentile for this reading" : c.range,
   }));
 
+  /* The table's columns for these gages (the low-flow and kind columns only when a gage has them). */
   function columnsFor(records, date) {
     // The 7Q10 low flow is published for only some gages; the column
     // appears when at least one gage has it.
@@ -96,6 +97,8 @@
     ];
   }
 
+  /* Fill the chosen gage's details: today's flow, how it compares with the usual flow for the day,
+     and its chart. */
   function details(r, body, stillWanted) {
     const c = ui.flowScale.of(r.percentile_class);
     // "Not ranked" is now a class name in the data, so test the number itself.
@@ -161,6 +164,7 @@
     };
   }
 
+  /* Load the streamgage file, then fill the map, table and key (or say it is missing). */
   async function loadData() {
     const file = await ui.load("streamgages.geojson");
     if (!file || !Array.isArray(file.features)) {

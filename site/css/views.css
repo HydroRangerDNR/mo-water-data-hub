@@ -453,6 +453,24 @@
    users), the framed map at the right, the same size as the data tabs'. */
 .view--survey { --hub-hero-height: clamp(26rem, calc(100vh - 14.875rem), 60rem); }
 .view--survey .hub-hero { grid-template-columns: minmax(21rem, 3fr) minmax(0, 7fr); }
+/* Unlike the data tabs, the column has no scroll box of its own: the page
+   scrolls as one, and the map (one window tall) stays in view beside the
+   column while it scrolls past. The map still never takes the page's
+   scrolling (mapview.js). */
+@media (min-width: 901px) {
+  .view--survey .hub-hero { height: auto; align-items: start; }
+  .view--survey .hub-side { overflow: visible; overscroll-behavior: auto; scrollbar-gutter: auto; }
+  .view--survey .hub-mapbox { position: sticky; top: var(--space-4); height: var(--hub-hero-height); }
+}
+/* "Open a saved survey" at the top of the scenario panel, ruled off from what follows. */
+.view--survey .open-saved .field { margin: 0 0 var(--space-3); padding-bottom: var(--space-3); border-bottom: 1px solid var(--rule-soft); }
+.view--survey .open-saved .help { margin-bottom: 0; }
+/* The scenario folded after a survey: label and value rows, then the Edit button. */
+.scenario-summary__list { margin: 0 0 var(--space-3); border-top: 1px solid var(--navy); }
+.scenario-summary__list > div { display: grid; grid-template-columns: minmax(7.5rem, 2fr) minmax(0, 3fr); gap: var(--space-2); padding: var(--space-1) 0; border-bottom: 1px solid var(--rule-soft); font-size: var(--text-sm); }
+.scenario-summary__list dt { font-weight: 650; color: var(--ink); }
+.scenario-summary__list dd { margin: 0; overflow-wrap: anywhere; }
+.view--survey .scenario-summary .button { margin-bottom: var(--space-3); }
 .view--survey .hub-mapframe .map { height: auto; min-height: 0; }
 .view--survey .hub-side .panel h3 { margin-top: 0; }
 /* A compact form: latitude and longitude side by side, the two map
@@ -575,7 +593,19 @@
 .print-page .report-figure { margin: var(--space-6) 0; }
 .print-page .report-frame { padding: var(--space-2); border: 1px solid var(--navy); }
 .print-page .report-frame .map--print { border: 1px solid var(--navy); }
-.print-page .report-figure .hub-keytable { margin-top: var(--space-3); }
+/* The cover's map plate: the map 4.5 inches wide and 3 inches tall
+   with its key in a column beside it, the same size on screen as on paper
+   (so the printed map shows exactly what the screen showed); one column
+   on phones. */
+.print-page .report-figure { display: grid; grid-template-columns: 4.5in minmax(0, 1fr); gap: var(--space-2) var(--space-5); align-items: start; }
+.print-page .report-figure > figcaption { grid-column: 1 / -1; }
+.print-page .report-figure .hub-keypair { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.print-page .report-figure .map--print { height: 3in; min-height: 0; }
+/* The key beside it is set compact (each feature's setting on the line
+   of its name), so it is about as tall as the map. */
+.print-page .report-figure .hub-keytable tbody tr > * { height: auto; padding: var(--space-1) 0; }
+.print-page .report-figure .hub-keytable__name { display: inline; margin-right: var(--space-2); }
+.print-page .report-figure .hub-keytable__range { display: inline; }
 .print-page .report-figure figcaption { margin-top: var(--space-2); font-size: var(--text-sm); color: var(--ink-soft); max-width: 80ch; }
 .print-page .report-section > h2 { font-size: var(--text-lg); margin-top: var(--space-8); padding-top: var(--space-6); }
 .print-page .report-section { margin-top: var(--space-8); }
@@ -677,6 +707,7 @@
   .hub-group-list.is-loading { min-height: 67.5rem; }
   .hub-facts { grid-template-columns: minmax(7rem, 45%) minmax(0, 1fr); }
   .print-page .print-main { margin: 0; border: 0; }
+  .print-page .report-figure { grid-template-columns: minmax(0, 1fr); }
   .cover-settings { grid-template-columns: minmax(0, 1fr); }
   .method-list > div { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
   .month-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -699,14 +730,106 @@
   .sources summary::before { display: none; }
   .sources summary { color: var(--ink); }
   .hub-keytable tbody tr, .table-wrap tr { break-inside: avoid; }
-  /* The report on paper: the cover on its own page(s), then each review
-     question from the top of a new page; headings stay with what follows;
-     the list of sections (links) is left off. */
+  /* The report on paper (report.html), set to read like the report
+     specimen in about a dozen pages:
+     - type at 9 pt, tables at 8 pt (style.css), headings close to what they head;
+     - a new page only before the river, the drawdown screening, the
+       evidence board and the appendix; the other groups follow on;
+     - each statute quoted once, in the evidence board; the sources of
+       every section in one table in the appendix; one screening label
+       for the drawdown group;
+     - the list of sections (links) is left off. */
+  .print-page { font-size: 9pt; line-height: 1.35; }
   .print-page .report-toc { display: none; }
   .print-page .survey-groups { margin-top: 0; }
-  .print-page .report-group { break-before: page; margin-top: 0; }
+  .print-page .report-group { break-before: auto; margin-top: 14pt; }
+  .print-page :is(.report-group--river, .report-group--drawdown, .report-group--evidence, .report-group--appendix) { break-before: page; margin-top: 0; }
+  .print-page .report-group--sub { margin-top: 16pt; }
   .print-page .report-group--compare { break-before: auto; margin-top: var(--space-6); }
+  .print-page .report-group__head { margin-bottom: 6pt; padding-bottom: 3pt; }
+  .print-page .report-group__title { font-size: 15pt; }
+  .print-page .report-group__what { max-width: none; font-size: 9.5pt; }
+  .print-page .report-group--sub > .report-group__head .report-group__title { font-size: 12pt; }
+  .print-page .report-group .report-section { margin-top: 8pt; padding-top: 6pt; }
+  .print-page .report-group .report-section > :is(h3, h4, h5, h6):first-child { font-size: 11pt; margin-bottom: 4pt; }
+  /* A section's summary sentences run on as one paragraph on paper (each
+     is a paragraph on screen), and so do its notes. */
+  .print-page .section-summary { display: inline; margin: 0; }
+  .print-page .section-summary::after { content: " "; }
+  .print-page .section-summary + :not(.section-summary) { margin-top: 4pt; }
+  /* A table of up to 15 rows stays whole on one page (its caption never
+     sits alone at the foot of a page); longer ones run on. */
+  .print-page .table-wrap:not(:has(tbody tr:nth-child(16))) { break-inside: avoid; }
+  .print-page .table-wrap { margin-bottom: 5pt; }
+  .print-page .notes { margin: 0 0 6pt; padding: 0; max-width: none; list-style: none; font-size: 8pt; line-height: 1.3; }
+  .print-page .notes li { display: inline; margin: 0; }
+  .print-page .notes li::after { content: " "; }
+  .print-page details.sources { display: none; }
+  .print-page .report-section .statute-quote { display: none; }
+  .print-page .report-group--drawdown .hg-screening { display: none; }
+  /* The assumed aquifer values are in the engine's table "Inputs to the
+     screening" (every value printed), so the same list in words is left off. */
+  .print-page .hg-assumptions, .print-page .hg-assumptions__title { display: none; }
+  .print-page .dates-table code { font-size: 8pt; }
+  .print-page .report-screening { margin-bottom: 8pt; padding: 4pt 6pt; max-width: none; }
   .report-group__head, .report-section > :is(h2, h3, h4, h5, h6) { break-after: avoid; }
   .statute-quote, .report-screening, .report-about, .method-list > div { break-inside: avoid; }
   .cover-settings > div { break-inside: avoid; }
+  .print-page .method-list > div { grid-template-columns: 1.2in minmax(0, 1fr); padding: 2pt 0; gap: 8pt; font-size: 8pt; line-height: 1.3; }
+  .print-page .method-list dd { font-size: 8pt; max-width: none; }
+  /* The sources table: the source's name gets the most room, so rows wrap less. */
+  .print-page .sources-table :is(th, td):nth-child(1) { width: 36%; }
+  .print-page .sources-table :is(th, td):nth-child(2) { width: 26%; }
+  .print-page .sources-table :is(th, td):is(:nth-child(3), :nth-child(4)) { width: 10%; }
+  .print-page .sources-table :is(th, td):nth-child(5) { width: 18%; }
+  .print-page .report-about { margin-top: 10pt; padding: 6pt 8pt; max-width: none; }
+  .print-page .report-engine { font-size: 8.5pt; }
+
+  /* The cover: the head, the scenario as entered, the map (3 in tall),
+     its key as two compact ruled lists (each feature's setting on the same
+     line as its name), the facts at a glance and the short "What this
+     report is" box. */
+  .print-page .report-cover .hub-head { margin-bottom: 8pt; padding-bottom: 6pt; }
+  .print-page .report-title { font-size: 18pt; }
+  .print-page .report-cover .hub-subtitle { max-width: none; font-size: 10.5pt; margin-top: 2pt; }
+  .print-page .report-cover .hub-head__aside { flex: 1 1 100%; max-width: none; font-size: 8pt; margin-top: 2pt; }
+  .print-page .cover-settings__title { font-size: 11pt; }
+  .print-page .cover-settings > div { grid-template-columns: 1.35in minmax(0, 1fr); gap: 4pt; padding: 1pt 0; font-size: 8pt; line-height: 1.25; }
+  .print-page .report-figure { margin: 10pt 0 6pt; }
+  .print-page .report-figure .hub-keytable { font-size: 8pt; line-height: 1.2; }
+  .print-page .report-figure .hub-keypair { gap: 6pt; }
+  .print-page .report-figure .hub-keytable tbody tr > * { height: auto; padding: 1pt 0; }
+  .print-page .hub-keytable thead :is(th, td) { padding: 0 0 2pt; }
+  .print-page .hub-keytable__symbol { width: 18pt; }
+  .print-page .hub-keytable__symbol svg { width: 12pt; height: 12pt; }
+  .print-page .hub-keytable__name { display: inline; margin-right: 5pt; line-height: 1.2; }
+  .print-page .hub-keytable__range { display: inline; font-size: 7.5pt; line-height: 1.2; }
+  .print-page .hub-keytable tbody .num { font-size: 8.5pt; }
+  .print-page .report-figure figcaption { margin-top: 2pt; font-size: 7.5pt; line-height: 1.3; max-width: none; }
+  .print-page .report-glance h3 { margin: 8pt 0 3pt; font-size: 12pt; }
+  .print-page .report-glance .headline li { padding: 1.5pt 0; font-size: 8.5pt; line-height: 1.3; }
+  .print-page .report-about--short { margin-top: 6pt; padding: 4pt 8pt; font-size: 8.5pt; }
+}
+
+/* The printed report's pages (report.html only: its body uses the named
+   page "survey-report"): the margins, a running head on every page but the
+   first (which carries the masthead) and "Page n of N" at the foot. */
+@media print {
+  .print-page { page: survey-report; }
+}
+@page survey-report {
+  margin: 0.75in 0.6in 0.7in;
+  @top-left {
+    content: "Missouri Water Data Hub site survey, MoDNR Water Resources Center public-data pilot";
+    font-family: Archivo, "Archivo Fallback", Arial, sans-serif; font-size: 8pt; color: #4A5869;
+    vertical-align: bottom; padding-bottom: 10pt;
+  }
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font-family: Archivo, "Archivo Fallback", Arial, sans-serif; font-size: 8pt; color: #4A5869;
+    vertical-align: top; padding-top: 10pt;
+  }
+}
+@page survey-report:first {
+  @top-left { content: none; }
 }

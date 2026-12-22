@@ -180,6 +180,8 @@
     };
   }
 
+  /* Load the lake file (and the group totals), then fill the map, table and key (or say it is
+     missing). */
   async function loadData() {
     const [lakesFile, groupsFile] = await Promise.all([ui.load("lakes.geojson"), ui.load("lake_groups.json")]);
     if (!lakesFile || !Array.isArray(lakesFile.features)) {

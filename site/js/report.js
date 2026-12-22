@@ -13,24 +13,27 @@
     2. If the survey was a saved survey run again: what changed since it
        was saved.
     3. The report itself, by review question (surveyReportNode in
-       js/render.js, shared with the Site survey tab): scenario and border,
-       river and flow, groundwater and wells, drawdown screening (only when
-       it was turned on), drought, existing uses, the evidence board,
-       everything found, and the sources and data dates. Each graphic is
-       followed by its table.
-    4. Method notes and limits.
-  On paper each group starts a new page, the graphics are redrawn at the
-  paper's width first (HubGraphics.layoutForPrint) and every "Sources and
-  dates" list is opened.
+       js/render.js, shared with the Site survey tab, here in its paper
+       layout): scenario and border, river and flow, groundwater and wells,
+       drawdown screening (only when it was turned on), drought, existing
+       uses and the evidence board. Each graphic is followed by its table.
+    4. The appendix: everything found, the flows for every month, the
+       sources and data dates (one table for the whole report) and the
+       method notes and limits.
+  On paper a new page starts only before the river, the drawdown
+  screening, the evidence board and the appendix; each page carries a
+  running head and "Page n of N" (css/views.css, @page). The graphics are
+  redrawn at the paper's width first (HubGraphics.layoutForPrint).
 */
 "use strict";
 
 const saved = sessionStorage.getItem("wdh-last-report");
 
-/* Print (or save as PDF): open every source list and redraw the graphics
-   at the paper's width first, so labels keep their size on paper. */
+/* Print (or save as PDF): redraw the graphics at the paper's width first,
+   so labels keep their size on paper. (The sources of every section are
+   gathered in one table in the appendix, so the per-section lists stay shut
+   and are not printed.) */
 document.getElementById("print").addEventListener("click", () => {
-  document.querySelectorAll("details.sources").forEach((d) => { d.open = true; });
   if (window.HubGraphics) window.HubGraphics.layoutForPrint();
   window.print();
 });
@@ -96,8 +99,8 @@ function settingsHtml(report) {
 function methodsHtml() {
   const items = [
     ["Distances", "Straight-line (great-circle) miles. Distances to Missouri's state line and to county lines use the U.S. Census Bureau's lines, which are not legal land descriptions; a point within 1 mile of 30 miles, or within 0.25 mile of a county line, is marked for a check against a survey-grade line."],
-    ["River miles", "Measured along the river traced by the U.S. Geological Survey's network service, up and down from the main withdrawal point. A gage, plant or dam counts as on the river when it lies within half a mile of the traced line."],
-    ["Flows", "Daily mean flows are provisional. Percentiles describe past daily flows for each month at the gage: 10% of days were lower than the 10th percentile. The amount to compare is shown as a share of today's flow and of the lowest 10th percentile among the chosen months."],
+    ["River miles", "Measured along the river traced by the U.S. Geological Survey's network service, up and down from the main withdrawal point. A gage, plant or dam counts as on the river when it lies within half a mile of the traced line; a lake counts when its dam lies within 1 mile of it."],
+    ["Flows", "Today's flow is provisional; percentiles and the record low use approved data only. Percentiles describe past daily flows for each month at the gage: about 10% of days were lower than the 10th percentile. Where the data give them, the lowest flow and the percentiles are also shown for the years since the reservoir system filled, beside the whole record. The amount to compare is shown as a share of today's flow and of the lowest 10th percentile among the chosen months."],
     ["Well records", "Public fields only, counted by distance band and by type as filed; owner names and addresses are never shown. Public water supply wells are counted by county and never placed. Records cover the Missouri part of any circle that crosses the state line."],
     ["People", "2020 Census block counts inside the search radius; people outside mapped public water service areas are counted as likely on private wells, at 100 gallons per person per day."],
     ["Drought", "The U.S. Drought Monitor is a weekly map; a governor's executive order is a separate legal act. They are listed separately."],
@@ -105,14 +108,14 @@ function methodsHtml() {
     ["Evidence board", "Facts from this report filed under the part of § 640.406 RSMo each bears on. Items that turn on information an applicant or staff would supply say \"Not in public data: applicant or staff\"; items for staff and the commission say \"Staff determination\". No item is rated."],
     ["Missing values", "A value that is not available reads \"not available\"; it is never shown as zero."],
   ];
-  return `<section class="report-group report-group--methods" id="r-group-methods" aria-labelledby="r-group-methods-h">
+  return `<section class="report-group report-group--methods report-group--sub" id="r-group-methods" aria-labelledby="r-group-methods-h">
       <div class="report-group__head">
-        <h2 id="r-group-methods-h" class="report-group__title">Method notes and limits</h2>
+        <h3 id="r-group-methods-h" class="report-group__title">Method notes and limits</h3>
         <p class="report-group__what">How the numbers are made and what this report cannot say</p>
       </div>
       <dl class="method-list">${items.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("")}</dl>
       <div class="report-about">
-        <h3>What this report is</h3>
+        <h4>What this report is</h4>
         <p>This report gathers public facts that bear on the questions in § 640.406 RSMo (the Water Preservation Act, 2025), with the source and date of each. It describes; it makes no determination about any permit, application or water use, and it rates no scenario and no water user. Statute text is quoted exactly from the <a href="${STATUTE_URL}">Missouri Revisor of Statutes</a>.</p>
         <p>MoDNR Water Resources Center public-data pilot.</p>
       </div>
@@ -147,11 +150,11 @@ if (saved) {
       <section class="report-glance" aria-labelledby="glance"><h3 id="glance">At a glance</h3>${headlineHtml(report)}</section>
       <p class="report-about report-about--short"><strong>What this report is.</strong> Public facts that bear on the questions in § 640.406 RSMo, each with its source and date. It describes; it decides no permit and rates nothing. MoDNR Water Resources Center public-data pilot.</p>
     </div>`;
-  // The report itself, by review question (headings h2, sections h3).
-  root.append(surveyReportNode(report, { level: 2, idPrefix: "r-", compare: report.compare || null }));
-  root.insertAdjacentHTML("beforeend", methodsHtml());
-  // Open every "Sources and dates" list so it prints.
-  document.querySelectorAll("details.sources").forEach((d) => { d.open = true; });
+  // The report itself, by review question (headings h2, sections h3), laid
+  // out for paper: the method notes close its appendix.
+  root.append(surveyReportNode(report, { level: 2, idPrefix: "r-", compare: report.compare || null, paper: true }));
+  const appendix = root.querySelector(".report-group--appendix") || root;
+  appendix.insertAdjacentHTML("beforeend", methodsHtml());
   const map = makeMap("report-map", { zoomControl: false, keyboard: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, touchZoom: false });
   const layer = L.layerGroup().addTo(map);
   drawResults(map, layer, report.map, { points: (report.scenario && report.scenario.points) || [] });
