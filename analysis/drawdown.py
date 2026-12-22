@@ -64,6 +64,9 @@ AQUIFER_VALUES = {
 }
 COMPASS = ("E", "NE", "N", "NW", "W", "SW", "S", "SE")
 TYPE_WORDS = {"Domestic": "Domestic well", "High Yield": "High-yield well", "Multi-Family": "Multi-family well"}
+# The same types as short keys, for the drawing's symbols (site/js/graphics.js).
+# Anything else filed (or nothing) is "other".
+TYPE_KEYS = {"Domestic": "domestic", "High Yield": "high_yield", "Multi-Family": "multi_family"}
 
 
 # ---- The well function -------------------------------------------------------------
@@ -677,14 +680,22 @@ def drawdown_graphic(result, data):
             "ring_case": "high end: low transmissivity, low storativity, far river",
             "method": METHOD_TEXT,
         },
-        "frame": result["frame"],
+        # The drawing area; its center (0, 0) is the site.
+        "frame": dict(result["frame"], center=[0, 0]),
+        # The river's name for the drawing's labels (null when no river is used).
+        "river_name": result["river_name"],
+        # The river's width is not in the public data; the drawing then uses its own default.
+        "river_width_mi": None,
         "river_line": max(river_parts, key=len) if river_parts else None,
         "river_lines": river_parts,
         "valley_wall": result["valley_floor"],
         "valley_wall_lines": result["wall_parts"],
         "rings": [{"feet": r["feet"], "polygon": r["polygon"]} for r in result["rings"]],
-        "wells": [{k: w[k] for k in ("label", "x", "y", "distance_mi", "low_ft", "high_ft", "water_column_ft",
-                                     "depth_ft", "water_level_ft", "across_river")} for w in result["wells"]],
+        # Each well with its type as a short key ("domestic", "high_yield",
+        # "multi_family" or "other"), which picks its symbol in the drawing.
+        "wells": [dict({k: w[k] for k in ("label", "x", "y", "distance_mi", "low_ft", "high_ft", "water_column_ft",
+                                          "depth_ft", "water_level_ft", "across_river")},
+                       type=TYPE_KEYS.get(w["type"], "other")) for w in result["wells"]],
         "section": result["section"],
         "note": " ".join(result["notes"]) or None,
         "source": "Well records: Missouri Geological Survey (public fields); alluvium: Missouri Geological Survey; "

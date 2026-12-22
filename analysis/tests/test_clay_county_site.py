@@ -80,6 +80,8 @@ class TestClayCountySite(unittest.TestCase):
         point = self.graphics["border"]["points"][0]
         self.assertEqual(point["county"], "Clay County")
         self.assertTrue(point["near_county_line"])
+        # The county across that line, for the ruler's table.
+        self.assertEqual(point["nearest_other_county"], "Jackson County")
         expected = 0.17 if have("missouri_counties_detailed.geojson") else 0.10
         self.assertAlmostEqual(point["county_line_miles"], expected, delta=0.03)
 

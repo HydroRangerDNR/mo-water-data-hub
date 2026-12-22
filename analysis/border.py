@@ -408,8 +408,11 @@ def scenario_section(scenario, result, data):
 
 def border_graphic(result):
     """graphics.border (see the graphics contract)."""
+    # nearest_other_county: the county on the other side of the nearest
+    # county line (or null), so the ruler's table can name it.
     keep = ("label", "role", "lat", "lon", "miles_to_line", "inside_missouri", "near_threshold",
-            "county", "county_line_miles", "near_county_line", "line_point")
+            "county", "county_line_miles", "near_county_line", "nearest_other_county", "line_is_state_line",
+            "line_point")
     points = []
     for point in result["points"]:
         item = {key: point.get(key) for key in keep}

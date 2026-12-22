@@ -134,7 +134,7 @@ fields below are exactly what the engine writes, including additions.
 
 **`graphics.border`**: `band_miles` (30), `points` (label, role, lat, lon,
 miles_to_line, inside_missouri, near_threshold, county, county_line_miles,
-near_county_line, line_point), `main_to_end_use_miles`, `line_approximate`,
+near_county_line, nearest_other_county, line_is_state_line, line_point), `main_to_end_use_miles`, `line_approximate`,
 `note` ("Approximate, simplified line: ..." when the outline was used,
 else `null`), `source`, `as_of`. The ruler's signed position is
 `-miles_to_line` inside Missouri and `+miles_to_line` outside.
@@ -174,11 +174,12 @@ wells: [], section: null, ...}`. When computed:
 |---|---|
 | `enabled`, `label` | `true`; "Screening estimate with assumed aquifer values; not a finding". |
 | `assumptions` | `transmissivity_gpd_ft` [low, high], `transmissivity_ft2_day` [low, high], `storativity` [low, high], `days` (number or "long term"), `rate_gpd`, `aquifer`, `river_boundary`, `river_distance_ft` [low, high] or `null`, `basis` ({transmissivity, storativity, river_distance}: "assumed", "entered" or "measured and assumed"), `ring_case`, `method`. |
-| `frame` | `{width_mi, height_mi}`: the drawing area, site at the center (0, 0), x east, y north, miles. Holds every ring and well. |
+| `frame` | `{width_mi, height_mi, center: [0, 0]}`: the drawing area, site at the center (0, 0), x east, y north, miles. Holds every ring and well. |
+| `river_name`, `river_width_mi` | The river's name for the labels (or `null`); its width is not in public data, so `null` (the drawing uses its own default). |
 | `river_line` | The longest piece of the river's center line inside the frame, `[[x, y], ...]`, or `null`. `river_lines` has every piece. |
 | `valley_wall` | The mapped alluvium holding the site, clipped to the frame, as one closed ring `[[x, y], ...]` (edges along the frame are the frame, not the wall); `valley_wall_lines` has only the true wall lines inside the frame, for stroking. `null` when the site is not in alluvium. |
 | `rings` | `[{feet, polygon}]` for 4, 2, 1 and 0.5 ft (high end), each polygon 120 points, closed by joining the last to the first; cut at the river and stopped at the valley wall. |
-| `wells` | Every well record in the radius: `label` ("High-yield well, 0.5 mi W"), `x`, `y`, `distance_mi`, `low_ft`, `high_ft` (`null` when `across_river` is true), `water_column_ft`, `depth_ft`, `water_level_ft`, `across_river`. |
+| `wells` | Every well record in the radius: `label` ("High-yield well, 0.5 mi W"), `type` (`domestic`, `high_yield`, `multi_family` or `other`, for the symbol), `x`, `y`, `distance_mi`, `low_ft`, `high_ft` (`null` when `across_river` is true), `water_column_ft`, `depth_ft`, `water_level_ft`, `across_river`. |
 | `section` | The nearest well with an estimate: `nearest_label`, `distance_mi`, `low_ft`, `high_ft`, `water_column_ft`, `depth_ft`, `water_level_ft`, `year`, `river_distance_mi`, `aquifer_thickness_ft` (`null`: not in public data), `profile_high` (`{toward_well: [[miles, feet], ...], toward_river: [[miles, feet], ...]}`, the high-end drop along each line, for drawing the cone). |
 
 **`graphics.evidence`**: a list of cards in statute order (`.2(1)`, `.3`,

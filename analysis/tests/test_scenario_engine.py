@@ -270,6 +270,13 @@ class TestDrawdownAtClayCountySite(unittest.TestCase):
         self.assertEqual(reach, sorted(reach))  # each smaller drop reaches at least as far
         self.assertEqual(graphic["assumptions"]["transmissivity_gpd_ft"], [37403, 224416])
         self.assertEqual(graphic["assumptions"]["basis"]["transmissivity"], "assumed")
+        # Fields the drawing reads: the river's name, the frame's center, and each well's type key.
+        self.assertEqual(graphic["river_name"], "Missouri River")
+        self.assertEqual(graphic["frame"]["center"], [0, 0])
+        self.assertIsNone(graphic["river_width_mi"])  # not in public data
+        types = {w["type"] for w in graphic["wells"]}
+        self.assertTrue(types <= {"domestic", "high_yield", "multi_family", "other"}, types)
+        self.assertEqual(graphic["wells"][0]["type"], "high_yield")  # the nearest, 0.48 mi
 
     def test_long_term_matches_the_worked_range(self):
         # With the river at 800 to 2,600 ft, long term, the nearest high-yield record in its own

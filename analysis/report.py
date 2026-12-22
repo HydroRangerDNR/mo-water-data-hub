@@ -332,7 +332,6 @@ def build_report(req, place, trace, near, data, live, border=None):
         "map": _map_layers(req, trace, near),
         "placeholders": [
             {"name": "Registered major water users", "status": "Pending data agreement"},
-            {"name": "Missouri Mesonet soil moisture", "status": "Future"},
         ],
     }
 
@@ -597,7 +596,7 @@ def _drought_section(drought, data):
         "tables": [table("drought", f"Share of {drought['county_name'] or 'the county'} by drought category",
                          [("category", "Category"), ("pct", "Percent of county area")], rows,
                          "County drought statistics not available.")],
-        "notes": ["Soil moisture from the Missouri Mesonet: future."],
+        "notes": ["The Drought Monitor is a weekly map. A governor's drought order is a separate act, listed under Drought declarations."],
         "sources": [source_line(data, "drought.geojson"), source_line(data, "drought_by_county.json")],
     }
 
