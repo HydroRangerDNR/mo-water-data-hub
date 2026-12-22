@@ -453,6 +453,24 @@
    users), the framed map at the right, the same size as the data tabs'. */
 .view--survey { --hub-hero-height: clamp(26rem, calc(100vh - 14.875rem), 60rem); }
 .view--survey .hub-hero { grid-template-columns: minmax(21rem, 3fr) minmax(0, 7fr); }
+/* Unlike the data tabs, the column has no scroll box of its own: the page
+   scrolls as one, and the map (one window tall) stays in view beside the
+   column while it scrolls past. The map still never takes the page's
+   scrolling (mapview.js). */
+@media (min-width: 901px) {
+  .view--survey .hub-hero { height: auto; align-items: start; }
+  .view--survey .hub-side { overflow: visible; overscroll-behavior: auto; scrollbar-gutter: auto; }
+  .view--survey .hub-mapbox { position: sticky; top: var(--space-4); height: var(--hub-hero-height); }
+}
+/* "Open a saved survey" at the top of the scenario panel, ruled off from what follows. */
+.view--survey .open-saved .field { margin: 0 0 var(--space-3); padding-bottom: var(--space-3); border-bottom: 1px solid var(--rule-soft); }
+.view--survey .open-saved .help { margin-bottom: 0; }
+/* The scenario folded after a survey: label and value rows, then the Edit button. */
+.scenario-summary__list { margin: 0 0 var(--space-3); border-top: 1px solid var(--navy); }
+.scenario-summary__list > div { display: grid; grid-template-columns: minmax(7.5rem, 2fr) minmax(0, 3fr); gap: var(--space-2); padding: var(--space-1) 0; border-bottom: 1px solid var(--rule-soft); font-size: var(--text-sm); }
+.scenario-summary__list dt { font-weight: 650; color: var(--ink); }
+.scenario-summary__list dd { margin: 0; overflow-wrap: anywhere; }
+.view--survey .scenario-summary .button { margin-bottom: var(--space-3); }
 .view--survey .hub-mapframe .map { height: auto; min-height: 0; }
 .view--survey .hub-side .panel h3 { margin-top: 0; }
 /* A compact form: latitude and longitude side by side, the two map

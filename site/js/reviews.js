@@ -303,9 +303,15 @@
       options.onOpen(pkg)    called with a package the visitor opened (from a
                              file or the recent list)
       options.level          heading level (3 unless given)
+      options.openTarget     an element elsewhere on the page to hold the
+                             "Open a saved survey" file field (for example at
+                             the top of a form); left out, it sits in the panel
     The panel saves to a file, opens a file, and lists, opens and deletes
-    the recent surveys kept on this device. Messages appear in a polite
-    status line that screen readers announce.
+    the recent surveys kept on this device. "Save" is switched off until
+    there is a survey to save (box.setSaveEnabled(true) switches it on).
+    Messages appear in a polite status line that screen readers announce;
+    problems (a file that cannot be opened or saved) appear in an alert,
+    read out at once, next to the field or button concerned.
   */
   function panel(options = {}) {
     const level = Math.min(6, Math.max(2, Number(options.level) || 3));
@@ -314,14 +320,22 @@
     box.append(el(`h${level}`, { id: `${pid}-h`, class: "hg-reviews__title", text: "Saved surveys" }));
     box.append(el("p", { class: "hg-reviews__privacy", text: "Saved surveys stay on this device: files go to your own computer, and the recent list is kept in this browser. Nothing is sent anywhere." }));
     const status = el("p", { class: "hg-reviews__status", role: "status", "aria-live": "polite", tabindex: "-1" });
-    // Show a message in the status line (read out by screen readers).
-    const say = (text, isError = false) => {
-      status.textContent = text;
-      status.classList.toggle("hg-reviews__status--error", isError);
+    // Problems with the panel's buttons, and with opening a file (beside the file field).
+    const alertBox = el("p", { class: "hg-reviews__alert", role: "alert" });
+    const openAlert = el("p", { class: "hg-reviews__alert", role: "alert" });
+    /* Show a message: news in the status line (read out politely), a
+       problem in the alert beside what it is about (read out at once).
+       where: "open" for the file field's alert, else the panel's. */
+    const say = (text, isError = false, where = "panel") => {
+      for (const a of [alertBox, openAlert]) a.textContent = "";
+      status.textContent = isError ? "" : text;
+      if (isError) (where === "open" ? openAlert : alertBox).textContent = text;
     };
     const actions = el("div", { class: "button-row hg-reviews__actions" });
+    let save = null;
+    const saveHelp = el("p", { id: `${pid}-savehelp`, class: "help hg-reviews__savehelp", text: "Run a survey first; then it can be saved." });
     if (typeof options.getPackage === "function") {
-      const save = el("button", { type: "button", class: "button button--secondary", text: "Save this survey to a file" });
+      save = el("button", { type: "button", class: "button button--secondary", text: "Save this survey to a file", "aria-describedby": `${pid}-savehelp` });
       save.addEventListener("click", async () => {
         const pkg = options.getPackage();
         if (!pkg) { say("There is no finished survey to save yet. Run a survey first.", true); return; }
@@ -337,14 +351,26 @@
       actions.append(save);
     }
     box.append(actions);
-    // Opening a file: a labelled file field (keyboard and screen reader friendly).
+    if (save) box.append(saveHelp);
+    box.append(alertBox);
+    /* Switch "Save this survey to a file" on (a survey is on screen) or off. */
+    box.setSaveEnabled = (on) => {
+      if (!save) return;
+      save.disabled = !on;
+      saveHelp.hidden = Boolean(on);
+    };
+    box.setSaveEnabled(typeof options.getPackage === "function" && Boolean(options.getPackage()));
+    // Opening a file: a labelled file field (keyboard and screen reader
+    // friendly), in the panel or where the page asks (options.openTarget).
     const fileId = `${pid}-file`;
     const field = el("div", { class: "field hg-reviews__open" }, [
-      el("label", { for: fileId, text: "Open a saved survey file (.json)" }),
+      el("label", { for: fileId, text: "Open a saved survey (.json file)" }),
       el("input", { id: fileId, type: "file", accept: ".json,application/json", "aria-describedby": `${pid}-filehelp` }),
       el("p", { id: `${pid}-filehelp`, class: "help", text: "A file named water-data-hub-survey-<date>.json, saved from this hub." }),
+      openAlert,
     ]);
-    box.append(field);
+    if (options.openTarget) options.openTarget.append(field);
+    else box.append(field);
     const input = field.querySelector("input");
     input.addEventListener("change", async () => {
       try {
@@ -354,7 +380,7 @@
         await refresh();
         if (typeof options.onOpen === "function") options.onOpen(pkg, "file");
       } catch (error) {
-        say(error.message, true);
+        say(error.message, true, "open");
       } finally {
         input.value = "";
       }

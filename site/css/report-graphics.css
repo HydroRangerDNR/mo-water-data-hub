@@ -121,15 +121,21 @@
 .hg-reviews__privacy { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--ink-soft); max-width: 64ch; }
 .hg-reviews__actions { margin-bottom: var(--space-3); }
 .hg-reviews__open { margin-bottom: var(--space-2); }
-.hg-reviews input[type="file"] { padding: var(--space-1); cursor: pointer; }
-.hg-reviews input[type="file"]::file-selector-button {
+/* The file field, in the panel or where the page set it (the Site survey's
+   form): the browser's own button drawn as the site's secondary button. */
+:is(.hg-reviews, .open-saved) input[type="file"] { padding: var(--space-1); cursor: pointer; }
+:is(.hg-reviews, .open-saved) input[type="file"]::file-selector-button {
   font: inherit; font-weight: 650; color: var(--navy); background: var(--panel);
   border: 1px solid var(--navy); border-radius: var(--radius); padding: var(--space-1) var(--space-3); margin-right: var(--space-3); cursor: pointer;
 }
-.hg-reviews input[type="file"]::file-selector-button:hover { background: var(--tint); }
+:is(.hg-reviews, .open-saved) input[type="file"]::file-selector-button:hover { background: var(--tint); }
 .hg-reviews__status { margin: 0 0 var(--space-2); min-height: 1.5rem; font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
 .hg-reviews__status:focus { outline: none; }
-.hg-reviews__status--error { color: var(--red); }
+/* A problem (a file that cannot be opened or saved): an alert, read out at
+   once; it takes no room until it has words. */
+.hg-reviews__alert { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--red); }
+.hg-reviews__alert:not(:empty) { margin: var(--space-2) 0; }
+.hg-reviews__savehelp { margin: calc(-1 * var(--space-2)) 0 var(--space-3); }
 .hg-recent { list-style: none; margin: 0 0 var(--space-3); padding: 0; border-top: 1px solid var(--rule); }
 .hg-recent__item {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3);
