@@ -3,7 +3,7 @@
 
   Shows the latest daily flow at each active USGS streamgage in and near
   Missouri, and how it compares with the same day in past years.
-    - Summary line: how the gages in Missouri compare with normal (only
+    - Headline (beside the map): how the gages in Missouri compare with normal (only
       gages inside the state line are counted; the map also shows gages
       in neighboring states, up to about 150 miles away, because the data
       are downloaded for a rectangle around Missouri).
@@ -148,15 +148,17 @@
 
   /* The summary: how the gages inside Missouri compare with normal. The
      date line says how many gages the map shows and where they are. */
-  function summaryHtml(file, records) {
+  function summaryParts(file, records) {
     const sum = ui.summaries.streamflow(file);
     const inside = records.filter((r) => r.in_missouri === true).length;
     const where = sum.flagged
       ? `The map shows ${ui.plural(records.length, "active gage", "active gages")}: ${inside.toLocaleString("en-US")} in Missouri and ${(records.length - inside).toLocaleString("en-US")} in neighboring states`
       : `The map shows ${ui.plural(records.length, "active gage", "active gages")} in and near Missouri`;
-    return `<p class="hub-lead">${esc(sum.lead)}</p>
-      ${ui.asOf(ui.fileDate(file), { what: "Flow readings", source: ui.fileSource(file), note: where })}
-      <p class="hub-help">${esc(HELP)}</p>`;
+    return {
+      headline: `<p class="hub-lead">${esc(sum.lead)}</p>`,
+      notes: `${ui.asOf(ui.fileDate(file), { what: "Flow readings", source: ui.fileSource(file), note: where })}
+        <p class="hub-help">${esc(HELP)}</p>`,
+    };
   }
 
   async function loadData() {
@@ -172,7 +174,7 @@
       .filter((r) => !ui.isMissing(r.id));
     dataDate = ui.fileDate(file);
     config.columns = columnsFor(records, dataDate);
-    explorer.setData(records, summaryHtml(file, records), { dataDate });
+    explorer.setData(records, summaryParts(file, records), { dataDate });
   }
 
   const config = {
@@ -181,7 +183,6 @@
     subtitle: "The latest daily flow at each USGS streamgage in and near Missouri, compared with past years; readings of",
     noun: { one: "streamgage", many: "streamgages" },
     loadingText: "Loading streamgage readings",
-    summaryItems: ui.summaryItems.streamflow(),
     help: HELP,
     mapLabel: "Map of active streamgages. Symbol shape and color show the flow condition. Every gage on the map is also in the table below.",
     key: {

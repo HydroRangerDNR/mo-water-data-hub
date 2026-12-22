@@ -52,76 +52,86 @@
     ${Hub.ui.headHtml({
       id: "survey",
       title: "Site survey",
-      subtitle: "A report on the water near any point in Missouri: available water, existing uses and the site's location, from data refreshed",
-      aside: "Place a point, set a search radius and a river trace distance, and run the survey. The analysis runs in your browser; only the site's location leaves it, sent to the public USGS and NOAA services that trace the river and read current flows.",
+      subtitle: "A report on the water near any point in Missouri, from data refreshed",
+      aside: "The analysis runs in your browser. Only the site's location leaves it, sent to the public USGS and NOAA services that trace the river and read current flows.",
     })}
 
-    <div class="workspace">
-      <!-- 1. The site form: every map action can also be done here. -->
-      <section class="panel panel--form" aria-labelledby="form-title">
-        <h3 id="form-title">Site</h3>
-        <form id="site-form" novalidate>
-          <div class="field">
-            <label for="lat">Latitude</label>
-            <input id="lat" name="lat" inputmode="decimal" autocomplete="off" aria-describedby="coord-help" required>
-          </div>
-          <div class="field">
-            <label for="lon">Longitude</label>
-            <input id="lon" name="lon" inputmode="decimal" autocomplete="off" aria-describedby="coord-help" required>
-          </div>
-          <p id="coord-help" class="help">Decimal degrees, such as 39.13274 and -94.43694. You can paste both into Latitude.</p>
-          <div class="button-row button-row--stack">
-            <button type="button" id="pick" class="button button--secondary" aria-pressed="false">Place on map</button>
-            <button type="button" id="use-center" class="button button--secondary">Use map center</button>
-          </div>
-          <p class="help"><button type="button" id="sample" class="link-button">Fill in the sample site (Missouri River near Sugar Creek)</button></p>
-
-          <div class="field">
-            <label for="gpd">Requested amount <span class="unit">(gallons per day, optional)</span></label>
-            <input id="gpd" name="gpd" inputmode="numeric" autocomplete="off" value="1,000,000">
-          </div>
-          <div class="field-pair">
-            <div class="field">
-              <label for="radius">Search radius <span class="unit">(miles)</span></label>
-              <input id="radius" name="radius" type="number" min="0.5" max="5" step="0.5" value="2" aria-describedby="radius-help">
-              <p id="radius-help" class="help">0.5 to 5</p>
+    <!-- The hero row, as on the data tabs: a column at the left with the
+         form (first, so keyboard users reach it before the map), the
+         findings and the map key, and the framed map at the right. The
+         column scrolls on its own when it is longer than the map. -->
+    <div class="hub-hero">
+      <div class="hub-side">
+        <!-- 1. The site form: every map action can also be done here. -->
+        <section class="panel panel--form" aria-labelledby="form-title">
+          <h3 id="form-title">Site</h3>
+          <form id="site-form" novalidate>
+            <div class="field-pair field-pair--coords">
+              <div class="field">
+                <label for="lat">Latitude</label>
+                <input id="lat" name="lat" inputmode="decimal" autocomplete="off" aria-describedby="coord-help" required>
+              </div>
+              <div class="field">
+                <label for="lon">Longitude</label>
+                <input id="lon" name="lon" inputmode="decimal" autocomplete="off" aria-describedby="coord-help" required>
+              </div>
             </div>
-            <div class="field">
-              <label for="trace">River trace <span class="unit">(miles up and down)</span></label>
-              <input id="trace" name="trace" type="number" min="5" max="100" step="5" value="30" aria-describedby="trace-help">
-              <p id="trace-help" class="help">5 to 100</p>
+            <p id="coord-help" class="help">Decimal degrees, such as 39.13274 and -94.43694. You can paste both into Latitude.</p>
+            <div class="button-row button-row--pair">
+              <button type="button" id="pick" class="button button--secondary" aria-pressed="false">Place on map</button>
+              <button type="button" id="use-center" class="button button--secondary">Use map center</button>
             </div>
-          </div>
-          <button type="submit" id="run" class="button button--primary">Run site survey</button>
-          <p id="form-error" class="message message--error" role="alert"></p>
-        </form>
-        <p id="engine-status" class="engine-status" role="status">Starting the analysis engine...</p>
-      </section>
+            <p class="help"><button type="button" id="sample" class="link-button">Fill in the sample site (Missouri River near Sugar Creek)</button></p>
 
-      <!-- 2. The map, in the plate frame, and its key: a picture of the
-           results. Everything on it is also in the tables. -->
-      <section class="panel panel--map" aria-labelledby="map-title">
+            <div class="field">
+              <label for="gpd">Requested amount <span class="unit">(gallons per day, optional)</span></label>
+              <input id="gpd" name="gpd" inputmode="numeric" autocomplete="off" value="1,000,000">
+            </div>
+            <div class="field-pair">
+              <div class="field">
+                <label for="radius">Search radius <span class="unit">(miles)</span></label>
+                <input id="radius" name="radius" type="number" min="0.5" max="5" step="0.5" value="2" aria-describedby="radius-help">
+                <p id="radius-help" class="help">0.5 to 5</p>
+              </div>
+              <div class="field">
+                <label for="trace">River trace <span class="unit">(miles up and down)</span></label>
+                <input id="trace" name="trace" type="number" min="5" max="100" step="5" value="30" aria-describedby="trace-help">
+                <p id="trace-help" class="help">5 to 100</p>
+              </div>
+            </div>
+            <button type="submit" id="run" class="button button--primary">Run site survey</button>
+            <p id="form-error" class="message message--error" role="alert"></p>
+          </form>
+          <p id="engine-status" class="engine-status" role="status">Starting the analysis engine...</p>
+        </section>
+
+        <!-- 2. Findings at a glance (focus moves here when a survey ends). -->
+        <section class="panel panel--findings" aria-labelledby="results" id="findings">
+          <h3 id="results" tabindex="-1">Findings</h3>
+          <div id="findings-body">
+            <p class="empty-state">Place a site and choose <strong>Run site survey</strong>. You will get the river trace, what is within the radius, current flow and drought, and a full report you can save as a PDF.</p>
+          </div>
+        </section>
+
+        <!-- 3. The map's key: what each symbol is, and how many the map shows. -->
+        <section class="panel hub-keybox" aria-labelledby="survey-key-title">
+          <h3 class="hub-panel-title" id="survey-key-title">Map key</h3>
+          <div id="survey-key">${surveyKeyHtml(null)}</div>
+        </section>
+      </div>
+
+      <!-- 4. The map, in the plate frame: a picture of the results.
+           Everything on it is also in the tables. -->
+      <section class="hub-mapbox" aria-labelledby="map-title">
         <h3 id="map-title" class="visually-hidden">Map</h3>
         <div class="hub-mapframe">
           <div id="map" class="map hub-map" role="region" aria-label="Map. Arrow keys pan, plus and minus zoom. Every feature on the map is also listed in the results tables."></div>
           <div class="hub-ticks" aria-hidden="true"></div>
         </div>
-        <section class="panel hub-keybox" aria-labelledby="survey-key-title">
-          <h3 class="hub-panel-title" id="survey-key-title">Map key</h3>
-          <div id="survey-key">${surveyKeyHtml(null)}</div>
-        </section>
-      </section>
-
-      <!-- 3. Findings at a glance. -->
-      <section class="panel panel--findings" aria-labelledby="results" id="findings">
-        <h3 id="results" tabindex="-1">Findings</h3>
-        <div id="findings-body">
-          <p class="empty-state">Place a site and choose <strong>Run site survey</strong>. You will get the river trace, what is within the radius, current flow and drought, and a full report you can save as a PDF.</p>
-        </div>
       </section>
     </div>
 
-    <!-- 4. The full on-screen report. -->
+    <!-- 5. The full on-screen report. -->
     <section id="report" class="panel survey-report" aria-labelledby="report-title" hidden>
       <div class="report__head">
         <h3 id="report-title" tabindex="-1">Site report</h3>
@@ -154,8 +164,9 @@
 
   // ---- Map -----------------------------------------------------------------------------
   function setUpMap() {
-    // Quarter zoom steps, as on the other tabs' maps.
-    map = Hub.makeMap($("map"), { zoomSnap: 0.25, zoomDelta: 0.5 });
+    // Quarter zoom steps and town names drawn above the symbols, as on the
+    // other tabs' maps.
+    map = Hub.makeMap($("map"), { zoomSnap: 0.25, zoomDelta: 0.5, basemapLabelsAbove: true });
     siteLayer = L.layerGroup().addTo(map);
     resultLayer = L.layerGroup().addTo(map);
     // Faint county lines (Field Edge gray), the state line and the degree

@@ -39,7 +39,7 @@
    same head as the Overview's plate, on the page's ground. */
 .hub-head {
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
-  gap: var(--space-3) var(--space-8); padding-bottom: var(--space-4); border-bottom: 2px solid var(--navy);
+  gap: var(--space-3) var(--space-8); padding-bottom: var(--space-3); border-bottom: 2px solid var(--navy);
 }
 .hub-head__titles { flex: 1 1 36rem; min-width: 0; }
 .hub-head h2 { margin: 0; font-size: var(--text-xl); line-height: 1.25; letter-spacing: -0.005em; }
@@ -58,22 +58,52 @@
 .hub-head__aside { flex: 0 1 26rem; margin: 0; font-size: var(--text-sm); line-height: 1.45; color: var(--ink-soft); }
 
 /* ---- 2. The data tab's layout -----------------------------------------------------------
-   From the top: head, summary, filter bar; then the map, its key and the
-   record's details side by side; then the table of the same records. */
-.hub-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
-.hub-view > * { min-width: 0; }
-.hub-grid {
-  display: grid; gap: var(--space-4); align-items: stretch;
-  grid-template-columns: minmax(0, 1fr) 20rem minmax(20rem, 23rem);
+   Map first, like the Overview. Under the head, the hero row: the framed
+   map takes about 70% of the width and fills the window below the head,
+   so all of Missouri is in the first screen (1280 by 800 and up); beside
+   it, a column holding the headline, the filters, the map key and the
+   chosen record's details, which scrolls on its own when it is longer
+   than the map. Under the hero row: the full row of numbers, the table,
+   and the notes and sources. */
+.hub-view {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4);
+  /* The hero row's height: the window less the masthead, the tab bar, the
+     page's top margin and the tab's head (about 14.75rem in all), with a
+     16 px margin under it; never shorter than 26rem or taller than 60rem. */
+  --hub-hero-height: clamp(26rem, calc(100vh - 14.875rem), 60rem);
 }
-.hub-grid > * { min-width: 0; }
+.hub-view > * { min-width: 0; }
+.hub-hero {
+  display: grid; gap: var(--space-4); align-items: stretch;
+  grid-template-columns: minmax(0, 7fr) minmax(21rem, 3fr);
+  height: var(--hub-hero-height);
+}
+.hub-hero > * { min-width: 0; min-height: 0; }
+/* The column beside the map: its panels one under another, 16 px apart.
+   It scrolls on its own (the page does not), keeps room for its scroll
+   bar so its width never changes, and is positioned so the explorer can
+   scroll a chosen record's details to its top. */
+.hub-side {
+  position: relative; display: flex; flex-direction: column; gap: var(--space-4);
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+  scrollbar-color: var(--field) var(--tint);
+}
+.hub-side > .panel { flex: none; }
+/* The headline at the top of the column: the sentence, then three numbers. */
+.hub-headline .hub-lead { font-size: var(--text-base); line-height: 1.45; margin-bottom: var(--space-3); }
+.hub-headline .hub-lead:last-child { margin-bottom: 0; }
+.hub-headline .hub-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); }
+/* Where numbers sit in a grid, each cell shares its row's lines (subgrid),
+   so a label that wraps to two lines never pushes its number below the
+   numbers beside it. */
+.hub-headline .hub-stat, .hub-details .hub-stat { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; }
+.hub-headline .hub-stat dt, .hub-details .hub-stat dt { align-self: end; }
+/* Notes and sources, under the table. */
+.hub-notes .hub-asof { margin-top: 0; }
 
 .hub-panel-title { font-size: var(--text-base); line-height: 1.3; margin: 0 0 var(--space-3); color: var(--navy); }
 .hub-panel-title:focus { outline: none; }
 .hub-lead { margin: 0 0 var(--space-3); font-size: var(--text-md); line-height: 1.4; max-width: 80ch; color: var(--ink); }
-/* The summary's headline sentence runs the panel's width, so it stays on
-   one line on a desktop screen, as its one-line loading placeholder does. */
-.hub-summary .hub-lead { max-width: none; }
 .hub-help { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--ink-soft); max-width: 80ch; }
 /* A small heading inside a panel (drought details, lake group list). */
 .hub-minor-title { margin: var(--space-5) 0 var(--space-2); font-size: var(--text-sm); line-height: 1.3; font-weight: 650; color: var(--navy); }
@@ -87,8 +117,7 @@
    and the details panel end on one line. */
 .hub-mapbox { display: flex; flex-direction: column; }
 .hub-mapframe {
-  position: relative; flex: 1 1 auto; display: flex;
-  min-height: clamp(28rem, calc(100vh - 16rem), 36rem);
+  position: relative; flex: 1 1 auto; display: flex; min-height: 0;
   padding: 1.375rem; border: 1px solid var(--navy); background: var(--panel);
 }
 .hub-map { flex: 1 1 auto; min-height: 0; border: 1px solid var(--navy); background: var(--land-outside); }
@@ -190,19 +219,26 @@
 .hub-filters__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-6); margin-bottom: var(--space-2); }
 .hub-filters__head .hub-panel-title { margin: 0; }
 .hub-filter-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-4); margin: 0; min-height: 1.5rem; font-size: var(--text-sm); color: var(--ink-soft); }
-.hub-filter-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--space-3) var(--space-4); align-items: start; }
+/* Two columns of compact fields; a search box takes the whole width. The
+   fields line up at their boxes, so a label that wraps never pushes its
+   box out of line with the one beside it. */
+.hub-filter-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-3); align-items: end; }
+.hub-filter-fields .hub-field--wide { grid-column: 1 / -1; }
+.hub-filter-fields label { font-size: var(--text-sm); }
+.hub-filter-fields .help { font-size: var(--text-xs); }
 /* The "Show filters" button is for phones only (see the 720px block). */
 .hub-filters__toggle { display: none; }
 .hub-filter-fields .field { margin: 0; }
+/* Compact selects (14 px), so the side column holds two across. */
 .hub-field select {
-  font: inherit; color: var(--ink); background: var(--panel); width: 100%;
+  font: inherit; font-size: var(--text-sm); color: var(--ink); background: var(--panel); width: 100%;
   min-height: 2.5rem; padding: var(--space-1) var(--space-2);
   border: 1px solid var(--field); border-radius: var(--radius);
 }
 .hub-field select:hover { border-color: var(--ink-soft); }
 .hub-field select:disabled, .hub-field input[type="search"]:disabled { color: var(--ink-soft); background: var(--tint-2); border-color: var(--rule); cursor: not-allowed; }
 /* The search box is exactly as tall as the drop-downs beside it. */
-.hub-field input[type="search"] { height: 2.5rem; min-height: 2.5rem; }
+.hub-field input[type="search"] { height: 2.5rem; min-height: 2.5rem; font-size: var(--text-sm); }
 
 /* The details panel: the record's name as its title, then ruled facts. */
 .hub-facts { display: grid; grid-template-columns: minmax(8rem, 40%) minmax(0, 1fr); gap: 0; margin: 0 0 var(--space-3); font-size: var(--text-table); }
@@ -412,15 +448,24 @@
 /* ---- 10. Site survey, About and the printable report --------------------------------------------
    The same head, frame, key, buttons and ruled tables as the data tabs. */
 .view--survey .hub-head, .view--about .hub-head { margin-bottom: var(--space-4); }
-/* The two map buttons share one width, so the form reads as a column. */
-.view--survey .button-row--stack { display: grid; grid-template-columns: minmax(0, 1fr); }
-.view--survey .panel--map { padding: 0; overflow: visible; background: none; border: 0; }
-.view--survey .hub-mapframe { min-height: clamp(28rem, calc(100vh - 14rem), 40rem); }
+/* The Site survey's hero row: the form, findings and map key in the
+   column at the left (the form comes first, before the map, for keyboard
+   users), the framed map at the right, the same size as the data tabs'. */
+.view--survey { --hub-hero-height: clamp(26rem, calc(100vh - 14.875rem), 60rem); }
+.view--survey .hub-hero { grid-template-columns: minmax(21rem, 3fr) minmax(0, 7fr); }
 .view--survey .hub-mapframe .map { height: auto; min-height: 0; }
-.view--survey .panel--map .hub-keybox { margin-top: var(--space-4); }
+.view--survey .hub-side .panel h3 { margin-top: 0; }
+/* A compact form: latitude and longitude side by side, the two map
+   buttons side by side. */
+.view--survey .field-pair--coords { margin-bottom: var(--space-1); }
+.view--survey .button-row--pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.view--survey .button-row--pair .button { padding-left: var(--space-2); padding-right: var(--space-2); font-size: var(--text-table); }
+.view--survey .survey-report { margin-top: var(--space-4); }
 /* The survey's key: what is drawn for the survey beside the features it
    counts, two ruled tables side by side (one under the other on phones). */
 .hub-keypair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-6); align-items: start; }
+/* In the survey's narrow column the two tables stack, so every row stays one line of name. */
+.hub-side .hub-keypair { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .hub-keytable tbody td.hub-keytable__none { font-size: var(--text-xs); font-weight: 400; color: var(--ink-soft); }
 .view--survey .headline { padding-left: 0; list-style: none; }
 .view--survey .headline li { padding: var(--space-2) 0; margin: 0; border-top: 1px solid var(--rule-soft); }
@@ -452,26 +497,26 @@
 .print-page .report-section { margin-top: var(--space-8); }
 .print-page .site-header__inner { max-width: 60rem; }
 
-/* ---- Wide screens (over 1100px): the details panel beside the map ----
-   The panel is exactly as tall as the map's row and scrolls inside, so
-   choosing a record (which fills the panel with facts and a chart) never
-   makes the row taller and never pushes the table, and the row the
-   visitor clicked, down the page. contain: size stops the panel's content
-   from setting the row's height; the grid's stretch then makes it fill
-   the row, whose height the map frame and the key set. */
-@media (min-width: 1101px) {
-  .hub-grid > .hub-details { contain: size; overflow: auto; overscroll-behavior: contain; scrollbar-color: var(--field) var(--tint); }
-}
-
 /* ---- 11. Narrower screens ----
-   At 1100px and below the details panel moves under the map and its key
-   (the map would be too narrow with three columns). There it is not
-   capped; instead the explorer scrolls the page by however much the panel
-   grew, so the chosen table row stays where it was. */
+   At 1100px and below the lake groups' list goes under its bars. At 900px
+   and below the hero row stacks: the map at the width of the page, then
+   its column, which no longer scrolls on its own; when a chosen record's
+   details grow, the explorer scrolls the page by as much, so the chosen
+   table row stays where it was. */
 @media (max-width: 1100px) {
-  .hub-grid { grid-template-columns: minmax(0, 1fr) 19rem; }
-  .hub-grid > .hub-details { grid-column: 1 / -1; }
   .hub-groups-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .hub-hero, .view--survey .hub-hero { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .hub-mapframe { flex: none; aspect-ratio: 1.25; }
+  .hub-side { overflow: visible; scrollbar-gutter: auto; }
+  /* The Site survey on narrow screens: the form, then the map, then the
+     findings and the key (the column's panels join the row's order). */
+  .view--survey .hub-side { display: contents; }
+  .view--survey .panel--form { order: 1; }
+  .view--survey .hub-mapbox { order: 2; }
+  .view--survey .panel--findings { order: 3; }
+  .view--survey .hub-side .hub-keybox { order: 4; }
 }
 /* Phones: one column, set for the hand. The map is a square-ish plate the
    width of the screen (no degree band: the map takes the room), then its
@@ -481,13 +526,13 @@
   .hub-subtitle { font-size: var(--text-base); }
   .hub-head__aside { flex-basis: 100%; }
   .hub-lead { font-size: var(--text-base); }
-  .hub-grid { grid-template-columns: minmax(0, 1fr); }
-  .hub-mapframe, .view--survey .hub-mapframe { flex: none; min-height: 0; aspect-ratio: 1.08; padding: 0; border: 0; }
+  .hub-mapframe { aspect-ratio: 1.08; padding: 0; border: 0; }
   .hub-ticks { display: none; }
   .hub-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-4); }
   .hub-filter-fields { grid-template-columns: minmax(0, 1fr); margin-top: var(--space-2); }
+  .hub-headline .hub-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .hub-keypair { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
-  /* Filters fold behind a button, so the map follows the summary. */
+  /* Filters fold behind a button, so the key follows the map closely. */
   .hub-filters__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 var(--space-3); margin-bottom: 0; }
   .hub-filters__toggle { grid-column: 2; grid-row: 1 / span 2; }
   .hub-filters__toggle { display: inline-flex; }

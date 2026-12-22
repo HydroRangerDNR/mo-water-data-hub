@@ -986,9 +986,9 @@
     A drop-down filter with a visible label. options: [{ value, label }].
     The first choice ("All ...") has the value "".
   */
-  function filterSelect({ id, label, allLabel, options, hint = null, disabled = false, onChange }) {
+  function filterSelect({ id, label, allLabel, options, hint = null, disabled = false, onChange, className = "" }) {
     const field = document.createElement("div");
-    field.className = "field hub-field";
+    field.className = `field hub-field${className ? " " + className : ""}`;
     const hintId = hint ? `${id}-hint` : null;
     field.innerHTML = `<label for="${id}">${esc(label)}</label>
       <select id="${id}"${hintId ? ` aria-describedby="${hintId}"` : ""}${disabled ? " disabled" : ""}>
@@ -1002,9 +1002,9 @@
   }
 
   /* A search box with a visible label. Waits for a short pause in typing. */
-  function searchBox({ id, label, hint = null, onInput }) {
+  function searchBox({ id, label, hint = null, onInput, className = "" }) {
     const field = document.createElement("div");
-    field.className = "field hub-field";
+    field.className = `field hub-field${className ? " " + className : ""}`;
     const hintId = hint ? `${id}-hint` : null;
     field.innerHTML = `<label for="${id}">${esc(label)}</label>
       <input id="${id}" type="search" autocomplete="off" spellcheck="false"${hintId ? ` aria-describedby="${hintId}"` : ""}>
@@ -1372,7 +1372,9 @@
   /* A Leaflet map from the shell (Hub.makeMap), with its basemap. Quarter
      zoom steps (as on the Overview), so Missouri can fill the frame at any
      window size instead of jumping between whole zoom levels. */
-  const MAP_OPTIONS = { zoomSnap: 0.25, zoomDelta: 0.5 };
+  // Town and lake names are drawn above the data symbols, as on the
+  // Overview, so a city's name stays readable among crowded symbols.
+  const MAP_OPTIONS = { zoomSnap: 0.25, zoomDelta: 0.5, basemapLabelsAbove: true };
   function makeMap(element) {
     const hub = window.Hub || {};
     if (typeof hub.makeMap === "function") return hub.makeMap(element, { ...MAP_OPTIONS });
@@ -1567,13 +1569,18 @@
   // ---- Explorer: one map + table + details tab ----------------------------------------
 
   /*
-    explorer(container, config) builds a whole data tab, in this order:
+    explorer(container, config) builds a whole data tab, map first, like
+    the Overview:
       the head (title, serif subtitle with the data date, navy rule);
-      the summary (the headline sentence, a ruled row of numbers, the
-      source and date line, help); the filter bar; then the map in its
-      plate frame, beside it the map key that counts and the details
-      panel; then the table of the same records. Choosing a record on the
-      map or in the table selects it in both.
+      the hero row: the map in its plate frame, filling the window below
+      the head, and beside it a column that holds, in order, the headline
+      (sentence and a few numbers), the filters, the map key that counts
+      and the details of the chosen record (the column scrolls on its own
+      when it is longer than the map);
+      under the hero row: the full row of numbers (latest back to a year
+      ago), the table of the same records, any extra panel (the drought
+      chart), and the notes and sources.
+    Choosing a record on the map or in the table selects it in both.
 
     config:
       id, title, subtitle        the tab's id, heading and subtitle (the
@@ -1583,9 +1590,12 @@
                                  the plain plural is not accurate (drought:
                                  "114 counties and the City of St. Louis")
       loadingText                shown while the data load
-      summaryItems               the summary's stat items with no values,
-                                 for the loading placeholder (optional)
-      help                       the help text under the summary
+      headlineItems              the headline's few stat items, with no
+                                 values, for the loading placeholder
+      summaryTitle, summaryItems the full row of numbers under the map
+                                 (its title, and its items with no values
+                                 for the placeholder); no items, no panel
+      help                       the help text in the notes
       mapLabel                   the map's accessible name
       defsHtml                   SVG definitions the map's fills use
                                  (the drought hatching), drawn once
@@ -1604,22 +1614,27 @@
       emptyDetails               HTML for the details panel before a selection
       details(r, body)           fill the details panel for a record; returns its title
       buildLayer(map, records, onSelect)  returns a pointLayer or areaLayer
-    Returns { setData(records, summaryHtml, { dataDate }), fail(html), params(p), shown(), extraEl }.
+    Returns { setData(records, { headline, summary, notes }, { dataDate }),
+      fail(html), params(p), shown(), extraEl }.
 
     No layout shift while loading: every placeholder has the shape and
-    height of what replaces it (the summary's parts, the filter fields
-    themselves, the key's rows with gray bars for counts, a table-sized
-    box), so nothing on the page moves when the data arrive.
+    height of what replaces it (the headline and summary's parts, the
+    filter fields themselves, the key's rows with gray bars for counts, a
+    table-sized box), so nothing on the page moves when the data arrive.
   */
   function explorer(container, config) {
     const id = config.id;
     const totalText = config.totalText || ((n) => plural(n, config.noun.one, config.noun.many));
-    // The filter fields are drawn right away, disabled, so the bar has its
+    // The filter fields are drawn right away, disabled, so the panel has its
     // final height; they get their choices when the data arrive.
-    const filterFields = config.filters.map((f) => `<div class="field hub-field"><label for="${id}-filter-${f.key}">${esc(f.label)}</label>` +
-      `<select id="${id}-filter-${f.key}" disabled><option>${esc(f.allLabel)}</option></select>${f.hint ? `<p class="help">${esc(f.hint)}</p>` : ""}</div>`).join("") +
-      (config.search ? `<div class="field hub-field"><label for="${id}-search">${esc(config.search.label)}</label><input id="${id}-search" type="search" disabled>` +
-        `${config.search.hint ? `<p class="help">${esc(config.search.hint)}</p>` : ""}</div>` : "");
+    // The search box comes first, across the column; the drop-downs follow
+    // two by two, and an odd last one takes the whole width, so the fields
+    // always fill their rows.
+    const wideIf = (i) => (i === config.filters.length - 1 && config.filters.length % 2 === 1 ? " hub-field--wide" : "");
+    const filterFields = (config.search ? `<div class="field hub-field hub-field--wide"><label for="${id}-search">${esc(config.search.label)}</label><input id="${id}-search" type="search" disabled>` +
+        `${config.search.hint ? `<p class="help">${esc(config.search.hint)}</p>` : ""}</div>` : "") +
+      config.filters.map((f, i) => `<div class="field hub-field${wideIf(i)}"><label for="${id}-filter-${f.key}">${esc(f.label)}</label>` +
+      `<select id="${id}-filter-${f.key}" disabled><option>${esc(f.allLabel)}</option></select>${f.hint ? `<p class="help">${esc(f.hint)}</p>` : ""}</div>`).join("");
 
     // The map key. With split, its classes count records in Missouri (as
     // the statewide headline does) and a last row counts the records the
@@ -1627,21 +1642,12 @@
     const keyCfg = config.key;
     const Many = config.noun.many.replace(/^./, (c) => c.toUpperCase());
     const keySpec = { id: `${id}-key`, classes: keyCfg.classes };
+    const summaryItems = config.summaryItems || [];
 
     container.innerHTML = `${config.defsHtml || ""}
-      <div class="hub-view" aria-busy="true">
+      <div class="hub-view hub-view--explorer" aria-busy="true">
         ${headHtml({ id, title: config.title, subtitle: config.subtitle })}
-        <div class="panel hub-summary" id="${id}-summary">${summaryLoading(config.loadingText, config.summaryItems || [], config.help || "")}</div>
-        <section class="panel hub-filters is-folded" aria-labelledby="${id}-filters-title">
-          <div class="hub-filters__head">
-            <h3 class="hub-panel-title" id="${id}-filters-title">Filter ${esc(config.noun.many)}</h3>
-            <p class="hub-filter-status"><span class="hub-count" role="status">Loading ${esc(config.noun.many)}</span>
-              <button type="button" class="link-button hub-clear" hidden>Clear filters</button></p>
-            <button type="button" class="button button--secondary hub-filters__toggle" aria-expanded="false" aria-controls="${id}-filter-fields">Show filters</button>
-          </div>
-          <div class="hub-filter-fields" id="${id}-filter-fields">${filterFields}</div>
-        </section>
-        <div class="hub-grid">
+        <div class="hub-hero">
           <section class="hub-mapbox" aria-labelledby="${id}-map-title">
             <h3 class="visually-hidden" id="${id}-map-title">Map of ${esc(config.noun.many)}</h3>
             <div class="hub-mapframe">
@@ -1649,25 +1655,57 @@
               <div class="hub-ticks" aria-hidden="true"></div>
             </div>
           </section>
-          <section class="panel hub-keybox" aria-labelledby="${id}-key-title">
-            <h3 class="hub-panel-title" id="${id}-key-title">${esc(keyCfg.title || "Map key")}</h3>
-            ${mapKey({ ...keySpec, caption: keyCfg.caption || `${Many} on the map in each class`, countLabel: keyCfg.split ? "In Missouri" : Many, outside: !!keyCfg.split })}
-            <p class="hub-key__note"><span class="hub-skeleton hub-skeleton--inline" style="width:90%"></span></p>
-          </section>
-          <section class="panel hub-details" aria-labelledby="${id}-details-title">
-            <h3 class="hub-panel-title" id="${id}-details-title" tabindex="-1">Details</h3>
-            <div class="hub-details__body">${config.emptyDetails}</div>
-          </section>
+          <div class="hub-side">
+            <section class="panel hub-headline" aria-labelledby="${id}-headline-title">
+              <h3 class="visually-hidden" id="${id}-headline-title">In short</h3>
+              <div class="hub-headline__body">
+                <p class="hub-lead hub-lead--loading">${esc(config.loadingText)}</p>
+                ${(config.headlineItems || []).length ? statRow(config.headlineItems) : ""}
+              </div>
+            </section>
+            <section class="panel hub-filters is-folded" aria-labelledby="${id}-filters-title">
+              <div class="hub-filters__head">
+                <h3 class="hub-panel-title" id="${id}-filters-title">Filter ${esc(config.noun.many)}</h3>
+                <p class="hub-filter-status"><span class="hub-count" role="status">Loading ${esc(config.noun.many)}</span>
+                  <button type="button" class="link-button hub-clear" hidden>Clear filters</button></p>
+                <button type="button" class="button button--secondary hub-filters__toggle" aria-expanded="false" aria-controls="${id}-filter-fields">Show filters</button>
+              </div>
+              <div class="hub-filter-fields" id="${id}-filter-fields">${filterFields}</div>
+            </section>
+            <section class="panel hub-keybox" aria-labelledby="${id}-key-title">
+              <h3 class="hub-panel-title" id="${id}-key-title">${esc(keyCfg.title || "Map key")}</h3>
+              ${mapKey({ ...keySpec, caption: keyCfg.caption || `${Many} on the map in each class`, countLabel: keyCfg.split ? "In Missouri" : Many, outside: !!keyCfg.split })}
+              <p class="hub-key__note"><span class="hub-skeleton hub-skeleton--inline" style="width:90%"></span></p>
+            </section>
+            <section class="panel hub-details" aria-labelledby="${id}-details-title">
+              <h3 class="hub-panel-title" id="${id}-details-title" tabindex="-1">Details</h3>
+              <div class="hub-details__body">${config.emptyDetails}</div>
+            </section>
+          </div>
         </div>
+        ${summaryItems.length ? `<section class="panel hub-summary" aria-labelledby="${id}-summary-title">
+          <h3 class="hub-panel-title" id="${id}-summary-title">${esc(config.summaryTitle || "Latest back to a year ago")}</h3>
+          <div class="hub-summary__body">${statRow(summaryItems)}</div>
+        </section>` : ""}
         <section class="panel hub-tablebox" aria-labelledby="${id}-table-title">
           <h3 class="hub-panel-title" id="${id}-table-title">${esc(config.tableTitle || config.caption)}</h3>
           <div class="hub-table-slot">${loadingHtml(`Loading ${config.noun.many}`, 4, "hub-loading--table")}</div>
         </section>
         <div class="hub-extra"></div>
+        <section class="panel hub-notes" aria-labelledby="${id}-notes-title">
+          <h3 class="hub-panel-title" id="${id}-notes-title">Notes and sources</h3>
+          <div class="hub-notes__body">
+            <p class="hub-asof"><span class="hub-skeleton hub-skeleton--inline" style="width:min(26rem, 80%)"></span></p>
+            ${config.help ? `<p class="hub-help">${esc(config.help)}</p>` : ""}
+          </div>
+        </section>
       </div>`;
 
     const view = container.querySelector(".hub-view");
-    const summaryEl = container.querySelector(".hub-summary");
+    const headlineEl = container.querySelector(".hub-headline__body");
+    const summaryEl = container.querySelector(".hub-summary__body");
+    const notesEl = container.querySelector(".hub-notes__body");
+    const sideEl = container.querySelector(".hub-side");
     const fieldsEl = container.querySelector(".hub-filter-fields");
     const countEl = container.querySelector(".hub-count");
     const clearButton = container.querySelector(".hub-clear");
@@ -1689,8 +1727,8 @@
     let fitted = mapEl.clientWidth > 0;
     const ticks = frameTicks(map, container.querySelector(".hub-ticks"));
 
-    // On a phone the filters fold away behind a button, so the map comes
-    // right after the summary; on wider screens the button is hidden and
+    // On a phone the filters fold away behind a button, so the map key
+    // follows the map closely; on wider screens the button is hidden and
     // the fields always show (views.css).
     const filterPanel = container.querySelector(".hub-filters");
     const filterToggle = container.querySelector(".hub-filters__toggle");
@@ -1798,7 +1836,16 @@
 
     function buildFilters() {
       fieldsEl.innerHTML = "";
-      for (const f of config.filters) {
+      if (config.search) {
+        fieldsEl.appendChild(searchBox({
+          id: `${id}-search`,
+          label: config.search.label,
+          hint: config.search.hint,
+          className: "hub-field--wide",
+          onInput: (value) => { state.search = value.trim(); applyFilters(); },
+        }));
+      }
+      for (const [i, f] of config.filters.entries()) {
         const counts = new Map();
         let missing = 0;
         for (const r of state.records) {
@@ -1818,15 +1865,8 @@
           options: opts,
           disabled: unavailable,
           hint: unavailable ? `${f.label}: not available yet in the published data.` : (f.hint || null),
+          className: wideIf(i).trim(),
           onChange: (value) => { state.filters[f.key] = value; applyFilters(); },
-        }));
-      }
-      if (config.search) {
-        fieldsEl.appendChild(searchBox({
-          id: `${id}-search`,
-          label: config.search.label,
-          hint: config.search.hint,
-          onInput: (value) => { state.search = value.trim(); applyFilters(); },
         }));
       }
     }
@@ -1861,14 +1901,18 @@
       // the details panel is above the table, so filling it pushes the
       // row down; the page is then scrolled by the same amount, so the row
       // the visitor chose stays under their pointer. (On wide screens the
-      // panel has a fixed height and nothing moves.)
+      // column beside the map has a fixed height and nothing moves.)
       const row = from === "table" ? container.querySelector(`#${id}-table tr[data-id="${CSS.escape(key)}"]`) : null;
       const rowTop = row ? row.getBoundingClientRect().top : 0;
       const token = ++state.token;
       const title = config.details(record, detailsBody, () => token === state.token);
       detailsTitle.textContent = title;
-      // A new record's details start at the top of the panel.
-      detailsPanel.scrollTop = 0;
+      // Beside the map (wide screens) the column scrolls on its own: bring
+      // the chosen record's details to its top. This scrolls the column
+      // only, never the page.
+      if (sideEl.scrollHeight > sideEl.clientHeight + 1 && getComputedStyle(sideEl).overflowY !== "visible") {
+        sideEl.scrollTop = detailsPanel.offsetTop; // the column is positioned, so this is the panel's place in it
+      }
       if (row) {
         const moved = row.getBoundingClientRect().top - rowTop;
         if (Math.abs(moved) >= 1) window.scrollBy(0, moved);
@@ -1890,14 +1934,17 @@
     return {
       map,
       extraEl: container.querySelector(".hub-extra"),
-      summaryEl,
-      /* The data arrived: draw the filters, the map layer and the table.
-         dataDate: the file's data date, for the CSV file name. */
-      setData(records, summaryHtml, { dataDate = null } = {}) {
+      /* The data arrived: draw the headline, numbers and notes, the
+         filters, the map layer and the table.
+         parts: { headline, summary, notes } as HTML.
+         dataDate: the file's data date, for the subtitle and the CSV name. */
+      setData(records, parts, { dataDate = null } = {}) {
         state.records = records;
         state.byId = new Map(records.map((r) => [String(r.id), r]));
         state.dataDate = dataDate;
-        summaryEl.innerHTML = summaryHtml;
+        headlineEl.innerHTML = parts.headline || "";
+        if (summaryEl) summaryEl.innerHTML = parts.summary || "";
+        notesEl.innerHTML = parts.notes || "";
         fillHeadDate(container, id, dataDate);
         keyNote.textContent = keyCfg.note ? keyCfg.note(dataDate) : "";
         // A file published before in_missouri existed cannot say which
@@ -1934,7 +1981,9 @@
       },
       /* The main data file is missing: say so, and say what still works. */
       fail(html) {
-        summaryEl.innerHTML = html;
+        headlineEl.innerHTML = html;
+        if (summaryEl) summaryEl.innerHTML = `<p class="na">${NA}: the data could not be loaded.</p>`;
+        notesEl.innerHTML = config.help ? `<p class="hub-help">${esc(config.help)}</p>` : "";
         fieldsEl.innerHTML = `<p class="help">Filters appear when the data are available.</p>`;
         countEl.textContent = "";
         fillHeadDate(container, id, null);

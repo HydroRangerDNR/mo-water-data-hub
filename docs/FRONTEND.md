@@ -52,12 +52,23 @@ Shared look across tabs (DESIGN.md, "The State Water Atlas"):
 - A chosen record is gold: a gold disc behind its map symbol
   (`.hub-symbol--chosen`) and a Gold Wash row in the table. Gold is used for
   nothing else on these tabs.
-- On the data tabs, the order is: head, summary (headline sentence, a ruled
-  row of numbers each with its date, source line, help), filter bar, then
-  the map, its key and the details panel side by side (the details panel
-  goes under them at 1100 px and below), then the table. On phones the
-  filters fold behind a "Show filters" button so the map follows the
-  summary.
+- The data tabs are map first, like the Overview (`HubUI.explorer`). Under
+  the head, the hero row: the framed map takes about 70% of the width and
+  fills the window below the head (all of Missouri is in the first screen
+  at 1280 by 800 and up; the height is `--hub-hero-height` in views.css).
+  Beside it, a column holds, in order, the headline (sentence and a few
+  numbers), compact filters, the map key and the chosen record's details;
+  the column scrolls on its own when it is longer than the map, and
+  choosing a record scrolls the column (not the page) to its details.
+  Under the hero row: the full row of numbers (latest back to a year ago),
+  the table, any extra panel (the drought chart), then notes and sources.
+  At 900 px and below the hero row stacks (map, then the column); on
+  phones the filters fold behind a "Show filters" button. The Site survey
+  uses the same hero row with its column at the left (form, findings, map
+  key), so the form comes before the map for keyboard users; on narrow
+  screens the order is form, map, findings, key.
+- Data-tab maps draw town and lake names above the data symbols
+  (`basemapLabelsAbove: true`, passed to `Hub.makeMap`), as the Overview does.
 - Colors come only from the tokens in style.css. Where code needs a color
   as a value (Leaflet shapes), it reads the token with `HubUI.token("navy")`.
 - Survey, About and printable report tables sit in a `.table-wrap` and are

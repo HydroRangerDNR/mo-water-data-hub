@@ -6,9 +6,9 @@
   one independent city, the City of St. Louis; the Drought Monitor lists
   the city with the counties, so counts read "114 counties and the City
   of St. Louis", never "115 counties".
-    - Summary line: counties with any moderate drought or worse, the
-      statewide share of area in drought, and how many counties got worse
-      or better over 4 weeks.
+    - Headline (beside the map): counties with any moderate drought or
+      worse and the statewide share of area in drought; under the map, the
+      full row adds how many counties got worse or better over 4 weeks.
     - Map: each county colored by its main drought category, in the
       official U.S. Drought Monitor colors, with a hatching per category
       that gets denser as drought gets worse, so the map also reads
@@ -158,12 +158,18 @@
     return r.name;
   }
 
-  function summaryHtml(countyFile, stateFile) {
+  /* The headline beside the map (the sentence and Missouri's share in
+     drought now, 4 weeks and a year earlier), the full row under it (with
+     the counties that got worse or better) and the notes. */
+  function summaryParts(countyFile, stateFile) {
     const sum = ui.summaries.drought(countyFile, stateFile);
-    return `<p class="hub-lead">${esc(sum.lead)}</p>
-      ${ui.statRow(sum.items, { label: "Drought in Missouri" })}
-      ${ui.asOf(sum.counties.mapDate, { what: "Drought Monitor map", source: ui.fileSource(countyFile) })}
-      <p class="hub-help">${esc(HELP)}</p>`;
+    return {
+      headline: `<p class="hub-lead">${esc(sum.lead)}</p>
+        ${ui.statRow(sum.items.slice(0, 3), { label: "Missouri's area in moderate drought or worse" })}`,
+      summary: ui.statRow(sum.items, { label: "Drought in Missouri, latest back to a year ago" }),
+      notes: `${ui.asOf(sum.counties.mapDate, { what: "Drought Monitor map", source: ui.fileSource(countyFile) })}
+        <p class="hub-help">${esc(HELP)}</p>`,
+    };
   }
 
   /* The statewide chart under the table: two years of weekly shares. */
@@ -228,7 +234,7 @@
     countyTotal = records.length;
     mapDate = ui.droughtCounties(countyFile).mapDate;
     config.columns = columnsFor(mapDate);
-    explorer.setData(records, summaryHtml(countyFile, stateFile), { dataDate: mapDate });
+    explorer.setData(records, summaryParts(countyFile, stateFile), { dataDate: mapDate });
     drawStateChart(stateFile);
   }
 
@@ -239,6 +245,8 @@
     noun: { one: "county", many: "counties" },
     totalText,
     loadingText: "Loading the Drought Monitor",
+    headlineItems: ui.summaryItems.drought().slice(0, 3),
+    summaryTitle: "Drought in Missouri, latest back to a year ago",
     summaryItems: ui.summaryItems.drought(),
     help: HELP,
     mapLabel: "Map of Missouri counties colored and hatched by their main U.S. Drought Monitor category. Every county is also in the table below.",
@@ -253,7 +261,7 @@
       countLabel: "Counties",
       // The total includes the City of St. Louis, so the row says so.
       totalLabel: (filtered) => (filtered ? "Shown" : totalText(countyTotal)),
-      note: (date) => `Each county is shown in the category covering the most of its area (a tie goes to the worse category). Drought Monitor map of ${ui.dateText(date)}; source: National Drought Mitigation Center, USDA and NOAA.`,
+      note: (date) => `Main category: ${MAIN_NOTE.charAt(0).toLowerCase()}${MAIN_NOTE.slice(1)} Drought Monitor map of ${ui.dateText(date)}; source: National Drought Mitigation Center, USDA and NOAA.`,
     },
     caption: "Counties, share of area in each drought category",
     tableTitle: "Counties: drought categories and change",
@@ -261,7 +269,8 @@
     filters: [
       { key: "division", label: "Climate division", allLabel: "All of Missouri", value: (r) => r.climate_division, missingLabel: "Division not available", order: divisionNumber },
       {
-        key: "category", label: MAIN_LABEL, allLabel: "All categories", hint: MAIN_NOTE,
+        // The rule for the main category is in the map key's note, just below.
+        key: "category", label: "Drought category", allLabel: "All categories",
         value: (r) => (ui.isMissing(r.dm_class) ? null : String(r.dm_class)),
         optionLabel: (value) => scale.label(Number(value)), order: (value) => Number(value),
       },

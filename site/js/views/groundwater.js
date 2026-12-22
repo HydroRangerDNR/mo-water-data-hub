@@ -3,7 +3,7 @@
 
   Shows the latest water level in each groundwater observation well in
   and near Missouri, and whether it has been rising or falling.
-    - Summary line: how many wells in Missouri rose over 30 days (only
+    - Headline (beside the map): how many wells in Missouri rose over 30 days (only
       wells inside the state line are counted; the map also shows wells
       in neighboring states).
     - Map: one arrow per well: up for rising, down for falling, a flat bar
@@ -154,15 +154,17 @@
 
   /* The summary: the 30-day trend at the wells inside Missouri. The date
      line says how many wells the map shows and where they are. */
-  function summaryHtml(file, records) {
+  function summaryParts(file, records) {
     const sum = ui.summaries.groundwater(file);
     const inside = records.filter((r) => r.in_missouri === true).length;
     const where = sum.flagged
       ? `The map shows ${ui.plural(records.length, "observation well", "observation wells")}: ${inside.toLocaleString("en-US")} in Missouri and ${(records.length - inside).toLocaleString("en-US")} in neighboring states`
       : `The map shows ${ui.plural(records.length, "observation well", "observation wells")} in and near Missouri`;
-    return `<p class="hub-lead">${esc(sum.lead)}</p>
-      ${ui.asOf(ui.fileDate(file), { what: "Water level readings", source: ui.fileSource(file), note: where })}
-      <p class="hub-help">${esc(HELP)}</p>`;
+    return {
+      headline: `<p class="hub-lead">${esc(sum.lead)}</p>`,
+      notes: `${ui.asOf(ui.fileDate(file), { what: "Water level readings", source: ui.fileSource(file), note: where })}
+        <p class="hub-help">${esc(HELP)}</p>`,
+    };
   }
 
   async function loadData() {
@@ -177,7 +179,7 @@
       .filter((r) => !ui.isMissing(r.id));
     dataDate = ui.fileDate(file);
     config.columns = columnsFor(dataDate);
-    explorer.setData(records, summaryHtml(file, records), { dataDate });
+    explorer.setData(records, summaryParts(file, records), { dataDate });
   }
 
   const config = {
@@ -186,7 +188,6 @@
     subtitle: "The latest water level in each observation well in and near Missouri, and its 30-day trend; readings of",
     noun: { one: "well", many: "wells" },
     loadingText: "Loading observation well readings",
-    summaryItems: ui.summaryItems.groundwater(),
     help: HELP,
     mapLabel: "Map of groundwater observation wells. Arrow shape and color show the 30-day trend. Every well on the map is also in the table below.",
     key: {

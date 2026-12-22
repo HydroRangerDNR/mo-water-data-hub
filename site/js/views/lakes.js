@@ -3,7 +3,8 @@
 
   Shows how full each lake in and near Missouri is now and how that
   compares with a week, a month, three months, six months and a year ago.
-    - Summary line: the "Lakes in Missouri" total from lake_groups.json
+    - Headline (beside the map) and the full row of numbers (under it):
+      the "Lakes in Missouri" total from lake_groups.json
       (lakes whose dam is inside the state; Bull Shoals and Norfork, whose
       dams are in Arkansas, are on the map but not in that total).
     - Map: one circle per lake. Bigger circles hold more water. Each circle
@@ -152,21 +153,31 @@
     return r.name;
   }
 
-  // The lookbacks shown in the statewide summary (the same ones as the table).
+  // The numbers for "Lakes in Missouri": three beside the map (latest, a
+  // week and a year ago), and the full row under it (every lookback, the
+  // lakes counted and the water stored).
+  const HEADLINE_KEYS = ["1wk", "1yr"];
   const SUMMARY_KEYS = ["1wk", "1mo", "3mo", "6mo", "1yr"];
+  const headlineItems = ui.summaryItems.lakes(HEADLINE_KEYS).slice(0, 3);
   const summaryItems = [...ui.summaryItems.lakes(SUMMARY_KEYS), { label: "Water stored", note: true, width: 9 }];
 
-  /* The statewide line above the map: the "Lakes in Missouri" total from
-     lake_groups.json (see the note at the top of this file). */
-  function summaryHtml(lakesFile, groupsFile) {
+  /* The headline beside the map, the full row under it and the notes, from
+     the "Lakes in Missouri" total in lake_groups.json (see the note at the
+     top of this file). */
+  function summaryParts(lakesFile, groupsFile) {
+    const brief = ui.summaries.lakes(groupsFile, HEADLINE_KEYS);
     const sum = ui.summaries.lakes(groupsFile, SUMMARY_KEYS);
+    const name = sum ? sum.group.group_name : "Lakes in Missouri";
     const items = sum
       ? [...sum.items, { label: "Water stored", value: ui.withUnit(sum.group.storage_af, "acre-ft", 0), note: `of ${ui.withUnit(sum.group.capacity_af, "acre-ft", 0)}` }]
       : [{ label: "Percent full, lakes in Missouri", value: ui.NA, note: "the lake group totals are not published yet" }];
-    return `<p class="hub-lead">${esc(sum ? sum.lead : "The total for lakes in Missouri is not available.")}</p>
-      ${ui.statRow(items, { label: `${sum ? sum.group.group_name : "Lakes in Missouri"}: storage, latest back to a year ago` })}
-      ${ui.asOf(ui.fileDate(lakesFile), { what: "Lake readings", source: ui.fileSource(lakesFile) })}
-      <p class="hub-help">${esc(HELP)}</p>`;
+    return {
+      headline: `<p class="hub-lead">${esc(sum ? sum.lead : "The total for lakes in Missouri is not available.")}</p>
+        ${brief ? ui.statRow(brief.items.slice(0, 3), { label: `${name}: percent full, latest, a week and a year ago` }) : ""}`,
+      summary: ui.statRow(items, { label: `${name}: storage, latest back to a year ago` }),
+      notes: `${ui.asOf(ui.fileDate(lakesFile), { what: "Lake readings", source: ui.fileSource(lakesFile) })}
+        <p class="hub-help">${esc(HELP)}</p>`,
+    };
   }
 
   async function loadData() {
@@ -184,7 +195,7 @@
       coords: f.geometry && f.geometry.coordinates,
     })).filter((r) => !ui.isMissing(r.id));
     config.columns = columnsFor(dataDate);
-    explorer.setData(records, summaryHtml(lakesFile, groupsFile), { dataDate });
+    explorer.setData(records, summaryParts(lakesFile, groupsFile), { dataDate });
   }
 
   const config = {
@@ -193,6 +204,8 @@
     subtitle: "How full each lake in and near Missouri is, from now back to a year ago; readings of",
     noun: { one: "lake", many: "lakes" },
     loadingText: "Loading lake readings",
+    headlineItems,
+    summaryTitle: "Lakes in Missouri, latest back to a year ago",
     summaryItems,
     help: HELP,
     mapLabel: "Map of lakes. Circle size shows capacity; each circle is filled up to the lake's percent full, and its color repeats that. Every lake on the map is also in the table below.",
@@ -209,7 +222,7 @@
     emptyDetails: ui.emptyHtml("No lake selected.", "Choose a lake on the map or a lake name in the table to see its facts and a chart of its past year."),
     filters: [
       { key: "basin", label: "River basin", allLabel: "All river basins", value: (r) => r.river_basin, missingLabel: "River basin not available" },
-      { key: "district", label: "Corps of Engineers district", allLabel: "All districts and other lakes", value: (r) => r.corps_district, missingLabel: "Not a Corps lake" },
+      { key: "district", label: "Corps district", allLabel: "All lakes", value: (r) => r.corps_district, missingLabel: "Not a Corps lake" },
     ],
     search: null,
     columns: columnsFor(null),
