@@ -11,18 +11,27 @@ ALL_SOURCES below is the order they run in. Counties come first, because
 the well and public water system sources use them to count by county. The
 Missouri outline comes next: rivers.py uses it to keep rivers near
 Missouri, and the streamgage, observation well and lake sources use it
-(with the counties) to mark each record in_missouri.
+(with the counties) to mark each record in_missouri. The detailed state
+line and county outlines (for the site survey's distances to the state
+line and county lines) follow.
+
+The hand-kept tables (drought declarations, navigation targets) are only
+checked and copied, so they take no time.
 """
 
 from pipeline.sources import (
     aquifers,
     census_counties,
     corps_reservoirs,
+    counties_detailed,
     dams,
     drought,
+    drought_declarations,
     karst,
     lakes,
+    missouri_line,
     missouri_outline,
+    navigation_targets,
     obs_wells,
     population_blocks,
     power_plants,
@@ -38,6 +47,8 @@ ALL_SOURCES = [
     # Where the site sits (slow to change)
     census_counties,
     missouri_outline,
+    missouri_line,
+    counties_detailed,
     rivers,
     watersheds,
     aquifers,
@@ -55,4 +66,7 @@ ALL_SOURCES = [
     corps_reservoirs,
     lakes,
     drought,
+    # Hand-kept tables from official documents, checked and published
+    drought_declarations,
+    navigation_targets,
 ]
