@@ -737,15 +737,15 @@
   .print-page { font-size: 9pt; line-height: 1.35; }
   .print-page .report-toc { display: none; }
   .print-page .survey-groups { margin-top: 0; }
-  .print-page .report-group { break-before: auto; margin-top: 22pt; }
+  .print-page .report-group { break-before: auto; margin-top: 14pt; }
   .print-page :is(.report-group--river, .report-group--drawdown, .report-group--evidence, .report-group--appendix) { break-before: page; margin-top: 0; }
   .print-page .report-group--sub { margin-top: 16pt; }
   .print-page .report-group--compare { break-before: auto; margin-top: var(--space-6); }
-  .print-page .report-group__head { margin-bottom: 8pt; padding-bottom: 4pt; }
+  .print-page .report-group__head { margin-bottom: 6pt; padding-bottom: 3pt; }
   .print-page .report-group__title { font-size: 15pt; }
-  .print-page .report-group__what { font-size: 10pt; }
+  .print-page .report-group__what { max-width: none; font-size: 9.5pt; }
   .print-page .report-group--sub > .report-group__head .report-group__title { font-size: 12pt; }
-  .print-page .report-group .report-section { margin-top: 12pt; padding-top: 8pt; }
+  .print-page .report-group .report-section { margin-top: 8pt; padding-top: 6pt; }
   .print-page .report-group .report-section > :is(h3, h4, h5, h6):first-child { font-size: 11pt; margin-bottom: 4pt; }
   /* A section's summary sentences run on as one paragraph on paper (each
      is a paragraph on screen), and so do its notes. */
@@ -755,8 +755,8 @@
   /* A table of up to 15 rows stays whole on one page (its caption never
      sits alone at the foot of a page); longer ones run on. */
   .print-page .table-wrap:not(:has(tbody tr:nth-child(16))) { break-inside: avoid; }
-  .print-page .table-wrap { margin-bottom: 8pt; }
-  .print-page .notes { margin: 0 0 6pt; padding: 0; list-style: none; font-size: 8pt; line-height: 1.3; }
+  .print-page .table-wrap { margin-bottom: 5pt; }
+  .print-page .notes { margin: 0 0 6pt; padding: 0; max-width: none; list-style: none; font-size: 8pt; line-height: 1.3; }
   .print-page .notes li { display: inline; margin: 0; }
   .print-page .notes li::after { content: " "; }
   .print-page details.sources { display: none; }
@@ -786,10 +786,10 @@
      report is" box. */
   .print-page .report-cover .hub-head { margin-bottom: 8pt; padding-bottom: 6pt; }
   .print-page .report-title { font-size: 18pt; }
-  .print-page .report-cover .hub-subtitle { font-size: 10.5pt; margin-top: 2pt; }
-  .print-page .report-cover .hub-head__aside { font-size: 8pt; margin-top: 2pt; }
+  .print-page .report-cover .hub-subtitle { max-width: none; font-size: 10.5pt; margin-top: 2pt; }
+  .print-page .report-cover .hub-head__aside { flex: 1 1 100%; max-width: none; font-size: 8pt; margin-top: 2pt; }
   .print-page .cover-settings__title { font-size: 11pt; }
-  .print-page .cover-settings > div { grid-template-columns: 1.15in minmax(0, 1fr); gap: 4pt; padding: 1pt 0; font-size: 8pt; line-height: 1.25; }
+  .print-page .cover-settings > div { grid-template-columns: 1.35in minmax(0, 1fr); gap: 4pt; padding: 1pt 0; font-size: 8pt; line-height: 1.25; }
   .print-page .report-figure { margin: 10pt 0 6pt; }
   .print-page .report-figure .hub-keytable { font-size: 8pt; line-height: 1.2; }
   .print-page .report-figure .hub-keypair { gap: 6pt; }

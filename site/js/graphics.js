@@ -699,7 +699,7 @@
       const labelsBottom = Math.max(rowsTop + 20, ...blocks.map((b) => b.box[3]));
       // The band runs from just under the labels to the ruler.
       const bandTop = labelsBottom + 8;
-      const markerY = bandTop + 34;
+      const markerY = bandTop + (printing ? 26 : 34);    // a little shorter on paper
       const axisY = markerY + 18;
       const H = axisY + (narrow ? 50 : 40);
       const hatch = `${id}-hatch`;

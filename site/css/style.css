@@ -540,7 +540,7 @@ tbody th { font-weight: 400; }
   .table-wrap table { width: 100%; font-size: 8pt; line-height: 1.25; }
   .table-wrap--fit table { width: auto; max-width: 100%; }
   .table-wrap caption { padding: 3pt 4pt; }
-  .table-wrap th, .table-wrap td { height: auto; padding: 2pt 4pt; }
+  .table-wrap th, .table-wrap td { height: auto; padding: 1.5pt 4pt; }
   /* A wide, short table prints turned on its side instead (each table once). */
   .table-wrap--wide { display: none !important; }
   .table-wrap--turned { display: block; }
@@ -548,5 +548,9 @@ tbody th { font-weight: 400; }
      it runs in two columns, its header row repeated at the top of each. */
   .table-wrap--turned:has(tbody tr:nth-child(7)):not(:has(thead th:nth-child(4))) { columns: 2; column-gap: 12pt; border: 0; }
   .table-wrap--turned:has(tbody tr:nth-child(7)):not(:has(thead th:nth-child(4))) table { border: 1px solid var(--rule); }
+  .table-wrap--turned:has(tbody tr:nth-child(7)):not(:has(thead th:nth-child(4))) :is(th, td):first-child { width: 44%; }
+  /* So does a list of items and values (two columns) of six rows or more. */
+  .table-wrap:not(.table-wrap--turned):has(tbody tr:nth-child(6)):not(:has(thead th:nth-child(3))) { width: 100%; columns: 2; column-gap: 12pt; border: 0; }
+  .table-wrap:not(.table-wrap--turned):has(tbody tr:nth-child(6)):not(:has(thead th:nth-child(3))) table { width: 100%; border: 1px solid var(--rule); }
   a { color: var(--ink); }
 }

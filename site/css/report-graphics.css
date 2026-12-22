@@ -180,14 +180,14 @@
   .hg-entry__see { margin-top: 2pt; font-size: 8pt; }
   .hg-entry__see a { color: var(--ink); }
   /* Tighter figures on paper: caption, drawing, key and summary close together. */
-  .hg-block { margin: 10pt 0 12pt; }
-  .hg-cap { margin-bottom: 6pt; padding-bottom: 3pt; }
+  .hg-block { margin: 6pt 0 8pt; }
+  .hg-cap { margin-bottom: 4pt; padding-bottom: 2pt; }
   .hg-cap__title { font-size: 11pt; }
   .hg-cap__what { font-size: 9.5pt; }
   .hg-cap__source { font-size: 8pt; }
   .hg-plot { margin-bottom: 2pt; }
   .hg-key { padding-top: 3pt; margin-bottom: 3pt; gap: 1pt 12pt; font-size: 8.5pt; }
-  .hg-note { margin-bottom: 6pt; font-size: 8pt; }
+  .hg-note { margin-bottom: 6pt; max-width: none; font-size: 8pt; }
   /* A figure's one-paragraph description is its text alternative on
      screen (and stays its description for screen readers); on paper every
      number it gives is in the figure's tables, so it is not printed. */
