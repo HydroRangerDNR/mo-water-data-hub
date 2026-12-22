@@ -31,12 +31,20 @@ Method (docs/METHODS.md has the full description and sources)
 Rings of equal drop (4, 2, 1 and 0.5 ft) are drawn for the high end of the
 range. Each ring is traced along 120 rays from the site and stops where a
 ray reaches the river or leaves the mapped alluvium (the valley wall). They
-are a screening picture, not an impact zone.
+are a screening estimate, not an impact zone.
+
+Other river channels: when the straight line from the site to a well
+crosses any other channel in the hub's rivers file (stream order 5 and
+larger, including old channels such as the "Old Channel Missouri River"
+that the Clay-Jackson county line follows), the well keeps its estimate and
+its row carries a note for staff, because the method does not account for
+that channel.
 """
 
 import math
 
-from analysis.geo import _inside_polygon_rings, distance_miles, features_containing, to_local_miles
+from analysis.geo import (_inside_polygon_rings, distance_miles, features_containing, geometry_bbox,
+                          to_local_miles)
 from analysis.query import grid_rows, show
 
 LABEL = "Screening estimate with assumed aquifer values; not a finding"
@@ -50,6 +58,8 @@ RIVER_BOUNDARY_MAX_MILES = 1.0   # a river this close to a site in alluvium is u
 SLOW_RIVER_BED_EXTRA_FT = 1800   # assumed: high-end river distance = measured distance + this
 MIN_RADIUS_FT = 1.0              # distances closer than this to the pumping well are not computed
 NO_RIVER_LONG_TERM_DAYS = 180    # without a river, drawdown keeps growing, so "long term" has no meaning
+# The note on a well's row when another river channel lies between it and the site.
+CHANNEL_NOTE = "A river channel lies between the site and this well; the estimate does not account for it; staff check"
 METHOD_TEXT = ("Theis (1935) drawdown, constant pumping rate"
                + "; river as a fixed water level with an image well" + " (when used)")
 
@@ -160,19 +170,25 @@ def _segments_cross(a, b, p, q):
 def _local_chains(chains, lat, lon, reach):
     """
     Lines in lon/lat turned into local miles, keeping only the parts within
-    reach miles of the site (a square box). A piece that crosses the box
-    edge is kept whole, so no crossing is lost; a line that leaves the box
-    and comes back becomes two chains.
+    reach miles of the site (a square box). Every straight piece that
+    touches the box is kept whole, even one whose two ends both lie outside
+    it (a long piece can pass through the box), so no crossing is lost; a
+    line that leaves the box and comes back becomes two chains.
     """
+    def touches_box(a, b):
+        """True when the box around the piece a-b overlaps the square (a quick, generous test)."""
+        return (min(a[0], b[0]) <= reach and max(a[0], b[0]) >= -reach
+                and min(a[1], b[1]) <= reach and max(a[1], b[1]) >= -reach)
+
     out = []
     for chain in chains:
         local = [to_local_miles(point[1], point[0], lat, lon) for point in chain]
-        inside = [abs(x) <= reach and abs(y) <= reach for x, y in local]
         current = []
-        for i, point in enumerate(local):
-            keep = inside[i] or (i > 0 and inside[i - 1]) or (i + 1 < len(local) and inside[i + 1])
-            if keep:
-                current.append(point)
+        for a, b in zip(local, local[1:]):
+            if touches_box(a, b):
+                if not current:
+                    current.append(a)
+                current.append(b)
             elif current:
                 out.append(current)
                 current = []
@@ -293,6 +309,45 @@ def _river_near(req, trace, data):
         if miles <= RIVER_BOUNDARY_MAX_MILES:
             return trace.get("river_name") or "Traced river", [line], miles, "River trace (USGS NLDI)"
     return None, [], None, None
+
+
+def _channels_near(lat, lon, data, reach):
+    """
+    Every river channel in the hub's rivers file (stream order 5 and larger,
+    old channels included) that comes within reach miles of the site, as
+    (name, chains in local miles). Used to note wells that have a channel
+    between them and the site.
+    """
+    # A quick box check in degrees first, so far-away rivers are skipped.
+    lat_pad = reach / 69.0
+    lon_pad = reach / (69.0 * max(math.cos(math.radians(lat)), 0.1))
+    found = []
+    for feature in (data.get("rivers.geojson") or {}).get("features", []):
+        geometry = feature.get("geometry") or {}
+        if geometry.get("type") not in ("LineString", "MultiLineString") or not geometry.get("coordinates"):
+            continue
+        box = feature.get("_bbox")
+        if box is None:
+            box = geometry_bbox(geometry)
+            feature["_bbox"] = box  # remember it for the next survey
+        west, south, east, north = box
+        if east < lon - lon_pad or west > lon + lon_pad or north < lat - lat_pad or south > lat + lat_pad:
+            continue
+        chains = [geometry["coordinates"]] if geometry["type"] == "LineString" else geometry["coordinates"]
+        local = _local_chains(chains, lat, lon, reach)
+        if local:
+            found.append((feature["properties"].get("name") or "Unnamed river channel", local))
+    return found
+
+
+def _crossed_channels(x, y, channels):
+    """Names of the channels that the straight line from the site (0, 0) to the point (x, y) crosses."""
+    names = []
+    for name, chains in channels:
+        if name not in names and any(_segments_cross((0, 0), (x, y), a, b)
+                                     for chain in chains for a, b in zip(chain, chain[1:])):
+            names.append(name)
+    return names
 
 
 def _point_segment_miles(a, b):
@@ -416,20 +471,43 @@ def screening(req, scenario, place, trace, data):
         r_ft = math.hypot(x_mi, y_mi) * FEET_PER_MILE
         image_ft = None
         if a_ft is not None:
+            # The image well sits straight across the river from the site, as
+            # far beyond the river as the site is in front of it: the river is
+            # a_ft away, so the image well is 2 x a_ft from the site. At every
+            # point on the river the two wells are then the same distance
+            # away, so the real well's drop and the image well's rise cancel
+            # and the river's level stays fixed, which is what a river that
+            # keeps refilling the aquifer does.
             ix, iy = toward_river[0] * 2 * a_ft, toward_river[1] * 2 * a_ft
             image_ft = math.hypot(x_mi * FEET_PER_MILE - ix, y_mi * FEET_PER_MILE - iy)
         return drop_ft(r_ft, image_ft, q, t, s, days)
 
+    # Every combination of the low and high values ("corners"); each well's
+    # range is the smallest and largest drop over them.
     corners = [(t, s, a) for t in t_range for s in s_range for a in (a_range or (None,))]
+    # The high end, used for the rings: a low transmissivity lets less water
+    # through, so the cone is deeper near the well; a low storativity means
+    # each foot of drop releases less water, so the cone spreads farther and
+    # deeper; and a far river holds the water level up less. Near the site
+    # each of the three gives a larger drop. Far out, a low transmissivity
+    # can give a smaller drop (the cone spreads more slowly), which is why
+    # each well's range above tries all eight combinations; the rings use
+    # this one case so a single set of rings can be drawn.
     high_case = (t_range[0], s_range[0], a_range[1] if a_range else None)
 
     # 2. Nearby wells (types as filed, distances only; no owner names).
     radius = settings.get("radius_mi") or req["radius_mi"]
+    # Every large river channel near enough to lie between the site and a well.
+    channels = _channels_near(lat, lon, data, radius + 1)
     wells = []
     for record in sorted(grid_rows(data, "water_wells", lat, lon, radius), key=lambda w: w["dist_mi"]):
         x, y = to_local_miles(record["lat"], record["lon"], lat, lon)
+        # Across the river used as the fixed water level: the method cannot
+        # reach past it, so there is no estimate.
         across = river_boundary and any(_segments_cross((0, 0), (x, y), a, b)
                                         for chain in river_local for a, b in zip(chain, chain[1:]))
+        # Any other channel in between: keep the estimate, but say so on the row.
+        crossed = [] if across else _crossed_channels(x, y, channels)
         values = [] if across else [drop_at(x, y, *corner) for corner in corners]
         depth, level = record.get("depth_ft"), record.get("water_level_ft")
         column = depth - level if depth is not None and level is not None and depth > level else None
@@ -441,6 +519,9 @@ def screening(req, scenario, place, trace, data):
             "low_ft": round(min(values), 2) if values else None,
             "high_ft": round(max(values), 2) if values else None,
             "across_river": across,
+            # Other river channels between the site and the well (names), and the note for staff.
+            "channels_between": crossed,
+            "note": CHANNEL_NOTE if crossed else None,
             "water_column_ft": column, "depth_ft": depth, "water_level_ft": level, "year": record.get("year"),
         })
 
@@ -503,6 +584,8 @@ def screening(req, scenario, place, trace, data):
             "low_ft": nearest["low_ft"], "high_ft": nearest["high_ft"],
             "water_column_ft": nearest["water_column_ft"], "depth_ft": nearest["depth_ft"],
             "water_level_ft": nearest["water_level_ft"], "year": nearest["year"],
+            # Another river channel between the site and this well (names), and the note for staff.
+            "channels_between": nearest["channels_between"], "note": nearest["note"],
             "river_distance_mi": round(measured_miles, 3) if measured_miles is not None else None,
             "aquifer_thickness_ft": None,  # not in public data
             "profile_high": {"toward_well": toward_well, "toward_river": toward_river_profile},
@@ -611,7 +694,9 @@ def drawdown_section(result, data):
     well_rows = [{"label": w["label"], "distance_mi": w["distance_mi"],
                   "drop": "across the river: no estimate" if w["across_river"] else _range_text(w["low_ft"], w["high_ft"], 1, "ft"),
                   "water_column_ft": w["water_column_ft"], "depth_ft": w["depth_ft"],
-                  "water_level_ft": w["water_level_ft"], "year": w["year"]} for w in result["wells"]]
+                  "water_level_ft": w["water_level_ft"], "year": w["year"],
+                  "note": (f"{w['note']} ({', '.join(w['channels_between'])})." if w.get("note") else "")}
+                 for w in result["wells"]]
     ring_rows = [{"feet": r["feet"], "farthest_mi": r["farthest_mi"],
                   "stopped": "Yes" if r["stopped_at_river_or_wall"] else "No"} for r in result["rings"]]
     summary = [LABEL + "."]
@@ -633,7 +718,7 @@ def drawdown_section(result, data):
                                     "(screening estimate)",
                   [("label", "Well, type as filed"), ("distance_mi", "Miles away"), ("drop", "Estimated drop"),
                    ("water_column_ft", "Water above the bottom when drilled (ft)"), ("depth_ft", "Depth (ft)"),
-                   ("water_level_ft", "Water level when drilled (ft)"), ("year", "Year")],
+                   ("water_level_ft", "Water level when drilled (ft)"), ("year", "Year"), ("note", "Note")],
                   well_rows, f"No well records within {show(result['radius_mi'], 1)} miles."),
             table("drawdown_rings", "Rings of equal estimated drop, high end of the range",
                   [("feet", "Drop (ft)"), ("farthest_mi", "Farthest reach (mi)"),
@@ -641,7 +726,9 @@ def drawdown_section(result, data):
         ],
         "notes": result["notes"] + [
             "Each range runs from the high transmissivity, high storativity and near river (low end) to the opposite (high end).",
-            "The rings are a screening picture, not an impact zone. They stop where the mapped alluvium ends or at the river.",
+            "The rings are a screening estimate, not an impact zone. They stop where the mapped alluvium ends or at the river.",
+            "A well whose straight line from the site crosses another river channel keeps its estimate, with a note: "
+            "the method does not account for that channel.",
             "Water above the bottom is the well's depth less its water level, both from the drilling record; it is not today's level.",
             "The river is assumed to keep refilling the aquifer. If the river bed let little water through, the drop would keep growing.",
             "An aquifer test at the site would replace these assumed values.",
@@ -694,7 +781,8 @@ def drawdown_graphic(result, data):
         # Each well with its type as a short key ("domestic", "high_yield",
         # "multi_family" or "other"), which picks its symbol in the drawing.
         "wells": [dict({k: w[k] for k in ("label", "x", "y", "distance_mi", "low_ft", "high_ft", "water_column_ft",
-                                          "depth_ft", "water_level_ft", "across_river")},
+                                          "depth_ft", "water_level_ft", "across_river", "channels_between",
+                                          "note")},
                        type=TYPE_KEYS.get(w["type"], "other")) for w in result["wells"]],
         "section": result["section"],
         "note": " ".join(result["notes"]) or None,

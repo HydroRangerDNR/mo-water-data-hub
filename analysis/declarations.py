@@ -1,15 +1,16 @@
 """
 Drought declaration status, as a dated fact (§ 640.406.12).
 
-§ 640.406.12 turns on a state of emergency declared by the governor under
-section 44.100 "based on drought conditions". That is a legal act with an
-order number and a date. It is not the same thing as a U.S. Drought
-Monitor category, which is a weekly map. The report shows the two side by
-side and never merges them.
+§ 640.406.12 reads: "Whenever a state of emergency is declared by the governor under section 44.100 for all or any part of the state, based on drought conditions, the department shall reevaluate any existing water exportation permit."
+
+A governor's order has an order number and a date. A U.S. Drought Monitor
+category is a weekly map. The report shows the two side by side and never
+merges them.
 
 Reads site/data/drought_declarations.json (optional). Lists every order in
 force on the file's data date that covers the site's county or the whole
-state, with whether the order says it was issued under § 44.100. When the
+state, with whether the order's text declares a state of emergency citing
+section 44.100 (a fact a person recorded from each order's text). When the
 file is missing the section reads "not available".
 """
 
@@ -105,11 +106,13 @@ def declaration_status(place, data):
             "source": metadata.get("source") or "Governor's executive orders"}
 
 
+# The column heading for the section 44.100 fact: what a person found in the order's text.
+FLAG_HEADING = "Order's text declares a state of emergency citing section 44.100"
+
+
 def flag_text(value):
-    """How the section 44.100 fact reads in a table."""
-    return {True: "Yes: declares a state of emergency under section 44.100",
-            False: "No: does not declare a state of emergency under section 44.100",
-            None: "Not stated in the record"}[value]
+    """How the section 44.100 fact reads in a table, under FLAG_HEADING."""
+    return {True: "Yes", False: "No", None: "Not verified in the record"}[value]
 
 
 def declarations_section(status, drought, data, quote):
@@ -142,11 +145,11 @@ def declarations_section(status, drought, data, quote):
         "tables": [
             table("declarations", "Governor's drought declarations in force for the county or the state",
                   [("order", "Order"), ("title", "Title"), ("signed", "Signed"), ("ends", "Ends"),
-                   ("area", "Area"), ("under_44_100", "State of emergency under section 44.100")], rows, empty),
+                   ("area", "Area"), ("under_44_100", FLAG_HEADING)], rows, empty),
             table("declarations_recent", f"Most recent drought orders in the file that named "
                                          f"{drought.get('county_name') or 'the county'} or the state (any status)",
                   [("order", "Order"), ("signed", "Signed"), ("ends", "Ends"), ("status", "Status"),
-                   ("under_44_100", "State of emergency under section 44.100"), ("area_note", "What the order's area covers")],
+                   ("under_44_100", FLAG_HEADING), ("area_note", "What the order's area covers")],
                   history_rows, "None in the file." if status["available"] else "not available"),
         ],
         "notes": [f"§ 640.406.12: “{quote}”",

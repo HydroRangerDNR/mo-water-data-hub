@@ -100,9 +100,11 @@ def lakes_near(req, data, on_missouri_mainstem):
     lakes = [f for f in features(data, "lakes.geojson") if (f.get("geometry") or {}).get("coordinates")]
 
     def located(record):
+        """True when a record has both a latitude and a longitude."""
         return record.get("lat") is not None and record.get("lon") is not None
 
     def in_range(lat, lon):
+        """True when a place is within the river trace distance of the site (straight line)."""
         return distance_miles(req["lat"], req["lon"], lat, lon) <= req["trace_mi"]
 
     def release_for(lat, lon):
@@ -112,6 +114,7 @@ def lakes_near(req, data, on_missouri_mainstem):
         return min(near, key=lambda pair: pair[0])[1] if near else None
 
     def is_lakes_tab_lake(record):
+        """True when a Corps release record sits at a lake already shown from the Lakes tab file."""
         return any(distance_miles(record["lat"], record["lon"], *point_of(f)) <= LAKE_MATCH_MILES for f in lakes)
 
     rows = []
@@ -198,6 +201,7 @@ def nearest_active_obs_wells(candidates, data_date):
     fill any remaining places.
     """
     def is_active(feature):
+        """True when a well's last water level reading is within 30 days of the newest reading in the file."""
         reading = feature["properties"].get("level_date")
         if not reading or not data_date:
             return False
@@ -328,10 +332,13 @@ def build_report(req, place, trace, near, data, live, border=None):
             "drawdown": drawdown_module.drawdown_graphic(screening, data),
             "evidence": cards,
         },
+        # The statute's lead-in to the .4(1) to .4(7) cards (§ 640.406.4, quoted
+        # exactly), for the page to show above the .4(1) card.
+        "evidence_intro": evidence_module.intro(),
         "data_dates": data_dates(data),
         "map": _map_layers(req, trace, near),
         "placeholders": [
-            {"name": "Registered major water users", "status": "Pending data agreement"},
+            {"name": "Registered major water users", "status": "Not in public data"},
         ],
     }
 
@@ -414,7 +421,8 @@ def border_sentences(border):
             line = "a county line that is also the state line"
         else:
             line = f"the line with {main.get('nearest_other_county') or 'another county'}"
-        lines.append(f"Withdrawal 1 is {show(main['county_line_miles'], 2)} mile from {line}; check the parcel.")
+        lines.append(f"Withdrawal 1 is {show(main['county_line_miles'], 2)} mile from {line}; "
+                     "check against a survey-grade line.")
     end_use = next((p for p in border["points"] if p["role"] == "end_use"), None)
     if end_use:
         side = "inside Missouri" if end_use["inside_missouri"] else "outside Missouri"
@@ -646,8 +654,8 @@ def _uses_section(req, trace, near, county, pws, public_wells, private, data):
                   [("item", "Item"), ("value", "Value")], county_rows, ""),
             table("private", "People and private well use in the radius", [("item", "Item"), ("value", "Value")],
                   private_rows, ""),
-            table("pending", "Data not yet in this pilot", [("item", "Data"), ("value", "Status")],
-                  [{"item": "Registered major water users", "value": "Pending data agreement"}], ""),
+            table("pending", "Data this pilot does not include", [("item", "Data"), ("value", "Status")],
+                  [{"item": "Registered major water users", "value": "Not in public data"}], ""),
         ],
         "notes": [n for n in [
             state_line_note(near),
@@ -673,6 +681,10 @@ def _search_section(req, trace, near):
     """Every record found, by layer and search area: counts first, then each record by name."""
     active_gages_in_radius = [(m, f) for m, f in near["gages"] if f["properties"].get("active")]
     def count(layer, where):
+        """
+        How many records of this layer were found in this search area; None when the area was not
+        searched.
+        """
         # No trace (or no gage list) means the count is unknown, not zero.
         if not trace.get("available"):
             return None

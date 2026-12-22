@@ -10,12 +10,14 @@ Parts that need a data file not yet published in site/data are skipped,
 with a message naming the file.
 
 Reference values (worked out separately, see test_scenario_engine.py):
-about 6.7 miles from the site to the state line, about 148 miles from the
-end use to the line, about 184 miles between them; Clay County, about 0.1
+about 6.7 miles from the site to the state line, 148.6 miles from the end
+use to the line, 184.5 miles between them (WGS84 ellipsoid, checked with
+pyproj.Geod; a round earth reads 184.3); Clay County, about 0.1
 mile from the Jackson County line on the simplified county lines (about
-0.17 mile on the full-resolution lines); the Kansas City gage 8.3 river
-miles upstream and the Hawthorn plant 0.6 river mile upstream; 75 well
-records within 10 miles; the nearest a high-yield record 0.48 mile away.
+0.17 mile on the detailed Census lines, generalized to about 10 m); the
+Kansas City gage 8.3 river miles upstream and the Hawthorn plant 0.6 river
+mile upstream; 75 well records within 10 miles; the nearest a high-yield
+record 0.49 mile away (0.4855 on the WGS84 ellipsoid).
 """
 
 import json
@@ -64,10 +66,10 @@ class TestClayCountySite(unittest.TestCase):
         points = {p["label"]: p for p in self.graphics["border"]["points"]}
         self.assertAlmostEqual(points["Withdrawal 1"]["miles_to_line"], 6.74, delta=0.1)
         self.assertTrue(points["Withdrawal 1"]["inside_missouri"])
-        self.assertAlmostEqual(points["End use"]["miles_to_line"], 148.3, delta=0.8)
+        self.assertAlmostEqual(points["End use"]["miles_to_line"], 148.6, delta=0.15)
         self.assertFalse(points["End use"]["inside_missouri"])
         self.assertFalse(points["Withdrawal 1"]["near_threshold"])
-        self.assertAlmostEqual(self.graphics["border"]["main_to_end_use_miles"], 184.3, delta=0.5)
+        self.assertAlmostEqual(self.graphics["border"]["main_to_end_use_miles"], 184.47, delta=0.02)
         self.assertEqual(self.graphics["border"]["band_miles"], 30)
 
     def test_line_label_matches_the_file_used(self):
@@ -104,7 +106,22 @@ class TestClayCountySite(unittest.TestCase):
             self.assertEqual(flow["monthly"], {})
             self.skipTest("gage_statistics.json is not in site/data yet: monthly percentiles read not available")
         self.assertTrue(flow["monthly"])
-        self.assertIsNotNone(flow["record_low_cfs"])
+        # Kansas City, checked against the full USGS daily record: the whole record's low is
+        # from 1937; since the reservoir system filled (October 1967) it is 6,690 cfs in 1990.
+        self.assertEqual((flow["record_low_cfs"], flow["record_low_date"]), (1500, "1937-01-10"))
+        self.assertTrue(flow["record_low_label"].startswith("Lowest daily flow, whole record (1928-"))
+        if not flow["regulated_record_low_cfs"]:
+            self.skipTest("gage_statistics.json has no regulated block for Kansas City yet")
+        self.assertEqual((flow["regulated_record_low_cfs"], flow["regulated_record_low_date"]), (6690, "1990-12-27"))
+        self.assertTrue(flow["regulated_period"].startswith("1967-10-01 to "))
+        self.assertTrue(flow["regulated_record_low_label"].startswith(
+            "Lowest daily flow since the reservoir system filled (Oct 1967-"))
+        self.assertEqual(sorted(flow["regulated_monthly"], key=int), [str(m) for m in range(1, 13)])
+        # The report table shows both rows, labeled.
+        items = [row["item"] for row in {t["id"]: t for t in self.sections["flow"]["tables"]}["flow_record"]["rows"]
+                 if row["gage"] == "Missouri River at Kansas City, MO"]
+        self.assertEqual(items[0], flow["record_low_label"])
+        self.assertEqual(items[1], flow["regulated_record_low_label"])
 
     def test_navigation_targets(self):
         if not have("navigation_targets.json"):
@@ -121,16 +138,27 @@ class TestClayCountySite(unittest.TestCase):
         self.assertTrue(drawdown["enabled"])
         self.assertEqual(drawdown["label"], "Screening estimate with assumed aquifer values; not a finding")
         section = drawdown["section"]
-        self.assertAlmostEqual(section["distance_mi"], 0.48, delta=0.01)
+        self.assertAlmostEqual(section["distance_mi"], 0.4855, delta=0.01)
         self.assertLess(section["low_ft"], section["high_ft"])
         self.assertLess(section["high_ft"], 5)  # 180 days, river boundary
         self.assertEqual(drawdown["assumptions"]["days"], 180)
+
+    def test_evidence_intro(self):
+        intro = self.report["evidence_intro"]
+        self.assertEqual(intro["cite"], ".4")
+        self.assertTrue(intro["quote"].startswith("The director shall review each water exportation permit application"))
+        self.assertTrue(intro["quote"].endswith("review by the commission:"))
+        self.assertEqual(intro["before"], ".4(1)")
+        self.assertEqual(len(intro["covers"]), 7)
 
     def test_evidence_board(self):
         cards = {c["cite"]: c for c in self.graphics["evidence"]}
         self.assertEqual(cards[".4(2)"]["status"], "not in public data")
         self.assertEqual(cards[".4(6)"]["status"], "staff determination")
         self.assertEqual(cards[".4(7)"]["status"], "public facts")
+        self.assertEqual(cards[".4(7)"]["status_text"], "Public facts in this report")
+        self.assertEqual(cards[".4(1)"]["heading"], "Water availability: volumes and withdrawal rates")
+        self.assertEqual(cards[".4(6)"]["heading"], "Conflict between out-of-state and in-state use")
         self.assertIn("Clay County", cards[".4(7)"]["facts"][0]["text"])
         for card in cards.values():
             for item in card["facts"]:

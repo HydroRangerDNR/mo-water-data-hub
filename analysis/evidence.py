@@ -13,6 +13,10 @@ three statuses:
 The board never rates, scores or decides anything. The facts are the same
 facts the report sections show.
 
+Above the seven .4 cards the page shows the statute's lead-in to them
+(§ 640.406.4, quoted exactly), from intro() below; the result carries it
+as "evidence_intro".
+
 The quotes below are copied exactly from the statute (the tests check them
 against a saved copy, character for character). Do not retype them.
 """
@@ -87,7 +91,7 @@ PUBLIC_FACTS = "public facts"
 NOT_IN_PUBLIC_DATA = "not in public data"
 STAFF_DETERMINATION = "staff determination"
 STATUS_TEXT = {
-    PUBLIC_FACTS: "Public facts on file",
+    PUBLIC_FACTS: "Public facts in this report",
     NOT_IN_PUBLIC_DATA: "Not in public data: applicant or staff",
     STAFF_DETERMINATION: "Staff determination",
 }
@@ -97,12 +101,12 @@ STATUTE_LINK = "https://revisor.mo.gov/main/OneSection.aspx?section=640.406"
 CARDS = (
     (".2(1)", "Distance from the state border: withdrawal and end use", PUBLIC_FACTS),
     (".3", "Distance from the state border: pipeline", PUBLIC_FACTS),
-    (".4(1)", "Water available in the amounts and rates", PUBLIC_FACTS),
+    (".4(1)", "Water availability: volumes and withdrawal rates", PUBLIC_FACTS),
     (".4(2)", "Present need and beneficial use", NOT_IN_PUBLIC_DATA),
     (".4(3)", "Existing and projected in-state uses", PUBLIC_FACTS),
     (".4(4)", "Whether the water can feasibly be moved to its use", NOT_IN_PUBLIC_DATA),
     (".4(5)", "Whether a permit is necessary for the use", NOT_IN_PUBLIC_DATA),
-    (".4(6)", "In-state needs come first in a conflict", STAFF_DETERMINATION),
+    (".4(6)", "Conflict between out-of-state and in-state use", STAFF_DETERMINATION),
     (".4(7)", "County notice", PUBLIC_FACTS),
     (".12", "Drought emergency declared by the governor", PUBLIC_FACTS),
 )
@@ -117,7 +121,8 @@ def _border_facts(parts):
     """Facts for .2(1) and .3: each point's side of the line and distance to it."""
     border = parts["border"]
     facts = []
-    line = "the simplified state outline (approximate)" if border["line_approximate"] else "the full-resolution state line"
+    line = ("the simplified state outline (approximate)" if border["line_approximate"]
+            else "the detailed Census state line (generalized to about 10 m)")
     for point in border["points"]:
         side = "inside Missouri" if point["inside_missouri"] else "outside Missouri"
         text = f"{point['label']}: {side}, {show(point['miles_to_line'], 1)} miles from the state line"
@@ -148,8 +153,13 @@ def _availability_facts(parts):
             facts.append(fact(f"{gage['name']}: lowest 10th-percentile flow of the chosen months {show(gage['low_p10_cfs'])} "
                               f"cfs ({month}); the amount is {percent_text(gage['amount_pct_low_p10'])}% of it.", "flow"))
         if gage["record_low_cfs"] is not None:
-            facts.append(fact(f"{gage['name']}: lowest daily flow on record {show(gage['record_low_cfs'])} cfs "
-                              f"({day_text(gage['record_low_date'])}).", "flow"))
+            facts.append(fact(f"{gage['name']}: {gage['record_low_label'][0].lower()}{gage['record_low_label'][1:]} "
+                              f"{show(gage['record_low_cfs'])} cfs ({day_text(gage['record_low_date'])}).", "flow"))
+        if gage.get("regulated_record_low_cfs") is not None:
+            label = gage["regulated_record_low_label"]
+            facts.append(fact(f"{gage['name']}: {label[0].lower()}{label[1:]} {show(gage['regulated_record_low_cfs'])} "
+                              f"cfs ({day_text(gage['regulated_record_low_date'])}); the amount is "
+                              f"{percent_text(gage['amount_pct_regulated_record_low'])}% of it.", "flow"))
         for target in gage["targets"]:
             facts.append(fact(f"{gage['name']}: {target['label']} {show(target['cfs'])} cfs.", "flow"))
     if not parts["flow"]["gages"]:
@@ -210,7 +220,8 @@ def _county_facts(parts):
     """Facts for .4(7): the county of each withdrawal point and how close it is to a county line."""
     facts = []
     border = parts["border"]
-    lines = "simplified county lines (approximate)" if border["county_approximate"] else "full-resolution county lines"
+    lines = ("simplified county lines (approximate)" if border["county_approximate"]
+             else "detailed Census county lines (generalized to about 10 m)")
     for point in border["points"]:
         if point["role"] != "withdrawal":
             continue
@@ -223,7 +234,7 @@ def _county_facts(parts):
         elif point["nearest_other_county"]:
             text += f" ({point['nearest_other_county']})"
         if point["near_county_line"]:
-            text += "; within 0.25 mile of a county line, so the parcel would need checking"
+            text += "; within 0.25 mile of a county line: check against a survey-grade line"
         facts.append(fact(text + ".", "scenario"))
     facts.append(fact(f"Counties are from {lines}.", "scenario"))
     return facts
@@ -237,9 +248,10 @@ def _declaration_facts(parts):
         facts.append(fact("Governor's drought declarations: not available.", "declarations"))
     elif status["orders"]:
         for order in status["orders"]:
-            cites = {True: "declares a state of emergency under section 44.100",
-                     False: "does not declare a state of emergency under section 44.100",
-                     None: "section 44.100 not stated in the record"}[order["under_44_100"]]
+            cites = {True: "the order's text declares a state of emergency citing section 44.100",
+                     False: "the order's text does not declare a state of emergency citing section 44.100",
+                     None: "whether the order's text cites section 44.100 is not verified in the record"}[
+                         order["under_44_100"]]
             facts.append(fact(f"{order['order']} ({order['area']}), signed {day_text(order['signed'])}: {cites}.",
                               "declarations"))
     else:
@@ -247,10 +259,10 @@ def _declaration_facts(parts):
                           "declarations"))
         latest = (status.get("history") or [None])[0]
         if latest:
-            emergency = {True: "yes", False: "no", None: "not stated in the record"}[latest["under_44_100"]]
+            emergency = {True: "yes", False: "no", None: "not verified in the record"}[latest["under_44_100"]]
             facts.append(fact(f"Most recent order in the file naming the county: {latest['order']}, signed "
-                              f"{day_text(latest['signed'])}, ending {day_text(latest['ends'])}; state of emergency "
-                              f"under section 44.100: {emergency}.", "declarations"))
+                              f"{day_text(latest['signed'])}, ending {day_text(latest['ends'])}; order's text declares "
+                              f"a state of emergency citing section 44.100: {emergency}.", "declarations"))
     facts.append(fact(f"Separately, U.S. Drought Monitor category at the site: {parts['drought']['site']}; "
                       "that is a weekly map, not a declaration.", "drought"))
     return facts
@@ -278,6 +290,23 @@ def board(parts):
     return cards
 
 
+def intro():
+    """
+    The lead-in to the seven .4 cards: § 640.406.4's opening words, quoted
+    exactly, and which cards it introduces. The page shows it above the
+    .4(1) card; it is context, not a card, so it has no status.
+    """
+    covers = [cite for cite, _, _ in CARDS if cite.startswith(".4(")]
+    return {
+        "cite": ".4",
+        "label": "§ 640.406.4",
+        "quote": QUOTES[".4"],
+        "before": covers[0],
+        "covers": covers,
+        "source": STATUTE_LINK,
+    }
+
+
 def evidence_section(cards):
     """The "Evidence by § 640.406 item" section: the board as a table (same words, no ratings)."""
     from analysis.query import table
@@ -291,7 +320,8 @@ def evidence_section(cards):
         "tables": [table("evidence", "Facts by § 640.406 item",
                          [("cite", "Item"), ("heading", "About"), ("status", "Status"), ("facts", "Facts"),
                           ("quote", "Statute text")], rows, "")],
-        "notes": ["Items marked \"Not in public data\" turn on information an applicant or staff would supply. "
+        "notes": [f"§ 640.406.4, before items .4(1) to .4(7): “{QUOTES['.4']}”",
+                  "Items marked \"Not in public data\" turn on information an applicant or staff would supply. "
                   "\"Staff determination\" items are for staff and the commission.",
                   f"Statute text: Missouri Revisor of Statutes, {STATUTE_LINK}."],
         "sources": [{"name": "§ 640.406 RSMo", "publisher": "Missouri Revisor of Statutes", "data_date": None,

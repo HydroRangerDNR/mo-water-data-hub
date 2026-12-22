@@ -7,8 +7,10 @@ Reference values were worked out separately from the engine:
   - Distances to the state line and county line: computed with the
     Shapely and pyproj libraries on the WGS84 ellipsoid (the line densified
     to 15 m), against the same simplified files the engine reads. The
-    engine measures on a sphere, which reads about 0.25% shorter at these
-    latitudes, so the tests allow 0.5%.
+    engine also measures on the WGS84 ellipsoid (Vincenty's method) and
+    agrees with them to within 0.001 mile at all three points (December
+    2026); the tests allow 0.1%, since the engine finds the nearest spot on
+    each straight piece on a small flat map.
   - W(u): the standard table of the Theis well function (for example
     Wenzel, 1942; reproduced in most groundwater textbooks).
 """
@@ -62,14 +64,14 @@ class TestBorderDistances(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        # Only the simplified files: the full-resolution line is tested separately.
+        # Only the simplified files: the detailed Census line is tested separately.
         cls.data = load(["missouri_outline.geojson", "missouri_counties.geojson"])
 
     def check(self, lat, lon, expected, inside, role="withdrawal"):
-        """Measure one point and compare it with the reference distance (0.5% allowed) and side."""
+        """Measure one point and compare it with the reference distance (0.1% allowed) and side."""
         result = border.check_points([point("P", role, lat, lon)], self.data)
         found = result["points"][0]
-        self.assertAlmostEqual(found["miles_to_line"], expected, delta=expected * 0.005 + 0.01)
+        self.assertAlmostEqual(found["miles_to_line"], expected, delta=expected * 0.001 + 0.005)
         self.assertEqual(found["inside_missouri"], inside)
         return result
 
@@ -87,12 +89,13 @@ class TestBorderDistances(unittest.TestCase):
 
     def test_distance_to_a_known_line(self):
         # A straight east-west line along 39 degrees north: a point 0.1 degree north of it
-        # is 0.1 x 69.09 = 6.909 miles away (great circle on the same sphere).
+        # is 6.8982 miles away on the WGS84 ellipsoid (pyproj.Geod("WGS84").inv from
+        # (-94.0, 39.1) to (-94.0, 39.0): 11,101.6 m). A round earth would say 6.909.
         data = {"missouri_line.geojson": {"metadata": {}, "features": [{"geometry": {
             "type": "LineString", "coordinates": [[-95.0, 39.0], [-93.0, 39.0]]}}]}}
         line = border.state_line(data)
         miles, spot = border.distance_to_index(39.1, -94.0, line["bundles"])
-        self.assertAlmostEqual(miles, 0.1 * math.pi / 180 * 3958.8, places=3)
+        self.assertAlmostEqual(miles, 6.8982, places=3)
         self.assertAlmostEqual(spot[0], -94.0, places=4)
         self.assertFalse(line["approximate"])
 
@@ -104,7 +107,7 @@ class TestBorderDistances(unittest.TestCase):
             result = border.check_points([point("P", "end_use", 39.0 + degrees_for(miles), -94.0)], data)
             self.assertEqual(result["points"][0]["near_threshold"], near, miles)
 
-    def test_full_resolution_line_is_used_when_present(self):
+    def test_detailed_line_is_used_when_present(self):
         if not (DATA / "missouri_line.geojson").exists():
             self.skipTest("missouri_line.geojson is not in site/data yet; the simplified outline is tested above")
         data = load(["missouri_line.geojson", "missouri_outline.geojson", "missouri_counties.geojson"])
@@ -260,7 +263,8 @@ class TestDrawdownAtClayCountySite(unittest.TestCase):
         self.assertTrue(result["river_boundary"])
         self.assertAlmostEqual(result["measured_river_ft"], 842, delta=15)
         nearest = result["section"]
-        self.assertAlmostEqual(nearest["distance_mi"], 0.48, delta=0.01)
+        # 0.4855 mi on the WGS84 ellipsoid (pyproj.Geod); shown rounded to 0.49.
+        self.assertAlmostEqual(nearest["distance_mi"], 0.4855, delta=0.01)
         self.assertLess(nearest["low_ft"], nearest["high_ft"])
         self.assertEqual(nearest["water_column_ft"], 52)
         graphic = drawdown.drawdown_graphic(result, self.data)
@@ -276,7 +280,26 @@ class TestDrawdownAtClayCountySite(unittest.TestCase):
         self.assertIsNone(graphic["river_width_mi"])  # not in public data
         types = {w["type"] for w in graphic["wells"]}
         self.assertTrue(types <= {"domestic", "high_yield", "multi_family", "other"}, types)
-        self.assertEqual(graphic["wells"][0]["type"], "high_yield")  # the nearest, 0.48 mi
+        self.assertEqual(graphic["wells"][0]["type"], "high_yield")  # the nearest, 0.49 mi
+
+    def test_old_channel_between_site_and_nearest_well(self):
+        # The straight line from the site to the nearest record (0.49 mi west-southwest) crosses
+        # the Old Channel Missouri River, which the Clay-Jackson county line follows. The well
+        # keeps its estimate, and its row carries the note for staff.
+        if not self.data.get("rivers.geojson"):
+            self.skipTest("rivers.geojson is not in site/data")
+        result = self.run_case({"enabled": True})
+        nearest = result["wells"][0]
+        self.assertFalse(nearest["across_river"])
+        self.assertEqual(nearest["channels_between"], ["Old Channel Missouri River"])
+        self.assertEqual(nearest["note"], drawdown.CHANNEL_NOTE)
+        self.assertIsNotNone(nearest["low_ft"])
+        self.assertIsNotNone(nearest["high_ft"])
+        self.assertEqual(result["section"]["note"], drawdown.CHANNEL_NOTE)
+        rows = {t["id"]: t for t in drawdown.drawdown_section(result, self.data)["tables"]}["drawdown_wells"]["rows"]
+        self.assertEqual(rows[0]["note"], drawdown.CHANNEL_NOTE + " (Old Channel Missouri River).")
+        graphic = drawdown.drawdown_graphic(result, self.data)
+        self.assertEqual(graphic["wells"][0]["note"], drawdown.CHANNEL_NOTE)
 
     def test_long_term_matches_the_worked_range(self):
         # With the river at 800 to 2,600 ft, long term, the nearest high-yield record in its own
@@ -299,6 +322,28 @@ class TestDrawdownAtClayCountySite(unittest.TestCase):
                                     {"in_alluvium": False, "aquifer": "Ozark Plateaus aquifer system"}, {}, {})
         self.assertFalse(result["available"])
         self.assertIn("Not available", result["note"])
+
+
+class TestChannelBetween(unittest.TestCase):
+    """The check for a river channel between the site and a well, on made-up lines."""
+
+    def test_crossing_and_not_crossing(self):
+        site = (39.0, -94.0)
+        # A north-south channel 0.5 mile east of the site (0.5 / 53.8 degrees of longitude at 39 degrees north).
+        east = -94.0 + 0.5 / 53.8
+        data = {"rivers.geojson": {"features": [
+            {"properties": {"name": "Made-up Creek"},
+             "geometry": {"type": "LineString", "coordinates": [[east, 38.95], [east, 39.05]]}},
+            {"properties": {"name": None},
+             "geometry": {"type": "LineString", "coordinates": [[-95.5, 40.0], [-95.4, 40.1]]}},  # far away
+        ]}}
+        channels = drawdown._channels_near(*site, data, 3)
+        self.assertEqual([name for name, _ in channels], ["Made-up Creek"])
+        # A well 1 mile east: the channel is in between.
+        self.assertEqual(drawdown._crossed_channels(1.0, 0.0, channels), ["Made-up Creek"])
+        # A well 1 mile west, and one 0.4 mile east: nothing in between.
+        self.assertEqual(drawdown._crossed_channels(-1.0, 0.0, channels), [])
+        self.assertEqual(drawdown._crossed_channels(0.4, 0.0, channels), [])
 
 
 class TestEvidenceQuotes(unittest.TestCase):
@@ -432,12 +477,16 @@ class TestMissingOptionalFiles(unittest.TestCase):
         report = self.run_survey(copy.deepcopy(self.base))
         sections = {s["id"]: s for s in report["sections"]}
         self.assertIn("not available", " ".join(sections["declarations"]["summary"]))
-        flow_rows = sections["flow"]["tables"][0]["rows"]
+        flow_tables = {t["id"]: t for t in sections["flow"]["tables"]}
+        flow_rows = flow_tables["flow_context"]["rows"]
         self.assertTrue(flow_rows)
         for row in flow_rows:
             self.assertIsNone(row["low_p10_cfs"])
-            self.assertIsNone(row["record_low_cfs"])
+        # Record lows and medians come from the statistics file: none without it.
+        self.assertEqual(flow_tables["flow_record"]["rows"], [])
         self.assertEqual(report["graphics"]["flow"]["monthly"], {})
+        self.assertEqual(report["graphics"]["flow"]["regulated_monthly"], {})
+        self.assertIsNone(report["graphics"]["flow"]["regulated_record_low_cfs"])
         self.assertIn("not available", report["graphics"]["flow"]["note"])
         self.assertIn("approximate, simplified line", report["graphics"]["border"]["note"].lower())
         card = next(c for c in report["graphics"]["evidence"] if c["cite"] == ".12")
@@ -449,7 +498,13 @@ class TestMissingOptionalFiles(unittest.TestCase):
             "id": "USGS-06893000", "monthly": {str(m): {"p10": 20000 + 1000 * m, "p25": 30000, "p50": 40000,
                                                         "p75": 50000, "p90": 60000, "years": 50} for m in range(1, 13)},
             "median_cfs": 41000, "record_low_cfs": 1500, "record_low_date": "1940-01-01",
-            "begin_year": 1928, "end_year": 2025}}}
+            "begin_year": 1928, "end_year": 2025,
+            # Since October 1967 (made-up numbers): a higher low and higher percentiles.
+            "regulated": {"period": "1967-10-01 to 2025-09-30", "begin_year": 1967, "end_year": 2025,
+                          "monthly": {str(m): {"p10": 30000 + 1000 * m, "p25": 35000, "p50": 45000, "p75": 55000,
+                                               "p90": 65000, "years": 57} for m in range(1, 13)},
+                          "median_cfs": 50000, "record_low_cfs": 6690, "record_low_date": "1990-12-27",
+                          "record_low_repeated": False, "note": "Made-up note about 1967."}}}}
         data["navigation_targets.json"] = {"metadata": {}, "targets": [
             {"location": "Kansas City, Missouri", "full_service_cfs": 41000, "minimum_service_cfs": 35000,
              "season_opening": "03-28", "season_closing": "11-27"}]}
@@ -464,10 +519,37 @@ class TestMissingOptionalFiles(unittest.TestCase):
         self.assertEqual(kansas_city["low_p10_cfs"], 26000)  # June is the lowest of Jun, Jul, Aug
         self.assertEqual(kansas_city["low_p10_month"], "Jun")
         self.assertAlmostEqual(kansas_city["amount_pct_low_p10"], 0.00595, places=5)
-        self.assertEqual(kansas_city["record_low_cfs"], 1500)
+        flow_tables = {t["id"]: t for t in report["sections"][4]["tables"]}
+        lows = {r["item"]: r for r in flow_tables["flow_record"]["rows"] if r["gage"] == kansas_city["name"]}
+        self.assertEqual(lows["Lowest daily flow, whole record (1928-2025)"]["cfs"], 1500)
+        since = lows["Lowest daily flow since the reservoir system filled (Oct 1967-2025)"]
+        self.assertEqual((since["cfs"], since["date"]), (6690, "1990-12-27"))
+        self.assertAlmostEqual(since["amount_pct"], 0.0231, places=4)
+        # Percentiles for the chosen months, for both periods.
+        periods = [(r["period"], r["month"]) for r in flow_tables["flow_months"]["rows"] if r["gage"] == kansas_city["name"]]
+        self.assertEqual(periods, [("Whole record (1928-2025)", "Jun"), ("Whole record (1928-2025)", "Jul"),
+                                   ("Whole record (1928-2025)", "Aug"),
+                                   ("Since the reservoir system filled (Oct 1967-2025)", "Jun"),
+                                   ("Since the reservoir system filled (Oct 1967-2025)", "Jul"),
+                                   ("Since the reservoir system filled (Oct 1967-2025)", "Aug")])
+        notes = " ".join(report["sections"][4]["notes"])
+        self.assertIn("Made-up note about 1967.", notes)
+        self.assertIn("Long records include years before upstream dams changed flows", notes)
+        self.assertIn("about 10% of days", notes)
+        self.assertIn("Today's flow is provisional", notes)
         graphic = report["graphics"]["flow"]
         self.assertEqual(graphic["months"], [6, 7, 8])
         self.assertEqual(len(graphic["monthly"]), 12)
+        # The graphic keeps the old fields and adds the period since October 1967.
+        self.assertEqual((graphic["record_low_cfs"], graphic["record_low_date"]), (1500, "1940-01-01"))
+        self.assertEqual(graphic["record_low_label"], "Lowest daily flow, whole record (1928-2025)")
+        self.assertEqual((graphic["regulated_record_low_cfs"], graphic["regulated_record_low_date"]),
+                         (6690, "1990-12-27"))
+        self.assertEqual(graphic["regulated_period"], "1967-10-01 to 2025-09-30")
+        self.assertEqual(graphic["regulated_record_low_label"],
+                         "Lowest daily flow since the reservoir system filled (Oct 1967-2025)")
+        self.assertEqual(len(graphic["regulated_monthly"]), 12)
+        self.assertEqual(graphic["regulated_low_p10_cfs"], 36000)  # June since 1967
         self.assertEqual([t["cfs"] for t in graphic["targets"]], [41000, 35000])
         declarations = next(s for s in report["sections"] if s["id"] == "declarations")
         rows = declarations["tables"][0]["rows"]

@@ -9,6 +9,9 @@ Flow context, for the nearest streamgages on the traced river:
     gage is missing), and the amount as a percent of the lowest 10th
     percentile among those months, naming that month,
   - the lowest daily flow on record,
+  - on the Missouri River main stem, the same statistics since October
+    1967, when the Corps of Engineers' reservoir system upstream had
+    filled (the file's "regulated" block), beside the whole record,
   - on the Missouri River, the navigation flow targets from
     navigation_targets.json (optional),
   - the last 400 days of daily flow for the chart, from the same history
@@ -31,6 +34,15 @@ SERIES_DAYS = 400
 LAKE_NEAR_RIVER_MILES = 1.0   # a lake's dam counts as on the traced river when this close to the line
 PERCENTILES = ("p10", "p25", "p50", "p75", "p90")
 MONTH_NAMES = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+# Gages whose records begin before this year are named in a note, because a
+# long record includes years before upstream dams changed flows (the Corps
+# of Engineers' Missouri River main-stem reservoirs filled in 1967).
+DAMS_YEAR = 1967
+# Today's flow is still provisional; the statistics use only values USGS has
+# finished reviewing (USGS calls them "approved"; the survey says "final,
+# reviewed" so no word in it reads as a verdict on a scenario).
+PROVISIONAL_NOTE = ("Today's flow is provisional; percentiles and the record low use final, reviewed data "
+                    "only (values USGS has finished checking).")
 
 
 def percent(part, whole):
@@ -89,8 +101,10 @@ def _monthly(raw):
 def gage_statistics(data):
     """
     Statistics by gage id from gage_statistics.json, tidied to one shape:
-    {gage id: {"monthly": {...}, "record_low_cfs", "record_low_date",
-    "period": text or None}}. Empty when the file is not available.
+    {gage id: {"monthly": {...}, "median_cfs", "record_low_cfs",
+    "record_low_date", "period": text or None, "begin_year", "end_year",
+    "regulated": the same for the period since October 1967, or None}}.
+    Empty when the file is not available.
     """
     raw = data.get(GAGE_STATS_FILE) or {}
     body = raw.get("gages", raw.get("data", raw.get("sites", {})))
@@ -111,8 +125,70 @@ def gage_statistics(data):
             "record_low_date": item.get("record_low_date") or item.get("min_date") or low.get("date"),
             "period": item.get("period") or _period_text(item.get("begin_year") or item.get("por_start"),
                                                           item.get("end_year") or item.get("por_end")),
+            "begin_year": _year(item.get("begin_year") or item.get("por_start")),
+            "end_year": _year(item.get("end_year") or item.get("por_end")),
+            "regulated": _regulated(item.get("regulated")),
         }
     return tidy
+
+
+def _year(value):
+    """A four-digit year from a year or a date ("1928" or "1928-10-01"); None if missing."""
+    text = str(value or "")[:4]
+    return int(text) if text.isdigit() else None
+
+
+def _regulated(raw):
+    """
+    The statistics since October 1967 on the Missouri River main stem (the
+    file's "regulated" block), tidied like the whole record; None when the
+    gage has none.
+    """
+    if not isinstance(raw, dict):
+        return None
+    monthly = _monthly(raw.get("monthly") or {})
+    low = _number(raw.get("record_low_cfs"))
+    if not monthly and low is None:
+        return None
+    period = raw.get("period")
+    return {
+        "monthly": monthly,
+        "median_cfs": _number(raw.get("median_cfs")),
+        "record_low_cfs": low,
+        "record_low_date": raw.get("record_low_date"),
+        "period": period,
+        "begin_year": _year(raw.get("begin_year") or period),
+        "end_year": _year(raw.get("end_year") or (str(period).split(" to ")[-1] if period else None)),
+        "note": raw.get("note"),
+    }
+
+
+def record_low_label(begin_year, end_year):
+    """ "Lowest daily flow, whole record (1928-2026)", or without years when they are not available."""
+    if begin_year and end_year:
+        return f"Lowest daily flow, whole record ({begin_year}-{end_year})"
+    return "Lowest daily flow, whole record (years not available)"
+
+
+def regulated_low_label(end_year):
+    """ "Lowest daily flow since the reservoir system filled (Oct 1967-2026)"."""
+    return f"Lowest daily flow since the reservoir system filled (Oct 1967-{end_year or 'not available'})"
+
+
+def _period_label(begin_year, end_year, regulated):
+    """The period's name in a table: "Whole record (1928-2026)" or "Since the reservoir system filled (Oct 1967-2026)"."""
+    if regulated:
+        return f"Since the reservoir system filled (Oct 1967-{end_year or 'not available'})"
+    if begin_year and end_year:
+        return f"Whole record ({begin_year}-{end_year})"
+    return "Whole record (years not available)"
+
+
+def _lowest_p10(monthly, months):
+    """(month, cfs) of the lowest 10th percentile among the chosen months, or (None, None)."""
+    chosen = [(m, monthly[str(m)]["p10"]) for m in months
+              if str(m) in monthly and monthly[str(m)].get("p10") is not None]
+    return min(chosen, key=lambda pair: pair[1]) if chosen else (None, None)
 
 
 def _period_text(start, end):
@@ -198,9 +274,10 @@ def flow_context(req, scenario, surface, trace, data):
     for gage in surface.get("gages", []):
         gage_stats = stats.get(gage["id"]) or {}
         monthly = gage_stats.get("monthly") or {}
-        chosen_p10 = [(m, monthly[str(m)]["p10"]) for m in months
-                      if str(m) in monthly and monthly[str(m)].get("p10") is not None]
-        low_month, low_p10 = min(chosen_p10, key=lambda pair: pair[1]) if chosen_p10 else (None, None)
+        low_month, low_p10 = _lowest_p10(monthly, months)
+        # Since October 1967 (Missouri River main stem only); None elsewhere.
+        regulated = gage_stats.get("regulated") or {}
+        reg_month, reg_p10 = _lowest_p10(regulated.get("monthly") or {}, months)
         targets = navigation_targets(data, gage) if on_missouri else []
         rows.append({
             "name": gage["name"], "id": gage["id"], "where": gage["where"], "river_mi": gage["river_mi"],
@@ -215,6 +292,20 @@ def flow_context(req, scenario, surface, trace, data):
             "record_low_date": gage_stats.get("record_low_date"),
             "amount_pct_record_low": percent(amount, gage_stats.get("record_low_cfs")),
             "period": gage_stats.get("period"),
+            "begin_year": gage_stats.get("begin_year"), "end_year": gage_stats.get("end_year"),
+            "record_low_label": record_low_label(gage_stats.get("begin_year"), gage_stats.get("end_year")),
+            # The same facts since October 1967 (all None when the gage has no such block).
+            "regulated_monthly": regulated.get("monthly") or {},
+            "regulated_median_cfs": regulated.get("median_cfs"),
+            "regulated_record_low_cfs": regulated.get("record_low_cfs"),
+            "regulated_record_low_date": regulated.get("record_low_date"),
+            "amount_pct_regulated_record_low": percent(amount, regulated.get("record_low_cfs")),
+            "regulated_period": regulated.get("period"),
+            "regulated_end_year": regulated.get("end_year"),
+            "regulated_record_low_label": regulated_low_label(regulated.get("end_year")) if regulated else None,
+            "regulated_low_p10_month": reg_month, "regulated_low_p10_cfs": reg_p10,
+            "amount_pct_regulated_low_p10": percent(amount, reg_p10),
+            "regulated_note": regulated.get("note"),
             "targets": [{**t, "amount_pct": percent(amount, t["cfs"])} for t in targets],
         })
     notes = []
@@ -223,12 +314,34 @@ def flow_context(req, scenario, surface, trace, data):
                      "was not published with this data).")
     if on_missouri and not has_targets:
         notes.append("Missouri River navigation targets: not available (the targets file was not published with this data).")
+    # Long records: say which begin before upstream dams changed flows.
+    with_regulated = [r for r in rows if r["regulated_record_low_cfs"] is not None]
+    if with_regulated:
+        notes.append(with_regulated[0]["regulated_note"] or (
+            "The Corps of Engineers dates full operation of the Missouri River main-stem reservoir system to 1967."))
+        notes.append("For " + _names(with_regulated) + ", the report shows the whole record and the period since "
+                     "October 1967 side by side.")
+    early = [r for r in rows if r["begin_year"] is not None and r["begin_year"] < DAMS_YEAR]
+    if early:
+        notes.append("Long records include years before upstream dams changed flows: "
+                     + "; ".join(f"{r['name']} from {r['begin_year']}" for r in early) + ".")
     chosen = min(rows, key=lambda r: r["river_mi"]) if rows else None
     return {"gages": rows, "chosen": chosen, "has_stats": has_stats, "on_missouri": on_missouri, "notes": notes}
 
 
+def _names(rows):
+    """Gage names joined for a sentence: "A", "A and B", or "A, B and C"."""
+    names = [r["name"] for r in rows]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
 def flow_section(req, scenario, context, data):
-    """The "Flow context" report section: one row per nearest gage, the chosen months, and targets."""
+    """
+    The "Flow context" report section: one row per nearest gage, the record
+    low and median for each period (whole record, and since October 1967 on
+    the Missouri River main stem), the chosen months' percentiles for each
+    period, and navigation targets.
+    """
     from analysis.query import source_line, table
     months_label = scenario["months_text"]
     rows = []
@@ -241,15 +354,35 @@ def flow_section(req, scenario, context, data):
             "low_p10_cfs": g["low_p10_cfs"],
             "low_p10_month": month or NOT_AVAILABLE,
             "amount_pct_low_p10": g["amount_pct_low_p10"],
-            "median_cfs": g["median_cfs"], "period": g["period"] or NOT_AVAILABLE,
-            "record_low_cfs": g["record_low_cfs"], "record_low_date": g["record_low_date"],
         })
+    # Record low and median, one row per gage and period.
+    record_rows = []
+    for g in context["gages"]:
+        whole = _period_label(g["begin_year"], g["end_year"], False)
+        record_rows.append({"gage": g["name"], "item": g["record_low_label"], "cfs": g["record_low_cfs"],
+                            "date": g["record_low_date"], "amount_pct": g["amount_pct_record_low"]})
+        if g["regulated_record_low_cfs"] is not None:
+            record_rows.append({"gage": g["name"], "item": g["regulated_record_low_label"],
+                                "cfs": g["regulated_record_low_cfs"], "date": g["regulated_record_low_date"],
+                                "amount_pct": g["amount_pct_regulated_record_low"]})
+        record_rows.append({"gage": g["name"], "item": f"Median daily flow, {whole[0].lower() + whole[1:]}",
+                            "cfs": g["median_cfs"], "date": None, "amount_pct": percent(req.get("cfs"), g["median_cfs"])})
+        if g["regulated_median_cfs"] is not None:
+            since = _period_label(None, g["regulated_end_year"], True)
+            record_rows.append({"gage": g["name"], "item": f"Median daily flow, {since[0].lower() + since[1:]}",
+                                "cfs": g["regulated_median_cfs"], "date": None,
+                                "amount_pct": percent(req.get("cfs"), g["regulated_median_cfs"])})
+    # The chosen months' percentiles, for the whole record and (when present) since October 1967.
     month_rows = []
     for g in context["gages"]:
-        for m in scenario["months"]:
-            row = g["monthly"].get(str(m))
-            month_rows.append({"gage": g["name"], "month": MONTH_NAMES[m - 1],
-                               **{k: (row or {}).get(k) for k in PERCENTILES}})
+        periods = [(_period_label(g["begin_year"], g["end_year"], False), g["monthly"])]
+        if g["regulated_monthly"]:
+            periods.append((_period_label(None, g["regulated_end_year"], True), g["regulated_monthly"]))
+        for label, monthly in periods:
+            for m in scenario["months"]:
+                row = monthly.get(str(m))
+                month_rows.append({"gage": g["name"], "period": label, "month": MONTH_NAMES[m - 1],
+                                   **{k: (row or {}).get(k) for k in PERCENTILES}})
     target_rows = [{"gage": g["name"], "label": t["label"], "season": t.get("season"), "cfs": t["cfs"],
                     "amount_pct": t["amount_pct"]} for g in context["gages"] for t in g["targets"]]
     summary = []
@@ -266,17 +399,33 @@ def flow_section(req, scenario, context, data):
                 f"{MONTH_NAMES[chosen['low_p10_month'] - 1]}; the amount is {percent_text(chosen['amount_pct_low_p10'])}% of it.")
         else:
             summary.append(f"Flow percentiles for the chosen months ({months_label}): not available.")
+        if chosen["regulated_low_p10_cfs"] is not None:
+            summary.append(
+                f"Since October 1967 (after the reservoir system filled), the lowest 10th-percentile flow of the chosen "
+                f"months is {show(chosen['regulated_low_p10_cfs'])} cfs in "
+                f"{MONTH_NAMES[chosen['regulated_low_p10_month'] - 1]}; the amount is "
+                f"{percent_text(chosen['amount_pct_regulated_low_p10'])}% of it.")
+        if chosen["record_low_cfs"] is not None:
+            summary.append(f"{chosen['record_low_label']}: {show(chosen['record_low_cfs'])} cfs "
+                           f"({day_text(chosen['record_low_date'])}).")
+        if chosen["regulated_record_low_cfs"] is not None:
+            summary.append(f"{chosen['regulated_record_low_label']}: {show(chosen['regulated_record_low_cfs'])} cfs "
+                           f"({day_text(chosen['regulated_record_low_date'])}).")
     tables = [
         table("flow_context", f"Flow at the nearest gages, and the amount to compare ({months_label})",
               [("name", "Gage"), ("id", "Site ID"), ("where", "Where"), ("river_mi", "River miles"),
                ("today_cfs", "Flow (cfs)"), ("today_date", "Date"), ("amount_pct_today", "Amount as % of flow"),
-               ("low_p10_cfs", "Lowest 10th percentile of the chosen months (cfs)"), ("low_p10_month", "In month"),
-               ("amount_pct_low_p10", "Amount as % of that 10th percentile"),
-               ("median_cfs", "Median daily flow, all days (cfs)"), ("period", "Years of record"),
-               ("record_low_cfs", "Lowest daily flow on record (cfs)"), ("record_low_date", "Record low date")],
+               ("low_p10_cfs", "Lowest 10th percentile of the chosen months, whole record (cfs)"),
+               ("low_p10_month", "In month"),
+               ("amount_pct_low_p10", "Amount as % of that 10th percentile")],
               rows, "No streamgage on the traced river."),
+        table("flow_record", "Lowest and median daily flow at the nearest gages, by period (final, reviewed data only)",
+              [("gage", "Gage"), ("item", "Item"), ("cfs", "Flow (cfs)"), ("date", "Date"),
+               ("amount_pct", "Amount as % of it")],
+              record_rows if context["has_stats"] else [],
+              "Record low and median: not available."),
         table("flow_months", f"Daily flow percentiles by month ({months_label})",
-              [("gage", "Gage"), ("month", "Month"), ("p10", "10th (cfs)"), ("p25", "25th (cfs)"),
+              [("gage", "Gage"), ("period", "Period"), ("month", "Month"), ("p10", "10th (cfs)"), ("p25", "25th (cfs)"),
                ("p50", "50th, median (cfs)"), ("p75", "75th (cfs)"), ("p90", "90th (cfs)")],
               month_rows if context["has_stats"] else [],
               "Flow percentiles by month: not available."),
@@ -295,7 +444,10 @@ def flow_section(req, scenario, context, data):
         "summary": summary,
         "tables": tables,
         "notes": context["notes"] + [
-            "Percentiles describe past daily mean flows in each month: 10% of days were lower than the 10th percentile.",
+            "Percentiles describe past daily mean flows in each month: about 10% of days were lower than the 10th "
+            "percentile. Each month's value is the median of that month's daily percentiles (one for each calendar "
+            "day), so it is approximate.",
+            PROVISIONAL_NOTE,
             "The amount is compared with the lowest 10th percentile among the chosen months; the month is named.",
         ],
         "sources": sources,
@@ -307,12 +459,16 @@ def flow_graphic(req, scenario, context, data):
     chosen = context["chosen"]
     if chosen is None:
         return {"gage_label": None, "gage_id": None, "months": scenario["months"], "series": [], "monthly": {},
-                "record_low_cfs": None, "record_low_date": None, "targets": [], "amount_cfs": req.get("cfs"),
+                "record_low_cfs": None, "record_low_date": None, "record_low_label": None,
+                "regulated_monthly": {}, "regulated_record_low_cfs": None, "regulated_record_low_date": None,
+                "regulated_period": None, "regulated_record_low_label": None, "regulated_median_cfs": None,
+                "targets": [], "amount_cfs": req.get("cfs"),
                 "note": "Not available: no streamgage on the traced river.", "source": None, "as_of": None}
     series, meta = series_for(data, chosen["id"])
     notes = list(context["notes"])
     if not series:
         notes.append("Daily flow series not available for this gage.")
+    notes.append(PROVISIONAL_NOTE)
     return {
         "gage_label": chosen["name"], "gage_id": chosen["id"],
         "months": scenario["months"],
@@ -320,6 +476,20 @@ def flow_graphic(req, scenario, context, data):
         "monthly": chosen["monthly"],
         "record_low_cfs": chosen["record_low_cfs"], "record_low_date": chosen["record_low_date"],
         "median_cfs": chosen["median_cfs"], "period": chosen["period"],
+        # The exact label for the whole-record low, "Lowest daily flow, whole record (1928-2026)".
+        "record_low_label": chosen["record_low_label"],
+        # Missouri River main stem only: the same facts since October 1967, when the
+        # Corps of Engineers' reservoir system had filled. Empty or null elsewhere.
+        "regulated_monthly": chosen["regulated_monthly"],
+        "regulated_record_low_cfs": chosen["regulated_record_low_cfs"],
+        "regulated_record_low_date": chosen["regulated_record_low_date"],
+        "regulated_period": chosen["regulated_period"],
+        "regulated_median_cfs": chosen["regulated_median_cfs"],
+        # "Lowest daily flow since the reservoir system filled (Oct 1967-2026)", or null.
+        "regulated_record_low_label": chosen["regulated_record_low_label"],
+        "regulated_low_p10_cfs": chosen["regulated_low_p10_cfs"],
+        "regulated_low_p10_month": chosen["regulated_low_p10_month"],
+        "amount_pct_regulated_low_p10": chosen["amount_pct_regulated_low_p10"],
         "targets": [{"label": t["label"], "cfs": t["cfs"]} for t in chosen["targets"] if t["cfs"] is not None],
         "today_cfs": chosen["today_cfs"], "today_date": chosen["today_date"],
         "amount_cfs": req.get("cfs"),

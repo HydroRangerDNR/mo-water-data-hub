@@ -4,18 +4,105 @@ Basic map math, written out in plain Python so a reviewer can check it.
 Everything here works on longitude/latitude (WGS84) coordinates, the same
 numbers you see on a GPS. Distances are in miles.
 
-Over the short distances this tool uses (a few miles to about 100 miles),
-a flat-map approximation around the site is accurate to well under 1%,
-which is far finer than the data themselves.
+How distances are measured
+  The earth is not a perfect ball: it is slightly flattened at the poles.
+  GPS coordinates are defined on a model of that flattened shape called
+  the WGS84 ellipsoid. distance_miles measures the shortest path between
+  two points on that ellipsoid (the "geodesic"), using Vincenty's 1975
+  method, the standard way surveyors compute it. It agrees with
+  survey-grade software to well under a foot at the distances this tool
+  uses. Measuring on a round ball instead, as many web tools do, can be off
+  by up to about 0.3% in Missouri: east-west distances read short and
+  north-south ones slightly long (the site-to-Wichita test line reads
+  184.25 miles on a ball and 184.47 on the ellipsoid).
+
+  For short distances to lines (a river, a valley wall), points are first
+  placed on a small flat map around the site (to_local_miles). That map
+  uses the ellipsoid's true size at the site's latitude, so its distances
+  match distance_miles to well under 0.1% within about 10 miles.
 """
 
 import math
+from functools import lru_cache
 
+# The WGS84 ellipsoid: the earth's radius at the equator (meters) and how
+# much it is flattened at the poles (the polar radius is shorter by this share).
+WGS84_EQUATOR_M = 6378137.0
+WGS84_FLATTENING = 1 / 298.257223563
+WGS84_POLE_M = WGS84_EQUATOR_M * (1 - WGS84_FLATTENING)
+METERS_PER_MILE = 1609.344
+
+# The radius of a ball with the same average size as the earth. Used only as
+# a fallback for two points on nearly opposite sides of the earth, where
+# Vincenty's method does not settle (never the case in this tool).
 EARTH_RADIUS_MILES = 3958.8
 
 
 def distance_miles(lat1, lon1, lat2, lon2):
-    """Straight-line ("as the crow flies") distance between two points, in miles."""
+    """
+    Straight-line ("as the crow flies") distance between two points, in
+    miles, measured on the WGS84 ellipsoid (see the top of this file).
+    """
+    if lat1 == lat2 and lon1 == lon2:
+        return 0.0
+    meters = _vincenty_meters(lat1, lon1, lat2, lon2)
+    if meters is None:
+        return _sphere_miles(lat1, lon1, lat2, lon2)
+    return meters / METERS_PER_MILE
+
+
+def _vincenty_meters(lat1, lon1, lat2, lon2):
+    """
+    Vincenty's inverse method (1975) on the WGS84 ellipsoid: the length of
+    the shortest path between two points, in meters. It repeats one step
+    until the answer stops changing (usually 3 or 4 times); it returns None
+    if it has not settled after 200 steps, which happens only for points on
+    nearly opposite sides of the earth.
+
+    Steps, in plain words: each latitude is moved onto a slightly smaller
+    "reduced" sphere (u1, u2); the difference in longitude on that sphere
+    (lam) is guessed, the arc between the points (sigma) is worked out,
+    and the guess is corrected for the flattening until it stops changing.
+    The arc is then turned back into a length on the ellipsoid.
+    """
+    a, b, f = WGS84_EQUATOR_M, WGS84_POLE_M, WGS84_FLATTENING
+    to_rad = math.pi / 180
+    longitude_gap = (lon2 - lon1) * to_rad
+    u1 = math.atan((1 - f) * math.tan(lat1 * to_rad))
+    u2 = math.atan((1 - f) * math.tan(lat2 * to_rad))
+    sin_u1, cos_u1 = math.sin(u1), math.cos(u1)
+    sin_u2, cos_u2 = math.sin(u2), math.cos(u2)
+    lam = longitude_gap
+    for _ in range(200):
+        sin_lam, cos_lam = math.sin(lam), math.cos(lam)
+        sin_sigma = math.hypot(cos_u2 * sin_lam, cos_u1 * sin_u2 - sin_u1 * cos_u2 * cos_lam)
+        if sin_sigma == 0:
+            return 0.0  # the same point
+        cos_sigma = sin_u1 * sin_u2 + cos_u1 * cos_u2 * cos_lam
+        sigma = math.atan2(sin_sigma, cos_sigma)
+        sin_alpha = cos_u1 * cos_u2 * sin_lam / sin_sigma
+        cos_sq_alpha = 1 - sin_alpha * sin_alpha
+        # On the equator cos_sq_alpha is 0 and this term is not used.
+        cos_2sigma_m = cos_sigma - 2 * sin_u1 * sin_u2 / cos_sq_alpha if cos_sq_alpha else 0.0
+        c = f / 16 * cos_sq_alpha * (4 + f * (4 - 3 * cos_sq_alpha))
+        previous = lam
+        lam = longitude_gap + (1 - c) * f * sin_alpha * (
+            sigma + c * sin_sigma * (cos_2sigma_m + c * cos_sigma * (-1 + 2 * cos_2sigma_m ** 2)))
+        if abs(lam - previous) < 1e-12:
+            break
+    else:
+        return None  # did not settle: nearly opposite sides of the earth
+    u_sq = cos_sq_alpha * (a * a - b * b) / (b * b)
+    big_a = 1 + u_sq / 16384 * (4096 + u_sq * (-768 + u_sq * (320 - 175 * u_sq)))
+    big_b = u_sq / 1024 * (256 + u_sq * (-128 + u_sq * (74 - 47 * u_sq)))
+    delta_sigma = big_b * sin_sigma * (cos_2sigma_m + big_b / 4 * (
+        cos_sigma * (-1 + 2 * cos_2sigma_m ** 2)
+        - big_b / 6 * cos_2sigma_m * (-3 + 4 * sin_sigma ** 2) * (-3 + 4 * cos_2sigma_m ** 2)))
+    return b * big_a * (sigma - delta_sigma)
+
+
+def _sphere_miles(lat1, lon1, lat2, lon2):
+    """Great-circle distance on a round earth (the haversine formula); the fallback for distance_miles."""
     to_rad = math.pi / 180
     dlat = (lat2 - lat1) * to_rad
     dlon = (lon2 - lon1) * to_rad
@@ -24,13 +111,31 @@ def distance_miles(lat1, lon1, lat2, lon2):
     return 2 * EARTH_RADIUS_MILES * math.asin(math.sqrt(a))
 
 
+@lru_cache(maxsize=64)  # remember the last answers: the same site latitude is asked about many times
+def _miles_per_degree(origin_lat):
+    """
+    Miles in one degree of latitude (north-south) and one degree of
+    longitude (east-west) at a given latitude, on the WGS84 ellipsoid.
+    North-south uses the ellipsoid's curve along a meridian, east-west its
+    curve across it; both depend on the latitude because the earth is
+    flattened.
+    """
+    phi = math.radians(origin_lat)
+    e_sq = WGS84_FLATTENING * (2 - WGS84_FLATTENING)  # the ellipsoid's "eccentricity squared"
+    w = math.sqrt(1 - e_sq * math.sin(phi) ** 2)
+    meridian_m = WGS84_EQUATOR_M * (1 - e_sq) / w ** 3      # curve along the meridian
+    across_m = WGS84_EQUATOR_M / w                           # curve across it
+    per_deg_lat = meridian_m * math.pi / 180 / METERS_PER_MILE
+    per_deg_lon = across_m * math.cos(phi) * math.pi / 180 / METERS_PER_MILE
+    return per_deg_lat, per_deg_lon
+
+
 def to_local_miles(lat, lon, origin_lat, origin_lon):
     """
     Turn a longitude/latitude into x/y miles east and north of an origin point.
     Used only to measure short distances to lines.
     """
-    miles_per_deg_lat = EARTH_RADIUS_MILES * math.pi / 180
-    miles_per_deg_lon = miles_per_deg_lat * math.cos(math.radians(origin_lat))
+    miles_per_deg_lat, miles_per_deg_lon = _miles_per_degree(origin_lat)
     return ((lon - origin_lon) * miles_per_deg_lon, (lat - origin_lat) * miles_per_deg_lat)
 
 
@@ -78,6 +183,7 @@ def geometry_bbox(geometry):
     xs, ys = [], []
 
     def collect(coords):
+        """Gather every longitude and latitude in a shape, however deeply its lists are nested."""
         if isinstance(coords[0], (int, float)):
             xs.append(coords[0])
             ys.append(coords[1])

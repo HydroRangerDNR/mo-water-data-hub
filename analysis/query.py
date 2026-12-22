@@ -49,7 +49,8 @@ STATEWIDE_FILES = [
     "power_plants.geojson", "pws_by_county.json", "water_wells_public_by_county.json",
     "losing_streams.geojson",
     # The state line, for every point's distance to it (analysis/border.py). When the
-    # full-resolution line (missouri_line.geojson, optional) is published, that is used instead.
+    # detailed Census line (missouri_line.geojson, generalized to about 10 m; optional) is
+    # published, that is used instead.
     "missouri_outline.geojson",
 ]
 # Large point layers split into grid squares (see analysis/grid.py).
@@ -60,8 +61,10 @@ WELL_BAND_MILES = 10
 # Files the survey uses when they are published, and reads "not available" without.
 # A missing optional file never stops the query.
 OPTIONAL_FILES = [
-    "missouri_line.geojson",               # full-resolution state line (else the simplified outline, labeled)
-    "missouri_counties_detailed.geojson",  # full-resolution counties (else the simplified counties, labeled)
+    "missouri_line.geojson",               # detailed Census state line, generalized to about 10 m
+                                           # (else the simplified outline, labeled)
+    "missouri_counties_detailed.geojson",  # detailed Census county lines, generalized to about 10 m
+                                           # (else the simplified counties, labeled)
     "gage_statistics.json",                # monthly flow percentiles and record lows by gage
     "navigation_targets.json",             # Missouri River navigation flow targets
     "drought_declarations.json",           # governor's drought declarations (section 640.406.12)
@@ -291,10 +294,11 @@ def step2_locate(req, data):
     lat, lon = req["lat"], req["lon"]
 
     def first(filename):
+        """The properties of the first shape in this file that holds the site, or None."""
         hits = features_containing(lon, lat, features(data, filename))
         return hits[0]["properties"] if hits else None
 
-    # The county comes from the full-resolution county lines when they are
+    # The county comes from the detailed Census county lines when they are
     # published (the border check uses the same file), else the simplified ones.
     detailed = features_containing(lon, lat, features(data, "missouri_counties_detailed.geojson"))
     county = detailed[0]["properties"] if detailed else first("missouri_counties.geojson")
@@ -448,6 +452,7 @@ def step4_radius(req, data):
     lat, lon, radius = req["lat"], req["lon"], req["radius_mi"]
 
     def points_within(filename, max_miles=radius):
+        """Every point in this file within max_miles of the site, as (miles, feature), nearest first."""
         found = []
         for feature in features(data, filename):
             flat, flon = point_of(feature)

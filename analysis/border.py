@@ -7,21 +7,23 @@ These are measurements only. The tool quotes the statute and gives the
 distances; it does not say which part of the law applies.
 
 Lines used
-  - State line: site/data/missouri_line.geojson (full-resolution line).
+  - State line: site/data/missouri_line.geojson (the detailed Census
+    line, generalized to about 10 m).
     If that file is not available, the simplified state outline
     (missouri_outline.geojson) is used and every distance is labeled
     "approximate, simplified line".
-  - Counties: site/data/missouri_counties_detailed.geojson (full
-    resolution). If not available, the simplified county file is used,
-    and labeled the same way.
+  - Counties: site/data/missouri_counties_detailed.geojson (the detailed
+    Census county lines, generalized to about 10 m). If not available, the
+    simplified county file is used, and labeled the same way.
 
 How a distance is measured
   The state line is a long chain of short straight pieces. The distance
   from a point to the line is the shortest distance to any piece. To keep
   this fast, the pieces are grouped into small bundles with a box around
   each; bundles whose box is farther away than the best distance found so
-  far are skipped. Distances are great-circle ("as the crow flies") miles,
-  the same as the rest of the survey.
+  far are skipped. Distances are straight-line ("as the crow flies") miles
+  on the WGS84 ellipsoid (analysis/geo.py), the same as the rest of the
+  survey.
 """
 
 import math
@@ -87,7 +89,7 @@ def _closest_on_piece(lat, lon, a, b):
     The closest spot to the point on one straight piece from a to b
     (each [lon, lat]): returns (miles, [lon, lat] of the spot).
     The spot is found on a flat map around the point, then measured as a
-    true great-circle distance.
+    true distance on the WGS84 ellipsoid.
     """
     kx = math.cos(math.radians(lat))  # a degree of longitude is shorter away from the equator
     ax, ay = (a[0] - lon) * kx, a[1] - lat
@@ -164,7 +166,7 @@ def state_line(data):
     chains = [chain for f in chosen["features"] for chain in _lines_of(f.get("geometry"))]
     polygons = [f["geometry"] for f in chosen["features"]
                 if (f.get("geometry") or {}).get("type") in ("Polygon", "MultiPolygon")]
-    # A full-resolution line file may hold only lines. A closed line (first
+    # A detailed line file may hold only lines. A closed line (first
     # point equals last point) still works for the inside/outside test.
     closed_rings = [chain for chain in chains if len(chain) > 3 and chain[0] == chain[-1]]
     if not polygons and closed_rings:
@@ -183,7 +185,7 @@ def state_line(data):
 
 
 def counties_in_use(data):
-    """The county file to use (full resolution if available), its name, and whether it is the simplified one."""
+    """The county file to use (the detailed one if available), its name, and whether it is the simplified one."""
     detailed = data.get(COUNTIES_DETAILED_FILE)
     if detailed and detailed.get("features"):
         return detailed["features"], COUNTIES_DETAILED_FILE, False
@@ -206,7 +208,7 @@ def inside_missouri(lat, lon, line, data):
 
 def county_of(lat, lon, data):
     """
-    The county a point is in, from the full-resolution counties when
+    The county a point is in, from the detailed Census counties when
     available. A point exactly on a simplified line may fall in no county,
     so the simplified file also looks about 100 m around the point (as the
     site location step does). Returns (county feature or None, file name,
@@ -365,10 +367,11 @@ def scenario_section(scenario, result, data):
             "county_line_miles": (round(point["county_line_miles"], 2)
                                   if point.get("county_line_miles") is not None else None),
             "nearest_other": other or ("outside Missouri" if not point["inside_missouri"] else "not available"),
-            "near_county_line": "Yes: check the parcel" if point.get("near_county_line") else "No",
+            "near_county_line": "Yes: check against a survey-grade line" if point.get("near_county_line") else "No",
         })
     line_name = "Missouri state line" + (f" ({APPROXIMATE})" if result["line_approximate"] else "")
-    county_name = "Counties" + (f" ({APPROXIMATE})" if result["county_approximate"] else ", full resolution")
+    county_name = "Counties" + (f" ({APPROXIMATE})" if result["county_approximate"]
+                                else ", detailed Census lines generalized to about 10 m")
     summary = []
     for point in result["points"]:
         side = "inside Missouri" if point["inside_missouri"] else "outside Missouri"
@@ -382,7 +385,7 @@ def scenario_section(scenario, result, data):
         f"The band is {BAND_MILES} miles on each side of the state line. A point within {show(NEAR_THRESHOLD_MILES, 0)} mile "
         f"of {BAND_MILES} miles, or within {NEAR_COUNTY_LINE_MILES} mile of a county line, is flagged for a check with a "
         "survey-grade line; Census lines are not legal land descriptions.",
-        "Distances are straight-line (great-circle) miles to the nearest point of the line.",
+        "Distances are straight-line miles on the WGS84 ellipsoid to the nearest point of the line.",
     ]
     if sum(1 for p in scenario["points"] if p["role"] == "withdrawal") > 1:
         notes.append(f"§ 640.406.7: “{QUOTES['.7']}”")
@@ -419,7 +422,7 @@ def border_graphic(result):
         item["county_line_miles"] = point.get("county_line_miles")
         item["near_county_line"] = bool(point.get("near_county_line"))
         points.append(item)
-    note = APPROXIMATE[0].upper() + APPROXIMATE[1:] + ": the full-resolution state line was not available." \
+    note = APPROXIMATE[0].upper() + APPROXIMATE[1:] + ": the detailed Census state line (generalized to about 10 m) was not available." \
         if result["line_approximate"] else None
     return {
         "band_miles": BAND_MILES,
