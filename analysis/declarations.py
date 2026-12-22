@@ -116,6 +116,7 @@ def declarations_section(status, drought, data, quote):
     """The "Drought declarations" section: orders in force, beside (not merged with) the Drought Monitor category."""
     from analysis.query import source_line, table
     def row(o):
+        """One order as a table row."""
         return {"order": o["order"], "title": o["title"], "signed": o["signed"], "ends": o["ends"] or "No end date stated",
                 "status": o["status"], "area": o["area"], "under_44_100": flag_text(o["under_44_100"]),
                 "area_note": o.get("area_note") or ""}

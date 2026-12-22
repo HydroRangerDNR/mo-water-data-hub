@@ -147,6 +147,7 @@ def _ray_hit(direction, p, q):
 def _segments_cross(a, b, p, q):
     """True when segment a-b crosses segment p-q."""
     def side(o, x, y):
+        """Which side of the line o-x the point y is on (positive one side, negative the other)."""
         return (x[0] - o[0]) * (y[1] - o[1]) - (x[1] - o[1]) * (y[0] - o[0])
     d1, d2 = side(p, q, a), side(p, q, b)
     d3, d4 = side(a, b, p), side(a, b, q)
@@ -183,6 +184,7 @@ def _clip_polygon_to_box(ring, half_w, half_h):
     rectangle -half_w..half_w by -half_h..half_h.
     """
     def clip(points, inside, cross):
+        """Keep the part of the ring on the inside of one edge of the rectangle, adding the crossing points."""
         result = []
         for i, current in enumerate(points):
             previous = points[i - 1]
@@ -195,9 +197,11 @@ def _clip_polygon_to_box(ring, half_w, half_h):
         return result
 
     def cross_x(limit):
+        """Where a piece crosses the upright line x = limit."""
         return lambda a, b: (limit, a[1] + (b[1] - a[1]) * (limit - a[0]) / (b[0] - a[0]))
 
     def cross_y(limit):
+        """Where a piece crosses the level line y = limit."""
         return lambda a, b: (a[0] + (b[0] - a[0]) * (limit - a[1]) / (b[1] - a[1]), limit)
 
     points = list(ring)

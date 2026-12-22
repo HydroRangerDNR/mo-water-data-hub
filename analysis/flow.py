@@ -125,6 +125,7 @@ def _period_text(start, end):
 def _season_text(opening, closing):
     """ "Mar 28 to Nov 27" from two month-day dates ("03-28"), or None when either is missing."""
     def words(month_day):
+        """ "Mar 28" from "03-28"; None when it is not a month and day."""
         try:
             month, day = (int(part) for part in str(month_day).split("-")[:2])
             return f"{MONTH_NAMES[month - 1]} {day}"
@@ -322,6 +323,11 @@ def flow_graphic(req, scenario, context, data):
         "targets": [{"label": t["label"], "cfs": t["cfs"]} for t in chosen["targets"] if t["cfs"] is not None],
         "today_cfs": chosen["today_cfs"], "today_date": chosen["today_date"],
         "amount_cfs": req.get("cfs"),
+        # The amount as a percent of today's flow, and of the lowest 10th percentile
+        # among the chosen months (that month is named, 1 to 12).
+        "amount_pct_today": chosen["amount_pct_today"],
+        "low_p10_cfs": chosen["low_p10_cfs"], "low_p10_month": chosen["low_p10_month"],
+        "amount_pct_low_p10": chosen["amount_pct_low_p10"],
         "note": " ".join(notes) or None,
         "source": "USGS daily mean flows (provisional)" + ("; flow statistics published with the hub's data"
                                                            if context["has_stats"] else ""),

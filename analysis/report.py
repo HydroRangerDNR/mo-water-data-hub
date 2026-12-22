@@ -411,9 +411,11 @@ def border_sentences(border):
              else "distance to the Missouri state line not available")
     lines.append(f"Withdrawal 1: {where}" + (f", in {main['county']}." if main.get("county") else "."))
     if main.get("near_county_line") and main.get("county_line_miles") is not None:
-        other = "the state line" if main.get("line_is_state_line") else (main.get("nearest_other_county") or "another county")
-        lines.append(f"Withdrawal 1 is {show(main['county_line_miles'], 2)} mile from the line with {other}; "
-                     "check the parcel.")
+        if main.get("line_is_state_line"):
+            line = "a county line that is also the state line"
+        else:
+            line = f"the line with {main.get('nearest_other_county') or 'another county'}"
+        lines.append(f"Withdrawal 1 is {show(main['county_line_miles'], 2)} mile from {line}; check the parcel.")
     end_use = next((p for p in border["points"] if p["role"] == "end_use"), None)
     if end_use:
         side = "inside Missouri" if end_use["inside_missouri"] else "outside Missouri"

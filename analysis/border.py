@@ -106,6 +106,7 @@ def _refine(lat, lon, a, b, share):
     spot (a "golden section" search, which narrows the range step by step).
     """
     def miles_at(t):
+        """Miles from the point to the spot a share t (0 to 1) of the way along the piece."""
         return distance_miles(lat, lon, a[1] + t * (b[1] - a[1]), a[0] + t * (b[0] - a[0]))
 
     low, high = max(0.0, share - 0.5), min(1.0, share + 0.5)

@@ -53,10 +53,12 @@ def survey_data(site, scenario_extra=None):
 
 
 def point(label, role, lat, lon):
+    """One scenario point, as the scenario step makes them."""
     return {"label": label, "role": role, "lat": lat, "lon": lon}
 
 
 class TestBorderDistances(unittest.TestCase):
+    """Distances to the state line against values worked out separately."""
 
     @classmethod
     def setUpClass(cls):
@@ -64,6 +66,7 @@ class TestBorderDistances(unittest.TestCase):
         cls.data = load(["missouri_outline.geojson", "missouri_counties.geojson"])
 
     def check(self, lat, lon, expected, inside, role="withdrawal"):
+        """Measure one point and compare it with the reference distance (0.5% allowed) and side."""
         result = border.check_points([point("P", role, lat, lon)], self.data)
         found = result["points"][0]
         self.assertAlmostEqual(found["miles_to_line"], expected, delta=expected * 0.005 + 0.01)
@@ -111,6 +114,7 @@ class TestBorderDistances(unittest.TestCase):
 
 
 class TestCountyLine(unittest.TestCase):
+    """The county of a point and how close it is to a county line."""
 
     def test_clay_county_site_is_near_the_jackson_county_line(self):
         data = load(["missouri_outline.geojson", "missouri_counties.geojson"])
@@ -140,6 +144,7 @@ class TestCountyLine(unittest.TestCase):
 
 
 class TestWellsByBand(unittest.TestCase):
+    """Well records counted by distance band and type, out to 10 miles."""
 
     def test_bands_count_synthetic_records(self):
         # Records due north of a point at 0.5, 1.5, 3, 7 and 12 miles.
@@ -190,6 +195,7 @@ class TestWellsByBand(unittest.TestCase):
 
 
 class TestTheis(unittest.TestCase):
+    """The well function, the Theis drop and the river image well."""
 
     def test_well_function_matches_the_table(self):
         table = {1e-4: 8.6332, 1e-3: 6.3315, 0.01: 4.0379, 0.1: 1.8229, 0.5: 0.5598,
@@ -229,6 +235,7 @@ class TestTheis(unittest.TestCase):
 
 
 class TestDrawdownAtClayCountySite(unittest.TestCase):
+    """The drawdown screening at the Clay County test site, with the real well records."""
 
     @classmethod
     def setUpClass(cls):
@@ -239,6 +246,7 @@ class TestDrawdownAtClayCountySite(unittest.TestCase):
         cls.trace = {"river_name": "Missouri River"}
 
     def run_case(self, settings):
+        """Run the screening with these drawdown settings."""
         found, problems = scenario.read_scenario({"drawdown": settings}, self.site["lat"], self.site["lon"], 1e6)
         self.assertEqual(problems, [])
         return drawdown.screening(self.site, found, self.place, self.trace, self.data)
@@ -287,8 +295,10 @@ class TestDrawdownAtClayCountySite(unittest.TestCase):
 
 
 class TestEvidenceQuotes(unittest.TestCase):
+    """The statute quotes are exact, and each card's status is fixed by its item."""
 
     def saved_quotes(self, path):
+        """Read a quotes file: one subsection and its exact words in double quotes per line."""
         found = {}
         for line in path.read_text(encoding="utf-8").splitlines():
             match = re.match(r'^(\.[0-9()]+) "(.*)"$', line)
@@ -321,8 +331,10 @@ class TestEvidenceQuotes(unittest.TestCase):
 
 
 class TestReviewPackage(unittest.TestCase):
+    """Saving a survey, reading it back and comparing it with a new run."""
 
     def sample_result(self):
+        """A small survey result with the fields the package reads."""
         return {
             "request": {"cfs": 1.547},
             "border": {"points": [{"label": "Withdrawal 1", "role": "withdrawal", "miles_to_line": 6.74,
@@ -365,6 +377,7 @@ class TestReviewPackage(unittest.TestCase):
 
 
 class TestScenarioInputs(unittest.TestCase):
+    """Gentle checks on what the visitor enters."""
 
     def test_gentle_checks(self):
         found, problems = scenario.read_scenario(
@@ -403,6 +416,7 @@ class TestMissingOptionalFiles(unittest.TestCase):
         cls.live = json.loads((FIXTURES / "sugar_creek_live.json").read_text())
 
     def run_survey(self, data):
+        """Run the full survey at Sugar Creek with these files and check it ran."""
         report = json.loads(query.run_query(self.site, data, self.live))
         self.assertTrue(report["ok"], report.get("problems"))
         return report

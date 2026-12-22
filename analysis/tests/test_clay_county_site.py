@@ -38,6 +38,7 @@ def have(name):
 
 
 class TestClayCountySite(unittest.TestCase):
+    """One full survey run, checked part by part."""
 
     @classmethod
     def setUpClass(cls):
