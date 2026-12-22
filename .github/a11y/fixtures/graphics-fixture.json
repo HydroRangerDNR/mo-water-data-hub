@@ -29,7 +29,7 @@
      "near_county_line": false
     }
    ],
-   "note": "Straight-line distances to the nearest point of Missouri's state line. The county line is the hub's simplified line; check the parcel.",
+   "note": "Straight-line distances to the nearest point of Missouri's state line. The county line is the hub's detailed Census line; check against a survey-grade line.",
    "source": "U.S. Census Bureau TIGERweb state and county lines",
    "as_of": "2026-12-22"
   },

@@ -589,7 +589,7 @@
     // which side of the line it is on and how far ("6.72 mi inside Missouri").
     const sideText = (p) => (p.signed === null ? `distance ${NOT_AVAILABLE_TEXT}` : `${fmtMi(p.miles_to_line)} mi ${p.inside_missouri ? "inside" : "outside"} Missouri`);
     // The county line of a point's label: its county, and how far the
-    // nearest county line is when it is close enough to check the parcel
+    // nearest county line is when it is close enough to check against a survey-grade line
     // ("Clay County; 0.17 mi from a county line"). A point outside Missouri
     // with no county gets no county line at all (null).
     const countyText = (p) => {
@@ -756,7 +756,7 @@
       isNum(p.county_line_miles) && p.nearest_other_county
         ? `${fmtMi(p.county_line_miles)} (${p.line_is_state_line ? "state line" : countyName(p.nearest_other_county)})`
         : p.county ? fmtMi(p.county_line_miles) : NOT_AVAILABLE_TEXT,
-      p.county ? (p.near_county_line ? "Yes: check the parcel" : "No") : NOT_AVAILABLE_TEXT,
+      p.county ? (p.near_county_line ? "Yes: check against a survey-grade line" : "No") : NOT_AVAILABLE_TEXT,
       isNum(p.lat) && isNum(p.lon) ? `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`.replace(/-/g, "\u2212") : NOT_AVAILABLE_TEXT,
     ] }));
     const t = table(`Distances from Missouri's state line, with the ${fmt(band)}-mile band on each side`,
