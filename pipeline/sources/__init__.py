@@ -16,7 +16,8 @@ line and county outlines (for the site survey's distances to the state
 line and county lines) follow.
 
 The hand-kept tables (drought declarations, navigation targets) are only
-checked and copied, so they take no time.
+checked and copied, so they take no time. The gage statistics come last:
+they need the streamgage list and the state outline, and run once a month.
 """
 
 from pipeline.sources import (
@@ -27,6 +28,7 @@ from pipeline.sources import (
     dams,
     drought,
     drought_declarations,
+    gage_statistics,
     karst,
     lakes,
     missouri_line,
@@ -69,4 +71,6 @@ ALL_SOURCES = [
     # Hand-kept tables from official documents, checked and published
     drought_declarations,
     navigation_targets,
+    # Long-term flow statistics (needs the streamgage list; monthly)
+    gage_statistics,
 ]
