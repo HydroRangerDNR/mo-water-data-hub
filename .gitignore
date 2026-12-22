@@ -27,3 +27,6 @@ site/py/
 # Daily history series for the charts. Rebuilt in full every night and handed
 # to the publish job through GitHub's cache, so they never fill up the history.
 site/data/history/
+# The offline download package, if built on a laptop (offline/build_offline_zip.py).
+# The publish workflow puts it on the "offline-latest" release instead.
+Missouri-Water-Data-Hub-offline.zip
