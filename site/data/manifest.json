@@ -1,5 +1,5 @@
 {
-  "refreshed_utc": "2026-12-28T09:14:08Z",
+  "refreshed_utc": "2026-12-30T15:25:19Z",
   "site_label": "MoDNR Water Resources Center public-data pilot",
   "datasets": [
     {
@@ -118,8 +118,8 @@
       "name": "Water well records (Missouri Geological Survey), public fields only",
       "publisher": "Missouri Department of Natural Resources, Missouri Geological Survey",
       "url": "https://gis.dnr.mo.gov/host/rest/services/geology/water_wells/MapServer/1",
-      "records": 194934,
-      "retrieved_utc": "2026-12-21T21:46:26Z",
+      "records": 195077,
+      "retrieved_utc": "2026-12-30T15:23:49Z",
       "data_date": null,
       "refresh_days": 7
     },
@@ -162,9 +162,9 @@
       "name": "Streamgage flows, flow percentiles and 7Q10 low flows",
       "publisher": "U.S. Geological Survey",
       "url": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily",
-      "records": 492,
-      "retrieved_utc": "2026-12-28T09:13:13Z",
-      "data_date": "2026-12-27",
+      "records": 493,
+      "retrieved_utc": "2026-12-30T15:24:00Z",
+      "data_date": "2026-12-29",
       "refresh_days": 1
     },
     {
@@ -174,8 +174,8 @@
       "publisher": "U.S. Geological Survey and Missouri Geological Survey",
       "url": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily",
       "records": 427,
-      "retrieved_utc": "2026-12-28T09:13:37Z",
-      "data_date": "2026-12-27",
+      "retrieved_utc": "2026-12-30T15:24:26Z",
+      "data_date": "2026-12-29",
       "refresh_days": 1
     },
     {
@@ -185,8 +185,8 @@
       "publisher": "U.S. Army Corps of Engineers",
       "url": "https://cwms-data.usace.army.mil/cwms-data/",
       "records": 23,
-      "retrieved_utc": "2026-12-28T09:13:59Z",
-      "data_date": "2026-12-26",
+      "retrieved_utc": "2026-12-30T15:25:03Z",
+      "data_date": "2026-12-29",
       "refresh_days": 1
     },
     {
@@ -196,8 +196,8 @@
       "publisher": "U.S. Army Corps of Engineers",
       "url": "https://cwms-data.usace.army.mil/cwms-data/",
       "records": 15,
-      "retrieved_utc": "2026-12-28T09:14:05Z",
-      "data_date": "2026-12-28",
+      "retrieved_utc": "2026-12-30T15:25:17Z",
+      "data_date": "2026-12-30",
       "refresh_days": 1
     },
     {
@@ -207,7 +207,7 @@
       "publisher": "National Drought Mitigation Center (University of Nebraska-Lincoln), USDA and NOAA",
       "url": "https://usdmdataservices.unl.edu/api/CountyStatistics/GetDroughtSeverityStatisticsByAreaPercent",
       "records": 115,
-      "retrieved_utc": "2026-12-28T09:14:07Z",
+      "retrieved_utc": "2026-12-30T15:25:19Z",
       "data_date": "2026-12-22",
       "refresh_days": 1
     },
@@ -218,7 +218,7 @@
       "publisher": "Office of the Governor of Missouri; text published by the Missouri Secretary of State",
       "url": "https://www.sos.mo.gov/library/reference/orders",
       "records": 9,
-      "retrieved_utc": "2026-12-28T09:14:08Z",
+      "retrieved_utc": "2026-12-30T15:25:19Z",
       "data_date": "2026-12-22",
       "refresh_days": 1
     },
