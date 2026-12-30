@@ -23,6 +23,16 @@ The lakes and the Corps' names for their data series are listed below in
 LAKES. Gavins Point is required; if any other lake's value is missing that
 night it is left empty (null) and the rest are still published.
 
+Two guards keep one bad night at the Corps from stopping the whole refresh:
+  - A value outside the range a lake can really have (an outflow below zero
+    or of a million cfs or more, a lake level outside 200 to 2,000 feet) is
+    skipped, the same way as a value the Corps itself marks "rejected", and
+    the latest good value in the last 10 days is used instead. (In the
+    2026-12-23 nightly run the Corps sent a Norfork Lake outflow of about -1e39 cfs.)
+  - The downloads stop after TIME_BUDGET_SECONDS. Lakes not read by then
+    are left empty. (In the 2026-12-29 run the Corps' service timed out over and
+    over and the nightly job ran into GitHub's one-hour limit.)
+
 No key or account is needed.
 """
 
@@ -55,6 +65,17 @@ LOOK_BACK_DAYS = 10
 
 # Acre-feet in a cubic meter, for storage limits published in metric units.
 ACRE_FEET_PER_CUBIC_METER = 1 / 1233.48183754752
+
+# Values a lake can really have; anything outside is skipped as impossible.
+# They match the data checks in pipeline/tests/test_corps_reservoirs.py.
+# (lowest allowed, highest allowed), the highest not included.
+OUTFLOW_RANGE_CFS = (0, 1_000_000)
+POOL_RANGE_FT = (200, 2000)
+
+# Stop asking the Corps for more values after this many seconds, so a slow
+# or broken service cannot hold up the whole nightly job. A normal night
+# takes 30 to 65 seconds. Lakes not read in time are left empty.
+TIME_BUDGET_SECONDS = 300
 
 
 def nwk_lake(name, code):
@@ -132,11 +153,15 @@ LAKES = [
 def build():
     """Download each lake's latest values and save site/data/corps_reservoirs.json."""
     started = time.monotonic()
+    deadline = started + TIME_BUDGET_SECONDS
     print(f"Corps reservoirs: downloading {len(LAKES)} lakes")
     items = []
     for lake in LAKES:
-        items.append(read_lake(lake))
+        items.append(read_lake(lake, deadline))
         time.sleep(0.2)  # a short pause between lakes, to be polite
+    if time.monotonic() >= deadline:
+        print(f"::warning title=Corps reservoirs::The Corps' data service was slow; downloads stopped "
+              f"after {TIME_BUDGET_SECONDS} seconds and lakes not read by then are left empty")
 
     gavins = next(item for item in items if item["mainstem"])
     if gavins["outflow_cfs"] is None:
@@ -156,20 +181,28 @@ def build():
     return {"file": OUTPUT_FILE, "records": len(items), **SOURCE}
 
 
-def read_lake(lake):
-    """Collect one lake's location, outflow, level and storage percent."""
-    lat, lon = lake_position(lake)
-    outflow = latest_value(lake["office"], lake["outflow"], daily_average=True)
-    pool = latest_value(lake["office"], lake["pool"])
+def read_lake(lake, deadline):
+    """
+    Collect one lake's location, outflow, level and storage percent. Once
+    the deadline has passed no more requests are made, and whatever was not
+    read stays empty.
+    """
+    def in_time():
+        return time.monotonic() < deadline
+
+    lat, lon = lake_position(lake) if in_time() else (None, None)
+    outflow = (latest_value(lake["office"], lake["outflow"], daily_average=True,
+                            allowed=OUTFLOW_RANGE_CFS) if in_time() else None)
+    pool = latest_value(lake["office"], lake["pool"], allowed=POOL_RANGE_FT) if in_time() else None
 
     storage_pct = None
-    if lake["percent"]:
+    if lake["percent"] and in_time():
         published = latest_value(lake["office"], lake["percent"])
         if published:
             storage_pct = published["value"]
-    elif lake["storage"]:
+    elif lake["storage"] and in_time():
         storage = latest_value(lake["office"], lake["storage"])
-        if storage:
+        if storage and in_time():
             storage_pct = conservation_percent(lake, storage["value"])
     if storage_pct is not None:
         storage_pct = round(min(max(storage_pct, 0.0), 100.0), 1)
@@ -200,13 +233,15 @@ def lake_position(lake):
     return round(record["latitude"], 5), round(record["longitude"], 5)
 
 
-def latest_value(office, series_name, daily_average=False):
+def latest_value(office, series_name, daily_average=False, allowed=None):
     """
     The latest good value of one Corps data series in the last 10 days, as
     {"value": number, "date": the day it describes}, or None.
 
     The Corps marks each value with a quality code; values marked missing or
-    rejected are skipped. A daily average is stamped at the END of the 24
+    rejected are skipped. allowed, if given, is the (lowest, highest) range
+    the value can really have, the highest not included; values outside it
+    are skipped too, and counted in the log. A daily average is stamped at the END of the 24
     hours it covers (midnight, or 6 a.m. for some lakes), so it is dated by
     the middle of those 24 hours: the day before the stamp.
     """
@@ -227,14 +262,21 @@ def latest_value(office, series_name, daily_average=False):
     if not reply:
         print(f"  {series_name}: not found")
         return None
+    impossible = 0
     for stamp_ms, value, quality in reversed(reply.get("values") or []):
         if value is None or quality is None or (quality & 4) or (quality & 16):
             continue  # 4 = missing, 16 = rejected
+        if allowed and not allowed[0] <= value < allowed[1]:
+            impossible += 1
+            continue  # a value the lake cannot really have
+        if impossible:
+            print(f"  {series_name}: skipped {impossible} impossible newer value(s)")
         moment = datetime.fromtimestamp(stamp_ms / 1000, tz=timezone.utc)
         if daily_average:
             moment -= timedelta(hours=12)
         return {"value": float(value), "date": to_central_date(moment)}
-    print(f"  {series_name}: no good value in the last {LOOK_BACK_DAYS} days")
+    extra = f" ({impossible} impossible value(s) skipped)" if impossible else ""
+    print(f"  {series_name}: no good value in the last {LOOK_BACK_DAYS} days{extra}")
     return None
 
 

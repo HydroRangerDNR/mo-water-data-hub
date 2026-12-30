@@ -171,7 +171,10 @@ def build():
         if not str(props.get("site_type_code") or "").startswith("GW"):
             continue  # not a well
         reading = readings[well]
-        change = reading["change"]
+        # Round the 30-day change first and take the trend word from that
+        # rounded number, so the word always agrees with the number shown
+        # beside it (a drop of 0.0999... ft is shown as 0.10 ft, "Falling").
+        change = None if reading["change"] is None else round(reading["change"], 2)
         series = pick_normals(normals.get(well, []), reading.get("time_series_id"))
         percentile = percentile_for_day(reading["value"], reading["date"], series,
                                         higher_is_wetter=False)
@@ -192,7 +195,7 @@ def build():
                 "in_missouri": in_missouri,
                 "level_ft": round(reading["value"], 2),
                 "level_date": reading["date"].isoformat(),
-                "change_30d_ft": None if change is None else round(change, 2),
+                "change_30d_ft": change,
                 "trend": trend_word(change),
                 "percentile": percentile,
                 "percentile_class": percentile_class(percentile),
@@ -404,7 +407,11 @@ def value_near(values, target_day, slack_days):
 
 
 def trend_word(change):
-    """Rising, Falling, Steady, or Not enough data, from the 30-day change."""
+    """
+    Rising, Falling, Steady, or Not enough data, from the 30-day change.
+    Given the published (rounded) change, so the word always agrees with
+    the number shown beside it.
+    """
     if change is None:
         return "Not enough data"
     if abs(change) < STEADY_FEET:

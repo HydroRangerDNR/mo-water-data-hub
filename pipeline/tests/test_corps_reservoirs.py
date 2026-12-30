@@ -7,10 +7,13 @@ the last good copy.
   fields - exactly the contract's fields, with sensible values
   dates  - the values are recent
   known lake - Gavins Point Dam, with its release
+  guards - an impossible value is skipped, and the time limit stops downloads
 """
 
+import time
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
+from unittest import mock
 
 from pipeline.common import DATA_DIR
 from pipeline.sources import corps_reservoirs
@@ -84,6 +87,28 @@ class TestCorpsReservoirs(unittest.TestCase):
 
     def test_file_size(self):
         self.assertLess((DATA_DIR / corps_reservoirs.OUTPUT_FILE).stat().st_size, 5_000_000)
+
+    def test_impossible_value_skipped(self):
+        # A made-up Corps reply whose newest outflow is impossible, as Norfork
+        # Lake's was in the 2026-12-23 run: the good value before it is used.
+        now_ms = datetime.now(timezone.utc).timestamp() * 1000
+        reply = {"values": [[now_ms - 2 * 86_400_000, 1500.0, 0],
+                            [now_ms - 86_400_000, -1.0e39, 0]]}
+        with mock.patch.object(corps_reservoirs, "fetch_json_polite", return_value=reply):
+            value = corps_reservoirs.latest_value("SWL", "made-up series",
+                                                  allowed=corps_reservoirs.OUTFLOW_RANGE_CFS)
+        self.assertEqual(value["value"], 1500.0)
+
+    def test_time_limit(self):
+        # Once the time limit has passed, a lake asks the Corps for nothing
+        # and is left empty.
+        lake = next(lake for lake in corps_reservoirs.LAKES if not lake["mainstem"])
+        refuse = mock.Mock(side_effect=AssertionError("asked the Corps after the time limit"))
+        with mock.patch.object(corps_reservoirs, "fetch_json_polite", refuse):
+            item = corps_reservoirs.read_lake(lake, deadline=time.monotonic() - 1)
+        self.assertEqual(item["name"], lake["name"])
+        for field in ("lat", "lon", "outflow_cfs", "pool_elev_ft", "storage_pct", "value_date"):
+            self.assertIsNone(item[field], field)
 
 
 if __name__ == "__main__":

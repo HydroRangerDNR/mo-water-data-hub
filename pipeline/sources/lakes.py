@@ -84,7 +84,7 @@ from pipeline.hub_tabs import (LOOKBACKS, is_in_missouri, load_missouri_shapes, 
 from pipeline.source_tools import (add_data_date, build_url, central_today, fetch_json_polite,
                                    to_central_date)
 # The reservoir source already reads one Corps release value well; reuse it.
-from pipeline.sources.corps_reservoirs import CWMS, JSON_V2, latest_value
+from pipeline.sources.corps_reservoirs import CWMS, JSON_V2, OUTFLOW_RANGE_CFS, latest_value
 
 # The site's own plain-Python "is this point inside this outline?" test.
 # (pipeline.common, imported above, makes the analysis/ folder importable.)
@@ -316,7 +316,8 @@ def read_lake(lake, deadline):
     storage = fetch_series(lake["office"], lake["storage"], deadline) if lake["storage"] else []
     outflow = None
     if lake["outflow"] and time.monotonic() < deadline:
-        outflow = latest_value(lake["office"], lake["outflow"], daily_average=True)
+        outflow = latest_value(lake["office"], lake["outflow"], daily_average=True,
+                               allowed=OUTFLOW_RANGE_CFS)
 
     now = datetime.now(timezone.utc)
     now_ms = now.timestamp() * 1000
