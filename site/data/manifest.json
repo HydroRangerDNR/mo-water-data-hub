@@ -1,5 +1,5 @@
 {
-  "refreshed_utc": "2026-12-30T15:25:19Z",
+  "refreshed_utc": "2026-12-31T08:58:10Z",
   "site_label": "MoDNR Water Resources Center public-data pilot",
   "datasets": [
     {
@@ -163,8 +163,8 @@
       "publisher": "U.S. Geological Survey",
       "url": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily",
       "records": 493,
-      "retrieved_utc": "2026-12-30T15:24:00Z",
-      "data_date": "2026-12-29",
+      "retrieved_utc": "2026-12-31T08:57:25Z",
+      "data_date": "2026-12-30",
       "refresh_days": 1
     },
     {
@@ -174,8 +174,8 @@
       "publisher": "U.S. Geological Survey and Missouri Geological Survey",
       "url": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily",
       "records": 427,
-      "retrieved_utc": "2026-12-30T15:24:26Z",
-      "data_date": "2026-12-29",
+      "retrieved_utc": "2026-12-31T08:57:58Z",
+      "data_date": "2026-12-30",
       "refresh_days": 1
     },
     {
@@ -196,8 +196,8 @@
       "publisher": "U.S. Army Corps of Engineers",
       "url": "https://cwms-data.usace.army.mil/cwms-data/",
       "records": 15,
-      "retrieved_utc": "2026-12-30T15:25:17Z",
-      "data_date": "2026-12-30",
+      "retrieved_utc": "2026-12-31T08:58:10Z",
+      "data_date": "2026-12-31",
       "refresh_days": 1
     },
     {
