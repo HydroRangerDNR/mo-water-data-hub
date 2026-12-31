@@ -180,7 +180,10 @@ def table_html(lines):
         style = f' class="mt-{align[i]}"' if i < len(align) and align[i] else ""
         return f"<{tag}{scope}{style}>{inline(text)}</{tag}>"
 
-    out = ['<div class="mt-table"><table>', "<thead><tr>"
+    # The wrapper scrolls sideways on narrow screens, so it takes keyboard focus
+    # and a name (axe rule scrollable-region-focusable, WCAG 2.1.1).
+    label = html.escape(re.sub(r"[`*_\\]", "", head[0]) or "Table", quote=True)
+    out = [f'<div class="mt-table" tabindex="0" role="region" aria-label="Table: {label}"><table>', "<thead><tr>"
            + "".join(cell("th", text, i, ' scope="col"') for i, text in enumerate(head)) + "</tr></thead>", "<tbody>"]
     for row in body:
         row = (row + [""] * len(head))[:len(head)]

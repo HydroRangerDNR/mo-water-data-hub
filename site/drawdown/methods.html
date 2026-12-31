@@ -44,7 +44,7 @@
 <ul><li><a href="#1-units-and-symbols">1. Units and symbols</a></li><li><a href="#2-one-well-theis">2. One well: Theis</a></li><li><a href="#3-water-leaking-in-hantush-and-jacob">3. Water leaking in: Hantush and Jacob</a></li><li><a href="#4-several-wells-start-and-stop-days-recovery">4. Several wells, start and stop days, recovery</a></li><li><a href="#5-rivers-and-barriers-image-wells">5. Rivers and barriers: image wells</a></li><li><a href="#6-reading-t-from-a-pump-test-cooper-and-jacob">6. Reading T from a pump test: Cooper and Jacob</a></li><li><a href="#7-specific-capacity-to-t">7. Specific capacity to T</a></li><li><a href="#8-thinning-of-unconfined-aquifers">8. Thinning of unconfined aquifers</a></li><li><a href="#9-stream-share">9. Stream share</a></li><li><a href="#10-the-likely-range-how-the-400-draws-are-built">10. The likely range: how the 400 draws are built</a></li><li><a href="#11-the-county-values-rules-a-to-i">11. The county values: rules A to I</a></li><li><a href="#12-the-two-value-sources-and-how-they-relate">12. The two value sources and how they relate</a></li><li><a href="#13-drought-water-levels-and-the-water-above-the-pump">13. Drought water levels and the water above the pump</a></li><li><a href="#14-other-pumping-wells-nearby">14. Other pumping wells nearby</a></li><li><a href="#15-worked-case-vernon-county">15. Worked case: Vernon County</a></li><li><a href="#16-worked-case-2-miles-north-of-rolla">16. Worked case: 2 miles north of Rolla</a></li><li><a href="#17-how-the-method-is-checked">17. How the method is checked</a></li><li><a href="#18-what-the-method-does-not-cover">18. What the method does not cover</a></li><li><a href="#19-where-the-code-is">19. Where the code is</a></li><li><a href="#20-sources">20. Sources</a></li></ul>
 <h2 id="1-units-and-symbols">1. Units and symbols</h2>
 <p>The engine works in feet, days and gallons per minute everywhere (<code>site/drawdown/engine/units.js</code>).</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Symbol"><table>
 <thead><tr><th scope="col">Symbol</th><th scope="col">Meaning</th><th scope="col">Unit</th></tr></thead>
 <tbody>
 <tr><td>Q</td><td>Pumping rate</td><td>gallons a minute (gpm), or ft³/day in the equations</td></tr>
@@ -73,7 +73,7 @@ W(u) = ∫ from u to ∞ of e^(−y) / y dy
      = −0.5772 − ln u + u − u²/(2 × 2!) + u³/(3 × 3!) − ...</pre>
 <p>The aquifer is taken as uniform and endless, the well as open to its whole thickness, and the water as coming only from storage. Rivers, walls, leakage and thinning are added by the sections that follow.</p>
 <p>Check you can redo (golden case <code>theis-001</code>, the shared test case: 1 million gallons a day for 180 days):</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Step"><table>
 <thead><tr><th scope="col">Step</th><th scope="col">Value</th></tr></thead>
 <tbody>
 <tr><td>Inputs</td><td>Q = 694.4 gpm, T = 7,661 ft²/day, S = 0.000517, r = 5,280 ft, t = 180 days</td></tr>
@@ -94,7 +94,7 @@ B = √(T / L)
 After a long time it settles at:  s = Q / (2 π T) × K0(r/B)</pre>
 <p>K0 is the modified Bessel function of the second kind, order zero. With L = 0 the leaky function is the Theis function. The layer above is assumed to hold its own level, and the confining layer is assumed to give up no stored water of its own. If the layer above also falls, the real drop is larger; if the confining layer releases stored water, the real early drop is smaller.</p>
 <p>Check you can redo (golden case <code>leaky-001</code>, the Theis case above with L = 0.000001 a day):</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Step"><table>
 <thead><tr><th scope="col">Step</th><th scope="col">Value</th></tr></thead>
 <tbody>
 <tr><td>B</td><td>√(7,661 / 0.000001) = 87,527 ft</td></tr>
@@ -114,7 +114,7 @@ After a long time it settles at:  s = Q / (2 π T) × K0(r/B)</pre>
 u(i,k) = r(i)² S / (4 T (t − t(i,k)))      counted only when t is after t(i,k)</pre>
 <p>A well that starts at day 0 is one change of +Q at day 0. A well that stops is a second change of −Q on its stop day: an equal well starts putting water back. That is how recovery after pumping is worked out.</p>
 <p>Two checks you can redo:</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Case"><table>
 <thead><tr><th scope="col">Case</th><th scope="col">Steps</th><th scope="col">Drop</th><th scope="col">Independent answer</th></tr></thead>
 <tbody>
 <tr><td><code>multi-001</code>: wells at (0, 0) pumping 694.4 gpm and at (5,280 ft, 0) pumping 300 gpm, T 7,661, S 0.000517, 180 days, point halfway</td><td>r = 2,640 ft to each well; u = 2,640² × 0.000517 / (4 × 7,661 × 180) = 0.00065325; W = 6.75699; drops 694.4 × 192.5 / (4 π × 7,661) × 6.75699 = 9.38206 ft and 300 × 192.5 / (4 π × 7,661) × 6.75699 = 4.05331 ft</td><td>13.4354 ft</td><td>13.43536682 ft</td></tr>
@@ -136,7 +136,7 @@ sa = the sign of the line at a, sb = the sign of the line at a + w:
          −1 for a river line, +1 for a barrier line</pre>
 <p>Images are added outward until u reaches 20 or r/B reaches 20, whichever comes first. At u = 20 one image adds W = 10⁻¹⁰. The bound on everything left out is written in <code>reachNeeded</code>. Lines within 15 degrees of parallel or of a right angle are turned to match exactly; a line at any other angle is left out, and the method notes say so. A point on the far side of a river or a barrier gets exactly 0 from that well, because the line is assumed to cut the whole aquifer. The screens show that as "not reached by this method", never as a finding of no effect.</p>
 <p>Which wells get these lines. <code>boundariesFor</code> in <code>site/drawdown/engine/method.js</code> makes river and barrier lines for three kinds of well only, and no other well gets one at any distance:</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: The well draws from"><table>
 <thead><tr><th scope="col">The well draws from</th><th scope="col">Lines</th><th scope="col">Where they come from</th></tr></thead>
 <tbody>
 <tr><td>River and lowland sand (ALV)</td><td>The valley edges as barriers, and the river as a river line</td><td>The mapped valley's edges within 25 miles (5 miles in the Bootheel lowlands). The river is used only when it does not dry up and its August flow is at least the pumping rate. In the Bootheel lowlands a stream with a mean flow under 1,000 cubic feet a second (a ditch or small stream) is left out.</td></tr>
@@ -145,7 +145,7 @@ sa = the sign of the line at a, sb = the sign of the line at a + w:
 </tbody></table></div>
 <p>Every other well, including every Ozark bedrock well south of the Missouri River, gets no river or barrier line. The image well assumes the line cuts the whole aquifer, which a river over deep rock does not. A mapped fault within 5 miles of a rock well is run only as a second look (<code>nearFault</code>), never in the answers.</p>
 <p>Two checks you can redo (T 20,000 ft²/day, S 0.15, 1,000 gpm, 180 days, so Q / (4 π T) = 192,500 / (4 π × 20,000) = 0.765933 ft):</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Case"><table>
 <thead><tr><th scope="col">Case</th><th scope="col">Steps</th><th scope="col">Drop</th><th scope="col">Independent answer</th></tr></thead>
 <tbody>
 <tr><td><code>river-001</code>: river along x = 2,000 ft, point at x = −1,000 ft</td><td>Real well 1,000 ft away: u = 1,000² × 0.15 / (4 × 20,000 × 180) = 0.0104167, W = 3.99752. Image at x = 4,000 ft, 5,000 ft away: u = 0.260417, W = 1.01265. s = 0.765933 × (3.99752 − 1.01265)</td><td>2.2862 ft</td><td>2.286209242 ft</td></tr>
@@ -163,7 +163,7 @@ s ≈ Q / (4 π T) × ln( 2.25 T t / (r² S) )
 <p>How close the straight line is, on the Theis check of section 2 (u = 0.0026): 1.38850 × ln(2.25 × 7,661 × 180 / (5,280² × 0.000517)) = 7.4589 ft, against 7.4599 ft from the full well function.</p>
 <p>Rule B1 as the code runs it: keep the readings from 15 minutes on (the MGS-reviewed workbook governs; the older rules guide said 30), fit drawdown against log10(minutes) by least squares, and take T from the slope. A slope that does not rise gives no T, and rule B2 is used instead. Rule B3: when an analysis drew more than one line, the last (late-time) line is used, because late readings reflect the wider aquifer. Storage is not taken from these tests (rule F).</p>
 <p>Check you can redo (the test <code>TestB1.test_formula</code> in <code>pipeline/drawdown_values/tests/test_rules.py</code>):</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Step"><table>
 <thead><tr><th scope="col">Step</th><th scope="col">Value</th></tr></thead>
 <tbody>
 <tr><td>Readings</td><td>10.0 ft at 15 minutes and 17.6 ft at 150 minutes, pumping 101.5 gpm</td></tr>
@@ -219,7 +219,7 @@ v(z) = p50 × exp( (z / 1.2815516) × ln(p90 / p50) )    when z ≥ 0
 <p>The 400 draws are spread evenly (Latin hypercube sampling). Each value's range is cut into 400 slices of equal chance and every slice is used once, at its middle: slice j has z = Φ⁻¹((j + 0.5) / 400), where Φ⁻¹ is the inverse of the standard bell curve. Draw i takes T from slice i, S from slice (251 i + 57) mod 400 and leakance from slice (169 i + 46) mod 400, a fixed order that covers the combinations of the three more evenly than shuffling. T, S and leakance are drawn independently: no public Missouri data set was used to set a link between them. The 400 draws are the same on every run. Near a river each draw also gets one of the three riverbed states of section 5, in their 40, 40 and 20 percent shares.</p>
 <p>Every draw runs the whole problem (all wells and images, the riverbed, thinning), so each point gets 400 drops. They are sorted, and percentiles are read with Hazen's rule: the p-th percentile sits at place 400 p − 0.5, counting the smallest drop as place 0, with straight-line steps between places. So p10 is halfway between the 40th and 41st smallest drops, p50 halfway between the 200th and 201st, and p90 halfway between the 360th and 361st. The map's answer is the p50 drop, and its likely range is p10 to p90. The p50 of 400 drops is not the drop at the median values (section 15 shows the difference).</p>
 <p>Check you can redo (the first draw at Vernon County, from the statewide map values in section 15):</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Step"><table>
 <thead><tr><th scope="col">Step</th><th scope="col">Value</th></tr></thead>
 <tbody>
 <tr><td>Slice 0 for T</td><td>z = Φ⁻¹(0.5 / 400) = Φ⁻¹(0.00125) = −3.02334</td></tr>
@@ -234,7 +234,7 @@ v(z) = p50 × exp( (z / 1.2815516) × ln(p90 / p50) )    when z ≥ 0
 <p>The county values come from the DNR county workbook, reviewed by Missouri Geological Survey staff on December 30, 2026. For each county and aquifer slot (360 rows) it gives a low, central and high T and S, leakance where it applies, an evidence rating and the sources by report name. Rules A to I turn pump tests, public well records, published reports and the USGS models into those numbers.</p>
 <p>Where the older plain-language rules guide and the workbook's Start Here sheet differ, the workbook governs:</p>
 <ul><li>Cooper-Jacob straight-line fits start at 15 minutes (the guide said 30).</li><li>The 5 ft and 50 gpm floors apply only to the Ozark, Cambrian-Ordovician, St. Francois and Wilcox aquifers, not to glacial drift or alluvium.</li><li>A "large" withdrawal is undefined, so no withdrawal size alone calls for a site test.</li><li>SPADE well 1 and Eureka well 9 are removed: no measurable drawdown.</li><li>The St. Clair County test is listed, not used.</li></ul>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Rule"><table>
 <thead><tr><th scope="col">Rule</th><th scope="col">What it says</th><th scope="col">Function</th></tr></thead>
 <tbody>
 <tr><td>A1</td><td>Tests MGS marked questionable or bad (words such as "questionable", "do not use", "did not stress", "too short") are listed, not used.</td><td><code>a1_flagged</code></td></tr>
@@ -254,7 +254,7 @@ v(z) = p50 × exp( (z / 1.2815516) × ln(p90 / p50) )    when z ≥ 0
 </tbody></table></div>
 <p>The functions are in <code>pipeline/drawdown_values/rules.py</code>. The same rules were written a second time, separately, with the same names, in <code>pipeline/drawdown_values/rules_second.py</code>, and <code>tests/test_rules_agree.py</code> holds the two together. Rules F (karst runs), G and I also run in the browser for each result: <code>karstStorageRuns</code>, <code>disagreement</code> and <code>siteTestNeeded</code> in <code>site/drawdown/engine/rules.js</code>, held to the Python answers by <code>site/drawdown/engine/tests/fixtures/rules_shared.json</code>.</p>
 <p>The 984 ft²/day in rule D is the middle value of 421 lower Ozark wells in Hays and others (2016), table 4, p. 25, so it is used only for Ozark bedrock rows, methods B1 and B2 (<code>ozark_bedrock</code> in <code>build_values.py</code> passes it to <code>d_central</code>; the other routes pass none). The settings are written once, in the <code>rules</code> block at the top of <code>site/drawdown/data/values/county_values.json</code>:</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Setting"><table>
 <thead><tr><th scope="col">Setting</th><th scope="col">Value</th></tr></thead>
 <tbody>
 <tr><td>A3 floors</td><td>5 ft of drawdown and 50 gpm; Ozark, Cambrian-Ordovician, St. Francois and Wilcox only</td></tr>
@@ -272,7 +272,7 @@ v(z) = p50 × exp( (z / 1.2815516) × ln(p90 / p50) )    when z ≥ 0
 <ul><li>The statewide map (<code>site/drawdown/data/grid/</code>): the calibrated rock and sand maps, built from tested wells, driller logs and published USGS models. It changes from place to place and gives a 10th percentile, median and 90th percentile at every point. It gives the statewide answer, the middle of 400 draws with its likely range (section 10), as the tool always has.</li><li>The county values file (<code>site/drawdown/data/values/county_values.json</code>, values version <code>mgs-2026-12-30.2</code>): one row per county and aquifer slot, made by <code>pipeline/drawdown_values</code> from the DNR county workbook, reviewed by Missouri Geological Survey staff. Each number keeps the workbook cell it came from.</li></ul>
 <p>For the county and the aquifer the well draws from, the county row sets the worst case, the central value and its range, the evidence rating and the site-test check. The statewide map's answer at the point, with its 400-draw range, is reported beside them as the second answer. Rule G compares the county's central T with the map's median T there (the 2-mile average of section 10): when the two are more than 3 times apart, it flags a DISAGREEMENT and both runs are shown. A row the workbook itself flags DISAGREEMENT is also run a second time, with the value the workbook compared its local tests with: the USGS Ozark model's county median, or the map, regional or Bootheel value the row's basis names (<code>disagreement_against</code> in the values file; <code>comparisonOf</code> in <code>site/drawdown/engine/method.js</code>). Where the county file has no row for the slot, the statewide map's 10th percentile, median and 90th percentile stand in, and the result says so (<code>values_used.source</code> is <code>statewide_grid</code>). Every result names the source it used, the row, the values version and the engine version.</p>
 <p>Which row: <code>workbookRow</code> in <code>site/drawdown/engine/method.js</code>, by the aquifer the well draws from. The first row named that the county has is used:</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: The well draws from"><table>
 <thead><tr><th scope="col">The well draws from</th><th scope="col">County row used</th></tr></thead>
 <tbody>
 <tr><td>Ozark aquifer (and the Cambrian-Ordovician aquifer north of the Missouri River)</td><td>Bedrock, only when that row is an Ozark method (B1, B2 or B4): in some northern counties the Bedrock row is the shallow limestone</td></tr>
@@ -287,7 +287,7 @@ v(z) = p50 × exp( (z / 1.2815516) × ln(p90 / p50) )    when z ≥ 0
 </tbody></table></div>
 <p>With no such row, or a row missing a low, central or high T or S (<code>rowUsable</code> in <code>site/drawdown/engine/values.js</code>), the statewide map's values stand in, as above.</p>
 <p>The county runs. Each is one fixed set of values (no 400 draws), run on the same rivers, barriers, leakage setting, other wells, well layout and thinning as the statewide answer, with a river's bed in its partly silted state:</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Run"><table>
 <thead><tr><th scope="col">Run</th><th scope="col">T</th><th scope="col">S</th><th scope="col">Leakance</th><th scope="col">Use</th></tr></thead>
 <tbody>
 <tr><td>Worst case (low T)</td><td>low</td><td>low</td><td>low</td><td>The workbook's "worst case (low T)"</td></tr>
@@ -313,7 +313,7 @@ nearby pumping alone = the largest drop there over the same cases from the nearb
 affected             = high case ≥ water above the pump,
                        and nearby pumping alone &lt; water above the pump</pre>
 <p>Rule I asks about the proposed withdrawal, so each compared well gets one of four words (<code>judgeWell</code> in <code>site/drawdown/engine/drought.js</code>):</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Word"><table>
 <thead><tr><th scope="col">Word</th><th scope="col">When</th><th scope="col">Counts for rule I</th></tr></thead>
 <tbody>
 <tr><td>Reaches the pump</td><td>The high case reaches the water above the pump, and the nearby pumping alone does not</td><td>Yes: the well is affected</td></tr>
@@ -323,7 +323,7 @@ affected             = high case ≥ water above the pump,
 </tbody></table></div>
 <p>The nearby wells have pumped for years, so much of their drop is already in the recorded water levels. Running them from day 0 beside the new well, as the workbook's calculator adds wells, gives the high case at each neighbor, but if they could also set the site test it would be set with no new pumping at all.</p>
 <p>The 90th percentile of depth to water is the 10th percentile of water level, below which USGS calls a level "much below normal". No public record gives the pump depth of a private well, so it is always estimated and labeled so. The share comes from Missouri's public drinking water well records, which do record pump depth: the median share in 2,477 of them, by the height of water standing in the well (<code>site/drawdown/data/drought/levels.json</code>, <code>pump_rule</code>):</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Water standing in the well (ft)"><table>
 <thead><tr><th scope="col">Water standing in the well (ft)</th><th scope="col">Wells</th><th scope="col">Share</th></tr></thead>
 <tbody>
 <tr><td>0 to 100</td><td>257</td><td>0.63</td></tr>
@@ -345,7 +345,7 @@ affected             = high case ≥ water above the pump,
 <p>No river or barrier line is used. This is an Ozark bedrock well south of the Missouri River, and in this method such a well gets no river or barrier line at any distance (section 5). So the Marmaton River plays no part in these runs, and neither does the nearest mapped stream, the Little Osage River, 548 ft from the point. The well draws from rock 449 ft and more below the surface, not from the valley's sand.</p>
 <p>Where the drops are read. With no river or barrier line, the rings and the reading point lie due east of the well (<code>ringBearing</code> in <code>site/drawdown/engine/capacity.js</code> gives 90 degrees when there are no lines). In feet east (x) and north (y) of the well, the 5-mile reading point is at x = 26,400, y = 0. The drop from the new well alone is the same in every direction; the direction matters only for the other pumping wells in step 5.</p>
 <p>Step 1: the county row. Vernon County, Bedrock (<code>Vernon|Bedrock</code>, Aquifer Values row 343):</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Value"><table>
 <thead><tr><th scope="col">Value</th><th scope="col">Low</th><th scope="col">Central</th><th scope="col">High</th></tr></thead>
 <tbody>
 <tr><td>T (ft²/day)</td><td>470</td><td>3,620</td><td>11,000</td></tr>
@@ -363,7 +363,7 @@ W(0.0427845, 0.693777) = 1.31817
 Q / (4 π T) = 133,681 / (4 π × 3,620) = 2.93866 ft
 s   = 2.93866 × 1.31817 = 3.87367 ft</pre>
 <p>Step 4: every county run at 5 miles, the same way:</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Run"><table>
 <thead><tr><th scope="col">Run</th><th scope="col">T</th><th scope="col">S</th><th scope="col">Leakance</th><th scope="col">u</th><th scope="col">r/B</th><th scope="col">W</th><th scope="col">Q/(4πT), ft</th><th scope="col">Drop, ft</th><th scope="col">Engine, ft</th></tr></thead>
 <tbody>
 <tr><td>Worst case (low T)</td><td>470</td><td>0.0001</td><td>0.0000011</td><td>0.205957</td><td>1.27718</td><td>0.530839</td><td>22.634</td><td>12.015</td><td>12.015</td></tr>
@@ -373,7 +373,7 @@ s   = 2.93866 × 1.31817 = 3.87367 ft</pre>
 </tbody></table></div>
 <p>The W column was worked out by direct integration of the leaky integral (<code>wellFunction</code> in <code>site/drawdown/tools/rolla.mjs</code>), separately from the engine's series. Of the nine pairings the highest is the worst case itself, 12.015 ft (T 470, S 0.0001).</p>
 <p>Step 5: what the result reports at 5 miles.</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Item"><table>
 <thead><tr><th scope="col">Item</th><th scope="col">Value</th></tr></thead>
 <tbody>
 <tr><td>Worst case (low T)</td><td>12 ft (12.015)</td></tr>
@@ -394,7 +394,7 @@ worst-case values (T 470, S 0.0001, leakance 0.0000011):
     u = 0.584732,   r/B = 2.15199,   W = 0.156953,   Q / (4 π T) = 2,673.8 / (4 π × 470) = 0.452715 ft
     drop = 0.452715 × 0.156953 = 0.0711 ft;   worst case with it = 12.015 + 0.071 = 12.09 ft</pre>
 <p>Why the numbers changed. The old answer, 1.8 ft with a likely range of 0.25 to 5.1 ft, is the statewide map's answer, and it is still given, unchanged: 400 draws of the map's values here (T 1,999 to 13,486 ft²/day, middle 5,198; S 0.000103 to 0.0022, middle 0.000277; leakance 0.000000339 to 0.0000339, middle 0.00000339 a day). The method upgrade adds the county runs beside it. The county's central T, S and leakance are each lower than the map's middles, and each lower value raises the drop at 5 miles:</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Run once, at 5 miles"><table>
 <thead><tr><th scope="col">Run once, at 5 miles</th><th scope="col">Drop, ft</th></tr></thead>
 <tbody>
 <tr><td>The map's middle T, S and leakance (5,198.33, 0.000277, 0.00000339)</td><td>2.74462</td></tr>
@@ -428,7 +428,7 @@ the well is clear: not affected</pre>
 <pre class="mt-eq">latitude  = 37.9464 + 2 / 69 = 37.9464 + 0.0289855 = 37.975386
 longitude = −91.7611 (unchanged, due north)</pre>
 <p>The well depth. The rock column at the point (<code>columnAt</code> in <code>site/drawdown/engine/column.js</code>):</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Layer"><table>
 <thead><tr><th scope="col">Layer</th><th scope="col">Top (ft)</th><th scope="col">Bottom (ft)</th></tr></thead>
 <tbody>
 <tr><td>SOIL, soil and loose material</td><td>0</td><td>11</td></tr>
@@ -440,7 +440,7 @@ longitude = −91.7611 (unchanged, due north)</pre>
 </tbody></table></div>
 <p>The deepest Ozark layer is OZL, so the well is set to its bottom, 1,121 ft, and is open to the Ozark aquifer, the main aquifer there. The engine takes unit OZL of the Ozark aquifer, method B2 (Ozark at the surface, karst), open from 82 to 1,121 ft, resting water level 295 ft, at most 826 ft for the water to fall, and no leakage (no confining layer is mapped above). As at Vernon County, this is an Ozark bedrock well south of the Missouri River, so no river or barrier line is used (section 5), and the rings and the reading point lie due east of the well. Pumping: 1,000,000 gallons a day for 180 days, read at 5 miles.</p>
 <p>Step 1: the county row. Phelps County, Bedrock (<code>Phelps|Bedrock</code>, Aquifer Values row 257):</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Value"><table>
 <thead><tr><th scope="col">Value</th><th scope="col">Low</th><th scope="col">Central</th><th scope="col">High</th></tr></thead>
 <tbody>
 <tr><td>T (ft²/day)</td><td>157</td><td>1,690</td><td>3,340</td></tr>
@@ -451,7 +451,7 @@ longitude = −91.7611 (unchanged, due north)</pre>
 <p>Evidence rating 2 (well tests at 3 or more wells), not flagged. The row's basis: "Pump tests: 4 wells, median 1,687 (range 157 to 2,540). Yield-and-drawdown estimates (not used): 3 wells, median 1,920 (range 911 to 7,900). USGS Ozark model v1.1 county median 3,502. Central value = median of the pump-tested wells; low and high = full range. WR-41 puts the Rolla area at about 4,000 to 25,000 gpd/ft (535 to 3,340). S: 0.0002 for wells cased deep (USGS compilation), model county median as central, 0.02 for the unconfined case (WRI 89-4079). The calibrated Branson model used 0.004."</p>
 <p>How the rules give it: rule D, step 2, the median of 4 pump-tested wells, 1,687, shown as 1,690 at three significant figures (with 3 or more pump-tested wells the yield-and-drawdown estimates are left out); rule E with 4 wells, the full spread from 157, widened to cover the WR-41 range the basis cites (4,000 to 25,000 gpd/ft ÷ 7.48052 gallons per ft³ = 535 to 3,340 ft²/day); rule C, rating 2; rule F, karst (method B2): runs at S 0.0002 and 0.02; rule G: 1,690 against the model's 3,500 is 2.07 times apart, and against the statewide map's 1,053 here is 1.61 times apart, so no DISAGREEMENT. The reproduction matches T, S and the rating.</p>
 <p>Step 2: the runs at 5 miles. Theis, no leakage, Q = 133,681 ft³/day, r = 26,400 ft, t = 180 days.</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Run"><table>
 <thead><tr><th scope="col">Run</th><th scope="col">T</th><th scope="col">S</th><th scope="col">u</th><th scope="col">W(u)</th><th scope="col">Q/(4πT), ft</th><th scope="col">Drop, ft</th><th scope="col">Engine, ft</th></tr></thead>
 <tbody>
 <tr><td>Worst case (low T)</td><td>157</td><td>0.0002</td><td>1.23312</td><td>0.150342</td><td>67.7577</td><td>10.1868</td><td>10.1868</td></tr>
@@ -463,7 +463,7 @@ longitude = −91.7611 (unchanged, due north)</pre>
 <p>Written out for the worst case: u = 26,400² × 0.0002 / (4 × 157 × 180) = 1.23312; Q / (4 π T) = 133,681 / (4 π × 157) = 67.7577 ft; s = 67.7577 × 0.150342 = 10.1868 ft.</p>
 <p>Two things to see here. First, low T is not the worst case at 5 miles. With S 0.0002, T 157 gives 10.19 ft, but T 1,690 gives 10.71 ft, because water moves faster through the more open rock and the cone reaches 5 miles sooner. That is why all nine pairings are run: the highest is T 1,690 with S 0.0002, 10.7061 ft. Second, the karst high-storage run differs from the hand value by 0.00000002 ft; that is inside the fast path's proven bound (section 4).</p>
 <p>Step 3: what the result reports at 5 miles.</p>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: Item"><table>
 <thead><tr><th scope="col">Item</th><th scope="col">Value</th></tr></thead>
 <tbody>
 <tr><td>Worst case (low T)</td><td>10 ft (10.1868)</td></tr>
@@ -500,7 +500,7 @@ short from existing pumping: listed apart, not counted as affected by this withd
 <h2 id="18-what-the-method-does-not-cover">18. What the method does not cover</h2>
 <ul><li>Flow through karst conduits, delayed yield in sand (Neuman), flow along fractures, and saline water moving south in the Cambrian-Ordovician aquifer.</li><li>A shallow neighbor of a deep well in the layered Ozark rock likely drops less than shown, because the layers pass water between them slowly.</li><li>Zero across a river or beyond a barrier comes from the assumption that the line cuts the whole aquifer. It is "not reached by this method", not a finding of no effect.</li><li>Well tests, signal analysis and flow models (the workbook's methods G1 to G4) are not run by the tool.</li><li>Neither value source replaces a site aquifer test. As PUB3025 says, transmissivity values "are only locally accurate, and cannot be applied to other locations."</li></ul>
 <h2 id="19-where-the-code-is">19. Where the code is</h2>
-<div class="mt-table"><table>
+<div class="mt-table" tabindex="0" role="region" aria-label="Table: What"><table>
 <thead><tr><th scope="col">What</th><th scope="col">File</th><th scope="col">Functions</th></tr></thead>
 <tbody>
 <tr><td>Theis and leaky well functions, Bessel K0, erfc</td><td><code>site/drawdown/engine/wellfunctions.js</code></td><td><code>theisW</code>, <code>leakyW</code>, <code>leakyByIntegration</code>, <code>besselK0</code>, <code>erfc</code></td></tr>

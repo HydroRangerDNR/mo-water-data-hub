@@ -121,6 +121,7 @@
 
 /* Tables: ruled like the tool's report sheets. On a narrow screen a wide table scrolls inside its box, never the page. */
 .mt-table { margin: 0 0 var(--mt-s5); overflow-x: auto; }
+.mt-table:focus-visible { outline: 2px solid var(--mt-rule); outline-offset: 2px; }
 .mt-main table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.4; font-variant-numeric: lining-nums tabular-nums; }
 .mt-main th, .mt-main td { padding: 6px 10px 6px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--mt-rule-soft); }
 .mt-main thead th { background: var(--mt-table); padding: 7px 10px 7px var(--mt-s2); border-bottom: 2px solid var(--mt-rule); font-weight: 700; font-size: 13px; }
