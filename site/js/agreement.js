@@ -208,15 +208,22 @@
   }
 
   // Focus goes back to what had it before. On a fresh page that is the page
-  // itself, so nothing needs to move.
+  // itself: focus the top of the body for a moment, so the next Tab starts
+  // from the top (the skip link) and not from where the removed box was.
   function returnFocus() {
     var target = before;
     before = null;
     if (target && target !== document.body && target.isConnected && typeof target.focus === "function") {
       target.focus({ preventScroll: true });
-    } else if (document.activeElement && document.activeElement !== document.body && !document.activeElement.isConnected) {
+      return;
+    }
+    if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === "function") {
       document.activeElement.blur();
     }
+    var hadTabindex = document.body.hasAttribute("tabindex");
+    if (!hadTabindex) document.body.setAttribute("tabindex", "-1");
+    document.body.focus({ preventScroll: true });
+    if (!hadTabindex) document.body.removeAttribute("tabindex");
   }
 
   /* ---- Keyboard: keep focus inside, Escape does nothing ---- */
