@@ -10,17 +10,21 @@
        that the address, the marked tab and the focus (the tab's heading)
        all follow,
     3. records the order in which Tab moves through the scenario form
-       ("Describe the scenario") and checks it follows the form's order,
+       ("The scenario") and, with "Change more" open, the rest of the form,
+       and checks both follow the form's order,
     4. fills in a whole scenario with the keyboard: the sample site's
        latitude and longitude, "Add another withdrawal point" (Enter) and
        its latitude and longitude, an end use outside Missouri and its
-       description, one month of use cleared (Space), and the drawdown
-       screening turned on (Space); then moves to "Run site survey" and
-       presses Enter,
+       description (under "Change more", opened with Enter), one month of
+       use cleared (Space), and section 7.4, drawdown, turned on (Space);
+       then moves to "Run site survey" and presses Enter,
     5. checks that focus moves to the results and the report appears, with
-       the drawdown screening section,
+       section 7.4 (drawdown), and that "Change more" still opens and
+       closes with Enter,
     6. checks the printable report link can be reached with Tab, and that
        pressing Enter on it opens the printable report.
+  Before step 1 it agrees to the first-visit agreement box with Enter on
+  "I agree", the way a keyboard user would, and checks that the box closes.
   Any failure stops the check with exit code 1.
 
   Run (with the site served at SITE_URL): node keyboard.mjs
@@ -32,11 +36,12 @@ import { chromium } from "playwright";
 
 const SITE_URL = (process.env.SITE_URL || "http://127.0.0.1:8000/").replace(/\/?$/, "/");
 
-// The tab links, read from the tab bar in site/index.html.
+// The plate index links, read from the tab bar in site/index.html, in page order. Plate 8 (drawdown/index.html) is a
+// plain link to its own page, not a "#/" view, but it is a stop in the same Tab order.
 const here = dirname(fileURLToPath(import.meta.url));
 const indexHtml = readFileSync(resolve(here, "..", "..", "site", "index.html"), "utf8");
 const navHtml = (indexHtml.match(/<nav[^>]*aria-label="Hub sections"[^>]*>([\s\S]*?)<\/nav>/) || [])[1] || "";
-const TAB_ADDRESSES = [...navHtml.matchAll(/href="(#\/[^"?]+)"/g)].map((m) => m[1]);
+const TAB_ADDRESSES = [...navHtml.matchAll(/href="(#\/[^"?]+|drawdown\/index\.html)"/g)].map((m) => m[1]);
 
 /* A short description of whatever has keyboard focus right now. */
 async function focused(page) {
@@ -50,12 +55,35 @@ async function focused(page) {
   });
 }
 
+/* Fails unless every id in expected has a stop in stops, in the same order. */
+function checkOrder(stops, expected) {
+  let position = -1;
+  for (const id of expected) {
+    const at = stops.findIndex((s) => s.includes(`${id}:`) || s.includes(`${id} `) || s.endsWith(id));
+    if (at <= position) throw new Error(`Tab order problem: ${id} is missing or out of order.`);
+    position = at;
+  }
+}
+
 async function main() {
   if (TAB_ADDRESSES.length === 0) throw new Error("Could not find the tab bar in site/index.html.");
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await page.goto(SITE_URL + "index.html", { waitUntil: "load" });
   await page.waitForSelector("#app-ready", { state: "attached", timeout: 60000 });
+
+  // 0. A first visit opens the agreement box (site/js/agreement.js) with focus inside it. A keyboard user agrees with
+  //    Enter on "I agree"; the box must close and hand focus back to the page, so step 1 starts from the top.
+  const boxOpen = () => page.evaluate(() => Boolean(document.querySelector("#agree-dialog[open]")));
+  if (await boxOpen()) {
+    const where = await focused(page);
+    if (!where.includes("I agree")) throw new Error(`The agreement box is open but focus is not on "I agree" (${where}).`);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => !document.querySelector("#agree-dialog[open]"), null, { timeout: 5000 });
+    console.log("Agreement box: agreed with Enter, box closed.");
+    // Start the tab order from the top of the page, as a visitor arriving after agreeing would.
+    await page.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
+  }
 
   // 1. The skip link, then every tab link, in order.
   console.log("Tab order from the top of the page:");
@@ -101,15 +129,10 @@ async function main() {
     console.log(`  ${i + 1}. ${stops[i]}`);
     if (stops[i].includes("#run")) break;
   }
-  const expectedStart = ["#lat", "#lon", "#pick", "#use-center", "#sample", "#add-point", "#end-lat", "#end-lon",
-    "#end-pick", "#end-clear", "#end-desc", "#gpd", "#peak", "#month-1", "#month-12", "#months-all",
-    "#source-type", "#transport", "#radius", "#trace", "#drawdown", "#run"];
-  let position = -1;
-  for (const id of expectedStart) {
-    const at = stops.findIndex((s) => s.includes(`${id}:`) || s.includes(`${id} `) || s.endsWith(id));
-    if (at <= position) throw new Error(`Tab order problem: ${id} is missing or out of order.`);
-    position = at;
-  }
+  // Plate 7's scenario is a sentence whose blanks are fields, then the drawdown line, then "Change more" (closed).
+  const expectedStart = ["#gpd", "#lat", "#lon", "#months-blank", "#radius", "#trace", "#pick", "#use-center", "#sample",
+    "#drawdown", "#dd-depth", "#dd-days", "#edit-scenario", "#open-saved-toggle", "#run"];
+  checkOrder(stops, expectedStart);
 
   /* Press Tab (or Shift+Tab) until the element with this id has focus. */
   async function tabTo(id, back = false, limit = 60) {
@@ -122,8 +145,25 @@ async function main() {
     }
   }
 
+  // 3b. "Change more" opens the rest of the scenario with Enter; its fields follow it in the Tab order.
+  await tabTo("edit-scenario", true);
+  await page.keyboard.press("Enter");
+  const moreOpen = await page.evaluate(() => !document.getElementById("scenario-more").hidden
+    && document.getElementById("edit-scenario").getAttribute("aria-expanded") === "true");
+  if (!moreOpen) throw new Error('"Change more" did not open the rest of the scenario with Enter.');
+  console.log('Tab order under "Change more":');
+  const more = [];
+  for (let i = 0; i < 45; i += 1) {
+    await page.keyboard.press("Tab");
+    more.push(await focused(page));
+    console.log(`  ${i + 1}. ${more[i]}`);
+    if (more[i].includes("#run")) break;
+  }
+  checkOrder(more, ["#add-point", "#end-lat", "#end-lon", "#end-pick", "#end-clear", "#end-desc", "#peak", "#month-1",
+    "#month-12", "#months-all", "#source-type", "#transport", "#run"]);
+
   // 4. A whole scenario, with the keyboard only.
-  await tabTo("lat", true);
+  await tabTo("lat", true, 80);
   await page.keyboard.type("39.13274");
   await page.keyboard.press("Tab");
   await page.keyboard.type("-94.43694");
@@ -143,8 +183,8 @@ async function main() {
   await page.keyboard.type("Example end use outside Missouri");
   await tabTo("month-1");
   await page.keyboard.press("Space");  // clears January
-  await tabTo("drawdown");
-  await page.keyboard.press("Space");  // turns the drawdown screening on
+  await tabTo("drawdown", true, 80);
+  await page.keyboard.press("Space");  // turns section 7.4, drawdown, on
   const form = await page.evaluate(() => ({
     january: document.getElementById("month-1").checked,
     drawdown: document.getElementById("drawdown").checked,
@@ -161,17 +201,17 @@ async function main() {
   const afterRun = await focused(page);
   console.log(`Focus after the survey: ${afterRun}`);
   if (!afterRun.includes("#results")) throw new Error("Focus did not move to the results after the survey.");
-  if (!(await page.$("#report .report-group--drawdown"))) throw new Error("The drawdown screening section is missing from the report.");
-  console.log("The report has the drawdown screening section.");
+  if (!(await page.$("#report .report-group--drawdown"))) throw new Error("Section 7.4, drawdown, is missing from the report.");
+  console.log("The report has section 7.4, drawdown.");
 
-  // 5b. The form has folded into "Scenario, as entered"; its Edit button
-  //     (Shift+Tab back from the results) opens it again, heading in focus.
-  await tabTo("edit-scenario", true);
+  // 5b. "Change more" (Shift+Tab back from the results) closes and opens the rest of the scenario with Enter.
+  await tabTo("edit-scenario", true, 80);
+  const before = await page.evaluate(() => document.getElementById("edit-scenario").getAttribute("aria-expanded"));
   await page.keyboard.press("Enter");
-  const afterEdit = await focused(page);
-  console.log(`Focus after "Edit the scenario": ${afterEdit}`);
-  const formOpen = await page.evaluate(() => !document.getElementById("scenario-edit").hidden && document.getElementById("form-title").textContent === "Describe the scenario");
-  if (!afterEdit.includes("#form-title") || !formOpen) throw new Error("Edit the scenario did not open the form with its heading in focus.");
+  const after = await page.evaluate(() => ({ expanded: document.getElementById("edit-scenario").getAttribute("aria-expanded"),
+    hidden: document.getElementById("scenario-more").hidden }));
+  console.log(`"Change more" after the survey: aria-expanded ${before} -> ${after.expanded}`);
+  if (after.expanded === before || after.hidden !== (after.expanded === "false")) throw new Error('"Change more" did not toggle with Enter after the survey.');
 
   // 6. The printable report link can be reached with Tab, and opens with Enter.
   let reached = false;
@@ -183,7 +223,7 @@ async function main() {
   console.log("Reached the printable report link with Tab.");
   await page.keyboard.press("Enter");
   await page.waitForSelector(".report-group--drawdown", { timeout: 60000 });
-  console.log("Opened the printable report with Enter (with the drawdown screening).");
+  console.log("Opened the printable report with Enter (with section 7.4, drawdown).");
 
   await browser.close();
   console.log("PASS: the tabs can be used, and a whole scenario can be described and run, with the keyboard only.");

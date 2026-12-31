@@ -9,13 +9,18 @@
     riverProfile(block)     what lies along the river, by river mile
     flowContext(block)      a year of daily flow against the usual range
     wellsByBand(block)      well records counted by distance from the site
-    drawdownPlan(block)     map of rings of equal estimated drop (screening)
-    drawdownSection(block)  cross-section: river, aquifer, the site well and
-                            the nearest well's water column (screening)
-    drawdownTable(block)    every nearby well's estimated drop, as a table
     evidenceBoard(cards)    the statute's conditions, quoted, with the facts
                             the survey holds for each and one link to the
                             section that holds them (no ratings)
+
+  The survey's drawdown section (Plate 7, section 7.4) is drawn by the
+  drawdown engine shared with Plate 8 (js/survey-drawdown.js), not here:
+  the Python drawdown screening and its three pictures were retired from
+  the survey (DEC-86); analysis/drawdown.py and its tests stay.
+
+  Each picture is one of Plate 7's numbered figures: its caption starts
+  with an empty "Figure 7.N." mark (class at-caption__no) that js/render.js
+  and the atlas helpers (HubAtlas.renumber) fill in reading order.
 
   The rules every picture follows (WCAG 2.2 AA and the project's rules):
   - Each picture is a <figure>. Its <figcaption> says what is shown, the
@@ -47,6 +52,7 @@
   const PRINT_WIDTH = 680;     // drawing width used for paper (about 7 inches)
   const DEFAULT_WIDTH = 720;   // drawing width before the figure is on the page
   const NARROW = 560;          // below this width, pictures use their phone layout
+  const LOG_FLOOR_CFS = 0.01;  // the lowest a logarithmic flow scale goes (0 cfs cannot be drawn on one)
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -81,14 +87,8 @@
   /* Flow in cubic feet per second: whole numbers from 100 up, else decimals. */
   function fmtCfs(v) {
     if (!isNum(v)) return NOT_AVAILABLE_TEXT;
+    if (v === 0) return "0";   // a dry day reads "0", not "0.00"
     return fmt(v, v >= 100 ? 0 : v >= 10 ? 1 : 2);
-  }
-
-  /* Feet of estimated drop: one decimal, and "under 0.1" for tiny values,
-     so no screening number looks more precise than it is. */
-  function fmtFt(v) {
-    if (!isNum(v)) return NOT_AVAILABLE_TEXT;
-    return v < 0.05 ? "under 0.1" : fmt(v, 1);
   }
 
   /* A YYYY-MM-DD date as "Dec 21, 2026" (format.js does this for the whole
@@ -316,18 +316,6 @@
     industrial: '<polygon points="2.5,17.5 2.5,7 7.5,10.5 7.5,7 12.5,10.5 12.5,7 17.5,10.5 17.5,17.5"/>', // a saw-tooth roof
     other: '<path d="M3 3.5h14v4.5h-4.5v9.5h-5V8H3z"/>',                                     // a T (a well head)
   };
-  const WELL_NAMES = { domestic: "Domestic", high_yield: "High yield", irrigation: "Irrigation", industrial: "Industrial", other: "Other or use not stated" };
-
-  /* Which well type a record is, from its type field or the words of its label. */
-  function wellType(well) {
-    const t = String(well.type || well.label || "").toLowerCase();
-    if (/public|community|municipal/.test(t)) return "public";
-    if (/domestic/.test(t)) return "domestic";
-    if (/irrigation/.test(t)) return "irrigation";
-    if (/industrial/.test(t)) return "industrial";
-    if (/high.?yield/.test(t)) return "high_yield";
-    return "other";
-  }
 
   /* One symbol, centered at (x, y), size pixels across. */
   function symbol(kind, x, y, size, C) {
@@ -407,8 +395,9 @@
   /* The caption: title, what is shown with its date (serif italic, the
      date in navy), then the source. It is the figure's first child. */
   function caption(id, title, what, asOf, source) {
-    const cap = el("figcaption", { id: `${id}-cap`, class: "hg-cap" });
-    cap.append(el("span", { class: "hg-cap__title", text: title }));
+    const cap = el("figcaption", { id: `${id}-cap`, class: "hg-cap at-caption" });
+    // "Figure 7.N." is written in later, once the figure is on the page.
+    cap.append(el("span", { class: "hg-cap__title" }, [el("b", { class: "at-caption__no hg-cap__no" }), title]));
     const line = el("span", { class: "hg-cap__what" }, [what]);
     if (asOf) {
       line.append(document.createTextNode(", "));
@@ -545,11 +534,6 @@
      8 pixels long and 9 wide, its tip at (x + 8, y), pointing right. */
   function arrowHead(x, y) {
     return `M${x.toFixed(1)} ${(y - 4.5).toFixed(1)}l8 4.5l-8 4.5z`;
-  }
-
-  /* A list of lines as an SVG path ("M x y L x y ..."). */
-  function pathOf(points) {
-    return points.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("");
   }
 
   /* A vertical hairline from y0 to y1 at x, broken where it would cross a label. */
@@ -1093,8 +1077,19 @@
     if (isNum(block.record_low_cfs)) values.push(block.record_low_cfs);
     if (regLow !== null) values.push(regLow);
     for (const t of targets) values.push(t.cfs);
-    const top = Math.max(...values, amount || 0);
-    const useLog = amount !== null ? amount / top < 0.02 : (Math.min(...values) / top) < 0.05;
+    // A gage's record low (and a dry month's percentiles) can be 0 cfs: 111
+    // of the 327 gages in data/gage_statistics.json have a record low of 0.
+    // A logarithmic scale has no zero, so its bottom is set from the values
+    // above zero (never under LOG_FLOOR_CFS) and zeros are drawn on the
+    // bottom line, with a note saying so. A zero alone never asks for the
+    // logarithmic scale: the linear scale shows it where it is.
+    const positive = values.filter((v) => v > 0);
+    const hasZero = values.some((v) => v <= 0) || amount === 0;
+    // At least 1 cfs on top, so a chart whose every value is 0 still has a scale.
+    const top = Math.max(...values, amount || 0, 0) || 1;
+    const useLog = amount !== null ? amount / top < 0.02 : positive.length > 0 && (Math.min(...positive) / top) < 0.05;
+    const zeroNote = useLog && hasZero
+      ? "Flows of 0 cfs are drawn on the bottom line of the chart: a logarithmic scale has no zero. The table gives every value." : "";
 
     /* Draw the flow chart at a given width (W pixels). */
     function draw(W, id) {
@@ -1106,8 +1101,11 @@
       // or above v, for the top of the scale and the step between grid lines.
       const niceUp = (v) => { const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 5, 10].map((m) => m * p).find((x) => x >= v * 0.999); };
       if (useLog) {
-        lo = 10 ** Math.floor(Math.log10(Math.min(...values, amount || Infinity) * 0.98));
-        hi = niceUp(top * 1.04);
+        // The smallest value above zero sets the bottom decade (zeros sit on the bottom line).
+        const smallest = Math.min(...positive, amount > 0 ? amount : Infinity);
+        lo = 10 ** Math.floor(Math.log10(Math.max(LOG_FLOOR_CFS, Number.isFinite(smallest) ? smallest * 0.98 : LOG_FLOOR_CFS)));
+        // At least one decade tall, so the scale never has zero height.
+        hi = Math.max(niceUp(top * 1.04), lo * 10);
         gridValues = [];
         for (let v = lo; v <= hi * 1.0001; v *= 10) gridValues.push(v);
         if (gridValues[gridValues.length - 1] < hi) gridValues.push(hi);
@@ -1297,7 +1295,8 @@
       (regLow !== null ? ` Lowest daily flow ${sinceFilled}: ${fmtCfs(regLow)} cfs${block.regulated_record_low_date ? ` (${day(block.regulated_record_low_date)})` : ""}.` : "") +
       (regMonthly ? " A dashed line marks each month's median for those years." : "") +
       share + (someMonths ? ` Months in the scenario: ${months.map((m) => MONTHS_LONG[m - 1]).join(", ")}.` : "");
-    return figure({ kind: "flow", title, what: `Daily mean flow at ${block.gage_label || "the gage"}${block.gage_id ? ` (${/^USGS/.test(block.gage_id) ? "" : "USGS "}${block.gage_id})` : ""} and its usual range by month`, asOf: block.as_of, source: block.source, summary, note: block.note, key, tables: [refTable, monthTable, regTable, daily], draw });
+    const note = [zeroNote, block.note].filter(Boolean).join(" ");
+    return figure({ kind: "flow", title, what: `Daily mean flow at ${block.gage_label || "the gage"}${block.gage_id ? ` (${/^USGS/.test(block.gage_id) ? "" : "USGS "}${block.gage_id})` : ""} and its usual range by month`, asOf: block.as_of, source: block.source, summary, note, key, tables: [refTable, monthTable, regTable, daily], draw });
   }
 
   // ---- 9. Wells by distance band ---------------------------------------------------------
@@ -1430,601 +1429,7 @@
     return figure({ kind: "wells", title, what: "Water well records in distance bands from the site, by type", asOf: block.as_of, source: block.source, summary, note: block.note, key, tables: [t, psTable], draw });
   }
 
-  // ---- 10. Drawdown screening: plan view (concept B) ------------------------------------------
-
-  /* Lines in the result may be one line (a list of points) or several. */
-  function asLines(v) {
-    if (!Array.isArray(v) || !v.length) return [];
-    return isNum(v[0][0]) ? [v] : v.filter((l) => Array.isArray(l) && l.length > 1);
-  }
-
-  /*
-    Join pieces of a line whose ends meet (within `tol` miles), so a river
-    cut into pieces by the engine draws as one unbroken line. A piece may
-    meet the next one end to start, or either may run the other way.
-  */
-  function joinLines(lines, tol = 0.01) {
-    const pieces = lines.map((l) => l.slice());
-    const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= tol;
-    let joined = true;
-    while (joined) {
-      joined = false;
-      for (let i = 0; i < pieces.length && !joined; i++) {
-        for (let j = 0; j < pieces.length && !joined; j++) {
-          if (i === j) continue;
-          const a = pieces[i], b = pieces[j];
-          // Turn b around when its far end is the one that meets a's end.
-          let next = null;
-          if (near(a[a.length - 1], b[0])) next = b;
-          else if (near(a[a.length - 1], b[b.length - 1])) next = b.slice().reverse();
-          if (!next) continue;
-          pieces[i] = a.concat(next.slice(1));
-          pieces.splice(j, 1);
-          joined = true;
-        }
-      }
-    }
-    return pieces;
-  }
-
-  /* The shortest distance from a point to a line made of points. */
-  function distToLine(p, line) {
-    let best = Infinity;
-    for (let i = 1; i < line.length; i++) {
-      const a = line[i - 1], b = line[i];
-      const dx = b[0] - a[0], dy = b[1] - a[1];
-      const len2 = dx * dx + dy * dy || 1;
-      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2, 0, 1);
-      best = Math.min(best, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy));
-    }
-    return best;
-  }
-
-  /* "1 well record is drawn by type." or "3 well records are drawn by type." */
-  function wellsDrawnText(n) {
-    return n === 1 ? "1 well record is drawn by type." : `${fmt(n)} well records are drawn by type.`;
-  }
-
-  /* A message used when the screening view is off or has no data. */
-  function drawdownOff(title, block, kind) {
-    if (!block) return notAvailable(title, null, kind);
-    if (block.enabled === false) return notAvailable(title, block.note || "The drawdown screening view is off. It is drawn only when the screening view is turned on.", kind);
-    return null;
-  }
-
-  /*
-    drawdownPlan(block): a map around the site (north up, miles) with dashed
-    rings of equal estimated drop in the water level (4, 2, 1 and 0.5 ft at
-    the high end of the assumed range), the river, the valley wall, and well
-    records drawn by type. The rings are a screening estimate, not an impact
-    zone, and the map says so. Public supply wells are never drawn.
-  */
-  function drawdownPlan(block) {
-    const title = "Drawdown screening: map view";
-    const off = drawdownOff(title, block, "plan");
-    if (off) return off;
-    if (!block.frame || !isNum(block.frame.width_mi) || !isNum(block.frame.height_mi)) return notAvailable(title, block.note, "plan");
-    const fw = block.frame.width_mi, fh = block.frame.height_mi;
-    const center = Array.isArray(block.frame.center) ? block.frame.center : [0, 0];
-    // Every piece of the river (the engine may cut it where it leaves the
-    // frame or bends), joined where the pieces meet, so it crosses the map.
-    const rivers = joinLines(asLines(block.river_lines || block.river_line));
-    // The valley wall's real segments (valley_wall_lines); the older single
-    // outline (valley_wall) runs along the frame's edges, so it is the fallback only.
-    const walls = joinLines(asLines(block.valley_wall_lines || block.valley_wall));
-    // Rings with a value and a shape, the largest drop (the innermost ring) first.
-    const rings = (block.rings || []).filter((r) => isNum(r.feet) && Array.isArray(r.polygon) && r.polygon.length > 2).slice().sort((a, b) => b.feet - a.feet);
-    // Well records with a place on the map; public supply wells are never drawn.
-    const wells = (block.wells || []).filter((w) => isNum(w.x) && isNum(w.y) && wellType(w) !== "public");
-    const riverName = block.river_name || "River";
-    // True when a well lies inside the map's frame.
-    const inFrame = (w) => Math.abs(w.x - center[0]) <= fw / 2 && Math.abs(w.y - center[1]) <= fh / 2;
-    // How far each ring reaches from the site, within the map.
-    const reach = rings.map((r) => Math.max(0, ...r.polygon.filter((p) => Math.abs(p[0] - center[0]) <= fw / 2 && Math.abs(p[1] - center[1]) <= fh / 2).map((p) => Math.hypot(p[0], p[1]))));
-
-    /* Draw the drawdown map at a given width (W pixels): rings, river, valley wall, well records
-       and labels, then the scale bar and north arrow under it. */
-    function draw(W, id) {
-      const C = palette();
-      const narrow = W < NARROW;
-      let H = Math.round(W * fh / fw);
-      H = clamp(H, 220, 620);
-      const k = Math.min((W - 2) / fw, (H - 2) / fh);
-      const STRIP = 34;   // under the map: the scale bar and the north arrow
-      const P = (p) => [W / 2 + (p[0] - center[0]) * k, H / 2 - (p[1] - center[1]) * k];
-      const riverW = clamp((block.river_width_mi || 0.1) * k, 5, 26);
-      const placer = makePlacer([3, 3, W - 3, H - 3]);
-      const riverPx = rivers.map((l) => l.map(P));
-      const wallPx = walls.map((l) => l.map(P));
-      riverPx.forEach((l) => placer.line(l, riverW / 2 + 1));
-      wallPx.forEach((l) => placer.line(l, 1.5));
-      const [sx, sy] = P([0, 0]);
-      placer.box([sx - 10, sy - 10, sx + 10, sy + 10]);
-      // Wells by type, inside the map.
-      const wellMarks = wells.filter(inFrame).map((w) => ({ w, type: wellType(w), p: P([w.x, w.y]) }));
-      // Records closer than a symbol's width are nudged apart, as printed maps do.
-      for (let pass = 0; pass < 30; pass++) {
-        let moved = false;
-        for (let i = 0; i < wellMarks.length; i++) for (let j = i + 1; j < wellMarks.length; j++) {
-          const a = wellMarks[i].p, b = wellMarks[j].p;
-          const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy);
-          if (d >= 12.5) continue;
-          const ux = d ? dx / d : 1, uy = d ? dy / d : 0, push = (12.5 - d) / 2;
-          wellMarks[i].p = [a[0] - ux * push, a[1] - uy * push];
-          wellMarks[j].p = [b[0] + ux * push, b[1] + uy * push];
-          moved = true;
-        }
-        if (!moved) break;
-      }
-      for (const m of wellMarks) placer.box([m.p[0] - 7, m.p[1] - 7, m.p[0] + 7, m.p[1] + 7]);
-      // Rings: each edge cut into short pieces; pieces lying on the river or
-      // the valley wall (where the ring was cut) are not drawn.
-      const ringPieces = rings.map((r) => {
-        const pts = r.polygon.map(P);
-        if (pts.length && (pts[0][0] !== pts[pts.length - 1][0] || pts[0][1] !== pts[pts.length - 1][1])) pts.push(pts[0]);
-        const pieces = [];
-        for (let i = 1; i < pts.length; i++) {
-          const a = pts[i - 1], b = pts[i];
-          const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3));
-          for (let j = 0; j < n; j++) {
-            const p = [a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n];
-            const q = [a[0] + (b[0] - a[0]) * (j + 1) / n, a[1] + (b[1] - a[1]) * (j + 1) / n];
-            const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-            const onRiver = riverPx.some((l) => distToLine(mid, l) <= riverW / 2 + 2.5);
-            const onWall = wallPx.some((l) => distToLine(mid, l) <= 2.5);
-            const onFrame = mid[0] < 2.5 || mid[0] > W - 2.5 || mid[1] < 2.5 || mid[1] > H - 2.5;
-            pieces.push({ p, q, mid, hidden: onRiver || onWall || onFrame, gap: false });
-          }
-        }
-        return { r, pieces };
-      });
-      // The north arrow, scale bar and screening note go in clear corners
-      // first (clear of symbols, the river and the wall; they cover rings).
-      const corners = makePlacer([3, 3, W - 3, H - 3]);
-      riverPx.forEach((l) => corners.line(l, riverW / 2 + 1));
-      wallPx.forEach((l) => corners.line(l, 1.5));
-      placer.boxes.forEach((b) => corners.box(b));
-      // The screening note goes in the clearest corner (it covers what lies under it).
-      const noteLines = [["strong", "Screening estimate,"], ["strong", "not an impact zone"]];
-      const nw = Math.max(...noteLines.map(([st, t]) => textWidth(t, st))) + 16;
-      let noteBox = null, noteHits = Infinity;
-      for (const c of ["lt", "rt", "lb", "rb"]) {
-        const x = c[0] === "l" ? 8 : W - 8 - nw, y = c[1] === "t" ? 8 : H - 8 - 42;
-        const b = [x, y, x + nw, y + 42], n = corners.hits(b, 2);
-        if (n < noteHits) { noteHits = n; noteBox = b; }
-        if (n === 0) break;
-      }
-      placer.box(noteBox);
-      const scaleMi = [0.25, 0.5, 1, 2, 5].find((v) => v * k >= W * 0.14) || 5;
-      const scaleW = scaleMi * k;
-      const scaleText = `${fmt(scaleMi, scaleMi < 1 ? 2 : 0)} mi`;
-      // Each ring's visible runs are lines the other labels keep clear of.
-      const runsOf = (rp) => {
-        const runs = [];
-        let cur = null;
-        for (const pc of rp.pieces) {
-          if (pc.hidden || pc.gap) { cur = null; continue; }
-          if (!cur) { cur = [pc.p]; runs.push(cur); }
-          cur.push(pc.q);
-        }
-        return runs;
-      };
-      // Ring values, each on its own ring, where clear; the ring is broken there.
-      const ringLabels = [];
-      for (const rp of ringPieces) {
-        const text = `${fmt(rp.r.feet, rp.r.feet % 1 ? 1 : 0)} ft`;
-        const cands = rp.pieces.filter((pc) => !pc.hidden).map((pc) => {
-          const ang = (Math.atan2(pc.mid[1] - sy, pc.mid[0] - sx) * 180 / Math.PI + 360) % 360;
-          const cost = Math.min(Math.abs(ang - 200), 360 - Math.abs(ang - 200));
-          return { pc, cost };
-        }).sort((a, b) => a.cost - b.cost);
-        // Leave this ring out of the check (its own pieces would block it).
-        const own = new Set(rp.pieces);
-        for (const { pc } of cands) {
-          const x = pc.mid[0], y = pc.mid[1] + 4.5;
-          const bx = textBox(text, "strong", "middle", x, y);
-          let hits = 0;
-          for (const other of ringPieces) {
-            if (other === rp) continue;
-            for (const o of other.pieces) if (!o.hidden && segmentHitsBox(o.p, o.q, [bx[0] - 2, bx[1] - 2, bx[2] + 2, bx[3] + 2])) { hits++; break; }
-          }
-          if (hits) continue;
-          // Only boxes and the river and wall count here, not the ring's own line.
-          const tmp = makePlacer([3, 3, W - 3, H - 3]);
-          riverPx.forEach((l) => tmp.line(l, riverW / 2 + 1));
-          wallPx.forEach((l) => tmp.line(l, 1.5));
-          placer.boxes.forEach((b) => tmp.box(b));
-          if (tmp.hits(bx, 2)) continue;
-          const grown = [bx[0] - 2, bx[1] - 2, bx[2] + 2, bx[3] + 2];
-          for (const o of own) if (o.mid[0] > grown[0] && o.mid[0] < grown[2] && o.mid[1] > grown[1] && o.mid[1] < grown[3]) o.gap = true;
-          placer.box(grown);
-          ringLabels.push({ x, y, text });
-          break;
-        }
-      }
-      // Now every ring's visible runs (with their label breaks) are drawn lines.
-      for (const rp of ringPieces) for (const run of runsOf(rp)) placer.line(run, 0.8);
-      // Labels for the site, the nearest record of each type, the river and the wall.
-      const out = [];
-      const ground = C.land;
-      /* Put a label in the nearest clear spot around a point, with a thin leader when it sits away. */
-      const putNear = (text, style, x, y, rad, maxd) => {
-        for (let d = rad + 4; d <= maxd; d += d < 50 ? 4 : 8) {
-          const n = Math.max(12, Math.round(d / 3));
-          for (let q = 0; q < n; q++) {
-            const th = (q / n) * 2 * Math.PI, ux = Math.cos(th), uy = Math.sin(th);
-            const anchor = ux > 0.35 ? "start" : ux < -0.35 ? "end" : "middle";
-            const cx = x + ux * d, cy = y + uy * d + 4;
-            const bx = textBox(text, style, anchor, cx, cy);
-            if (placer.hits(bx, 3)) continue;
-            let lead = null;
-            if (d > rad + 9) {
-              const ex = clamp(x, bx[0] - 4, bx[2] + 4), ey = clamp(y, bx[1] - 4, bx[3] + 4);
-              const L = Math.hypot(ex - x, ey - y);
-              if (L < 4) continue;
-              lead = [[x + (ex - x) / L * (rad + 1), y + (ey - y) / L * (rad + 1)], [ex, ey]];
-              if (!placer.leaderClear(lead[0], lead[1])) continue;
-            }
-            placer.box([bx[0] - 2, bx[1] - 2, bx[2] + 2, bx[3] + 2]);
-            if (lead) { placer.line(lead, 0.5); out.push(`<line x1="${lead[0][0].toFixed(1)}" y1="${lead[0][1].toFixed(1)}" x2="${lead[1][0].toFixed(1)}" y2="${lead[1][1].toFixed(1)}" stroke="${C.ink}" stroke-width="0.8"/>`); }
-            out.push(label(cx, cy, text, style, anchor, ground));
-            return true;
-          }
-        }
-        return false;
-      };
-      putNear("Site", "strong", sx, sy, 9, 70);
-      const nearestOf = {};
-      for (const m of wellMarks) if (!nearestOf[m.type] || (m.w.distance_mi ?? Infinity) < (nearestOf[m.type].w.distance_mi ?? Infinity)) nearestOf[m.type] = m;
-      for (const [type, m] of Object.entries(nearestOf)) {
-        const dist = isNum(m.w.distance_mi) ? `${fmtMi(m.w.distance_mi)} mi` : "";
-        const names = narrow ? [dist] : [`Nearest ${(WELL_NAMES[type] || "well").toLowerCase()}, ${dist}`, dist];
-        names.filter(Boolean).some((t) => putNear(t, "label", m.p[0], m.p[1], 7, 60));
-      }
-      // The river's name: beside the river, along its course, where clear.
-      if (riverPx.length) {
-        const line = riverPx.slice().sort((a, b) => b.length - a.length)[0];
-        const cands = [];
-        for (let i = 1; i < line.length; i++) {
-          const a = line[i - 1], b = line[i];
-          const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-          const nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
-          for (let d = 0; d < len; d += 15) for (const off of [10, 18, 28, 42]) for (const sgn of [1, -1]) {
-            const o = riverW / 2 + off;
-            cands.push({ x: a[0] + (b[0] - a[0]) * d / len + nx * o * sgn, y: a[1] + (b[1] - a[1]) * d / len + ny * o * sgn + 4, off });
-          }
-        }
-        cands.sort((p, q) => (Math.abs(p.x - W * 0.25) + p.off * 3) - (Math.abs(q.x - W * 0.25) + q.off * 3));
-        for (const { x, y } of cands) {
-          const bx = textBox(riverName, "water", "middle", x, y);
-          if (placer.hits(bx, 3) === 0) { placer.box(bx); out.push(label(x, y, riverName, "water", "middle", ground)); break; }
-        }
-      }
-      if (wallPx.length) {
-        const line = wallPx.slice().sort((a, b) => b.length - a.length)[0];
-        for (let i = Math.floor(line.length / 2), n = 0; n < line.length; n++, i = (i + 1) % line.length) {
-          const [x, y] = line[i];
-          const away = Math.atan2(y - sy, x - sx);
-          const cx = x + Math.cos(away) * 14, cy = y + Math.sin(away) * 14 + 4;
-          const bx = textBox("Valley wall", "note", "middle", cx, cy);
-          if (placer.hits(bx, 3) === 0) { placer.box(bx); out.push(label(cx, cy, "Valley wall", "note", "middle", ground)); break; }
-        }
-      }
-
-      const clip = `${id}-clip`;
-      let s = `<defs><clipPath id="${clip}"><rect x="1" y="1" width="${W - 2}" height="${H - 2}"/></clipPath></defs>`;
-      s += `<g clip-path="url(#${clip})"><rect x="0" y="0" width="${W}" height="${H}" fill="${C.land}"/>`;
-      // Rings (dashed navy), drawn piece by piece with breaks at the cuts and labels.
-      ringPieces.forEach((rp, i) => {
-        const d = runsOf(rp).map(pathOf).join("");
-        if (d) s += `<path d="${d}" fill="none" stroke="${C.navy}" stroke-width="${i === 0 ? 1.7 : 1.4}" stroke-dasharray="6 3.5"/>`;
-      });
-      // River: a band of water with blue edges.
-      for (const l of riverPx) {
-        s += `<path d="${pathOf(l)}" fill="none" stroke="${C.water}" stroke-width="${(riverW + 2).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`;
-        s += `<path d="${pathOf(l)}" fill="none" stroke="${C.waterFill}" stroke-width="${riverW.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`;
-      }
-      // Valley wall: the edge of the mapped river valley, a solid gray line.
-      for (const l of wallPx) s += `<path d="${pathOf(l)}" fill="none" stroke="${C.field}" stroke-width="1.75" stroke-linejoin="round"/>`;
-      // Wells by type, then the site.
-      for (const m of wellMarks) s += symbol(m.type, m.p[0], m.p[1], 11, C);
-      s += symbol("site", sx, sy, 16, C);
-      // Labels.
-      for (const r of ringLabels) s += label(r.x, r.y, r.text, "strong", "middle", ground);
-      s += out.join("");
-      // Screening note plate.
-      s += `<rect x="${noteBox[0]}" y="${noteBox[1]}" width="${noteBox[2] - noteBox[0]}" height="${noteBox[3] - noteBox[1]}" fill="#fff" stroke="${C.navy}" stroke-width="1" rx="2"/>`;
-      s += `<text class="hg-strong hg-lbl" x="${noteBox[0] + 8}" y="${noteBox[1] + 17}">${esc(noteLines[0][1])}</text><text class="hg-strong hg-lbl" x="${noteBox[0] + 8}" y="${noteBox[1] + 33}">${esc(noteLines[1][1])}</text>`;
-      s += `</g><rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" fill="none" stroke="${C.navy}"/>`;
-      // Under the map: the scale bar at left, "North is up" with an arrow at right.
-      const by = H + 24;
-      s += `<path d="M2 ${by - 5}V${by}H${(2 + scaleW).toFixed(1)}V${by - 5}" fill="none" stroke="${C.navy}" stroke-width="1.5"/>`;
-      s += label(2 + scaleW + 6, by, scaleText, "tick", "start", "#fff");
-      s += label(W - 16, by, "North is up", "tick", "end", "#fff");
-      s += `<path d="M${W - 7} ${by - 14}L${W - 2} ${by}L${W - 7} ${by - 3}L${W - 12} ${by}Z" fill="${C.navy}"/>`;
-      return { svg: s, height: H + STRIP };
-    }
-
-    // Key, in the same marks as the map.
-    const C0 = palette();
-    const types = [...new Set(wells.filter(inFrame).map(wellType))];
-    const keyItems = [
-      [keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.navy}" stroke-width="1.5" stroke-dasharray="6 3.5"/>`), `Equal estimated drop: ${rings.map((r) => `${fmt(r.feet, r.feet % 1 ? 1 : 0)}`).join(", ")} ft, high end of the range; screening estimate, not an impact zone`],
-      [keySwatch(symbol("site", 11, 8, 14, C0)), "Well at the site (the scenario)"],
-      [keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.water}" stroke-width="7"/><line x1="1" y1="8" x2="21" y2="8" stroke="${C0.waterFill}" stroke-width="5"/>`), riverName],
-      [keySwatch(`<path d="M1 8H21" stroke="${C0.field}" stroke-width="1.75"/>`), "Valley wall (edge of the mapped river valley)"],
-      ...types.map((t) => [keySwatch(symbol(t, 11, 8, 13, C0)), `${WELL_NAMES[t] || "Other"} well record`]),
-    ];
-    const key = keyList(keyItems, "Key to the drawdown map");
-    key.append(el("li", { class: "hg-key__plain", text: "Public supply wells are not drawn; they are counted by county only." }));
-    const ringTable = table("Rings of equal estimated drop, high end of the range", ["Ring", "Farthest point from the site within the map (mi)"],
-      rings.map((r, i) => ({ cells: [`${fmt(r.feet, r.feet % 1 ? 1 : 0)} ft`, fmtMi(reach[i])] })), { numeric: [1], fit: true });
-    const wellTable = table("Well records on the map", ["Well record", "Type", "Distance from the site (mi)", "On the map"],
-      wells.map((w) => ({ cells: [w.label || "Well record", WELL_NAMES[wellType(w)] || "Other", fmtMi(w.distance_mi), inFrame(w) ? "Yes" : "Beyond the map's edge"] })), { numeric: [2], className: "hg-table--onmap" });
-    const oneFt = rings.findIndex((r) => r.feet === 1);
-    const summary = `Map of the site, north up, with dashed rings of equal estimated long-term drop of ${rings.map((r) => fmt(r.feet, r.feet % 1 ? 1 : 0)).join(", ")} feet at the high end of the assumed range, ` +
-      `cut at the river and stopped at the valley wall.${oneFt >= 0 ? ` Within the map, the 1-foot ring reaches about ${fmtMi(reach[oneFt])} miles from the site.` : ""} ` +
-      `${wellsDrawnText(wells.filter(inFrame).length)} ${block.label || "Screening estimate with assumed aquifer values; not a finding."}`;
-    // On paper the map is drawn 420 pixels (4.4 inches) wide, so it is under
-    // 3.8 inches tall with its key beside it (report-graphics.css).
-    return figure({ kind: "plan", printWidth: 420, title, what: `Rings of equal estimated drop around the site, ${fmt(fw, 1)} by ${fmt(fh, 1)} miles`, asOf: block.as_of, source: block.source,
-      screening: block.label || "Screening estimate with assumed aquifer values; not a finding", summary, note: block.note, key, tables: [ringTable, wellTable], draw });
-  }
-
-  // ---- 11. Drawdown screening: cross-section (concept C) ---------------------------------------
-
-  /*
-    drawdownSection(block): a slice through the ground from the river to the
-    nearest well record. Depths are drawn to scale; distances are not. The
-    river feeds the sand and gravel (the aquifer); the well at the site draws
-    a shallow cone in the water level; the nearest well's water column is
-    drawn with the estimated drop marked at its top.
-  */
-  function drawdownSection(block) {
-    const title = "Drawdown screening: cross-section";
-    const off = drawdownOff(title, block, "section");
-    if (off) return off;
-    const sec = block.section;
-    if (!sec || !isNum(sec.high_ft) || !isNum(sec.water_level_ft) || !isNum(sec.depth_ft)) return notAvailable(title, block.note || "The nearest well's depth or water level is not available.", "section");
-    const WTL = sec.water_level_ft, DEPTH = sec.depth_ft;
-    const COL = isNum(sec.water_column_ft) ? sec.water_column_ft : DEPTH - WTL;
-    const THICK = isNum(sec.aquifer_thickness_ft) ? sec.aquifer_thickness_ft : null;
-    // rn: feet from the site well to the nearest well record (half a mile when not known).
-    const rn = (isNum(sec.distance_mi) ? sec.distance_mi : 0.5) * 5280;
-    // a: feet from the site well to the river (null when not known).
-    const a = isNum(sec.river_distance_mi) ? sec.river_distance_mi * 5280 : null;
-    const rateText = block.assumptions && isNum(block.assumptions.rate_gpd) ? `${fmt(block.assumptions.rate_gpd)} gal/day` : null;
-    // The cone's shape: the river-fed (image well) form, scaled so it passes
-    // through the high end of the drop at the nearest well; capped at three
-    // times that drop at the site, since only the nearest well's drop is computed.
-    const shape = (r) => (a ? Math.log((r + 2 * a) / r) : Math.log((4 * rn) / Math.min(r, 4 * rn)));
-    const scaleK = sec.high_ft / shape(rn);
-    // Above the nearest well's drop the cone is eased toward three times that
-    // drop, so it stays shallow and smooth near the site well.
-    const ease = (v) => {
-      const cap = sec.high_ft * 3;
-      return v <= sec.high_ft ? v : sec.high_ft + (cap - sec.high_ft) * (1 - Math.exp(-(v - sec.high_ft) / (cap - sec.high_ft)));
-    };
-    // The cone's depth below the water level at r feet from the site well.
-    const coneAt = (r) => ease(Math.max(0, scaleK * shape(Math.max(r, 60))));
-
-    /* Draw the cross-section at a given width (W pixels). */
-    function draw(W, id) {
-      const C = palette();
-      const narrow = W < NARROW;
-      const zMax = Math.max(THICK ? THICK + 18 : DEPTH * 1.3, DEPTH + 14, WTL + sec.high_ft * 3 + 10);
-      const mt = 72, mb = 8;
-      const H = printing ? 270 : narrow ? 300 : 320;     // the drawing's height (shorter on paper)
-      const k = (H - mt - mb) / zMax;
-      // How far down the drawing a depth (feet below the ground) sits.
-      const Y = (ft) => mt + ft * k;
-      // Where things sit across the drawing (pixels from the left edge; the
-      // distances between them are not to scale):
-      //   xr0, xr1  the river channel's left and right banks
-      //   xw        the well at the site
-      //   xn        the nearest well record
-      const xr0 = 4, xr1 = Math.round(W * (narrow ? 0.17 : 0.14)), xw = Math.round(W * (narrow ? 0.36 : 0.34)), xn = Math.round(W * (narrow ? 0.6 : 0.66));
-      // xr(x): how many feet a point x pixels across is from the site well, on
-      // the river side (left of xw) or the far side (right of xw).
-      const xr = (x) => (x <= xw ? (xw - x) / (xw - xr1) * (a || rn * 0.4) : (x - xw) / (xn - xw) * rn);
-      // s0(x): the drop in the water level, in feet, x pixels across: none
-      // under the river, fading toward the river, the cone on the far side.
-      const s0 = (x) => {
-        if (x <= xr1) return 0;
-        if (x < xw) {
-          // River side: the drop fades to nothing at the river.
-          const d = Math.max(60, xr(x)), aa = a || rn * 0.4;
-          return d >= aa ? 0 : ease(scaleK * Math.log((2 * aa - d) / d));
-        }
-        return coneAt(xr(x));
-      };
-      const ids = { sand: `${id}-sand`, rock: `${id}-rock`, hatch: `${id}-hx`, arrow: `${id}-arw`, chan: `${id}-chan` };
-      const chan = `M${xr0} ${Y(0).toFixed(1)}C${xr0 + 14} ${Y(WTL + 26).toFixed(1)} ${xr1 - 14} ${Y(WTL + 26).toFixed(1)} ${xr1} ${Y(0).toFixed(1)}Z`;
-      let s = `<defs>` +
-        `<pattern id="${ids.sand}" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#fff"/><circle cx="2" cy="2" r="1.05" fill="${C.field}" fill-opacity="0.5"/><circle cx="6.5" cy="6.5" r="0.85" fill="${C.field}" fill-opacity="0.4"/></pattern>` +
-        `<pattern id="${ids.rock}" width="16" height="10" patternUnits="userSpaceOnUse"><rect width="16" height="10" fill="${C.landOut}"/><path d="M0 9.5H16M8 0V9.5" stroke="${C.field}" stroke-opacity="0.5" stroke-width="0.8"/></pattern>` +
-        `<pattern id="${ids.hatch}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#fff"/><line x1="0" y1="0" x2="0" y2="4" stroke="${C.navy}" stroke-width="1.6"/></pattern>` +
-        `<marker id="${ids.arrow}" viewBox="0 0 8 9" refX="7" refY="4.5" markerWidth="8" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="${arrowHead(0, 4.5)}" fill="${C.waterDeep}"/></marker>` +
-        `<clipPath id="${ids.chan}"><path d="${chan}"/></clipPath></defs>`;
-      const placer = makePlacer([2, 2, W - 2, H - 2]);
-      // Ground: dry soil above the water level, sand and gravel below, bedrock under it.
-      const bottomAq = THICK ? Y(THICK) : H;
-      s += `<rect x="0" y="${Y(0).toFixed(1)}" width="${W}" height="${(Y(WTL) - Y(0)).toFixed(1)}" fill="${C.land}"/>`;
-      s += `<rect x="0" y="${Y(WTL).toFixed(1)}" width="${W}" height="${(bottomAq - Y(WTL)).toFixed(1)}" fill="url(#${ids.sand})"/>`;
-      if (THICK) {
-        s += `<rect x="0" y="${bottomAq.toFixed(1)}" width="${W}" height="${(H - bottomAq).toFixed(1)}" fill="url(#${ids.rock})"/>`;
-        s += `<line x1="0" y1="${bottomAq.toFixed(1)}" x2="${W}" y2="${bottomAq.toFixed(1)}" stroke="${C.field}" stroke-width="1"/>`;
-      }
-      // River channel with its water, and the land surface.
-      s += `<path d="${chan}" fill="#fff"/>`;
-      s += `<rect x="${xr0}" y="${Y(WTL).toFixed(1)}" width="${xr1 - xr0}" height="${(Y(WTL + 30) - Y(WTL)).toFixed(1)}" fill="${C.waterFill}" clip-path="url(#${ids.chan})"/>`;
-      s += `<line x1="${xr0 + 8}" y1="${Y(WTL).toFixed(1)}" x2="${xr1 - 8}" y2="${Y(WTL).toFixed(1)}" stroke="${C.water}" stroke-width="1.3"/>`;
-      s += `<path d="M0 ${Y(0).toFixed(1)}H${xr0}C${xr0 + 14} ${Y(WTL + 26).toFixed(1)} ${xr1 - 14} ${Y(WTL + 26).toFixed(1)} ${xr1} ${Y(0).toFixed(1)}H${W}" fill="none" stroke="${C.ink}" stroke-width="1.5"/>`;
-      // Water level before pumping (dashed) and with pumping (the cone).
-      s += `<line x1="${xr1}" y1="${Y(WTL).toFixed(1)}" x2="${W}" y2="${Y(WTL).toFixed(1)}" stroke="${C.water}" stroke-width="1.3" stroke-dasharray="5 3"/>`;
-      const cone = [];
-      for (let x = xr1; x <= W; x += 2) cone.push([x, Y(WTL + s0(x))]);
-      s += `<path d="${pathOf(cone)}" fill="none" stroke="${C.waterDeep}" stroke-width="2"/>`;
-      placer.line(cone, 1);
-      placer.line([[xr1, Y(WTL)], [W, Y(WTL)]], 0.7);
-      placer.line([[0, Y(0)], [W, Y(0)]], 0.8);
-      if (THICK) placer.line([[0, bottomAq], [W, bottomAq]], 0.5);
-      // River water moving through the sand and gravel to the well: three
-      // arrows of the same length, one under another.
-      const flowDepths = [0.45, 0.62, 0.79].map((f) => WTL + (Math.min(THICK || zMax, zMax) - WTL) * f);
-      flowDepths.forEach((ft) => {
-        const x1 = xr1 - 6, x2 = xw - 12;
-        const d = `M${x1} ${Y(ft).toFixed(1)}Q${((x1 + x2) / 2).toFixed(1)} ${(Y(ft) - 7).toFixed(1)} ${x2} ${Y(ft - 3).toFixed(1)}`;
-        s += `<path d="${d}" fill="none" stroke="${C.waterDeep}" stroke-width="1.5" marker-end="url(#${ids.arrow})"/>`;
-        placer.line([[x1, Y(ft)], [(x1 + x2) / 2, Y(ft) - 5], [x2, Y(ft - 3)]], 1);
-      });
-      // The well at the site: casing, screen (hatched) and the site ring above.
-      const siteBottom = Math.min(zMax - 6, THICK ? THICK - 8 : DEPTH * 1.1);
-      const gy = Y(0);
-      s += `<rect x="${xw - 4}" y="${(gy - 8).toFixed(1)}" width="8" height="${(Y(siteBottom) - gy + 8).toFixed(1)}" fill="#fff" stroke="${C.navy}" stroke-width="1.5"/>`;
-      s += `<rect x="${xw - 4}" y="${Y(siteBottom - (siteBottom - WTL) * 0.4).toFixed(1)}" width="8" height="${((siteBottom - WTL) * 0.4 * k).toFixed(1)}" fill="url(#${ids.hatch})" stroke="${C.navy}" stroke-width="1.5"/>`;
-      s += symbol("site", xw, gy - 18, 15, C);
-      placer.box([xw - 6, gy - 27, xw + 6, Y(siteBottom)]);
-      // The nearest well: casing, water above its bottom, the drop range at the top of the water.
-      const lo = isNum(sec.low_ft) ? sec.low_ft : 0;
-      s += `<rect x="${xn - 7}" y="${(gy - 4).toFixed(1)}" width="14" height="${(Y(DEPTH) - gy + 4).toFixed(1)}" fill="#fff" stroke="${C.navy}" stroke-width="1.6"/>`;
-      s += `<rect x="${xn - 5.5}" y="${Y(WTL).toFixed(1)}" width="11" height="${(Y(DEPTH) - Y(WTL)).toFixed(1)}" fill="${C.waterFill}"/>`;
-      s += `<rect class="hg-mark" x="${xn - 5.5}" y="${Y(WTL + lo).toFixed(1)}" width="11" height="${Math.max(1.5, Y(WTL + sec.high_ft) - Y(WTL + lo)).toFixed(1)}" fill="url(#${ids.hatch})" stroke="${C.navy}" stroke-width="0.8"/>`;
-      s += `<line x1="${xn - 10}" y1="${Y(WTL).toFixed(1)}" x2="${xn + 10}" y2="${Y(WTL).toFixed(1)}" stroke="${C.navy}" stroke-width="2"/>`;
-      placer.box([xn - 10, gy - 4, xn + 10, Y(DEPTH)]);
-      // A bracket for the water above the bottom.
-      const bx = xn + 13;
-      s += `<path d="M${bx - 3} ${Y(WTL).toFixed(1)}H${bx}V${Y(DEPTH).toFixed(1)}H${bx - 3}" fill="none" stroke="${C.ink}" stroke-width="1"/>`;
-      placer.line([[bx, Y(WTL)], [bx, Y(DEPTH)]], 1);
-      // Distances, not to scale: dimension lines in the dry soil, each stopping short of its words.
-      const dimY = Y(WTL * 0.5) + 4;
-      const dim = (x1, x2, text) => {
-        const tb = textBox(text, "note", "middle", (x1 + x2) / 2, dimY + 4);
-        if (tb[2] - tb[0] + 14 > x2 - x1) return "";
-        placer.box(tb);
-        return `<path d="M${x1} ${dimY - 4}V${dimY + 4}M${x1} ${dimY}H${(tb[0] - 5).toFixed(1)}M${(tb[2] + 5).toFixed(1)} ${dimY}H${x2}M${x2} ${dimY - 4}V${dimY + 4}" fill="none" stroke="${C.inkSoft}" stroke-width="1"/>` +
-          label((x1 + x2) / 2, dimY + 4, text, "note", "middle", C.land);
-      };
-      if (a) s += dim(xr1 + 3, xw - 8, a < 2640 ? `${fmt(Math.round(a / 10) * 10)} ft` : `${fmtMi(a / 5280)} mi`);
-      s += dim(xw + 8, xn - 10, `${fmtMi(sec.distance_mi)} mi`);
-      // Labels above the ground: the note on its own line, then the three names.
-      const top1 = 14, top2 = 36;
-      const depthNote = narrow ? "Distances not to scale" : "Depths to scale; distances not to scale";
-      s += label(W - 4, top1, depthNote, "note", "end", "#fff"); placer.box(textBox(depthNote, "note", "end", W - 4, top1));
-      const names = [
-        [xr0, "start", block.river_name || "River", "water"],
-        [xw, "middle", narrow ? "Site well" : `Well at the site${rateText ? `, ${rateText}` : ""}`, "strong"],
-        [xn, "middle", narrow ? "Nearest well" : sec.nearest_label || "Nearest well record", "strong"],
-      ];
-      for (const [x, anchor, text, style] of names) {
-        let y = top2, b = textBox(text, style, anchor, x, y);
-        // Keep each name inside the picture, nudging along the line if needed.
-        let dx = 0;
-        if (b[0] < 2) dx = 2 - b[0];
-        if (b[2] > W - 2) dx = W - 2 - b[2];
-        b = textBox(text, style, anchor, x + dx, y);
-        if (placer.hits(b, 2)) { y = top1; b = textBox(text, style, anchor, x + dx, y); }
-        placer.box(b);
-        s += label(x + dx, y, text, style, anchor, "#fff");
-      }
-      // Labels in the ground, each where clear (first of its candidate spots).
-      const put = (lines, cands, ground) => {
-        for (const [x, y, anchor] of cands) {
-          const b = blockBox(lines, anchor, x, y);
-          if (placer.hits(b, 2) === 0) { placer.box(b); s += labelBlock(lines, anchor, x, y, ground); return true; }
-        }
-        return false;
-      };
-      const dropLines = narrow
-        ? [["strong", `Drop ${fmtFt(lo)} to ${fmtFt(sec.high_ft)} ft`], ["note", `of about ${fmt(COL)} ft`], ["note", "of water"]]
-        : [["strong", `Estimated drop ${fmtFt(lo)} to ${fmtFt(sec.high_ft)} ft`], ["note", `of about ${fmt(COL)} ft of water above its bottom`]];
-      const dy = Y(WTL) + 20;
-      put(dropLines, [[bx + 8, dy, "start"], [bx + 8, Y(WTL + sec.high_ft) + 16, "start"], [xn - 14, dy + 14, "end"], [xn - 14, Y((WTL + DEPTH) / 2), "end"], [bx + 8, Y((WTL + DEPTH) / 2), "start"], [xn, Y(DEPTH) + 18, "middle"]], "#fff");
-      put([["note", narrow ? "Water level" : "Water level before pumping"]], [[W - 6, Y(WTL) - 8, "end"], [xn + 20, Y(WTL) - 8, "start"], [xw + 14, Y(WTL) - 8, "start"]], C.land);
-      put([["note", narrow ? "Shallow cone" : "Shallow cone in the water level"]], [[xw + 16, Y(WTL + s0(xw + 16)) + 18, "start"], [xw + 14, Y(WTL + coneAt(rn * 0.2)) + 30, "start"]], "#fff");
-      if (THICK) put([["note", narrow ? "Sand and gravel (aquifer)" : `Sand and gravel (the aquifer), about ${fmt(THICK)} ft`]], [[xw + 14, bottomAq - 6, "start"], [xn + 20, bottomAq - 6, "start"], [W - 6, bottomAq - 6, "end"], [xr1 + 4, bottomAq - 6, "start"]], "#fff");
-      if (THICK && H - bottomAq > 16) put([["note", "Bedrock"]], [[W - 6, H - 6, "end"], [xr0 + 4, H - 6, "start"]], C.landOut);
-      put([["note", "River water moves"], ["note", "into the aquifer"]], [[xr0 + 4, Y(WTL) + 36, "start"], [xr0 + 4, (Y(WTL) + bottomAq) / 2, "start"]], "#fff");
-      return { svg: s, height: H };
-    }
-
-    const C0 = palette();
-    const kid = nextId("hgk");
-    const key = keyList([
-      [keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.water}" stroke-width="1.3" stroke-dasharray="5 3"/>`), "Water level before pumping"],
-      [keySwatch(`<path d="M1 5C8 5 9 12 11 12S14 5 21 5" fill="none" stroke="${C0.waterDeep}" stroke-width="2"/>`), "Water level with pumping (the cone; its shape is drawn for the high end of the range)"],
-      [keySwatch(`<defs><pattern id="${kid}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#fff"/><line x1="0" y1="0" x2="0" y2="4" stroke="${C0.navy}" stroke-width="1.6"/></pattern></defs><rect x="6" y="2" width="10" height="12" fill="url(#${kid})" stroke="${C0.navy}"/>`), "Estimated drop at the nearest well, low to high end of the range"],
-      [keySwatch(`<rect x="6" y="1" width="10" height="14" fill="${C0.waterFill}" stroke="${C0.navy}"/>`), "Water standing in the nearest well, above its bottom (drilling record)"],
-    ], "Key to the cross-section");
-    const rows = [
-      ["Nearest well record", sec.nearest_label || NOT_AVAILABLE_TEXT],
-      ["Distance from the site (mi)", fmtMi(sec.distance_mi)],
-      ["Estimated drop, low end of the range (ft)", fmtFt(sec.low_ft)],
-      ["Estimated drop, high end of the range (ft)", fmtFt(sec.high_ft)],
-      ["Water above the well's bottom (ft)", fmt(COL)],
-      ["Well depth (ft)", fmt(DEPTH)],
-      ["Depth to water (ft)", fmt(WTL)],
-      ["Distance from the site well to the river (ft)", a ? fmt(Math.round(a)) : NOT_AVAILABLE_TEXT],
-      ["Aquifer thickness (ft)", THICK ? fmt(THICK) : NOT_AVAILABLE_TEXT],
-    ].map((r) => ({ cells: r }));
-    const t = table("Cross-section values (depths to scale in the drawing; distances not)", ["Item", "Value"], rows, { numeric: [1], fit: true });
-    const summary = `Cross-section with depths to scale and distances not: the ${block.river_name || "river"} at left feeds the sand and gravel; the well at the site${rateText ? `, pumping ${rateText},` : ""} draws a shallow cone in the water level. ` +
-      `The nearest well record, ${fmtMi(sec.distance_mi)} miles away, is ${fmt(DEPTH)} feet deep with water ${fmt(WTL)} feet below the ground, about ${fmt(COL)} feet of water above its bottom; ` +
-      `its estimated drop is ${fmtFt(sec.low_ft)} to ${fmtFt(sec.high_ft)} feet. ${block.label || "Screening estimate with assumed aquifer values; not a finding."}`;
-    return figure({ kind: "section", title, what: "How the river feeds the well, and the estimated drop at the nearest well record", asOf: block.as_of, source: block.source,
-      screening: block.label || "Screening estimate with assumed aquifer values; not a finding", summary,
-      note: "Depths to scale; distances not to scale. The cone's shape is drawn for the high end of the range; only the drop at the nearest well is a computed value.", key, tables: [t], draw });
-  }
-
-  // ---- 12. Drawdown screening: the table of every nearby well ------------------------------------
-
-  /*
-    drawdownTable(block): one row per nearby well record (all of them):
-    distance, estimated drop over the assumed range, the water standing in
-    the well above its bottom, the drop as a share of that water, and the
-    well's depth and water level. Then the assumed aquifer values.
-  */
-  function drawdownTable(block) {
-    const title = "Estimated drop at each nearby well";
-    const off = drawdownOff(title, block, "table");
-    if (off) return off;
-    // Every well record except public supply wells, nearest first.
-    const wells = (block.wells || []).filter((w) => wellType(w) !== "public").slice().sort((a, b) => (a.distance_mi ?? Infinity) - (b.distance_mi ?? Infinity));
-    if (!wells.length) return notAvailable(title, block.note || "No well records near the site.", "table");
-    // A percent as a whole number, or "under 1".
-    const pct = (v) => (v < 0.5 ? "under 1" : String(Math.round(v)));
-    /* The drop as a share of the water in the well, as a range of whole percents. */
-    const share = (w) => {
-      if (!isNum(w.water_column_ft) || w.water_column_ft <= 0 || !isNum(w.high_ft)) return NOT_AVAILABLE_TEXT;
-      const a = pct((isNum(w.low_ft) ? w.low_ft : 0) / w.water_column_ft * 100), b = pct(w.high_ft / w.water_column_ft * 100);
-      return a === b ? `${b}%` : a === "under 1" && b === "1" ? "1% or less" : `${a} to ${b}%`;
-    };
-    const box = el("div", { class: "hg-ddtable" });
-    box.append(el("p", { class: "hg-screening", text: block.label || "Screening estimate with assumed aquifer values; not a finding" }));
-    box.append(table(`${title} (long term, over the assumed range)${block.as_of ? `, ${day(block.as_of)}` : ""}`,
-      ["Well record", "Distance (mi)", "Estimated drop (ft)", "Water above bottom (ft)", "Drop as share of that water", "Depth (ft)", "Depth to water (ft)"],
-      wells.map((w) => ({ cells: [w.label || "Well record", fmtMi(w.distance_mi), isNum(w.high_ft) ? `${fmtFt(w.low_ft)} to ${fmtFt(w.high_ft)}` : NOT_AVAILABLE_TEXT,
-        fmt(w.water_column_ft), share(w), fmt(w.depth_ft), fmt(w.water_level_ft)] })), { numeric: [1, 2, 3, 4, 5, 6] }));
-    // The assumed values, in words.
-    const as = block.assumptions || {};
-    const range = (v, d = 0) => (Array.isArray(v) && v.length === 2 ? `${fmt(v[0], d)} to ${fmt(v[1], d)}` : NOT_AVAILABLE_TEXT);
-    const dl = el("dl", { class: "hg-assumptions" });
-    // Add one assumed value to the list.
-    const add = (term, value) => { dl.append(el("dt", { text: term })); dl.append(el("dd", { text: value })); };
-    add("Aquifer", as.aquifer || NOT_AVAILABLE_TEXT);
-    add("Transmissivity (how easily water moves through it)", Array.isArray(as.transmissivity_gpd_ft) ? `${range(as.transmissivity_gpd_ft)} gallons per day per foot, assumed` : NOT_AVAILABLE_TEXT);
-    add("Storativity (water released per foot of drop)", Array.isArray(as.storativity) ? `${range(as.storativity, 2)}, assumed` : NOT_AVAILABLE_TEXT);
-    add("Pumping", isNum(as.rate_gpd) ? `${fmt(as.rate_gpd)} gallons per day${isNum(as.days) ? ` for ${fmt(as.days)} days` : ""}, from one well at the site` : NOT_AVAILABLE_TEXT);
-    add("River supplies the aquifer", as.river_boundary === true ? "Yes, assumed" : as.river_boundary === false ? "No" : NOT_AVAILABLE_TEXT);
-    add("Method", as.method || NOT_AVAILABLE_TEXT);
-    box.append(el("h4", { class: "hg-assumptions__title", text: "Assumed values" }));
-    box.append(dl);
-    if (block.note) box.append(el("p", { class: "hg-note", text: block.note }));
-    box.append(el("p", { class: "hg-note", text: `Source: ${block.source || NOT_AVAILABLE_TEXT}.` }));
-    return box;
-  }
-
-  // ---- 13. The evidence board ------------------------------------------------------------------
+  // ---- 10. The evidence board ------------------------------------------------------------------
 
   const STATUS_TEXT = {
     "public facts": "Public facts in this report",
@@ -2128,11 +1533,10 @@
     return box;
   }
 
-  // ---- 14. What the rest of the site can use ----------------------------------------------------
+  // ---- 11. What the rest of the site can use ----------------------------------------------------
 
   window.HubGraphics = {
-    borderRuler, riverProfile, flowContext, wellsByBand,
-    drawdownPlan, drawdownSection, drawdownTable, evidenceBoard,
+    borderRuler, riverProfile, flowContext, wellsByBand, evidenceBoard,
     redrawAll, layoutForPrint,
   };
 })();

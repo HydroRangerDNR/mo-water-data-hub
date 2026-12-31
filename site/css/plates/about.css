@@ -1,0 +1,79 @@
+/*
+  About: rules for this plate only, scoped to its view (.view--about).
+  Owner: hub-plates (the task for this plate). Shared rules go in css/atlas/.
+
+  About is set as an atlas page with no plate number: the head
+  (at-head--plain), the sitewide draft notice, then the body (at-body):
+  the text at the left in ruled sections, the rail at the right with
+  "Plates in this atlas". In order:
+    1. The head's right side and the draft notices
+    2. The text: sections, paragraphs, lists, definitions, links
+    3. Ruled tables
+    4. The rail: Plates in this atlas
+    5. Narrower windows
+  Every value comes from css/atlas/tokens.css.
+*/
+
+/* ---- 1. The head's right side and the draft notices -------------------------------------- */
+.view--about .about-refresh time { color: var(--ink); font-weight: 650; white-space: nowrap; }
+/* The sitewide notice, under the head's double rule, as wide as the text column. */
+.view--about .about > .about-notice { margin-top: var(--space-4); }
+.view--about .about-notice { max-width: 72ch; font-size: var(--text-base); }
+.view--about .about-sec .about-notice { margin: var(--space-2) 0 var(--space-3); }
+
+/* ---- 2. The text --------------------------------------------------------------------------------
+   Sections under navy rules (at-section's look); the first one opens
+   straight under the body's top edge, level with the rail. Body text keeps
+   a reading measure of 72 characters. */
+.view--about .about-main { min-width: 0; }
+.view--about .about-sec { margin-top: var(--space-8); padding-top: var(--space-4); border-top: var(--rule-line) solid var(--navy); }
+.view--about .about-main > .about-sec:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.view--about .about-sec > p, .view--about .about-sec > ul { max-width: 72ch; margin: 0 0 var(--space-3); }
+.view--about .about-sec > :last-child { margin-bottom: 0; }
+.view--about .about-sec ul { padding-left: 1.25rem; }
+.view--about .about-sec li { margin-bottom: var(--space-1); }
+/* The opening paragraph, in the atlas's serif voice. */
+.view--about .about-lead { font: 400 var(--text-md)/1.5 var(--font-plate); color: var(--ink); }
+.view--about .about-loading, .view--about .about-empty { margin: var(--space-3) 0 0; color: var(--ink-soft); }
+.view--about .about-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); font-weight: 600; }
+.view--about .definitions dt { margin-top: var(--space-4); }
+.view--about .definitions dt:first-child { margin-top: 0; }
+.view--about .definitions dd { margin-top: var(--space-1); }
+
+/* ---- 3. Ruled tables ---------------------------------------------------------------------------------
+   The atlas's ruled table (at-table, plate.css), with long words allowed
+   to wrap (these tables hold sentences, not just numbers) and the caption
+   under the rule. The box scrolls sideways only when a phone is too narrow. */
+.view--about .about-table { max-width: 100%; margin: var(--space-3) 0 var(--space-4); overflow-x: auto; }
+.view--about .about-table:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.view--about .about-table .at-table thead th { white-space: normal; }
+.view--about .about-table .at-table tbody :is(th, td) {
+  height: auto; padding-top: var(--space-2); padding-bottom: var(--space-2);
+  white-space: normal; vertical-align: top; font-size: var(--text-table); line-height: 1.4;
+}
+.view--about .about-table .at-table tbody th { font-weight: 600; }
+.view--about .about-table .at-table :is(th, td).nowrap, .view--about .about-table .at-table .num { white-space: nowrap; }
+.view--about .about-table .at-table .at-na { font-style: italic; }
+/* The small percentile table inside the definitions takes its own width. */
+.view--about .definitions .about-table { width: fit-content; }
+.view--about .definitions .at-table { width: auto; min-width: 20rem; }
+
+/* ---- 4. The rail: Plates in this atlas ---------------------------------------------------------------
+   A contents list: "Plate N." in small spaced figures, the plate's name as
+   the link, the Draft stamp on Plate 8, and a line saying what it shows.
+   On wide windows the rail stays in view while the text scrolls; it fits
+   a 1280 by 800 window, and scrolls on its own in a shorter one. */
+.view--about .about-rail { position: sticky; top: var(--space-4); max-height: calc(100vh - var(--space-8)); overflow-y: auto; }
+.view--about .about-plates__list { margin: var(--space-2) 0 0; padding: 0; list-style: none; border-top: var(--rule-line) solid var(--navy); }
+.view--about .about-plate { padding: var(--space-2) 0; border-bottom: var(--rule-line) solid var(--rule); }
+.view--about .about-plate__link { font: 400 var(--text-md)/1.3 var(--font-plate); }
+.view--about .about-plate__no { font: normal 600 var(--text-xs)/1 var(--font-ui); letter-spacing: 0.04em; color: var(--ink-soft); }
+.view--about .about-plate .at-draft { margin-left: var(--space-1); vertical-align: 1px; }
+.view--about .about-plate__what { display: block; margin-top: var(--space-1); font-size: var(--text-sm); line-height: 1.4; color: var(--ink-soft); }
+
+/* ---- 5. Narrower windows ------------------------------------------------------------------------------
+   Below 1100 px the rail goes under the text (plate.css) and no longer
+   stays in view. */
+@media (max-width: 1100px) {
+  .view--about .about-rail { position: static; max-height: none; overflow: visible; }
+}

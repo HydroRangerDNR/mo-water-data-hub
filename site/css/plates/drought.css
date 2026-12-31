@@ -1,0 +1,56 @@
+/*
+  Plate 6, Drought: rules for this plate only, scoped to its view (.view--drought).
+  Owner: hub-plates (the task for this plate). Shared rules go in css/atlas/.
+
+  The plate is the shared explorer (js/components.js) in the atlas's form;
+  these rules only fit the drought's own parts to it:
+    1. Figure 6.2, the two-year chart, under the map in the left column
+    2. The table of counties: headers that wrap, so its 13 columns fit
+    3. The hover name on the map
+    4. Narrower windows
+  Every value comes from css/atlas/tokens.css.
+*/
+
+/* ---- 1. Figure 6.2 under the map ----------------------------------------------------------
+   The section sits under Figure 6.1's caption, ruled off like the atlas's
+   other lower sections; the gap above it is the column's own (24 px), so
+   it does not add the section's 32 px margin on top. */
+.view--drought .hub-below-map > .drought-trend { margin-top: 0; }
+.view--drought .drought-trend .at-section__title { margin-bottom: var(--space-2); }
+/* The legend sits on one line above the chart, closed up to it. */
+.view--drought .drought-trend .hub-legend { margin: 0 0 var(--space-2); padding: 0; border: 0; }
+/* The chart takes the column's width. Its slot keeps about the chart's
+   final height while it is drawn, so the caption under it hardly moves. */
+.view--drought .drought-trend .hub-chart-slot { min-height: 24rem; }
+.view--drought .drought-trend .hub-chart-slot.is-empty { min-height: 0; }
+.view--drought .drought-trend .hub-chart { margin-top: 0; max-width: none; }
+/* The chart's own title repeats the figure's caption title in larger
+   type; the caption carries it, so the chart's line is set as a quiet label. */
+.view--drought .drought-trend .hub-chart__title { font-size: var(--text-sm); font-weight: 600; color: var(--ink-soft); }
+
+/* ---- 2. The table of counties -----------------------------------------------------------------
+   Thirteen columns: the headers may wrap onto two or three lines (the
+   numbers stay on one), so the table fits the plate's width at 1440 and
+   1280 pixels without a sideways scroll. */
+.view--drought .hub-table thead th { white-space: normal; vertical-align: bottom; }
+.view--drought .hub-table thead th .hub-sort { align-items: flex-end; max-width: 10.5rem; }
+.view--drought .hub-table thead th:first-child .hub-sort { min-width: 9rem; }
+.view--drought .hub-table thead th.num .hub-sort { margin-left: auto; }
+
+/* ---- 3. The hover name on the map ---------------------------------------------------------------
+   The same ruled label as the chosen county's name (views.css,
+   .hub-map-label), set a little quieter, so the two never read alike. */
+.leaflet-tooltip.drought-hover { border-color: var(--field); box-shadow: none; pointer-events: none; }
+.leaflet-tooltip.drought-hover::before { display: none; }
+
+/* ---- 4. Narrower windows ------------------------------------------------------------------------
+   Below 1100 px the rail goes under the map (plate.css). The map's column
+   then gives up its box, so the rail (the answer and the key) comes right
+   after the map and Figure 6.2 follows the rail. The body has no row gap
+   there (views.css), so the two parts keep the scale's 24 and 32 px. */
+@media (max-width: 1100px) {
+  .view--drought .at-body .hub-mapcol { display: contents; }
+  .view--drought .at-body .hub-mapbox { order: 1; }
+  .view--drought .at-body .hub-side { order: 2; margin-top: var(--space-6); }
+  .view--drought .at-body .hub-below-map { order: 3; margin-top: var(--space-8); }
+}

@@ -1,33 +1,109 @@
 # Security, risk and hosting
 
+The project's status is DRAFT:
+
+> DRAFT. This site is a draft built from public data. It is not to be used for any purpose yet.
+
 ## Architecture and data flow
 1. **GitHub Actions (nightly):** downloads public data from public web
    services, checks it, and saves static files in `site/data/`.
 2. **GitHub Pages:** serves the static site (HTML, CSS, JavaScript, data
-   files, the Pyodide Python runtime and the background map file).
-3. **Visitor's browser:** runs the analysis in Python (Pyodide) and asks
-   three public services for live data: USGS NLDI (river trace), NOAA
-   National Water Prediction Service (modeled flow) and the USGS Water Data
-   API (latest gage readings).
+   files, the Pyodide Python runtime, the background map file, and Plate 8's
+   page, engine and data in `site/drawdown/`). It publishes only after every
+   project check passes on the exact commit being published.
+3. **Visitor's browser:** runs the Site survey's analysis in Python
+   (Pyodide) and asks three public services for live data: USGS NLDI (river
+   trace), NOAA National Water Prediction Service (modeled flow) and the
+   USGS Water Data API (latest gage readings). Plate 8 and section 7.4 run
+   the drawdown engine in JavaScript, in the browser, on files from the
+   site itself; they ask no outside service. The review packet page asks
+   none either.
 
 Nothing is sent back to the site or the Department. There is no login, no
-form submission to a server, no cookies and no analytics. The report is kept
-only in the visitor's browser tab (session storage) so the printable page
-can show it.
+form submission to a server, no cookies and no analytics. What the browser
+keeps, and where:
+
+| What | Where | Why |
+|---|---|---|
+| The finished survey report | Session storage, this browser tab only (`wdh-last-report`) | So the printable report page can show it |
+| Saved surveys, if the visitor saves one | IndexedDB (or local storage) on this device, up to 20; and a file the visitor downloads | "Recent surveys on this device" and reopening a survey |
+| The first-visit agreement | Local storage, `wdh-agreement`, holding only the agreement's version | So the notice shows again only when its wording changes |
+| A first-use hint on Plate 8 | Local storage, `mwdh-used` = "yes" | So the hint about changing a number stops showing once used |
+| Saved app files and data | The service worker's cache (see below) | Installed app and offline use |
+
+None of these holds personal data, and none is sent anywhere.
+
+## The first-visit agreement
+On a first visit, a modal notice says the site is a draft built from public
+data and is not to be used for any purpose yet, and the visitor clicks "I
+agree" to continue (`site/js/agreement.js`). The answer is the agreement's
+version, kept only in that browser's local storage. The script makes no
+network request: nothing about who agreed, or when, leaves the browser, and
+nothing is tracked. It shows again only when the version changes, or on
+each visit where the browser blocks local storage. Pages also carry a
+`<noscript>` notice for visitors without JavaScript.
+
+## Review packet and run receipt
+On the Site survey report and a Plate 8 site result, "Review packet and run
+receipt" builds a printable packet and a run receipt link
+(`site/packet/`).
+
+- **Client-side only.** The receipt is made and read in the browser. The
+  run (inputs, key results, data dates, engine and values versions, sources)
+  is compressed and encoded into the part of the link after `#`, which
+  browsers do not send to the web server, so the published site never
+  receives it. There is no server, database or upload.
+- **Encoded, not encrypted.** Anyone who has a receipt link can read the run
+  in it: the scenario's location and amount and its results. It holds only
+  what the visitor entered and public-data results. Share it as you would
+  the packet itself.
+- **Damage is caught, not authorship.** The receipt carries a check number
+  (the first 16 hex digits of the run's SHA-256), so a link cut short or
+  changed in copying is reported in plain words instead of opening a wrong
+  run. It is not a signature: it does not prove who made a run. "Re-check
+  with today's data" reruns the same inputs with today's data and engine,
+  which is how a reviewer confirms the results.
+- **A receipt can come from anyone.** Every value from a receipt is set on
+  the page as text, never as HTML; the comparison table escapes every value;
+  only `http` and `https` addresses become links. Damaged, cut-short,
+  wrong-kind and HTML-carrying receipts are tested
+  (`tests/ui/test_packet.py`, `tests/packet/`).
+
+## Plate 8, Drawdown
+- Its own page (`site/drawdown/index.html`) with its own
+  Content-Security-Policy: scripts, fonts and data from the site only
+  (`connect-src 'self'`), no inline script; images and workers also from
+  the page itself (`data:` and `blob:`).
+- Its libraries are served from the site: three.js and MapLibre GL JS, with
+  their licenses. Its map base is plain files in `site/drawdown/basemap/`.
+- Its county aquifer values come from the DNR county workbook, reviewed by
+  Missouri Geological Survey staff. The workbook is never committed (`*.xlsx`
+  is in `.gitignore` and the file-size check fails on any workbook file),
+  because its Pump Tests sheet holds per-well internal test analyses. Only
+  county-level values, ratings, sources by report name and cell references
+  are published, and a privacy scan of the values file runs in the checks.
+- The publish step leaves out the tool's developer tools and engine tests
+  (`site/drawdown/tools/`, `site/drawdown/engine/tests/`) and fails if any
+  private folder or workbook file would be published.
+- Every drawdown view and report page carries the sentence: "DRAFT. This drawdown tool is still being built and checked. Its results are not to be used for any purpose yet."
 
 ## Installed app and offline use
-The site can be installed as an app (a "progressive web app") and opened
+The hub can be installed as an app (a "progressive web app") and opened
 without a connection. Two files do this: `site/manifest.webmanifest` (the
 app's name, icons and colors) and `site/sw.js` (the service worker).
 
 - **What is saved, and where:** copies of the site's own public files, in
   the browser's storage on the visitor's computer or phone: the app files
-  (pages, styles, scripts, fonts, icons; about 2 MB), the data tabs' data
-  files (about 1.5 MB), other data files and chart histories once viewed,
-  Python for the Site survey once it has been used (about 13 MB), and pieces
-  of the background map for areas already viewed (at most 1,500 pieces). No
-  personal data, no survey inputs or results (those stay in session storage,
-  as before), no cookies.
+  (pages, styles, scripts, fonts, icons, and the review packet's files), the
+  data plates' data files, other data files and chart histories once
+  viewed, Python for the Site survey once it has been used (about 13 MB),
+  and pieces of the background map for areas already viewed (at most 1,500
+  pieces). No personal data, no survey inputs or results (those stay in
+  session storage, as before), no cookies.
+- **Plate 8 is never saved.** The service worker never lists, saves or
+  answers anything under `drawdown/`; offline, a drawdown page gets a short
+  notice made on the spot ("Drawdown needs an internet connection; not
+  available offline."). The `offline-exclusions` check proves it.
 - **Nothing leaves the computer.** The service worker only answers the site's
   own requests from those copies. It does not touch requests to other
   websites (the three live public services work as before online and read
@@ -38,14 +114,17 @@ app's name, icons and colors) and `site/sw.js` (the service worker).
 - **Updates and removal:** each publish stamps a new version into `sw.js`;
   browsers then replace the saved app files. Uninstalling the app, or
   clearing the site's data in the browser, deletes every saved copy.
-- **Security policy:** the pages allow a service worker and a manifest only
-  from the site itself (`worker-src 'self'`, `manifest-src 'self'`).
+- **Security policy:** the hub's pages allow a service worker and a manifest
+  only from the site itself, and workers made by the page
+  (`worker-src 'self' blob:`, `manifest-src 'self'`).
 
 ## Offline download package
-A zip file of the whole published site (with data, chart histories and the
+A zip file of the published hub (with data, chart histories and the
 background map) plus launchers, for computers with no internet connection
 (`offline/`, about 200 MB). It is rebuilt after each publish and kept as the
-one file on the repository's **offline-latest** GitHub release.
+one file on the repository's **offline-latest** GitHub release. It leaves
+out Plate 8 (`site/drawdown/`) whole; the build stops with an error if a
+drawdown file would get in.
 
 - **Local web server, this computer only:** the launcher starts a small web
   server, `serve_offline.py` (Python standard library only) or, on Windows
@@ -76,13 +155,18 @@ Low impact (public information, no personal data, no server-side code).
 ## Threats and mitigations
 | Threat | Mitigation |
 |---|---|
-| Injected content from a data source (cross-site scripting) | Every value is escaped before it is placed in the page (`escapeHtml` in `site/js/format.js`); Content-Security-Policy allows scripts only from the site itself |
+| Injected content from a data source (cross-site scripting) | Every value is escaped before it is placed in the page (`escapeHtml` in `site/js/format.js`; Plate 8's `safe()`); Content-Security-Policy allows scripts only from the site itself |
+| Injected content from a run receipt link | Receipt values are set as text only; only `http` and `https` links; tested with HTML-carrying receipts |
+| A damaged or altered receipt opening a wrong run | A 16-digit SHA-256 check number; a failed check is reported in plain words. "Re-check with today's data" reruns the inputs from scratch |
+| Draft results used as if final | The DRAFT notices on the masthead, colophon and About, the exact drawdown sentence on every drawdown view and report page, and the first-visit agreement; the `disclaimers` and `agreement` checks fail if any is missing |
+| Internal workbook data or staff names published | The workbook is never committed and `.xlsx` files fail the file-size check; only county values are published; the `privacy` check scans the values file and the drawdown notes, and the internal-terms scan runs on every change |
+| Broken or unchecked code published | `scripts/check_all.sh` runs before each push (pre-push hook) and again on GitHub; the publish runs only after every check passes on the exact commit published |
 | Compromised outside code (supply chain) | No code is loaded from outside websites at run time; self-hosted libraries are pinned and their SHA-256 fingerprints recorded (`site/vendor/README.md`, SBOM) |
 | Compromised build tools | Every GitHub Action is pinned to a full commit; every downloaded tool is checksum-verified before use |
 | Known-vulnerable dependencies | osv-scanner runs on every change and weekly |
 | Secrets or internal details published | gitleaks and an internal-terms scan check the full history on every change; the terms list is an encrypted Actions secret |
-| Protected locations or personal data published | Pipeline requests only allowed fields; tests fail on owner, address or contact fields and on public supply well records (`pipeline/tests/`) |
-| Stale or wrong data shown as current | Each value shows its source and date; data tests check counts, fields and dates; a failed refresh keeps the last good data and shows red on the Actions tab |
+| Protected locations or personal data published | Pipeline requests only allowed fields; tests fail on owner, address or contact fields and on public supply well records (`pipeline/tests/`). Plate 8, and section 7.4 of the Site survey on Plate 7, map and list the well records near a site: public drinking water wells by system name and well number, as the Department already publishes them (DEC-70), and about 218,000 other well records (home, high-yield, shared home and other wells, and other states' records) by kind, depth, water level, yield, year and place, with no source record identifier (an opaque id for one file only) and places rounded to 3 decimals (about 100 m), as the hub's own well layer; no owner names or addresses. The 362 observation wells keep their public site numbers and places. The privacy check fails on a private well record with a state reference number or more than 3 decimals. Outside those two, public supply wells are counted by county only |
+| Stale or wrong data shown as current | Each value shows its source and date; data tests check counts, fields and dates; a failed refresh keeps the last good data and shows red on the Actions tab; every drawdown result names its engine and values versions |
 | Scheduled job paused by GitHub after 60 days without activity | Keep-alive step re-enables the schedule on every run |
 | Old app files kept by installed copies after a fix is published | Each publish stamps a new version into the service worker; browsers replace the saved files on the next visit |
 | Offline copy reached by other computers or websites | Local server listens on this computer's own address only and refuses other web addresses; read-only; no folder listings |
@@ -90,17 +174,26 @@ Low impact (public information, no personal data, no server-side code).
 
 ## Alternative architectures considered
 A server-side application or GIS server was not used: it would add an
-attack surface, accounts and running costs. Running the analysis in the
-browser keeps the hosting to static files.
+attack surface, accounts and running costs. Running the analysis and the
+drawdown engine in the browser keeps the hosting to static files, and lets
+the run receipt work without a server.
 
 ## Hosting configuration
 - GitHub Pages, HTTPS enforced (TLS 1.2 or later), HTTP range requests
   supported (used by the background map file).
-- Content-Security-Policy (set in each page): `default-src 'self'`;
-  scripts from the site only plus WebAssembly (`'wasm-unsafe-eval'`, needed
-  by Python in the browser); network requests to the site and the three
-  public services only; service worker and app manifest from the site only;
-  no plug-ins.
+- Content-Security-Policy (set in each page's `<meta>` tag):
+  - the hub (`index.html`, `report.html`): `default-src 'self'`; scripts
+    from the site only plus WebAssembly (`'wasm-unsafe-eval'`, needed by
+    Python in the browser); network requests to the site and the three
+    public services only; service worker and app manifest from the site
+    only; no plug-ins;
+  - Plate 8 (`drawdown/index.html`): `default-src 'self'`; scripts from the
+    site only, no inline script; workers from the site or made by the page
+    (the map's worker, `worker-src 'self' blob:`); network requests to the
+    site only; no plug-ins;
+  - the packet page (`packet/packet.html`) and the printable methods page
+    (`drawdown/methods.html`): `default-src 'self'`; scripts from the site
+    only; network requests to the site only; no plug-ins.
 - Correct file types for `.wasm`, `.mjs`, `.json`, `.webmanifest` and
   `.pmtiles` are served by GitHub Pages without extra settings. The offline
   package's servers set the same types themselves.
@@ -109,5 +202,9 @@ browser keeps the hosting to static files.
 - Maintainers: the repository owner; a second maintainer is to be named.
 - Data refresh: nightly (2:17 AM Central Standard Time); each source on its
   own schedule (daily to yearly; see `docs/DATA_SOURCES.md`).
-- Checks: on every change and weekly.
+- Checks: before each push on a maintainer's computer (after `git config
+  core.hooksPath .githooks`), on every push and pull request on GitHub,
+  weekly, and before each publish.
+- The DNR county workbook stays on maintainers' computers; with
+  `MGS_WORKBOOK` set, the checks there also reproduce its 360 rows.
 - Moving to a Department GitHub organization: see `docs/HOW_TO_RUN.md`.

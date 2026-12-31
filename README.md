@@ -1,27 +1,75 @@
 # Missouri Water Data Hub
 
-**MoDNR Water Resources Center public-data pilot**
+> DRAFT. This site is a draft built from public data. It is not to be used for any purpose yet.
+
+**MoDNR Water Resources Center public-data pilot. Status: DRAFT.**
 
 Live site: see `public_url` in [`site/config.json`](site/config.json).
 
-## What it will do
+## What it is
+The hub is a State water atlas: a set of numbered plates about Missouri's
+water, built from public data and refreshed every night.
+
+| Plate | What it shows |
+|---|---|
+| 1 Overview | Statewide water conditions on one map, with the latest from each plate |
+| 2 Lakes | How full each large lake's conservation pool is, back to a year ago |
+| 3 Lake groups | Lakes added up statewide, by river basin and by Corps district |
+| 4 Streamflow | Flow at each streamgage compared with the same day in past years |
+| 5 Groundwater | Water levels in observation wells and their 30-day trends |
+| 6 Drought | The U.S. Drought Monitor category in each county, and two years of statewide drought |
+| 7 Site survey | A report on the public water facts near any point, arranged by the questions in § 640.406 RSMo |
+| 8 Drawdown (draft) | How far one pumping well could lower the water in wells nearby; its own page (below) |
+| About | The data, methods, accessibility and the draft notice |
+
+Plates 1 to 7 and About are views of one page, `site/index.html`.
+
+**Plate 8, Drawdown**, is the drawdown tool: how far one pumping well could
+lower the water in wells nearby. It lives on its own page,
+`site/drawdown/index.html`, with its own look and its own data, which load
+only when the plate is opened. It is not part of the offline download or the
+installed app. Every drawdown screen, the Site survey's drawdown section
+(7.4) and every printed drawdown or survey report page carries this sentence:
+
+> DRAFT. This drawdown tool is still being built and checked. Its results are not to be used for any purpose yet.
+
+The county aquifer values the tool uses come from the DNR county workbook,
+reviewed by Missouri Geological Survey staff. The math, the rules for the
+values and two worked cases are in
+[docs/METHODS_DRAWDOWN.md](docs/METHODS_DRAWDOWN.md), for technical
+reviewers; Plate 8 links to a printable copy of it ("Methods and math").
+
+### The Site survey
 A visitor describes a scenario in Missouri (a withdrawal point placed on the
 map or typed as a latitude and longitude, up to 4 more withdrawal points, an
 optional end use, an amount to compare and the months of use), sets a search
 radius and a downstream distance, and gets a site survey report on screen and
 as a PDF. The survey gathers the public facts that bear on the questions in
 § 640.406 RSMo (the Water Preservation Act, 2025), arranged by review
-question; it never decides a permit. A survey can be saved to a file on the
-visitor's device, opened again, rerun and compared. The report covers:
+question in sections 7.1 to 7.9; it never decides a permit. Section 7.4
+(drawdown) is optional and uses the same engine as Plate 8, with an "Open in
+Drawdown" link to Plate 8 and a "Return to Plate 7" link back. A survey can
+be saved to a file on the visitor's device, opened again, rerun and compared.
 
-- **Available water**: streamflow, groundwater levels, reservoirs and drought.
-- **Existing uses**: dams, power plants and their water use, wells, people and
-  public water service.
-- **Site location**: county, watershed, aquifer and alluvium, and karst.
+### Review packet and run receipt
+On the Site survey report and on a Plate 8 site result, the **Review packet
+and run receipt** button builds a printable review packet (inputs, results,
+data dates, engine and values versions, sources and the DRAFT notice) and a
+run receipt: a link that holds the run itself. Opening the link reopens the
+same run, and **Re-check with today's data** runs it again and shows what
+changed, side by side. All of it happens in the visitor's browser; there is
+no server.
 
-The analysis runs as Python inside the visitor's own web browser
-(using Pyodide). There is no application server and no database. The site
-uses public data only.
+### First-visit agreement
+On a first visit, a short notice says the site is a draft built from public
+data and is not to be used for any purpose yet. The visitor clicks
+**I agree** to continue. The answer is kept only in that browser
+(`localStorage`), nothing is tracked, and the notice shows again only when
+its wording changes.
+
+The survey's analysis runs as Python inside the visitor's own web browser
+(using Pyodide); Plate 8's engine is plain JavaScript in the browser. There
+is no application server and no database. The site uses public data only.
 
 ## Use it as an app, or offline
 - **Install it as an app.** In Microsoft Edge on a computer, open the site and
@@ -32,30 +80,109 @@ uses public data only.
   data it last downloaded ("Offline: data as of" and the date, at the top right).
 - **Download for offline use.**
   [Missouri-Water-Data-Hub-offline.zip](https://github.com/HydroRangerDNR/mo-water-data-hub/releases/download/offline-latest/Missouri-Water-Data-Hub-offline.zip)
-  (about 200 MB, mostly the background map): the whole site for a computer
+  (about 200 MB, mostly the background map): the hub for a computer
   with no internet connection. Unzip it, then double-click
   **Start Water Data Hub.bat** (Windows; uses Python if installed, otherwise
   Windows PowerShell) or run `start.sh` (Mac or Linux). Its data are as of the
   day it is downloaded. A new copy replaces it each time the site is published
-  (every night), on the repository's **offline-latest** release. The About tab
-  links to it too. See [offline/README.md](offline/README.md).
+  (every night), on the repository's **offline-latest** release. The About
+  plate links to it too. See [offline/README.md](offline/README.md).
+- **Plate 8 needs an internet connection.** Neither the installed app nor the
+  offline download holds Plate 8 or its data. Offline, Plate 8 and section 7.4
+  say "Drawdown needs an internet connection; not available offline."
 
 ## How it works
 | Part | Where | What it does |
 |---|---|---|
-| `site/` | Published to GitHub Pages | The web page, map, styles and data files, and the app manifest and service worker for installing and offline use |
+| `site/` | Published to GitHub Pages | The atlas pages, maps, styles and data files, and the app manifest and service worker for installing and offline use |
+| `site/drawdown/` | Published to GitHub Pages | Plate 8: the drawdown tool, its engine (`engine/`) and its data; never in the offline copy |
+| `site/packet/` | Published to GitHub Pages | The review packet and run receipt, shared by the Site survey and Plate 8 |
 | `pipeline/` | GitHub Actions, nightly | One script per public data source; writes to `site/data/` |
-| `analysis/` | Browser and nightly job | The query steps, in plain Python |
+| `pipeline/drawdown_values/` | A maintainer's computer (its tests also run on GitHub Actions) | Reads the DNR county workbook and writes Plate 8's county values file, with the workbook cell of every number |
+| `analysis/` | Browser and nightly job | The Site survey's query steps, in plain Python |
 | `offline/` | Publish job and your computer | The offline download package: its small local web servers, launchers and the script that builds the zip |
-| `.github/workflows/` | GitHub Actions | `refresh.yml` (nightly data), `pages.yml` (publish, and the offline download package), `checks.yml` (safety checks) |
-| `docs/` | This repository | Data sources, how to run it, and the review packet |
+| `scripts/` | Your computer and GitHub Actions | `check_all.sh` and its checks, and the browser check `ui_check.py` |
+| `.githooks/` | Your computer | The commit and pre-push hooks |
+| `.github/workflows/` | GitHub Actions | `refresh.yml` (nightly data), `pages.yml` (publish, and the offline download package), `checks.yml` (every check) |
+| `docs/` | This repository | Data sources, how to run it, methods and the review packet |
 
-## Status
-Working pilot. A visitor can run a site survey and get the on-screen report,
-a printable PDF report and a CSV of every table. See
-[docs/HOW_TO_RUN.md](docs/HOW_TO_RUN.md),
-[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) and
-[docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md).
+## Checks
+Every check of the project runs from one script, from the top folder of the
+repository:
+
+```
+bash scripts/check_all.sh                         run all 14 checks, in order
+bash scripts/check_all.sh --list                  name each check and what it looks at
+bash scripts/check_all.sh --only links,disclaimers   run only the named checks
+```
+
+Each check prints PASS, FAIL or SKIP with a short reason. The script runs
+all of them, then stops with an error if any failed. The checks are: the
+pipeline tests, the analysis and offline tests, the drawdown engine tests
+(`node --test`, with the golden math cases), the review packet and run
+receipt tests, the drawdown rules tests, the golden cases (Vernon County and
+Rolla, the 115-county sweep and the published pumping measurements, which
+are run again and must give back their recorded numbers), the DRAFT
+notices, the agreement box, no em dash in site text or public docs, no file
+over 95 MB, the offline exclusions, privacy (also in commits not yet
+pushed), links, and the methods page.
+
+**Old data on a branch.** Ten pipeline tests compare the data's dates with
+today. When the committed `site/data` is more than a day old, the checks
+report those ten as SKIP with the data's age, so a code change is not
+stopped by old data. Merge `main` (or let the nightly refresh run) to bring
+the data up to date. The nightly refresh runs those tests on fresh data,
+and the publish after it counts them.
+
+**The DNR county workbook.** The rules tests reproduce the workbook's low,
+central and high values and ratings on all 360 Aquifer Values rows only
+when the workbook is on the computer:
+
+```
+MGS_WORKBOOK=/path/to/the/workbook.xlsx bash scripts/check_all.sh
+```
+
+The workbook is never committed (`*.xlsx` is in `.gitignore`, and the
+file-size check fails on any `.xlsx`). Without it, the workbook tests skip
+and say so, and the other tests check the committed record of the last
+reproduction instead.
+
+**Before every push.** Turn on the project's Git hooks once on each
+computer:
+
+```
+git config core.hooksPath .githooks
+```
+
+Then `.githooks/pre-push` runs `bash scripts/check_all.sh` before each
+push, and stops the push if any check fails. It checks exactly what is
+being pushed: when you push a commit other than the one checked out, or
+have changes that are not committed, it checks the pushed commit in a
+temporary copy (a `git worktree`, removed afterwards), not your files. Run `bash .githooks/setup.sh`
+once as well: it makes the same setting and downloads the secret scanner
+that the commit hook (`.githooks/pre-commit`) needs; without the scanner
+the commit hook stops every commit and says to run it.
+
+**On GitHub.** The Checks workflow (`.github/workflows/checks.yml`) runs the
+same `scripts/check_all.sh` on every push and pull request, and weekly, and
+there it also reruns the whole 115-county sweep. Other jobs run the tests of
+the checks and of the workflow files, and the browser tests in `tests/ui/`. The
+publish workflow (`.github/workflows/pages.yml`) runs it again on the exact
+commit it is about to publish, and publishes to GitHub Pages only after
+every check passes. If a check fails, nothing is published and the live site
+keeps the last version that passed.
+
+More in [docs/HOW_TO_RUN.md](docs/HOW_TO_RUN.md).
+
+## Documents
+- [docs/HOW_TO_RUN.md](docs/HOW_TO_RUN.md): running it locally, the tests and the browser checks
+- [docs/METHODS_DRAWDOWN.md](docs/METHODS_DRAWDOWN.md): the drawdown math, rules A to I and worked cases
+- [docs/METHODS.md](docs/METHODS.md): how the Site survey measures and computes its parts
+- [docs/FRONTEND.md](docs/FRONTEND.md): how the pages are put together
+- [docs/SURVEY_CONTRACT.md](docs/SURVEY_CONTRACT.md): what goes into the Site survey and section 7.4, and what comes out
+- [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) and [docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md): every data source and file
+- [docs/packet/README.md](docs/packet/README.md): the review packet for the sponsor
+- [DESIGN.md](DESIGN.md): the atlas design
 
 ## Sample site
 The Missouri River near Sugar Creek (39.13274, -94.43694), 1,000,000 gallons

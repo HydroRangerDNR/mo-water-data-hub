@@ -442,36 +442,60 @@
     return `<ul class="legend hub-legend" aria-label="${esc(label)}">${rows}</ul>`;
   }
 
-  // ---- A tab's head -------------------------------------------------------------------
+  // ---- A plate's head -------------------------------------------------------------------
 
   /*
-    The head of a tab, set like the Overview's plate: the title, then a
-    serif italic subtitle that says what the tab shows, ending with the date
-    of its data in navy, and a 2 px navy rule under both.
-      id        the tab's id; the title is #<id>-title (the shell moves
-                focus there when the tab opens)
-      subtitle  what the tab shows, written to run on into the date
+    The head of a plate, as HTML text, drawn by HubAtlas.plateHead
+    (js/atlas.js): the plate number block (from the plate index), the
+    title "Plate N. <title>, <data date>", the sentence under it, and an
+    optional note at the right. Kept for the plates written before the
+    atlas helpers (they build their page as one piece of HTML text).
+      id        the plate's id (its view id); the title is #<id>-title (the
+                shell moves focus there when the plate opens)
+      title     what the plate shows, without its number or date
+      subtitle  the sentence, written to run on into the data date
                 ("Percent full of each lake's conservation pool, readings of")
-      aside     optional short text at the right (a note, not a heading)
+      aside     optional short note at the right (HTML written by the
+                plate's code, never data)
+      no        the plate number; default: the plate index's number for id
+                (About has none, and then no number block and no date in
+                its title)
     The date is filled in by fillHeadDate once the data arrive. Until then
-    a gray bar as wide as a long date ("September 30, 2026") holds its
-    place, so the subtitle keeps its line breaks when the date arrives.
+    a gray bar as wide as a long date holds its place in the title and in
+    the sentence, so neither changes its line breaks when the date arrives.
   */
-  function headHtml({ id, title, subtitle, aside = "" }) {
-    return `<div class="hub-head">
-        <div class="hub-head__titles">
-          <h2 id="${id}-title" tabindex="-1">${esc(title)}</h2>
-          <p class="hub-subtitle" id="${id}-subtitle">${esc(subtitle)} <span class="hub-head__date"><span class="hub-skeleton hub-skeleton--inline" style="width:9.75rem"></span></span></p>
-        </div>
-        ${aside ? `<p class="hub-head__aside">${aside}</p>` : ""}
-      </div>`;
+  function headHtml({ id, title, subtitle, aside = "", no }) {
+    const atlas = window.HubAtlas;
+    const plate = no !== undefined ? no : atlas.plateNo(id);
+    const sentence = document.createElement("span");
+    sentence.id = `${id}-subtitle`;
+    sentence.className = "hub-subtitle-text";
+    sentence.append(`${subtitle} `);
+    const slot = document.createElement("span");
+    slot.className = "hub-head__date";
+    slot.innerHTML = '<span class="at-skeleton" style="width:9.5em"></span>';
+    sentence.append(slot);
+    const head = atlas.plateHead({ no: plate, title, sentence, dataDate: plate ? undefined : false, dateLabel: false, id });
+    if (aside) {
+      const note = document.createElement("p");
+      note.className = "at-head__note";
+      note.innerHTML = aside;
+      let side = head.querySelector(".at-head__meta");
+      if (!side) { side = document.createElement("div"); side.className = "at-head__meta"; head.append(side); }
+      side.append(note);
+    }
+    return head.outerHTML;
   }
 
-  /* Put the data date into a tab's subtitle ("December 22, 2026"). Without
-     a date (the data could not be loaded), the subtitle's last clause
-     ("readings of") is replaced by a plain sentence saying so. */
+  /* Put the data date into a plate's head: its title ("Plate 2. Lakes,
+     December 30, 2026") and its sentence. Without a date (the data could
+     not be loaded) the title says the date is not available, and the
+     sentence's last clause ("readings of") is replaced by a plain sentence
+     saying so. */
   function fillHeadDate(root, id, iso) {
     const subtitle = root.querySelector(`#${id}-subtitle`);
+    const head = (subtitle && subtitle.closest(".at-head")) || (root.querySelector(`#${id}-title`) || { closest: () => null }).closest(".at-head");
+    if (head && head.dataset.atNo) window.HubAtlas.setDate(head, isMissing(iso) ? null : String(iso).slice(0, 10));
     const slot = subtitle && subtitle.querySelector(".hub-head__date");
     if (!slot) return;
     if (!isMissing(iso)) {
@@ -544,20 +568,41 @@
     if (outLabel && outsideLabel) outLabel.textContent = outsideLabel;
   }
 
-  // ---- The map's frame: degrees of latitude and longitude -------------------------------
+  // ---- The map's frame: the atlas's linework on a Leaflet map ---------------------------
 
   /*
-    Like a printed map's frame (and the Overview's): the degree at each
-    whole degree of latitude (left and right edges) and longitude (top and
-    bottom), printed in the band between the frame's two navy lines. When
-    the map is zoomed in too far for two whole degrees to show, the ticks
-    step down to half, quarter and tenth degrees, so the band is never
-    empty. They follow the map as it moves. Decoration only: the box is
-    hidden from screen readers, and on phones the band is not drawn.
+    frameTicks(map, box) draws a Leaflet map's plate frame, the same
+    linework the atlas's own SVG maps carry (HubAtlas.neatLine and
+    HubAtlas.graticule, js/atlas.js):
+      - the neat line round the map (1.6 px navy) and the hairline just
+        inside it;
+      - a tick at each whole degree of latitude and longitude where it
+        meets the neat line, with its figure ("94°") in the band outside;
+      - an engraved cross at each whole degree inside the map, drawn in a
+        map pane under the data, so symbols and labels sit over them.
+    box is the frame's overlay (".hub-ticks", inside ".hub-mapframe", which
+    leaves a band round the map for the figures; views.css). When the map
+    is zoomed in too far for two whole degrees to show, the lines step down
+    to half, quarter and tenth degrees, so the band is never empty. They
+    follow the map as it moves. Decoration only: hidden from screen
+    readers, and on phones the band is not drawn.
+    Returns { draw } (call draw() after the map's size changes).
   */
   function frameTicks(map, box) {
-    /* Write the degree marks along the frame for the part of the map in view (nothing while the
-       map is hidden). */
+    const atlas = window.HubAtlas;
+    // The crosses: an SVG in a pane of their own, above the background map
+    // and under every data layer (overlays are 400 and up), never clickable.
+    let pane = map.getPane("at-graticule");
+    if (!pane) {
+      pane = map.createPane("at-graticule");
+      pane.style.zIndex = "350";
+      pane.style.pointerEvents = "none";
+    }
+    const crossLayer = atlas.svg("svg", { class: "at-crosslayer", "aria-hidden": "true", focusable: "false" });
+    pane.appendChild(crossLayer);
+
+    /* Redraw the frame and the crosses for the part of the map in view
+       (nothing while the map is hidden). */
     function draw() {
       const el = map.getContainer();
       const w = el.clientWidth;
@@ -566,33 +611,169 @@
       const b = map.getBounds();
       const span = Math.min(b.getNorth() - b.getSouth(), b.getEast() - b.getWest());
       const step = [1, 0.5, 0.25, 0.1, 0.05, 0.02, 0.01].find((s) => span / s >= 2) || 0.01;
-      const decimals = step >= 1 ? 0 : step >= 0.1 && step !== 0.25 ? 1 : 2;
-      const label = (v) => `${Math.abs(v).toFixed(decimals)}°`;
-      // Decimal latitudes are set along the side band (see views.css).
-      const latClass = decimals ? "hub-tick hub-tick--lat hub-tick--long" : "hub-tick hub-tick--lat";
-      const left = el.offsetLeft;
-      const top = el.offsetTop;
-      const parts = [];
-      for (let lat = Math.ceil(b.getSouth() / step) * step; lat <= b.getNorth(); lat += step) {
-        const y = map.latLngToContainerPoint([lat, b.getWest()]).y;
-        if (y < 8 || y > h - 8) continue;
-        parts.push(`<span class="${latClass}" style="top:${(top + y).toFixed(1)}px;left:${left}px">${label(lat)}</span>`,
-          `<span class="${latClass} hub-tick--end" style="top:${(top + y).toFixed(1)}px;left:${left + w}px">${label(lat)}</span>`);
-      }
-      // Longitudes are labelled far enough apart that their numbers never touch.
-      let lastX = -Infinity;
-      for (let lon = Math.ceil(b.getWest() / step) * step; lon <= b.getEast(); lon += step) {
-        const x = map.latLngToContainerPoint([b.getNorth(), lon]).x;
-        if (x < 16 || x > w - 16 || x - lastX < 44) continue;
-        lastX = x;
-        parts.push(`<span class="hub-tick hub-tick--lon" style="left:${(left + x).toFixed(1)}px;top:${top}px">${label(lon)}</span>`,
-          `<span class="hub-tick hub-tick--lon hub-tick--end" style="left:${(left + x).toFixed(1)}px;top:${top + h}px">${label(lon)}</span>`);
-      }
-      box.innerHTML = parts.join("");
+      const extent = { west: b.getWest() - step, east: b.getEast() + step, south: b.getSouth() - step, north: b.getNorth() + step };
+      // Where the map sits inside the frame's overlay.
+      const outer = box.getBoundingClientRect();
+      const inner = el.getBoundingClientRect();
+      const ox = inner.left - outer.left;
+      const oy = inner.top - outer.top;
+      const mapBox = { x: ox, y: oy, width: w, height: h };
+      const lines = atlas.svg("svg", { class: "at-lines", width: outer.width, height: outer.height, viewBox: `0 0 ${outer.width} ${outer.height}`, "aria-hidden": "true", focusable: "false" });
+      atlas.neatLine(lines, mapBox);
+      const onFrame = ([lon, lat]) => { const p = map.latLngToContainerPoint([lat, lon]); return [p.x + ox, p.y + oy]; };
+      atlas.graticule(lines, onFrame, step, { box: mapBox, extent, crosses: false });
+      box.replaceChildren(lines);
+      // The pane moves with the map while it is dragged, so its SVG is
+      // placed at the map's top left in the pane's own coordinates.
+      const corner = map.containerPointToLayerPoint([0, 0]);
+      crossLayer.setAttribute("width", w);
+      crossLayer.setAttribute("height", h);
+      crossLayer.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      crossLayer.style.transform = `translate(${corner.x}px, ${corner.y}px)`;
+      crossLayer.replaceChildren();
+      const inMap = ([lon, lat]) => { const p = map.latLngToContainerPoint([lat, lon]); return [p.x, p.y]; };
+      atlas.graticule(crossLayer, inMap, step, { box: { x: 0, y: 0, width: w, height: h }, extent, ticks: false, figures: false });
     }
-    map.on("move zoom resize", draw);
+    map.on("move zoom resize viewreset", draw);
     map.whenReady(draw);
     return { draw };
+  }
+
+  // ---- Names and readings set on a Leaflet map ---------------------------------------------
+
+  /*
+    Where a label's leader starts, in pixels from the labelled point (the
+    marker's anchor, at 0, 0). For a callout, the point on its ruled box
+    nearest the point. For a name with a reading under it, each line of
+    words is a box of its own, as wide as its words (a shorter reading
+    line does not stretch to the name's width): beside a line the leader
+    leaves from the line's end at its middle height; above or below it,
+    from its top or bottom edge. The nearest of those wins. A gap of 2 px
+    keeps the line off the letters.
+  */
+  function leaderStart(label, anchorBox, boxed) {
+    const GAP = 2;
+    const rel = (b) => ({ x0: b.left - anchorBox.left, y0: b.top - anchorBox.top, x1: b.right - anchorBox.left, y1: b.bottom - anchorBox.top });
+    const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+    if (boxed) {
+      const b = rel(label.getBoundingClientRect());
+      return [clamp(0, b.x0, b.x1), clamp(0, b.y0, b.y1)];
+    }
+    const lines = [];
+    for (const span of label.querySelectorAll(".at-maplabel__name, .at-maplabel__sub")) {
+      const range = document.createRange();
+      range.selectNodeContents(span);
+      const b = range.getBoundingClientRect();
+      if (b.width > 0) lines.push(rel(b));
+    }
+    if (!lines.length) lines.push(rel(label.getBoundingClientRect()));
+    let best = null;
+    for (const b of lines) {
+      const mid = (b.y0 + b.y1) / 2;
+      let p;
+      if (b.x1 < 0) p = [b.x1 + GAP, mid];
+      else if (b.x0 > 0) p = [b.x0 - GAP, mid];
+      else p = [0, b.y1 < 0 ? b.y1 + GAP : b.y0 - GAP];
+      const d = Math.hypot(p[0], p[1]);
+      if (!best || d < best.d) best = { p, d };
+    }
+    return best.p;
+  }
+
+  /*
+    mapLabel(map, latlng, options) sets a name (and a reading under it) on
+    the map beside a place, the way a printed plate letters its map, and
+    returns the Leaflet marker that holds it (remove it with marker.remove()).
+    Labels never take a click or the pointer: clicks pass through to the
+    symbols under them, so choosing a record works as before.
+      text    the name ("Table Rock Lake"); sub: an optional second line
+              ("76.9% full")
+      kind    "water" (serif italic, water blue: rivers and lakes), "town"
+              (Archivo), "callout" (a ruled white box with a leader, for the
+              readings a plate calls out) or "chosen" (the chosen record's
+              name, in bold ink)
+      side    where the label sits from the point: "right" (default),
+              "left", "above" or "below"
+      dx, dy  extra offset in screen pixels (the label keeps its distance
+              at every zoom)
+      leader  true: a hairline from the label to the point, started on
+              the drawn words or box (leaderStart; a callout always has one)
+      ring    radius in pixels of a navy ring drawn round the point (callouts)
+    A label's place is chosen by the plate (as printed maps place names by
+    hand); the plate keeps labels from overlapping.
+  */
+  function mapLabel(map, latlng, { text, sub = null, kind = "water", side = "right", dx = 0, dy = 0, leader = false, ring = 0 } = {}) {
+    let pane = map.getPane("at-labels");
+    if (!pane) {
+      // Above the symbols (600) so names stay readable, under the
+      // tooltips and popups; never clickable.
+      pane = map.createPane("at-labels");
+      pane.style.zIndex = "620";
+      pane.style.pointerEvents = "none";
+    }
+    const gap = 8;
+    const place = {
+      right: { x: gap + dx, y: dy, shift: "translate(0, -50%)" },
+      left: { x: -gap + dx, y: dy, shift: "translate(-100%, -50%)" },
+      above: { x: dx, y: -gap + dy, shift: "translate(-50%, -100%)" },
+      below: { x: dx, y: gap + dy, shift: "translate(-50%, 0)" },
+    }[side] || { x: gap + dx, y: dy, shift: "translate(0, -50%)" };
+    const lines = `<span class="at-maplabel__name">${esc(text)}</span>${sub ? `<span class="at-maplabel__sub">${esc(sub)}</span>` : ""}`;
+    const html = `<svg class="at-maplabel__lines" width="1" height="1" aria-hidden="true" focusable="false"></svg>` +
+      `<span class="at-maplabel at-maplabel--${esc(kind)}" style="left:${place.x}px;top:${place.y}px;transform:${place.shift}">${lines}</span>`;
+    const icon = L.divIcon({ html, className: "at-maplabel-anchor", iconSize: [0, 0], iconAnchor: [0, 0] });
+    const marker = L.marker(latlng, { icon, pane: "at-labels", interactive: false, keyboard: false }).addTo(map);
+    const wantLeader = leader || kind === "callout";
+    if (wantLeader || ring) {
+      /* The leader runs from the label to the point (stopping at the
+         ring), measured from what is drawn: a callout's box edge nearest
+         the point, or else the nearest line of words itself (its end, at
+         the middle of the line, or its top or bottom edge), so the line
+         always starts on the words and never in the empty part of the
+         label's box beside a shorter line. */
+      // Measured (reads only) now, drawn (writes only) after every label in
+      // the same frame has been measured; see queueLeader.
+      const measure = () => {
+        const anchor = marker.getElement();
+        if (!anchor) return null;
+        const label = anchor.querySelector(".at-maplabel");
+        const lineSvg = anchor.querySelector(".at-maplabel__lines");
+        const a = anchor.getBoundingClientRect();
+        const r = label.getBoundingClientRect();
+        if (!r.width) return null;
+        const [ex, ey] = leaderStart(label, a, kind === "callout");
+        const parts = [];
+        const far = Math.hypot(ex, ey);
+        const stop = ring ? ring + 1.5 : 0;
+        if (wantLeader && far > stop + 2) {
+          const k = (far - stop) / far;
+          parts.push(`<path class="at-maplabel__leader" d="M${ex.toFixed(1)} ${ey.toFixed(1)}L${(ex * (1 - k)).toFixed(1)} ${(ey * (1 - k)).toFixed(1)}"/>`);
+        }
+        if (ring) parts.push(`<circle class="at-maplabel__ring" cx="0" cy="0" r="${ring}"/>`);
+        return () => { lineSvg.innerHTML = parts.join(""); };
+      };
+      queueLeader(measure);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => queueLeader(measure));
+    }
+    return marker;
+  }
+
+  /*
+    The leaders and rings of every label set in one frame are measured
+    first and drawn after: reading a label's place right after another
+    label's lines were written makes the browser lay the page out again
+    each time (dozens of times when a plate letters its map).
+  */
+  const leaderJobs = new Set();
+  function queueLeader(measure) {
+    leaderJobs.add(measure);
+    if (leaderJobs.size > 1) return;
+    requestAnimationFrame(() => {
+      const jobs = [...leaderJobs];
+      leaderJobs.clear();
+      const draws = jobs.map((job) => job());
+      for (const draw of draws) if (draw) draw();
+    });
   }
 
   // ---- Small pieces of HTML -------------------------------------------------------
@@ -800,6 +981,10 @@
         }).join("");
         return `<tr data-id="${esc(rid)}"${isSel ? ' class="is-selected"' : ""}>${cells}</tr>`;
       }).join("");
+      // Links inside rows (Plate 1's "Open in Streamflow") follow the row's
+      // one Tab stop: only the active row's links are in the Tab order, so
+      // the rows stay a single stop as the help above the table says.
+      for (const tr of body.rows) rowLinks(tr, tr.dataset.id === active);
       const total = options.total ? options.total() : rows.length;
       const all = options.totalText ? options.totalText(total) : plural(total, options.noun.one, many);
       captionEl.textContent = `${options.caption} (${rows.length === total ? all : `${rows.length.toLocaleString("en-US")} of ${all} shown`})`;
@@ -854,15 +1039,39 @@
       else if (r.bottom > bottom) wrap.scrollTop += Math.ceil(r.bottom - bottom);
     }
 
-    /* Move the table's one Tab stop to this row. */
+    /* Put a row's links (other than its name button) in the Tab order or take them out. */
+    function rowLinks(tr, inOrder) {
+      for (const link of tr.querySelectorAll("td a[href], td button")) link.tabIndex = inOrder ? 0 : -1;
+    }
+
+    /* Move the table's one Tab stop to this row (its name button and any links in it). */
     function setActive(rid) {
       if (rid === active) return;
       const old = active === null ? null : body.querySelector(`.hub-row-button[data-id="${CSS.escape(active)}"]`);
-      if (old) old.tabIndex = -1;
+      if (old) { old.tabIndex = -1; rowLinks(old.closest("tr"), false); }
       active = rid;
       const now = body.querySelector(`.hub-row-button[data-id="${CSS.escape(rid)}"]`);
-      if (now) now.tabIndex = 0;
+      if (now) { now.tabIndex = 0; rowLinks(now.closest("tr"), true); }
     }
+
+    /*
+      A focused control that is partly outside the table's own scroll box
+      (a sort button at the right, or one under the sticky first column)
+      is scrolled sideways into view; the browser does not do it for an
+      element that is already partly visible. The sticky name column is
+      treated as covering the box's left edge.
+    */
+    wrap.addEventListener("focusin", (event) => {
+      const cell = event.target === wrap ? null : event.target.closest("th, td");
+      if (!cell || cell.cellIndex === 0) return;
+      const box = wrap.getBoundingClientRect();
+      const first = cell.parentElement.cells[0];
+      const left = box.left + wrap.clientLeft + (first ? first.getBoundingClientRect().width : 0);
+      const right = box.left + wrap.clientLeft + wrap.clientWidth;
+      const r = cell.getBoundingClientRect();
+      if (r.left < left) wrap.scrollLeft -= Math.ceil(left - r.left);
+      else if (r.right > right) wrap.scrollLeft += Math.ceil(Math.min(r.right - right, r.left - left));
+    });
 
     // Arrow keys and friends move between rows (see the note above).
     body.addEventListener("keydown", (event) => {
@@ -1581,22 +1790,40 @@
   // ---- Explorer: one map + table + details tab ----------------------------------------
 
   /*
-    explorer(container, config) builds a whole data tab, map first, like
-    the Overview:
-      the head (title, serif subtitle with the data date, navy rule);
-      the hero row: the map in its plate frame, filling the window below
-      the head, and beside it a column that holds, in order, the headline
-      (sentence and a few numbers), the filters, the map key that counts
-      and the details of the chosen record (the column scrolls on its own
+    explorer(container, config) builds a whole data plate (Lakes,
+    Streamflow, Groundwater, Drought) in the atlas's form:
+      the plate head (HubAtlas.plateHead: the plate number, the title
+      "Plate N. <title>, <data date>", the sentence, the note at the right);
+      the plate's body: Figure N.1, the map in its plate frame (neat line,
+      degree ticks and figures, engraved crosses), filling the window
+      below the head, and beside it the rail, which holds, in order, the
+      answer (headline sentence and a few numbers), the filters, the map
+      key that counts, the details of the chosen record, the plate's own
+      rail parts (railEl) and "Ask next" (the rail scrolls on its own
       when it is longer than the map);
-      under the hero row: the full row of numbers (latest back to a year
-      ago), the table of the same records, any extra panel (the drought
-      chart), and the notes and sources.
+      under the body: the full row of numbers (latest back to a year ago),
+      the table of the same records (a numbered figure, with the CSV
+      download), any extra parts (extraEl: the drought chart), the notes
+      and sources, and the plate's foot.
     Choosing a record on the map or in the table selects it in both.
+    Figures are numbered in reading order (HubAtlas.figure), so a figure a
+    plate adds in railEl or extraEl takes its place in the count.
 
     config:
-      id, title, subtitle        the tab's id, heading and subtitle (the
-                                 subtitle runs on into the data date)
+      id, title, subtitle        the plate's view id, what it shows (the
+                                 title, without number or date) and the
+                                 sentence under it (it runs on into the
+                                 data date, "readings of")
+      sentence                   optional: the sentence as text, an element
+                                 or an array (blanks from HubAtlas.blank);
+                                 replaces subtitle, and then the data date
+                                 is not added to it
+      meta                       optional: text or an element for the head's
+                                 right side (under "Data of <date>")
+      dateLabel                  optional: the words before the date on
+                                 the right ("Readings of"); false: no date line
+      no                         optional: the plate number (default: from
+                                 the plate index)
       noun                       { one, many } ("lake", "lakes")
       totalText(n)               optional: how to say "all n records" when
                                  the plain plural is not accurate (drought:
@@ -1606,9 +1833,19 @@
                                  values, for the loading placeholder
       summaryTitle, summaryItems the full row of numbers under the map
                                  (its title, and its items with no values
-                                 for the placeholder); no items, no panel
+                                 for the placeholder); no items, no section
       help                       the help text in the notes
       mapLabel                   the map's accessible name
+      mapCaption                 optional: Figure N.1's caption, text or a
+                                 function (dataDate) -> text (default:
+                                 mapLabel and how the map behaves)
+      tableCaption               optional: the table figure's caption
+      askNext                    optional: [{ question, plate, href }] for
+                                 the rail's "Ask next" (HubAtlas.askNext)
+      foot                       optional: [left, right] texts for the
+                                 plate's foot under a navy rule (its
+                                 sources and date at the left, a note at
+                                 the right); none by default
       defsHtml                   SVG definitions the map's fills use
                                  (the drought hatching), drawn once
       key                        the map key: { title, caption, classes
@@ -1617,17 +1854,33 @@
                                  in other states apart, from in_missouri),
                                  countLabel (the count column when not
                                  split), totalLabel(filtered) (optional
-                                 words for the total row), note(dataDate) }
+                                 words for the total row),
+                                 outsideLabel(filtered) (optional words
+                                 for the other-states row), note(dataDate) }
       filters                    [{ key, label, allLabel, value(r), missingLabel, hint }]
       search                     { label, hint, text(r) } or null
       columns, sort              for the table
       caption                    the table's name (for screen readers)
-      tableTitle                 the table panel's visible heading
+      tableTitle                 the table section's visible heading
       emptyDetails               HTML for the details panel before a selection
       details(r, body)           fill the details panel for a record; returns its title
       buildLayer(map, records, onSelect)  returns a pointLayer or areaLayer
+      afterLayer(map, layer, records, dataDate)  optional: called once the
+                                 map layer is drawn, for the plate's own
+                                 map labels (mapLabel) and callouts
+      onSelect(record, from)     optional: called after a record is chosen
+                                 (from "map", "table" or "address"), for a
+                                 plate's own parts that follow the choice
     Returns { setData(records, { headline, summary, notes }, { dataDate }),
-      fail(html), params(p), shown(), extraEl }.
+      fail(html), params(p), shown(), map, layer(), headEl, railEl,
+      belowMapEl, extraEl, mapFigure, tableFigure, selected() }.
+      headEl      the plate head (HubAtlas.setDate(headEl, date) is done by setData)
+      railEl      the plate's own rail parts, after the details
+      belowMapEl  under Figure N.1, in the body's left column. In the page
+                  it follows the rail (views.css places it under the map),
+                  so Tab, screen readers and the figure numbers reach the
+                  rail's controls before the rows they control
+      extraEl     under the table
 
     No layout shift while loading: every placeholder has the shape and
     height of what replaces it (the headline and summary's parts, the
@@ -1653,65 +1906,126 @@
     // map shows in other states.
     const keyCfg = config.key;
     const Many = config.noun.many.replace(/^./, (c) => c.toUpperCase());
+    // The details panel's title until a record is chosen ("Chosen
+    // streamgage"), as Plates 2 and 3 title theirs; a chosen record's own
+    // name replaces it.
+    const chosenTitle = `Chosen ${config.noun.one}`;
     const keySpec = { id: `${id}-key`, classes: keyCfg.classes };
     const summaryItems = config.summaryItems || [];
 
+    const atlas = window.HubAtlas;
+    const plateNo = config.no !== undefined ? config.no : atlas.plateNo(id);
     container.innerHTML = `${config.defsHtml || ""}
-      <div class="hub-view hub-view--explorer" aria-busy="true">
-        ${headHtml({ id, title: config.title, subtitle: config.subtitle })}
-        <div class="hub-hero">
-          <section class="hub-mapbox" aria-labelledby="${id}-map-title">
-            <h3 class="visually-hidden" id="${id}-map-title">Map of ${esc(config.noun.many)}</h3>
-            <div class="hub-mapframe">
-              <div class="hub-map" id="${id}-map" role="region" aria-label="${esc(config.mapLabel)}"></div>
-              <div class="hub-ticks" aria-hidden="true"></div>
-            </div>
-          </section>
-          <div class="hub-side">
-            <section class="panel hub-headline" aria-labelledby="${id}-headline-title">
+      <div class="hub-view hub-view--explorer at-plate" aria-busy="true">
+        <div data-at-slot="head"></div>
+        <div class="hub-hero at-body">
+          <div class="hub-mapcol">
+            <div data-at-slot="map"></div>
+          </div>
+          <div class="hub-side at-rail">
+            <section class="hub-headline" aria-labelledby="${id}-headline-title">
               <h3 class="visually-hidden" id="${id}-headline-title">In short</h3>
               <div class="hub-headline__body">
                 <p class="hub-lead hub-lead--loading">${esc(config.loadingText)}</p>
                 ${(config.headlineItems || []).length ? statRow(config.headlineItems) : ""}
               </div>
             </section>
-            <section class="panel hub-filters is-folded" aria-labelledby="${id}-filters-title">
+            <section class="hub-filters is-folded" aria-labelledby="${id}-filters-title">
               <div class="hub-filters__head">
-                <h3 class="hub-panel-title" id="${id}-filters-title">Filter ${esc(config.noun.many)}</h3>
+                <h3 class="hub-panel-title at-rh" id="${id}-filters-title">Filter ${esc(config.noun.many)}</h3>
                 <p class="hub-filter-status"><span class="hub-count" role="status">Loading ${esc(config.noun.many)}</span>
                   <button type="button" class="link-button hub-clear" hidden>Clear filters</button></p>
                 <button type="button" class="button button--secondary hub-filters__toggle" aria-expanded="false" aria-controls="${id}-filter-fields">Show filters</button>
               </div>
               <div class="hub-filter-fields" id="${id}-filter-fields">${filterFields}</div>
             </section>
-            <section class="panel hub-keybox" aria-labelledby="${id}-key-title">
-              <h3 class="hub-panel-title" id="${id}-key-title">${esc(keyCfg.title || "Map key")}</h3>
+            <section class="hub-keybox" aria-labelledby="${id}-key-title">
+              <h3 class="hub-panel-title at-rh" id="${id}-key-title">${esc(keyCfg.title || "Map key")}</h3>
               ${mapKey({ ...keySpec, caption: keyCfg.caption || `${Many} on the map in each class`, countLabel: keyCfg.split ? "In Missouri" : Many, outside: !!keyCfg.split })}
               <p class="hub-key__note"><span class="hub-skeleton hub-skeleton--inline" style="width:90%"></span></p>
             </section>
-            <section class="panel hub-details" aria-labelledby="${id}-details-title">
-              <h3 class="hub-panel-title" id="${id}-details-title" tabindex="-1">Details</h3>
+            <section class="hub-details" aria-labelledby="${id}-details-title">
+              <h3 class="hub-panel-title at-rh" id="${id}-details-title" tabindex="-1">${esc(chosenTitle)}</h3>
               <div class="hub-details__body">${config.emptyDetails}</div>
             </section>
+            <div class="hub-rail-more"></div>
+            ${(config.askNext || []).length ? `<section class="hub-asknext" aria-labelledby="${id}-next-title">
+              <h3 class="at-rh" id="${id}-next-title">Ask next</h3>
+              <div data-at-slot="next"></div>
+            </section>` : ""}
           </div>
+          <div class="hub-below-map"></div>
         </div>
-        ${summaryItems.length ? `<section class="panel hub-summary" aria-labelledby="${id}-summary-title">
-          <h3 class="hub-panel-title" id="${id}-summary-title">${esc(config.summaryTitle || "Latest back to a year ago")}</h3>
+        ${summaryItems.length ? `<section class="at-section hub-summary" aria-labelledby="${id}-summary-title">
+          <h3 class="at-section__title" id="${id}-summary-title">${esc(config.summaryTitle || "Latest back to a year ago")}</h3>
           <div class="hub-summary__body">${statRow(summaryItems)}</div>
         </section>` : ""}
-        <section class="panel hub-tablebox" aria-labelledby="${id}-table-title">
-          <h3 class="hub-panel-title" id="${id}-table-title">${esc(config.tableTitle || config.caption)}</h3>
-          <div class="hub-table-slot">${loadingHtml(`Loading ${config.noun.many}`, 4, "hub-loading--table")}</div>
+        <section class="at-section hub-tablebox" aria-labelledby="${id}-table-title">
+          <h3 class="at-section__title" id="${id}-table-title">${esc(config.tableTitle || config.caption)}</h3>
+          <div data-at-slot="table"></div>
         </section>
         <div class="hub-extra"></div>
-        <section class="panel hub-notes" aria-labelledby="${id}-notes-title">
-          <h3 class="hub-panel-title" id="${id}-notes-title">Notes and sources</h3>
+        <section class="at-section hub-notes" aria-labelledby="${id}-notes-title">
+          <h3 class="at-section__title" id="${id}-notes-title">Notes and sources</h3>
           <div class="hub-notes__body">
             <p class="hub-asof"><span class="hub-skeleton hub-skeleton--inline" style="width:min(26rem, 80%)"></span></p>
             ${config.help ? `<p class="hub-help">${esc(config.help)}</p>` : ""}
           </div>
         </section>
+        ${config.foot ? '<div class="at-foot"><p></p><p></p></div>' : ""}
       </div>`;
+
+    // The plate head, the map figure and the table figure are built as
+    // elements by the atlas helpers and put in their places.
+    const slot = (name) => container.querySelector(`[data-at-slot="${name}"]`);
+    const usesSentence = config.sentence !== undefined && config.sentence !== null;
+    let sentence = config.sentence;
+    if (!usesSentence) {
+      // The older form: the subtitle runs on into the data date.
+      sentence = document.createElement("span");
+      sentence.id = `${id}-subtitle`;
+      sentence.append(`${config.subtitle} `);
+      const date = document.createElement("span");
+      date.className = "hub-head__date";
+      date.innerHTML = '<span class="at-skeleton" style="width:9.5em"></span>';
+      sentence.append(date);
+    }
+    const headEl = atlas.plateHead({
+      no: plateNo, title: config.title, sentence, dataDate: undefined, id,
+      meta: config.meta || null, dateLabel: config.dateLabel === undefined ? (usesSentence ? "Data of" : false) : config.dateLabel,
+    });
+    slot("head").replaceWith(headEl);
+    const frame = document.createElement("div");
+    frame.className = "hub-mapframe";
+    frame.innerHTML = `<div class="hub-map" id="${id}-map" role="region" aria-label="${esc(config.mapLabel)}"></div>
+      <div class="hub-ticks" aria-hidden="true"></div>`;
+    const mapTitle = document.createElement("h3");
+    mapTitle.className = "visually-hidden";
+    mapTitle.id = `${id}-map-title`;
+    mapTitle.textContent = `Map of ${config.noun.many}`;
+    const mapCaptionText = (date) => (typeof config.mapCaption === "function" ? config.mapCaption(date)
+      : config.mapCaption || `${config.mapLabel} Hover a symbol for its name; clicking chooses it and never moves the map.`);
+    const mapFigure = atlas.figure({ plate: plateNo || id, caption: mapCaptionText(null), body: [mapTitle, frame] });
+    mapFigure.classList.add("hub-mapbox");
+    mapFigure.setAttribute("aria-labelledby", `${id}-map-title`);
+    slot("map").replaceWith(mapFigure);
+    const tableSlotEl = document.createElement("div");
+    tableSlotEl.className = "hub-table-slot";
+    tableSlotEl.innerHTML = loadingHtml(`Loading ${config.noun.many}`, 4, "hub-loading--table");
+    const tableFigure = atlas.figure({
+      plate: plateNo || id,
+      caption: config.tableCaption || `The same ${config.noun.many} as the map, one row each. Choose a row to mark it on the map and see its details; "Download table (CSV)" saves the rows shown.`,
+      body: tableSlotEl,
+    });
+    slot("table").replaceWith(tableFigure);
+    if ((config.askNext || []).length) slot("next").replaceWith(atlas.askNext(config.askNext));
+    // The plate's foot: its own sources at the left, a note at the right
+    // (the hub's public-data promise is in the colophon of every page).
+    if (config.foot) {
+      const footParts = container.querySelectorAll(".at-foot > p");
+      footParts[0].textContent = config.foot[0] || "";
+      footParts[1].textContent = config.foot[1] || "";
+    }
 
     const view = container.querySelector(".hub-view");
     const headlineEl = container.querySelector(".hub-headline__body");
@@ -1763,7 +2077,12 @@
     */
     let saved = null; // the last view while visible: { center, zoom }
     let home = null; // the view right after fitting Missouri
+    // Whether the map has a size on the page (read from the page, for the
+    // moments before Leaflet is told the size changed) ...
     const visible = () => mapEl.clientWidth > 0 && mapEl.clientHeight > 0;
+    // ... and by Leaflet's own record of it, which measures the page only
+    // when the size may have changed, so a pan or zoom reads no layout.
+    const visibleToMap = () => { const s = map.getSize(); return s.x > 0 && s.y > 0; };
     const viewNow = () => ({ center: map.getCenter(), zoom: map.getZoom() });
     const sameView = (a, b) => !!a && !!b && a.zoom === b.zoom && a.center.distanceTo(b.center) < 1;
     // A little padding, so symbols on the state line are not cut by the frame.
@@ -1772,7 +2091,7 @@
       home = viewNow();
       saved = home;
     }
-    map.on("moveend", () => { if (visible()) saved = viewNow(); });
+    map.on("moveend", () => { if (visibleToMap()) saved = viewNow(); });
     if (fitted) fitMissouri();
 
     // When the map's size changes while it is shown (the window is resized,
@@ -1814,7 +2133,7 @@
         ...keySpec, counts,
         outside: keyCfg.split ? (flagged ? outside : null) : null,
         totalLabel: keyCfg.totalLabel ? keyCfg.totalLabel(filtered) : `${filtered ? "Shown" : "Total"}${where}`,
-        outsideLabel: filtered ? "Shown in other states (map only)" : "In other states (map only)",
+        outsideLabel: keyCfg.outsideLabel ? keyCfg.outsideLabel(filtered) : filtered ? "Shown in other states (map only)" : "In other states (map only)",
       });
     }
 
@@ -1905,7 +2224,7 @@
       const key = String(rid);
       const record = state.byId.get(key);
       if (!record) {
-        detailsTitle.textContent = "Details";
+        detailsTitle.textContent = chosenTitle;
         detailsBody.innerHTML = emptyHtml(`No ${config.noun.one} has the ID "${key}".`,
           `The link may be out of date. Choose a ${config.noun.one} from the map or the table.`);
         return;
@@ -1942,6 +2261,9 @@
       if (!matches(record)) {
         detailsBody.insertAdjacentHTML("afterbegin", `<p class="hub-note">This ${esc(config.noun.one)} is hidden by the current filters.</p>`);
       }
+      if (typeof config.onSelect === "function") {
+        try { config.onSelect(record, from); } catch (error) { console.error(`The ${id} plate's onSelect failed:`, error); }
+      }
     }
 
     /* A record was chosen in the table, on the map or from the address: mark it everywhere. */
@@ -1951,6 +2273,15 @@
 
     return {
       map,
+      /* The map layer (a pointLayer or areaLayer), once the data are drawn. */
+      layer: () => layer,
+      /* The id of the chosen record, or null. */
+      selected: () => state.selected,
+      headEl,
+      mapFigure,
+      tableFigure,
+      railEl: container.querySelector(".hub-rail-more"),
+      belowMapEl: container.querySelector(".hub-below-map"),
       extraEl: container.querySelector(".hub-extra"),
       /* The data arrived: draw the headline, numbers and notes, the
          filters, the map layer and the table.
@@ -1964,6 +2295,7 @@
         if (summaryEl) summaryEl.innerHTML = parts.summary || "";
         notesEl.innerHTML = parts.notes || "";
         fillHeadDate(container, id, dataDate);
+        if (typeof config.mapCaption === "function") atlas.caption(mapFigure, config.mapCaption(dataDate));
         keyNote.textContent = keyCfg.note ? keyCfg.note(dataDate) : "";
         // A file published before in_missouri existed cannot say which
         // records are in Missouri, so the key does not pretend to.
@@ -1972,6 +2304,9 @@
         drawStateLine(map);
         buildFilters();
         layer = config.buildLayer(map, records, (rid) => onSelect(rid, "map"));
+        if (typeof config.afterLayer === "function") {
+          try { config.afterLayer(map, layer, records, dataDate); } catch (error) { console.error(`The ${id} plate's map labels failed:`, error); }
+        }
         tableSlot.innerHTML = "";
         tbl = table(tableSlot, {
           id: `${id}-table`,
@@ -2285,7 +2620,7 @@
     lookbackDate, shortDate, lookbackHeader, lookbackStats, token,
     load, fileDate, fileSource, announce, setAddress, param,
     symbol, swatch, legend, lakeScale, lakeGlyph, flowScale, trendScale, droughtScale,
-    headHtml, fillHeadDate, mapKey, fillMapKey, frameTicks, drawStateLine, popupHtml,
+    headHtml, fillHeadDate, mapKey, fillMapKey, frameTicks, mapLabel, drawStateLine, popupHtml,
     asOf, statRow, summaryLoading, facts, loadingHtml, emptyHtml,
     table, csvCell, filterSelect, searchBox, lineChart, bandChart,
     makeMap, pointLayer, areaLayer, explorer, MISSOURI,

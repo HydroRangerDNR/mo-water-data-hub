@@ -1,28 +1,35 @@
 /*
-  The app shell: the tab bar, the page address, and the shared Hub object.
+  The app shell: the binding (masthead and plate index), the page address,
+  and the shared Hub object.
 
-  The page has eight tabs (see docs/FRONTEND.md). The part of the address
-  after "#" says which tab is open and with which settings, for example
-  "#/lakes?id=HAST". Because the tab is in the address, every tab can be
-  bookmarked or shared, and the browser's Back and Forward buttons move
-  between tabs.
+  The hub is set as a state water atlas (DESIGN.md, ARCHITECTURE.md
+  section 4). Its plate index (index.html) lists Plates 1 to 8 and About.
+  Plates 1 to 7 and About are views of this page; Plate 8, Drawdown, is its
+  own page (drawdown/index.html), so its entry is an ordinary link and
+  never a view here. The part of the address after "#" says which plate is
+  open and with which settings, for example "#/lakes?id=HAST". Because the
+  plate is in the address, every plate can be bookmarked or shared, and
+  the browser's Back and Forward buttons move between plates.
 
   What the shell does:
-    - reads the tab list from the links in the tab bar (index.html), so the
-      tabs are written down in one place only;
-    - creates one <section> for a tab the first time it is opened, and asks
-      that tab's code (its "view") to build its contents there;
-    - hides the other tabs' sections (they keep their contents, so a map or
-      a finished survey is still there when the visitor comes back);
-    - marks the open tab in the tab bar (aria-current="page") and on
+    - reads the list of views from the plate index's links whose address
+      starts with "#/" (nav[aria-label="Hub sections"] in index.html), so
+      the plates are written down in one place only;
+    - creates one <section> for a plate the first time it is opened, and
+      asks that plate's code (its "view") to build its contents there;
+    - hides the other plates' sections (they keep their contents, so a map
+      or a finished survey is still there when the visitor comes back);
+    - marks the open plate in the index (aria-current="page") and on
       <main> (data-open-tab), changes the browser tab's title, and moves
-      keyboard focus to the new tab's heading;
-    - shows a plain message in a tab whose code is missing or fails, while
-      the rest of the site keeps working;
+      keyboard focus to the new plate's heading;
+    - shows a plain message in a plate whose code is missing or fails,
+      while the rest of the site keeps working;
     - shows when the data were last refreshed (from data/manifest.json), in
-      a header line that keeps one size so the page does not shift. With no
-      connection (the installed app, or the offline download package), the
-      line says "Offline: data as of <date>" instead.
+      a masthead line that keeps one size so the page does not shift. With
+      no connection (the installed app, or the offline download package),
+      the line says "Offline: data as of <date>" instead;
+    - writes the sitewide draft sentence (HubDraft.SITE, from js/draft.js)
+      into the colophon.
 
   Each view file adds itself to Hub.views, for example
       Hub.views.lakes = { id, label, mount(container, params), update(params), shown() }.
@@ -34,13 +41,20 @@
   const SITE_NAME = "Missouri Water Data Hub";
   const PILOT_LABEL = "MoDNR Water Resources Center public-data pilot";
 
-  // ---- The tab list, read from the tab bar in index.html -----------------------
+  // ---- The views, read from the plate index in index.html ---------------------------
+  // Only the links whose address starts with "#/" are views of this page;
+  // Plate 8's link (drawdown/index.html) opens its own page. A link's label
+  // is its plate's name (".at-index__name"), without the number in its box.
   const tabLinks = [...document.querySelectorAll('nav[aria-label="Hub sections"] a[href^="#/"]')];
-  const tabs = new Map(tabLinks.map((link) => [link.getAttribute("href").slice(2), {
-    id: link.getAttribute("href").slice(2),
-    label: link.textContent.trim(),
-    link,
-  }]));
+  const tabs = new Map(tabLinks.map((link) => {
+    const name = link.querySelector(".at-index__name");
+    return [link.getAttribute("href").slice(2), {
+      id: link.getAttribute("href").slice(2),
+      label: (name ? name.textContent : link.textContent).trim(),
+      plate: link.dataset.plate || null,
+      link,
+    }];
+  }));
   const main = document.getElementById("main");
 
   // ---- Data files: each one downloaded once per visit -----------------------------
@@ -215,16 +229,16 @@
     currentId = id;
     const thisShow = ++showCount;
 
-    // Tab bar and browser title. <main> also names the open tab
-    // (data-open-tab), so the page's styles can give a tab its own layout:
-    // the Overview's map runs the full width of the window
-    // (css/overview.css).
+    // Plate index and browser title. <main> also names the open plate
+    // (data-open-tab), so the page's styles can give a plate its own
+    // layout (for example css/overview.css).
     main.dataset.openTab = id;
     for (const tab of tabs.values()) {
       if (tab.id === id) tab.link.setAttribute("aria-current", "page");
       else tab.link.removeAttribute("aria-current");
     }
-    document.title = `${tabs.get(id).label}: ${SITE_NAME} (${PILOT_LABEL})`;
+    const open = tabs.get(id);
+    document.title = `${open.plate ? `Plate ${open.plate}, ` : ""}${open.label}: ${SITE_NAME} (${PILOT_LABEL})`;
 
     // Hide every other tab's section.
     for (const [otherId, other] of entries) other.section.hidden = otherId !== id;
@@ -371,8 +385,18 @@
     announce,
   };
 
+  // ---- The sitewide draft sentence in the colophon ------------------------------------------
+  /* js/draft.js (loaded first) holds the sentence; it is written only
+     there, so the colophon reads it instead of repeating it. */
+  function showDraftNotice() {
+    const line = document.getElementById("site-draft");
+    const draft = window.HubDraft;
+    if (line && draft && draft.SITE) line.textContent = draft.SITE;
+  }
+
   // Start once every script on the page has run (so every view has added itself).
   function start() {
+    showDraftNotice();
     showRefreshDate();
     window.addEventListener("hashchange", show);
     show();

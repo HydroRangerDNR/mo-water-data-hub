@@ -1,0 +1,5018 @@
+{
+ "about": "Independent check numbers for the drawdown engine, written by Physics-Check. Not derived from the engine.",
+ "units": {
+  "rate_gpm": "gallons per minute",
+  "T_ft2_day": "square feet per day",
+  "S": "none",
+  "leakance_per_day": "1/day, null = no leakage",
+  "days": "days since pumping started",
+  "x_ft": "feet east of the pumping well",
+  "y_ft": "feet north of the pumping well",
+  "r_ft": "feet from the pumping well to the point",
+  "at_ft": "feet"
+ },
+ "conventions": [
+  "The pumping well is at (0, 0). The answer is the drop in feet at (x_ft, y_ft), except stream_share, which is a fraction from 0 to 1.",
+  "boundaries: {kind: river|wall, line: 'x', at_ft: 2000} is the straight, endless line x = 2000 ft. line 'y' is y = at_ft.",
+  "A river holds its level and cuts the full aquifer; a wall passes no water. A point across a river gets 0.",
+  "1 gpm = 192.5 cubic feet per day.",
+  "tolerance is the largest allowed absolute gap, in the answer's unit. answer null means the engine must refuse (well runs dry).",
+  "level core = the engine must match. extra = beyond the contract, a bonus check. grid = from a MODFLOW 6 grid model, wider tolerance."
+ ],
+ "count": 224,
+ "cases": [
+  {
+   "id": "theis-001",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 5280.0,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 7.459910811,
+   "tolerance": 0.00746,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "The shared test case: 1 million gallons a day for 180 days"
+  },
+  {
+   "id": "theis-002",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 26400.0,
+    "y_ft": 0,
+    "r_ft": 26400.0
+   },
+   "answer": 3.07612756,
+   "tolerance": 0.00308,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "The shared test case: 1 million gallons a day for 180 days"
+  },
+  {
+   "id": "theis-003",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 52800.0,
+    "y_ft": 0,
+    "r_ft": 52800.0
+   },
+   "answer": 1.402443311,
+   "tolerance": 0.0014,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "The shared test case: 1 million gallons a day for 180 days"
+  },
+  {
+   "id": "theis-004",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 5,
+    "T_ft2_day": 1,
+    "S": 1e-05,
+    "leakance_per_day": null,
+    "days": 1,
+    "x_ft": 1320,
+    "y_ft": 0,
+    "r_ft": 1320.0
+   },
+   "answer": 0.1885850722,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-005",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 5,
+    "T_ft2_day": 1,
+    "S": 0.0001,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 1320,
+    "y_ft": 0,
+    "r_ft": 1320.0
+   },
+   "answer": 127.483184,
+   "tolerance": 0.127,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-006",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2,
+    "T_ft2_day": 1,
+    "S": 0.001,
+    "leakance_per_day": null,
+    "days": 30,
+    "x_ft": 500,
+    "y_ft": 0,
+    "r_ft": 500.0
+   },
+   "answer": 1.335734822,
+   "tolerance": 0.00134,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-007",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 10,
+    "T_ft2_day": 10,
+    "S": 1e-05,
+    "leakance_per_day": null,
+    "days": 30,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 16.8799122,
+   "tolerance": 0.0169,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-008",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 10,
+    "T_ft2_day": 10,
+    "S": 0.0005,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 1320,
+    "y_ft": 0,
+    "r_ft": 1320.0
+   },
+   "answer": 25.30926642,
+   "tolerance": 0.0253,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-009",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 20,
+    "T_ft2_day": 50,
+    "S": 0.0001,
+    "leakance_per_day": null,
+    "days": 90,
+    "x_ft": 2640,
+    "y_ft": 0,
+    "r_ft": 2640.0
+   },
+   "answer": 16.62094416,
+   "tolerance": 0.0166,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-010",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 25,
+    "T_ft2_day": 100,
+    "S": 1e-05,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 26400,
+    "y_ft": 0,
+    "r_ft": 26400.0
+   },
+   "answer": 9.620145021,
+   "tolerance": 0.00962,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-011",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 50,
+    "T_ft2_day": 100,
+    "S": 0.05,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 500,
+    "y_ft": 0,
+    "r_ft": 500.0
+   },
+   "answer": 15.0466078,
+   "tolerance": 0.015,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-012",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 100,
+    "T_ft2_day": 300,
+    "S": 0.0002,
+    "leakance_per_day": null,
+    "days": 7,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 2.04579107,
+   "tolerance": 0.00205,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-013",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 150,
+    "T_ft2_day": 1000,
+    "S": 0.0001,
+    "leakance_per_day": null,
+    "days": 1,
+    "x_ft": 1320,
+    "y_ft": 0,
+    "r_ft": 1320.0
+   },
+   "answer": 5.973107953,
+   "tolerance": 0.00597,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-014",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 1000,
+    "S": 0.0001,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 26400,
+    "y_ft": 0,
+    "r_ft": 26400.0
+   },
+   "answer": 14.18814248,
+   "tolerance": 0.0142,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-015",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 1000,
+    "S": 0.005,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 9.569294249,
+   "tolerance": 0.00957,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-016",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 700,
+    "T_ft2_day": 3000,
+    "S": 0.0003,
+    "leakance_per_day": null,
+    "days": 60,
+    "x_ft": 10560,
+    "y_ft": 0,
+    "r_ft": 10560.0
+   },
+   "answer": 9.070967472,
+   "tolerance": 0.00907,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-017",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 5000,
+    "S": 0.001,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 15.30143616,
+   "tolerance": 0.0153,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-018",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1500,
+    "T_ft2_day": 15000,
+    "S": 0.0001,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 52800,
+    "y_ft": 0,
+    "r_ft": 52800.0
+   },
+   "answer": 5.819986691,
+   "tolerance": 0.00582,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-019",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1500,
+    "T_ft2_day": 15000,
+    "S": 0.005,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 26400,
+    "y_ft": 0,
+    "r_ft": 26400.0
+   },
+   "answer": 1.305635771,
+   "tolerance": 0.00131,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-020",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 800,
+    "T_ft2_day": 15000,
+    "S": 0.1,
+    "leakance_per_day": null,
+    "days": 90,
+    "x_ft": 1320,
+    "y_ft": 0,
+    "r_ft": 1320.0
+   },
+   "answer": 2.359901879,
+   "tolerance": 0.00236,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-021",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2000,
+    "T_ft2_day": 40000,
+    "S": 0.2,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 1320,
+    "y_ft": 0,
+    "r_ft": 1320.0
+   },
+   "answer": 2.948381326,
+   "tolerance": 0.00295,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-022",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2500,
+    "T_ft2_day": 50000,
+    "S": 0.3,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 1.302648141,
+   "tolerance": 0.0013,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-023",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 3000,
+    "T_ft2_day": 100000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 120,
+    "x_ft": 2640,
+    "y_ft": 0,
+    "r_ft": 2640.0
+   },
+   "answer": 1.503316694,
+   "tolerance": 0.0015,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-024",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 3000,
+    "T_ft2_day": 100000,
+    "S": 1e-05,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 52800,
+    "y_ft": 0,
+    "r_ft": 52800.0
+   },
+   "answer": 3.670268224,
+   "tolerance": 0.00367,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-025",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1200,
+    "T_ft2_day": 25000,
+    "S": 0.02,
+    "leakance_per_day": null,
+    "days": 0.5,
+    "x_ft": 660,
+    "y_ft": 0,
+    "r_ft": 660.0
+   },
+   "answer": 0.9831203883,
+   "tolerance": 0.000983,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-026",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 100000,
+    "S": 0.3,
+    "leakance_per_day": null,
+    "days": 1,
+    "x_ft": 26400,
+    "y_ft": 0,
+    "r_ft": 26400.0
+   },
+   "answer": 2.829513091e-231,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral"
+  },
+  {
+   "id": "theis-027",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 600,
+    "T_ft2_day": 4200,
+    "S": 0.0004,
+    "leakance_per_day": null,
+    "days": 120,
+    "x_ft": 3000,
+    "y_ft": -4000,
+    "r_ft": 5000.0
+   },
+   "answer": 10.35984575,
+   "tolerance": 0.0104,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "Point off both axes; r is 5,000 ft"
+  },
+  {
+   "id": "leaky-001",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": 1e-06,
+    "days": 180,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 7.023353503,
+   "tolerance": 0.00702,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-002",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": 1e-06,
+    "days": 180,
+    "x_ft": 26400,
+    "y_ft": 0,
+    "r_ft": 26400.0
+   },
+   "answer": 2.727706247,
+   "tolerance": 0.00273,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-003",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": 1e-06,
+    "days": 180,
+    "x_ft": 52800,
+    "y_ft": 0,
+    "r_ft": 52800.0
+   },
+   "answer": 1.182515368,
+   "tolerance": 0.00118,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-004",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 1000,
+    "S": 0.0001,
+    "leakance_per_day": 1e-07,
+    "days": 180,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 36.86076423,
+   "tolerance": 0.0369,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-005",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 1000,
+    "S": 0.005,
+    "leakance_per_day": 1e-07,
+    "days": 180,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 9.553261006,
+   "tolerance": 0.00955,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-006",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 1000,
+    "S": 0.0001,
+    "leakance_per_day": 0.0001,
+    "days": 180,
+    "x_ft": 1320,
+    "y_ft": 0,
+    "r_ft": 1320.0
+   },
+   "answer": 16.50503939,
+   "tolerance": 0.0165,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-007",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 1000,
+    "S": 0.001,
+    "leakance_per_day": 1e-05,
+    "days": 1,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 0.0009072135902,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-008",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 1000,
+    "S": 0.001,
+    "leakance_per_day": 1e-05,
+    "days": 30,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 7.314098514,
+   "tolerance": 0.00731,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-009",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 5000,
+    "S": 0.0005,
+    "leakance_per_day": 1e-08,
+    "days": 365,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 17.39717287,
+   "tolerance": 0.0174,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-010",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 5000,
+    "S": 0.0005,
+    "leakance_per_day": 1e-05,
+    "days": 10,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 6.148280773,
+   "tolerance": 0.00615,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-011",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 5000,
+    "S": 0.0005,
+    "leakance_per_day": 1e-05,
+    "days": 365,
+    "x_ft": 26400,
+    "y_ft": 0,
+    "r_ft": 26400.0
+   },
+   "answer": 2.003741689,
+   "tolerance": 0.002,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-012",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 5000,
+    "S": 0.005,
+    "leakance_per_day": 1e-06,
+    "days": 90,
+    "x_ft": 10560,
+    "y_ft": 0,
+    "r_ft": 10560.0
+   },
+   "answer": 2.677195218,
+   "tolerance": 0.00268,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-013",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1500,
+    "T_ft2_day": 15000,
+    "S": 0.0001,
+    "leakance_per_day": 1e-07,
+    "days": 365,
+    "x_ft": 52800,
+    "y_ft": 0,
+    "r_ft": 52800.0
+   },
+   "answer": 5.340938172,
+   "tolerance": 0.00534,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-014",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1500,
+    "T_ft2_day": 15000,
+    "S": 0.005,
+    "leakance_per_day": 0.0001,
+    "days": 20,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 2.206447833,
+   "tolerance": 0.00221,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-015",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1500,
+    "T_ft2_day": 15000,
+    "S": 0.001,
+    "leakance_per_day": 1e-06,
+    "days": 180,
+    "x_ft": 26400,
+    "y_ft": 0,
+    "r_ft": 26400.0
+   },
+   "answer": 3.202941288,
+   "tolerance": 0.0032,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-016",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1500,
+    "T_ft2_day": 15000,
+    "S": 0.001,
+    "leakance_per_day": 0.001,
+    "days": 365,
+    "x_ft": 2640,
+    "y_ft": 0,
+    "r_ft": 2640.0
+   },
+   "answer": 2.083853992,
+   "tolerance": 0.00208,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-017",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 50,
+    "T_ft2_day": 100,
+    "S": 0.0001,
+    "leakance_per_day": 1e-06,
+    "days": 30,
+    "x_ft": 2640,
+    "y_ft": 0,
+    "r_ft": 2640.0
+   },
+   "answer": 16.10215984,
+   "tolerance": 0.0161,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-018",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 20,
+    "T_ft2_day": 10,
+    "S": 1e-05,
+    "leakance_per_day": 1e-08,
+    "days": 365,
+    "x_ft": 1320,
+    "y_ft": 0,
+    "r_ft": 1320.0
+   },
+   "answer": 178.4234207,
+   "tolerance": 0.178,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-019",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 5,
+    "T_ft2_day": 1,
+    "S": 0.0001,
+    "leakance_per_day": 1e-07,
+    "days": 180,
+    "x_ft": 1320,
+    "y_ft": 0,
+    "r_ft": 1320.0
+   },
+   "answer": 75.06965869,
+   "tolerance": 0.0751,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-020",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2500,
+    "T_ft2_day": 100000,
+    "S": 0.001,
+    "leakance_per_day": 0.001,
+    "days": 1,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 0.5935927114,
+   "tolerance": 0.000594,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-021",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2500,
+    "T_ft2_day": 100000,
+    "S": 0.05,
+    "leakance_per_day": 0.0001,
+    "days": 60,
+    "x_ft": 2640,
+    "y_ft": 0,
+    "r_ft": 2640.0
+   },
+   "answer": 1.363748246,
+   "tolerance": 0.00136,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-022",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 5000,
+    "S": 1e-05,
+    "leakance_per_day": 1e-08,
+    "days": 1,
+    "x_ft": 26400,
+    "y_ft": 0,
+    "r_ft": 26400.0
+   },
+   "answer": 2.441356842,
+   "tolerance": 0.00244,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; same answer from de Hoog Laplace inversion"
+  },
+  {
+   "id": "leaky-023",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 5000,
+    "S": 0.0001,
+    "leakance_per_day": 1e-05,
+    "days": 365,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0
+   },
+   "answer": 9.774122465,
+   "tolerance": 0.00977,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "Fully settled: equals the steady-state K0 answer 9.77412"
+  },
+  {
+   "id": "leaky-024",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 1000,
+    "S": 0.0001,
+    "leakance_per_day": 0.001,
+    "days": 365,
+    "x_ft": 1320,
+    "y_ft": 0,
+    "r_ft": 1320.0
+   },
+   "answer": 4.149953125,
+   "tolerance": 0.00415,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "Fully settled: equals the steady-state K0 answer 4.14995"
+  },
+  {
+   "id": "river-001",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": -1000,
+    "y_ft": 0,
+    "r_ft": 1000.0,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 2000
+     }
+    ]
+   },
+   "answer": 2.286209242,
+   "tolerance": 0.00229,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river-002",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 1000,
+    "y_ft": 0,
+    "r_ft": 1000.0,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 2000
+     }
+    ]
+   },
+   "answer": 1.620727183,
+   "tolerance": 0.00162,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river-003",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 1500,
+    "y_ft": 2500,
+    "r_ft": 2915.475947,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 2000
+     }
+    ]
+   },
+   "answer": 0.2800701636,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river-004",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2000,
+    "T_ft2_day": 60000,
+    "S": 0.2,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": -5280,
+    "y_ft": 0,
+    "r_ft": 5280.0,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 660
+     }
+    ]
+   },
+   "answer": 0.210327669,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river-005",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 300,
+    "T_ft2_day": 3000,
+    "S": 0.1,
+    "leakance_per_day": null,
+    "days": 90,
+    "x_ft": 0,
+    "y_ft": 1320,
+    "r_ft": 1320.0,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": -1500
+     }
+    ]
+   },
+   "answer": 1.808771329,
+   "tolerance": 0.00181,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river-006",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1500,
+    "T_ft2_day": 100000,
+    "S": 0.25,
+    "leakance_per_day": null,
+    "days": 30,
+    "x_ft": 2640,
+    "y_ft": 1000,
+    "r_ft": 2823.047998,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 5280
+     }
+    ]
+   },
+   "answer": 0.2867521307,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river-007",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": -5280,
+    "y_ft": 0,
+    "r_ft": 5280.0,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 10560
+     }
+    ]
+   },
+   "answer": 4.383783251,
+   "tolerance": 0.00438,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river-008",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": 1e-06,
+    "days": 180,
+    "x_ft": -5280,
+    "y_ft": 0,
+    "r_ft": 5280.0,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 10560
+     }
+    ]
+   },
+   "answer": 4.295647256,
+   "tolerance": 0.0043,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river-009",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 8000,
+    "S": 0.02,
+    "leakance_per_day": null,
+    "days": 10,
+    "x_ft": 0,
+    "y_ft": 2000,
+    "r_ft": 2000.0,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "y",
+      "at_ft": 3000
+     }
+    ]
+   },
+   "answer": 0.7897715888,
+   "tolerance": 0.00079,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river-010",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 800,
+    "T_ft2_day": 12000,
+    "S": 0.05,
+    "leakance_per_day": null,
+    "days": 1,
+    "x_ft": 400,
+    "y_ft": -900,
+    "r_ft": 984.8857802,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 1000
+     }
+    ]
+   },
+   "answer": 0.2131444578,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river-011",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 2600,
+    "y_ft": 0,
+    "r_ft": 2600.0,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 2000
+     }
+    ]
+   },
+   "answer": 0.0,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges",
+   "note": "The point is across the river, so the fully connected river shields it: zero"
+  },
+  {
+   "id": "wall-001",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 1000,
+    "y_ft": 0,
+    "r_ft": 1000.0,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 2000
+     }
+    ]
+   },
+   "answer": 4.502942359,
+   "tolerance": 0.0045,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "wall-002",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": -2000,
+    "y_ft": 1500,
+    "r_ft": 2500.0,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 2000
+     }
+    ]
+   },
+   "answer": 3.163698725,
+   "tolerance": 0.00316,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "wall-003",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 300,
+    "T_ft2_day": 3000,
+    "S": 0.1,
+    "leakance_per_day": null,
+    "days": 90,
+    "x_ft": 0,
+    "y_ft": 1320,
+    "r_ft": 1320.0,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -1500
+     }
+    ]
+   },
+   "answer": 2.486948371,
+   "tolerance": 0.00249,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "wall-004",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": -5280,
+    "y_ft": 0,
+    "r_ft": 5280.0,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 5280
+     }
+    ]
+   },
+   "answer": 11.89781728,
+   "tolerance": 0.0119,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "wall-005",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": 1e-07,
+    "days": 180,
+    "x_ft": 26400,
+    "y_ft": 0,
+    "r_ft": 26400.0,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 31680
+     }
+    ]
+   },
+   "answer": 5.23067317,
+   "tolerance": 0.00523,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "wall-006",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 1000,
+    "S": 0.0001,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 0,
+    "y_ft": 5280,
+    "r_ft": 5280.0,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "y",
+      "at_ft": -2640
+     }
+    ]
+   },
+   "answer": 76.52174343,
+   "tolerance": 0.0765,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "wall-007",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2000,
+    "T_ft2_day": 60000,
+    "S": 0.2,
+    "leakance_per_day": null,
+    "days": 30,
+    "x_ft": 1300,
+    "y_ft": 0,
+    "r_ft": 1300.0,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 1320
+     }
+    ]
+   },
+   "answer": 2.552191756,
+   "tolerance": 0.00255,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "wall-008",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 150,
+    "T_ft2_day": 500,
+    "S": 0.01,
+    "leakance_per_day": null,
+    "days": 7,
+    "x_ft": 400,
+    "y_ft": 300,
+    "r_ft": 500.0,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 800
+     }
+    ]
+   },
+   "answer": 6.914647134,
+   "tolerance": 0.00691,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river_wall-001",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": -1000,
+    "y_ft": 0,
+    "r_ft": 1000.0,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 1500
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -3780
+     }
+    ]
+   },
+   "answer": 2.239286927,
+   "tolerance": 0.00224,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river_wall-002",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": -3000,
+    "y_ft": 2000,
+    "r_ft": 3605.551275,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 1500
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -3780
+     }
+    ]
+   },
+   "answer": 1.175565844,
+   "tolerance": 0.00118,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river_wall-003",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2000,
+    "T_ft2_day": 60000,
+    "S": 0.2,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": -5280,
+    "y_ft": 0,
+    "r_ft": 5280.0,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 2640
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -7920
+     }
+    ]
+   },
+   "answer": 0.860069754,
+   "tolerance": 0.00086,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river_wall-004",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2000,
+    "T_ft2_day": 60000,
+    "S": 0.2,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 1320,
+    "y_ft": 5280,
+    "r_ft": 5442.499426,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 2640
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -7920
+     }
+    ]
+   },
+   "answer": 0.1841655762,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river_wall-005",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 10000,
+    "S": 0.1,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 1000,
+    "y_ft": 0,
+    "r_ft": 1000.0,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 1320
+     },
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": -1320
+     }
+    ]
+   },
+   "answer": 2.781545389,
+   "tolerance": 0.00278,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river_wall-006",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 10000,
+    "S": 0.1,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 1000,
+    "y_ft": 6000,
+    "r_ft": 6082.76253,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 1320
+     },
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": -1320
+     }
+    ]
+   },
+   "answer": 0.1197609516,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river_wall-007",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 3000,
+    "T_ft2_day": 100000,
+    "S": 0.05,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": -10000,
+    "y_ft": 0,
+    "r_ft": 10000.0,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 5280
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -15840
+     }
+    ]
+   },
+   "answer": 0.8213853724,
+   "tolerance": 0.000821,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river_wall-008",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 250,
+    "T_ft2_day": 2000,
+    "S": 0.08,
+    "leakance_per_day": null,
+    "days": 5,
+    "x_ft": -300,
+    "y_ft": 200,
+    "r_ft": 360.5551275,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 700
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -900
+     }
+    ]
+   },
+   "answer": 1.944227629,
+   "tolerance": 0.00194,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river_wall-009",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 400,
+    "T_ft2_day": 5000,
+    "S": 0.001,
+    "leakance_per_day": 1e-06,
+    "days": 180,
+    "x_ft": -4000,
+    "y_ft": 1000,
+    "r_ft": 4123.105626,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 5280
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -5280
+     }
+    ]
+   },
+   "answer": 4.33019291,
+   "tolerance": 0.00433,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "river_wall-010",
+   "kind": "river_wall",
+   "level": "extra",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": -1000,
+    "y_ft": 800,
+    "r_ft": 1280.624847,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 1500
+     },
+     {
+      "kind": "wall",
+      "line": "y",
+      "at_ft": -2000
+     }
+    ]
+   },
+   "answer": 1.929899189,
+   "tolerance": 0.00193,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges",
+   "note": "River and wall meet at a right angle"
+  },
+  {
+   "id": "river_wall-011",
+   "kind": "river_wall",
+   "level": "extra",
+   "inputs": {
+    "rate_gpm": 600,
+    "T_ft2_day": 7000,
+    "S": 0.003,
+    "leakance_per_day": null,
+    "days": 60,
+    "x_ft": 900,
+    "y_ft": 2500,
+    "r_ft": 2657.066051,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 4000
+     },
+     {
+      "kind": "wall",
+      "line": "y",
+      "at_ft": 5280
+     }
+    ]
+   },
+   "answer": 3.251956004,
+   "tolerance": 0.00325,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges",
+   "note": "River and wall meet at a right angle"
+  },
+  {
+   "id": "strip-001",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 0,
+    "y_ft": 2640,
+    "r_ft": 2640.0,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -2640
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 2640
+     }
+    ]
+   },
+   "answer": 3.061306511,
+   "tolerance": 0.00306,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "strip-002",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 2000,
+    "y_ft": 0,
+    "r_ft": 2000.0,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -2640
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 2640
+     }
+    ]
+   },
+   "answer": 6.226815408,
+   "tolerance": 0.00623,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "strip-003",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": -1000,
+    "y_ft": 10560,
+    "r_ft": 10607.24281,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -1320
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 3960
+     }
+    ]
+   },
+   "answer": 1.312095288,
+   "tolerance": 0.00131,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "strip-004",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 8000,
+    "S": 0.1,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 0,
+    "y_ft": 1320,
+    "r_ft": 1320.0,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -1320
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 1320
+     }
+    ]
+   },
+   "answer": 11.17740107,
+   "tolerance": 0.0112,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "strip-005",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2000,
+    "T_ft2_day": 60000,
+    "S": 0.2,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 5280,
+    "y_ft": 5280,
+    "r_ft": 7467.047609,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -10560
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 10560
+     }
+    ]
+   },
+   "answer": 0.5950935185,
+   "tolerance": 0.000595,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "strip-006",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2000,
+    "T_ft2_day": 60000,
+    "S": 0.2,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 0,
+    "y_ft": 26400,
+    "r_ft": 26400.0,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -5280
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 5280
+     }
+    ]
+   },
+   "answer": 0.1336486439,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "strip-007",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 300,
+    "T_ft2_day": 100000,
+    "S": 0.001,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 0,
+    "y_ft": 52800,
+    "r_ft": 52800.0,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -1000
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 1640
+     }
+    ]
+   },
+   "answer": 18.25248649,
+   "tolerance": 0.0183,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "strip-008",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 200,
+    "T_ft2_day": 1500,
+    "S": 0.05,
+    "leakance_per_day": null,
+    "days": 2,
+    "x_ft": 300,
+    "y_ft": 0,
+    "r_ft": 300.0,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -400
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 900
+     }
+    ]
+   },
+   "answer": 1.526340463,
+   "tolerance": 0.00153,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "strip-009",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 5000,
+    "S": 0.0005,
+    "leakance_per_day": 1e-06,
+    "days": 180,
+    "x_ft": 1000,
+    "y_ft": 5280,
+    "r_ft": 5373.86267,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -2640
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 2640
+     }
+    ]
+   },
+   "answer": 68.65783042,
+   "tolerance": 0.0687,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges"
+  },
+  {
+   "id": "multi-001",
+   "kind": "multi",
+   "level": "core",
+   "inputs": {
+    "wells": [
+     {
+      "x_ft": 0,
+      "y_ft": 0,
+      "rate_gpm": 694.4,
+      "start_day": 0,
+      "stop_day": null
+     },
+     {
+      "x_ft": 5280,
+      "y_ft": 0,
+      "rate_gpm": 300,
+      "start_day": 0,
+      "stop_day": null
+     }
+    ],
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 2640,
+    "y_ft": 0
+   },
+   "answer": 13.43536682,
+   "tolerance": 0.0134,
+   "how": "direct numerical integration (scipy quad) of the well-function integral, one well at a time, then added"
+  },
+  {
+   "id": "multi-002",
+   "kind": "multi",
+   "level": "core",
+   "inputs": {
+    "wells": [
+     {
+      "x_ft": 0,
+      "y_ft": 0,
+      "rate_gpm": 694.4,
+      "start_day": 0,
+      "stop_day": null
+     },
+     {
+      "x_ft": 5280,
+      "y_ft": 0,
+      "rate_gpm": 300,
+      "start_day": 0,
+      "stop_day": null
+     },
+     {
+      "x_ft": -7000,
+      "y_ft": 9000,
+      "rate_gpm": 450,
+      "start_day": 0,
+      "stop_day": null
+     }
+    ],
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": 1e-06,
+    "days": 180,
+    "x_ft": 2000,
+    "y_ft": 4000
+   },
+   "answer": 13.90659469,
+   "tolerance": 0.0139,
+   "how": "direct numerical integration (scipy quad) of the well-function integral, one well at a time, then added"
+  },
+  {
+   "id": "multi-003",
+   "kind": "multi",
+   "level": "core",
+   "inputs": {
+    "wells": [
+     {
+      "x_ft": 0,
+      "y_ft": 0,
+      "rate_gpm": 500,
+      "start_day": 0,
+      "stop_day": null
+     },
+     {
+      "x_ft": 1320,
+      "y_ft": 1320,
+      "rate_gpm": 500,
+      "start_day": 0,
+      "stop_day": null
+     },
+     {
+      "x_ft": -1320,
+      "y_ft": 1320,
+      "rate_gpm": 500,
+      "start_day": 0,
+      "stop_day": null
+     },
+     {
+      "x_ft": 0,
+      "y_ft": -2640,
+      "rate_gpm": 500,
+      "start_day": 0,
+      "stop_day": null
+     }
+    ],
+    "T_ft2_day": 30000,
+    "S": 0.2,
+    "leakance_per_day": null,
+    "days": 120,
+    "x_ft": 0,
+    "y_ft": 1320
+   },
+   "answer": 2.721150817,
+   "tolerance": 0.00272,
+   "how": "direct numerical integration (scipy quad) of the well-function integral, one well at a time, then added"
+  },
+  {
+   "id": "multi-004",
+   "kind": "multi",
+   "level": "core",
+   "inputs": {
+    "wells": [
+     {
+      "x_ft": 0,
+      "y_ft": 0,
+      "rate_gpm": 500,
+      "start_day": 0,
+      "stop_day": 90
+     },
+     {
+      "x_ft": 4000,
+      "y_ft": 0,
+      "rate_gpm": 400,
+      "start_day": 30,
+      "stop_day": 150
+     }
+    ],
+    "T_ft2_day": 5000,
+    "S": 0.0004,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 2000,
+    "y_ft": 3000
+   },
+   "answer": 3.023478816,
+   "tolerance": 0.00302,
+   "how": "direct numerical integration (scipy quad) of the well-function integral, one well at a time, then added"
+  },
+  {
+   "id": "multi-005",
+   "kind": "multi",
+   "level": "core",
+   "inputs": {
+    "wells": [
+     {
+      "x_ft": 0,
+      "y_ft": 0,
+      "rate_gpm": 500,
+      "start_day": 0,
+      "stop_day": 90
+     },
+     {
+      "x_ft": 4000,
+      "y_ft": 0,
+      "rate_gpm": 400,
+      "start_day": 30,
+      "stop_day": 150
+     }
+    ],
+    "T_ft2_day": 5000,
+    "S": 0.0004,
+    "leakance_per_day": null,
+    "days": 60,
+    "x_ft": 2000,
+    "y_ft": 3000
+   },
+   "answer": 12.58013637,
+   "tolerance": 0.0126,
+   "how": "direct numerical integration (scipy quad) of the well-function integral, one well at a time, then added",
+   "note": "Second well has run 30 days"
+  },
+  {
+   "id": "multi-006",
+   "kind": "multi",
+   "level": "core",
+   "inputs": {
+    "wells": [
+     {
+      "x_ft": 0,
+      "y_ft": 0,
+      "rate_gpm": 800,
+      "start_day": 0,
+      "stop_day": null
+     },
+     {
+      "x_ft": 26400,
+      "y_ft": 0,
+      "rate_gpm": 800,
+      "start_day": 0,
+      "stop_day": null
+     }
+    ],
+    "T_ft2_day": 12000,
+    "S": 0.001,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 52800,
+    "y_ft": 0
+   },
+   "answer": 4.187524313,
+   "tolerance": 0.00419,
+   "how": "direct numerical integration (scipy quad) of the well-function integral, one well at a time, then added"
+  },
+  {
+   "id": "multi-007",
+   "kind": "multi",
+   "level": "core",
+   "inputs": {
+    "wells": [
+     {
+      "x_ft": 0,
+      "y_ft": 0,
+      "rate_gpm": 200,
+      "start_day": 0,
+      "stop_day": 30
+     },
+     {
+      "x_ft": 0,
+      "y_ft": 0,
+      "rate_gpm": 200,
+      "start_day": 60,
+      "stop_day": 90
+     },
+     {
+      "x_ft": 0,
+      "y_ft": 0,
+      "rate_gpm": 200,
+      "start_day": 120,
+      "stop_day": 150
+     }
+    ],
+    "T_ft2_day": 1500,
+    "S": 0.0002,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 5280,
+    "y_ft": 0
+   },
+   "answer": 2.337100987,
+   "tolerance": 0.00234,
+   "how": "direct numerical integration (scipy quad) of the well-function integral, one well at a time, then added",
+   "note": "One well, three on-off cycles"
+  },
+  {
+   "id": "multi-008",
+   "kind": "multi",
+   "level": "core",
+   "inputs": {
+    "wells": [
+     {
+      "x_ft": 0,
+      "y_ft": 0,
+      "rate_gpm": 100,
+      "start_day": 0,
+      "stop_day": null
+     },
+     {
+      "x_ft": 10,
+      "y_ft": 0,
+      "rate_gpm": -100,
+      "start_day": 0,
+      "stop_day": null
+     }
+    ],
+    "T_ft2_day": 1000,
+    "S": 0.001,
+    "leakance_per_day": null,
+    "days": 10,
+    "x_ft": 1000,
+    "y_ft": 0
+   },
+   "answer": -0.03003879282,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral, one well at a time, then added",
+   "note": "Pumping and injecting side by side: nearly cancels"
+  },
+  {
+   "id": "multi-009",
+   "kind": "multi",
+   "level": "core",
+   "inputs": {
+    "wells": [
+     {
+      "x_ft": 0,
+      "y_ft": 0,
+      "rate_gpm": 1000,
+      "start_day": 0,
+      "stop_day": null
+     },
+     {
+      "x_ft": -1000,
+      "y_ft": 2000,
+      "rate_gpm": 600,
+      "start_day": 0,
+      "stop_day": null
+     }
+    ],
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": -500,
+    "y_ft": 1000,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 1500
+     }
+    ]
+   },
+   "answer": 2.92765472,
+   "tolerance": 0.00293,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges, one well at a time, then added",
+   "note": "Two wells beside a river"
+  },
+  {
+   "id": "multi-010",
+   "kind": "multi",
+   "level": "extra",
+   "inputs": {
+    "wells": [
+     {
+      "x_ft": 0,
+      "y_ft": 0,
+      "rate_gpm": 1000,
+      "start_day": 0,
+      "stop_day": null
+     },
+     {
+      "x_ft": -1000,
+      "y_ft": 2000,
+      "rate_gpm": 600,
+      "start_day": 0,
+      "stop_day": null
+     }
+    ],
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": -500,
+    "y_ft": 1000,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 1500
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -3780
+     }
+    ]
+   },
+   "answer": 7.538321245,
+   "tolerance": 0.00754,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges, one well at a time, then added",
+   "note": "Two wells in a strip valley"
+  },
+  {
+   "id": "recovery-001",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": null,
+    "days": 181,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0,
+    "pump_days": 180
+   },
+   "answer": 6.638061453,
+   "tolerance": 0.00664,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-002",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": null,
+    "days": 210,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0,
+    "pump_days": 180
+   },
+   "answer": 2.683315702,
+   "tolerance": 0.00268,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-003",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": null,
+    "days": 545,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0,
+    "pump_days": 180
+   },
+   "answer": 0.5560420014,
+   "tolerance": 0.000556,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-004",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": null,
+    "days": 200,
+    "x_ft": 52800,
+    "y_ft": 0,
+    "r_ft": 52800.0,
+    "pump_days": 180
+   },
+   "answer": 1.474494082,
+   "tolerance": 0.00147,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-005",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": 1e-06,
+    "days": 270,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0,
+    "pump_days": 180
+   },
+   "answer": 1.112911475,
+   "tolerance": 0.00111,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-006",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 1000,
+    "S": 0.0001,
+    "leakance_per_day": null,
+    "days": 60,
+    "x_ft": 1320,
+    "y_ft": 0,
+    "r_ft": 1320.0,
+    "pump_days": 30
+   },
+   "answer": 5.303486481,
+   "tolerance": 0.0053,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-007",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 1000,
+    "S": 0.005,
+    "leakance_per_day": 1e-05,
+    "days": 120,
+    "x_ft": 5280,
+    "y_ft": 0,
+    "r_ft": 5280.0,
+    "pump_days": 90
+   },
+   "answer": 5.070199736,
+   "tolerance": 0.00507,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-008",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 1000,
+    "y_ft": 0,
+    "r_ft": 1000.0,
+    "pump_days": 90
+   },
+   "answer": 0.5229879389,
+   "tolerance": 0.000523,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-009",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 1000,
+    "y_ft": 0,
+    "r_ft": 1000.0,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 2000
+     }
+    ],
+    "pump_days": 90
+   },
+   "answer": 0.05907735021,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-010",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 10,
+    "T_ft2_day": 10,
+    "S": 0.0001,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 1320,
+    "y_ft": 0,
+    "r_ft": 1320.0,
+    "pump_days": 7
+   },
+   "answer": 0.2930830446,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-011",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2000,
+    "T_ft2_day": 60000,
+    "S": 0.2,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 2640,
+    "y_ft": 0,
+    "r_ft": 2640.0,
+    "pump_days": 365
+   },
+   "answer": 1.82766699,
+   "tolerance": 0.00183,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "thinning-001",
+   "kind": "thinning",
+   "level": "core",
+   "inputs": {
+    "drop_full_thickness_ft": 5,
+    "thickness_ft": 100
+   },
+   "answer": 5.131670195,
+   "tolerance": 0.00513,
+   "how": "exact root of s = d - d^2/(2b)"
+  },
+  {
+   "id": "thinning-002",
+   "kind": "thinning",
+   "level": "core",
+   "inputs": {
+    "drop_full_thickness_ft": 20,
+    "thickness_ft": 100
+   },
+   "answer": 22.54033308,
+   "tolerance": 0.0225,
+   "how": "exact root of s = d - d^2/(2b)"
+  },
+  {
+   "id": "thinning-003",
+   "kind": "thinning",
+   "level": "core",
+   "inputs": {
+    "drop_full_thickness_ft": 49.9,
+    "thickness_ft": 100
+   },
+   "answer": 95.52786405,
+   "tolerance": 0.0955,
+   "how": "exact root of s = d - d^2/(2b)"
+  },
+  {
+   "id": "thinning-004",
+   "kind": "thinning",
+   "level": "core",
+   "inputs": {
+    "drop_full_thickness_ft": 50,
+    "thickness_ft": 100
+   },
+   "answer": 100.0,
+   "tolerance": 0.1,
+   "how": "exact root of s = d - d^2/(2b)"
+  },
+  {
+   "id": "thinning-005",
+   "kind": "thinning",
+   "level": "core",
+   "inputs": {
+    "drop_full_thickness_ft": 51,
+    "thickness_ft": 100
+   },
+   "answer": null,
+   "tolerance": null,
+   "how": "exact root of s = d - d^2/(2b)",
+   "note": "More than half the thickness: no answer, the well cannot supply this rate"
+  },
+  {
+   "id": "thinning-006",
+   "kind": "thinning",
+   "level": "core",
+   "inputs": {
+    "drop_full_thickness_ft": 0.5,
+    "thickness_ft": 30
+   },
+   "answer": 0.5042375925,
+   "tolerance": 0.000504,
+   "how": "exact root of s = d - d^2/(2b)"
+  },
+  {
+   "id": "thinning-007",
+   "kind": "thinning",
+   "level": "core",
+   "inputs": {
+    "drop_full_thickness_ft": 10,
+    "thickness_ft": 40
+   },
+   "answer": 11.71572875,
+   "tolerance": 0.0117,
+   "how": "exact root of s = d - d^2/(2b)"
+  },
+  {
+   "id": "thinning-008",
+   "kind": "thinning",
+   "level": "core",
+   "inputs": {
+    "drop_full_thickness_ft": 3,
+    "thickness_ft": 25
+   },
+   "answer": 3.205505282,
+   "tolerance": 0.00321,
+   "how": "exact root of s = d - d^2/(2b)"
+  },
+  {
+   "id": "thinning-009",
+   "kind": "thinning",
+   "level": "core",
+   "inputs": {
+    "drop_full_thickness_ft": 100,
+    "thickness_ft": 1200
+   },
+   "answer": 104.554885,
+   "tolerance": 0.105,
+   "how": "exact root of s = d - d^2/(2b)"
+  },
+  {
+   "id": "thinning-010",
+   "kind": "thinning",
+   "level": "core",
+   "inputs": {
+    "drop_full_thickness_ft": 0,
+    "thickness_ft": 80
+   },
+   "answer": 0.0,
+   "tolerance": 0.0001,
+   "how": "exact root of s = d - d^2/(2b)"
+  },
+  {
+   "id": "thinning-011",
+   "kind": "thinning",
+   "level": "core",
+   "inputs": {
+    "drop_full_thickness_ft": 12,
+    "thickness_ft": 60
+   },
+   "answer": 13.52419985,
+   "tolerance": 0.0135,
+   "how": "exact root of s = d - d^2/(2b)"
+  },
+  {
+   "id": "thinning-012",
+   "kind": "thinning",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 13000,
+    "S": 0.15,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 200,
+    "y_ft": 0,
+    "r_ft": 200.0,
+    "drop_full_thickness_ft": 7.984401163,
+    "thickness_ft": 65
+   },
+   "answer": 8.546232643,
+   "tolerance": 0.00855,
+   "how": "direct numerical integration (scipy quad) of the well-function integral, then the exact root of s = d - d^2/(2b)"
+  },
+  {
+   "id": "thinning-013",
+   "kind": "thinning",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 300,
+    "T_ft2_day": 2400,
+    "S": 0.1,
+    "leakance_per_day": null,
+    "days": 90,
+    "x_ft": 100,
+    "y_ft": 0,
+    "r_ft": 100.0,
+    "drop_full_thickness_ft": 11.8442261,
+    "thickness_ft": 40
+   },
+   "answer": 14.456666,
+   "tolerance": 0.0145,
+   "how": "direct numerical integration (scipy quad) of the well-function integral, then the exact root of s = d - d^2/(2b)"
+  },
+  {
+   "id": "thinning-014",
+   "kind": "thinning",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1500,
+    "T_ft2_day": 40000,
+    "S": 0.2,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 1320,
+    "y_ft": 0,
+    "r_ft": 1320.0,
+    "drop_full_thickness_ft": 2.613880709,
+    "thickness_ft": 100
+   },
+   "answer": 2.648965808,
+   "tolerance": 0.00265,
+   "how": "direct numerical integration (scipy quad) of the well-function integral, then the exact root of s = d - d^2/(2b)"
+  },
+  {
+   "id": "stream_share-001",
+   "kind": "stream_share",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "stream_distance_ft": 2000,
+    "days": 180
+   },
+   "answer": 0.7728299927,
+   "tolerance": 0.000773,
+   "how": "numerical integration of the Glover-Balmer bell curve (complementary error function)",
+   "note": "Answer is a fraction, 0 to 1. Multiply by the rate for gallons per minute."
+  },
+  {
+   "id": "stream_share-002",
+   "kind": "stream_share",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "stream_distance_ft": 2000,
+    "days": 30
+   },
+   "answer": 0.4795001222,
+   "tolerance": 0.00048,
+   "how": "numerical integration of the Glover-Balmer bell curve (complementary error function)",
+   "note": "Answer is a fraction, 0 to 1. Multiply by the rate for gallons per minute."
+  },
+  {
+   "id": "stream_share-003",
+   "kind": "stream_share",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "stream_distance_ft": 2000,
+    "days": 1
+   },
+   "answer": 0.0001075111767,
+   "tolerance": 0.0001,
+   "how": "numerical integration of the Glover-Balmer bell curve (complementary error function)",
+   "note": "Answer is a fraction, 0 to 1. Multiply by the rate for gallons per minute."
+  },
+  {
+   "id": "stream_share-004",
+   "kind": "stream_share",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 3000,
+    "S": 0.1,
+    "stream_distance_ft": 5280,
+    "days": 365
+   },
+   "answer": 0.2592071985,
+   "tolerance": 0.000259,
+   "how": "numerical integration of the Glover-Balmer bell curve (complementary error function)",
+   "note": "Answer is a fraction, 0 to 1. Multiply by the rate for gallons per minute."
+  },
+  {
+   "id": "stream_share-005",
+   "kind": "stream_share",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2000,
+    "T_ft2_day": 60000,
+    "S": 0.2,
+    "stream_distance_ft": 660,
+    "days": 90
+   },
+   "answer": 0.928434527,
+   "tolerance": 0.000928,
+   "how": "numerical integration of the Glover-Balmer bell curve (complementary error function)",
+   "note": "Answer is a fraction, 0 to 1. Multiply by the rate for gallons per minute."
+  },
+  {
+   "id": "stream_share-006",
+   "kind": "stream_share",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 3000,
+    "T_ft2_day": 100000,
+    "S": 0.3,
+    "stream_distance_ft": 10560,
+    "days": 365
+   },
+   "answer": 0.4984312274,
+   "tolerance": 0.000498,
+   "how": "numerical integration of the Glover-Balmer bell curve (complementary error function)",
+   "note": "Answer is a fraction, 0 to 1. Multiply by the rate for gallons per minute."
+  },
+  {
+   "id": "stream_share-007",
+   "kind": "stream_share",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 200,
+    "T_ft2_day": 500,
+    "S": 0.05,
+    "stream_distance_ft": 100,
+    "days": 10
+   },
+   "answer": 0.8230632738,
+   "tolerance": 0.000823,
+   "how": "numerical integration of the Glover-Balmer bell curve (complementary error function)",
+   "note": "Answer is a fraction, 0 to 1. Multiply by the rate for gallons per minute."
+  },
+  {
+   "id": "stream_share-008",
+   "kind": "stream_share",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "stream_distance_ft": 5280,
+    "days": 180
+   },
+   "answer": 0.9423701971,
+   "tolerance": 0.000942,
+   "how": "numerical integration of the Glover-Balmer bell curve (complementary error function)",
+   "note": "Answer is a fraction, 0 to 1. Multiply by the rate for gallons per minute."
+  },
+  {
+   "id": "stream_share-009",
+   "kind": "stream_share",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 100,
+    "T_ft2_day": 100,
+    "S": 0.2,
+    "stream_distance_ft": 5280,
+    "days": 365
+   },
+   "answer": 2.341067037e-18,
+   "tolerance": 0.0001,
+   "how": "numerical integration of the Glover-Balmer bell curve (complementary error function)",
+   "note": "Answer is a fraction, 0 to 1. Multiply by the rate for gallons per minute."
+  },
+  {
+   "id": "stream_share-010",
+   "kind": "stream_share",
+   "level": "extra",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 20000,
+    "S": 0.15,
+    "stream_distance_ft": 1500,
+    "wall_behind_well_ft": 3780,
+    "days": 180
+   },
+   "answer": 0.9343138164,
+   "tolerance": 0.000934,
+   "how": "de Hoog Laplace inversion of the strip-aquifer answer",
+   "note": "A wall behind the well (river 1500 ft one way, wall 3780 ft the other) raises the share above Glover-Balmer 0.8286"
+  },
+  {
+   "id": "stream_share-011",
+   "kind": "stream_share",
+   "level": "extra",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 60000,
+    "S": 0.2,
+    "stream_distance_ft": 2640,
+    "wall_behind_well_ft": 7920,
+    "days": 365
+   },
+   "answer": 0.9567963356,
+   "tolerance": 0.000957,
+   "how": "de Hoog Laplace inversion of the strip-aquifer answer",
+   "note": "A wall behind the well (river 2640 ft one way, wall 7920 ft the other) raises the share above Glover-Balmer 0.8584"
+  },
+  {
+   "id": "stream_share-012",
+   "kind": "stream_share",
+   "level": "extra",
+   "inputs": {
+    "rate_gpm": 1000,
+    "T_ft2_day": 10000,
+    "S": 0.1,
+    "stream_distance_ft": 1320,
+    "wall_behind_well_ft": 1320,
+    "days": 365
+   },
+   "answer": 0.9999977996,
+   "tolerance": 0.001,
+   "how": "de Hoog Laplace inversion of the strip-aquifer answer",
+   "note": "A wall behind the well (river 1320 ft one way, wall 1320 ft the other) raises the share above Glover-Balmer 0.8772"
+  },
+  {
+   "id": "pumping_well-001",
+   "kind": "pumping_well",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": null,
+    "days": 180,
+    "x_ft": 0.5,
+    "y_ft": 0,
+    "r_ft": 0.5
+   },
+   "answer": 33.18466864,
+   "tolerance": 0.0332,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "Aquifer drop at the well radius r_ft. No well loss and no partial-opening loss is included."
+  },
+  {
+   "id": "pumping_well-002",
+   "kind": "pumping_well",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 694.4,
+    "T_ft2_day": 7661,
+    "S": 0.000517,
+    "leakance_per_day": 1e-06,
+    "days": 180,
+    "x_ft": 0.5,
+    "y_ft": 0,
+    "r_ft": 0.5
+   },
+   "answer": 32.74026904,
+   "tolerance": 0.0327,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "Aquifer drop at the well radius r_ft. No well loss and no partial-opening loss is included."
+  },
+  {
+   "id": "pumping_well-003",
+   "kind": "pumping_well",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 150,
+    "T_ft2_day": 300,
+    "S": 0.0001,
+    "leakance_per_day": null,
+    "days": 30,
+    "x_ft": 0.25,
+    "y_ft": 0,
+    "r_ft": 0.25
+   },
+   "answer": 167.7162902,
+   "tolerance": 0.168,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "Aquifer drop at the well radius r_ft. No well loss and no partial-opening loss is included."
+  },
+  {
+   "id": "pumping_well-004",
+   "kind": "pumping_well",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 10,
+    "T_ft2_day": 20,
+    "S": 0.0001,
+    "leakance_per_day": null,
+    "days": 1,
+    "x_ft": 0.25,
+    "y_ft": 0,
+    "r_ft": 0.25
+   },
+   "answer": 120.9235375,
+   "tolerance": 0.121,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "Aquifer drop at the well radius r_ft. No well loss and no partial-opening loss is included."
+  },
+  {
+   "id": "pumping_well-005",
+   "kind": "pumping_well",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1500,
+    "T_ft2_day": 60000,
+    "S": 0.2,
+    "leakance_per_day": null,
+    "days": 365,
+    "x_ft": 1.0,
+    "y_ft": 0,
+    "r_ft": 1.0
+   },
+   "answer": 7.399111131,
+   "tolerance": 0.0074,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "Aquifer drop at the well radius r_ft. No well loss and no partial-opening loss is included."
+  },
+  {
+   "id": "pumping_well-006",
+   "kind": "pumping_well",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 500,
+    "T_ft2_day": 1000,
+    "S": 0.001,
+    "leakance_per_day": 1e-05,
+    "days": 365,
+    "x_ft": 0.333,
+    "y_ft": 0,
+    "r_ft": 0.333
+   },
+   "answer": 159.6662479,
+   "tolerance": 0.16,
+   "how": "direct numerical integration (scipy quad) of the well-function integral",
+   "note": "Aquifer drop at the well radius r_ft. No well loss and no partial-opening loss is included."
+  },
+  {
+   "id": "theis-028",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 9.74,
+    "T_ft2_day": 4.33,
+    "S": 0.0029,
+    "leakance_per_day": null,
+    "days": 64.5,
+    "x_ft": 624.0,
+    "y_ft": 465.0,
+    "r_ft": 778.2037008
+   },
+   "answer": 3.098188638,
+   "tolerance": 0.0031,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "theis-029",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 10.3,
+    "T_ft2_day": 121.0,
+    "S": 0.000573,
+    "leakance_per_day": null,
+    "days": 9.49,
+    "x_ft": 1930.0,
+    "y_ft": -2380.0,
+    "r_ft": 3064.196469
+   },
+   "answer": 0.2162005265,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "theis-030",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 504.0,
+    "T_ft2_day": 32700.0,
+    "S": 0.00295,
+    "leakance_per_day": null,
+    "days": 1.0,
+    "x_ft": -1780.0,
+    "y_ft": -352.0,
+    "r_ft": 1814.470722
+   },
+   "answer": 0.4948644352,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "theis-031",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 640.0,
+    "T_ft2_day": 71200.0,
+    "S": 0.00401,
+    "leakance_per_day": null,
+    "days": 238.0,
+    "x_ft": 4900.0,
+    "y_ft": -903.0,
+    "r_ft": 4982.510311
+   },
+   "answer": 0.8189669117,
+   "tolerance": 0.000819,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "theis-032",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 177.0,
+    "T_ft2_day": 36900.0,
+    "S": 1.51e-05,
+    "leakance_per_day": null,
+    "days": 174.0,
+    "x_ft": 16100.0,
+    "y_ft": -691.0,
+    "r_ft": 16114.82178
+   },
+   "answer": 0.6032747536,
+   "tolerance": 0.000603,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "theis-033",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1490.0,
+    "T_ft2_day": 10600.0,
+    "S": 0.000619,
+    "leakance_per_day": null,
+    "days": 26.9,
+    "x_ft": 2170.0,
+    "y_ft": -621.0,
+    "r_ft": 2257.108992
+   },
+   "answer": 11.44750782,
+   "tolerance": 0.0114,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "theis-034",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 24.5,
+    "T_ft2_day": 12.5,
+    "S": 0.00119,
+    "leakance_per_day": null,
+    "days": 128.0,
+    "x_ft": 449.0,
+    "y_ft": -334.0,
+    "r_ft": 559.6043245
+   },
+   "answer": 69.76422838,
+   "tolerance": 0.0698,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "theis-035",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 41.6,
+    "T_ft2_day": 5.07,
+    "S": 9.44e-05,
+    "leakance_per_day": null,
+    "days": 20.5,
+    "x_ft": 2190.0,
+    "y_ft": 750.0,
+    "r_ft": 2314.865007
+   },
+   "answer": 19.39018068,
+   "tolerance": 0.0194,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "theis-036",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2810.0,
+    "T_ft2_day": 306.0,
+    "S": 0.0959,
+    "leakance_per_day": null,
+    "days": 288.0,
+    "x_ft": 3230.0,
+    "y_ft": -1530.0,
+    "r_ft": 3574.045327
+   },
+   "answer": 1.011234268,
+   "tolerance": 0.00101,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "theis-037",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 175.0,
+    "T_ft2_day": 30800.0,
+    "S": 0.114,
+    "leakance_per_day": null,
+    "days": 14.5,
+    "x_ft": 780.0,
+    "y_ft": -2030.0,
+    "r_ft": 2174.695381
+   },
+   "answer": 0.07844222566,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "theis-038",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 97.3,
+    "T_ft2_day": 4430.0,
+    "S": 0.00144,
+    "leakance_per_day": null,
+    "days": 75.4,
+    "x_ft": -2180.0,
+    "y_ft": -6880.0,
+    "r_ft": 7217.118539
+   },
+   "answer": 0.7933968185,
+   "tolerance": 0.000793,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "theis-039",
+   "kind": "theis",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1470.0,
+    "T_ft2_day": 340.0,
+    "S": 0.000912,
+    "leakance_per_day": null,
+    "days": 58.3,
+    "x_ft": -3130.0,
+    "y_ft": 14400.0,
+    "r_ft": 14736.24443
+   },
+   "answer": 1.654881775,
+   "tolerance": 0.00165,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-025",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2950.0,
+    "T_ft2_day": 161.0,
+    "S": 0.000276,
+    "leakance_per_day": 9.51e-06,
+    "days": 2.61,
+    "x_ft": 1920.0,
+    "y_ft": -2360.0,
+    "r_ft": 3042.367499
+   },
+   "answer": 25.52332156,
+   "tolerance": 0.0255,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-026",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2160.0,
+    "T_ft2_day": 68900.0,
+    "S": 0.011,
+    "leakance_per_day": 0.000191,
+    "days": 21.5,
+    "x_ft": -319.0,
+    "y_ft": 677.0,
+    "r_ft": 748.3916087
+   },
+   "answer": 2.859414288,
+   "tolerance": 0.00286,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-027",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 267.0,
+    "T_ft2_day": 1860.0,
+    "S": 1.29e-05,
+    "leakance_per_day": 5.85e-07,
+    "days": 67.2,
+    "x_ft": -4540.0,
+    "y_ft": 1360.0,
+    "r_ft": 4739.324846
+   },
+   "answer": 11.40157786,
+   "tolerance": 0.0114,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-028",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 445.0,
+    "T_ft2_day": 4780.0,
+    "S": 0.0212,
+    "leakance_per_day": 0.000352,
+    "days": 3.6,
+    "x_ft": 1710.0,
+    "y_ft": -643.0,
+    "r_ft": 1826.896001
+   },
+   "answer": 0.2867185291,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-029",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 72.9,
+    "T_ft2_day": 843.0,
+    "S": 7.09e-05,
+    "leakance_per_day": 6.68e-05,
+    "days": 8.48,
+    "x_ft": -1760.0,
+    "y_ft": 2230.0,
+    "r_ft": 2840.862545
+   },
+   "answer": 1.498487778,
+   "tolerance": 0.0015,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-030",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1290.0,
+    "T_ft2_day": 1170.0,
+    "S": 0.00129,
+    "leakance_per_day": 2.58e-08,
+    "days": 10.1,
+    "x_ft": 11100.0,
+    "y_ft": -2680.0,
+    "r_ft": 11418.94916
+   },
+   "answer": 0.1094848218,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-031",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 6.13,
+    "T_ft2_day": 140.0,
+    "S": 0.00138,
+    "leakance_per_day": 1.27e-05,
+    "days": 219.0,
+    "x_ft": -3140.0,
+    "y_ft": 2030.0,
+    "r_ft": 3739.050682
+   },
+   "answer": 0.4444734485,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-032",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 33.1,
+    "T_ft2_day": 74.9,
+    "S": 0.000122,
+    "leakance_per_day": 3.23e-07,
+    "days": 19.8,
+    "x_ft": -653.0,
+    "y_ft": -3250.0,
+    "r_ft": 3314.952338
+   },
+   "answer": 7.418247498,
+   "tolerance": 0.00742,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-033",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1430.0,
+    "T_ft2_day": 903.0,
+    "S": 0.0243,
+    "leakance_per_day": 0.000112,
+    "days": 14.3,
+    "x_ft": -1160.0,
+    "y_ft": -2540.0,
+    "r_ft": 2792.346683
+   },
+   "answer": 0.1300330024,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-034",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 300.0,
+    "T_ft2_day": 22100.0,
+    "S": 0.0274,
+    "leakance_per_day": 2.26e-05,
+    "days": 191.0,
+    "x_ft": -23100.0,
+    "y_ft": -408.0,
+    "r_ft": 23103.60284
+   },
+   "answer": 0.0517766345,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-035",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1260.0,
+    "T_ft2_day": 2370.0,
+    "S": 1.54e-05,
+    "leakance_per_day": 3.64e-05,
+    "days": 9.26,
+    "x_ft": 370.0,
+    "y_ft": 2210.0,
+    "r_ft": 2240.7588
+   },
+   "answer": 23.51428989,
+   "tolerance": 0.0235,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-036",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 56.6,
+    "T_ft2_day": 1000.0,
+    "S": 2.55e-05,
+    "leakance_per_day": 1.92e-05,
+    "days": 13.1,
+    "x_ft": 1410.0,
+    "y_ft": 7260.0,
+    "r_ft": 7395.654129
+   },
+   "answer": 0.7047618511,
+   "tolerance": 0.000705,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-037",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 462.0,
+    "T_ft2_day": 3070.0,
+    "S": 0.000151,
+    "leakance_per_day": 1.34e-07,
+    "days": 49.4,
+    "x_ft": 1170.0,
+    "y_ft": -1660.0,
+    "r_ft": 2030.886506
+   },
+   "answer": 14.43621721,
+   "tolerance": 0.0144,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-038",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 10.9,
+    "T_ft2_day": 131.0,
+    "S": 0.00484,
+    "leakance_per_day": 4.77e-06,
+    "days": 36.5,
+    "x_ft": 1480.0,
+    "y_ft": 889.0,
+    "r_ft": 1726.47647
+   },
+   "answer": 0.4206059304,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-039",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 245.0,
+    "T_ft2_day": 3490.0,
+    "S": 0.000995,
+    "leakance_per_day": 1.44e-05,
+    "days": 21.4,
+    "x_ft": 643.0,
+    "y_ft": 625.0,
+    "r_ft": 896.7017341
+   },
+   "answer": 5.447847658,
+   "tolerance": 0.00545,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-040",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 86.7,
+    "T_ft2_day": 31200.0,
+    "S": 0.0854,
+    "leakance_per_day": 8.28e-08,
+    "days": 124.0,
+    "x_ft": -742.0,
+    "y_ft": -4240.0,
+    "r_ft": 4304.435387
+   },
+   "answer": 0.0767396823,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-041",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 880.0,
+    "T_ft2_day": 37300.0,
+    "S": 0.000362,
+    "leakance_per_day": 8.34e-05,
+    "days": 20.5,
+    "x_ft": 7810.0,
+    "y_ft": 6130.0,
+    "r_ft": 9928.393626
+   },
+   "answer": 0.7056520278,
+   "tolerance": 0.000706,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "leaky-042",
+   "kind": "leaky",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1190.0,
+    "T_ft2_day": 61500.0,
+    "S": 0.0102,
+    "leakance_per_day": 1.67e-07,
+    "days": 301.0,
+    "x_ft": -16400.0,
+    "y_ft": -492.0,
+    "r_ft": 16407.37834
+   },
+   "answer": 0.8150912569,
+   "tolerance": 0.000815,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river-012",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 61.7,
+    "T_ft2_day": 123.0,
+    "S": 0.000106,
+    "leakance_per_day": null,
+    "days": 3.98,
+    "x_ft": 1800.0,
+    "y_ft": -310.0,
+    "r_ft": 1826.499384,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 4590.0
+     }
+    ]
+   },
+   "answer": 9.937359637,
+   "tolerance": 0.00994,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river-013",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1290.0,
+    "T_ft2_day": 3670.0,
+    "S": 0.000346,
+    "leakance_per_day": null,
+    "days": 20.2,
+    "x_ft": 1910.0,
+    "y_ft": -944.0,
+    "r_ft": 2130.548286,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": -3100.0
+     }
+    ]
+   },
+   "answer": 14.08522098,
+   "tolerance": 0.0141,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river-014",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 223.0,
+    "T_ft2_day": 75500.0,
+    "S": 3.31e-05,
+    "leakance_per_day": null,
+    "days": 2.92,
+    "x_ft": 846.0,
+    "y_ft": -705.0,
+    "r_ft": 1101.245204,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 29500.0
+     }
+    ]
+   },
+   "answer": 0.3533908786,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river-015",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 45.9,
+    "T_ft2_day": 1130.0,
+    "S": 1.39e-05,
+    "leakance_per_day": null,
+    "days": 25.4,
+    "x_ft": -4600.0,
+    "y_ft": 4350.0,
+    "r_ft": 6331.074158,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": -23400.0
+     }
+    ]
+   },
+   "answer": 2.241751222,
+   "tolerance": 0.00224,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river-016",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 317.0,
+    "T_ft2_day": 2780.0,
+    "S": 0.00683,
+    "leakance_per_day": null,
+    "days": 3.04,
+    "x_ft": -320.0,
+    "y_ft": 589.0,
+    "r_ft": 670.3141055,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 5930.0
+     }
+    ]
+   },
+   "answer": 3.337799501,
+   "tolerance": 0.00334,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river-017",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 44.8,
+    "T_ft2_day": 8160.0,
+    "S": 1.17e-05,
+    "leakance_per_day": null,
+    "days": 267.0,
+    "x_ft": 9300.0,
+    "y_ft": 3790.0,
+    "r_ft": 10042.6142,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": -8030.0
+     }
+    ]
+   },
+   "answer": 0.1576091253,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river-018",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1200.0,
+    "T_ft2_day": 7320.0,
+    "S": 2.28e-05,
+    "leakance_per_day": null,
+    "days": 3.6,
+    "x_ft": -1380.0,
+    "y_ft": 724.0,
+    "r_ft": 1558.388912,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 1630.0
+     }
+    ]
+   },
+   "answer": 5.529634118,
+   "tolerance": 0.00553,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river-019",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 192.0,
+    "T_ft2_day": 72600.0,
+    "S": 0.037,
+    "leakance_per_day": null,
+    "days": 219.0,
+    "x_ft": 537.0,
+    "y_ft": 5060.0,
+    "r_ft": 5088.415176,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 852.0
+     }
+    ]
+   },
+   "answer": 0.001620699026,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river-020",
+   "kind": "river",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 13.5,
+    "T_ft2_day": 928.0,
+    "S": 1.43e-05,
+    "leakance_per_day": 4.09e-08,
+    "days": 178.0,
+    "x_ft": 19200.0,
+    "y_ft": -1400.0,
+    "r_ft": 19250.974,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": -5440.0
+     }
+    ]
+   },
+   "answer": 0.1921790401,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "wall-009",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 32.9,
+    "T_ft2_day": 784.0,
+    "S": 2.5e-05,
+    "leakance_per_day": null,
+    "days": 116.0,
+    "x_ft": 2530.0,
+    "y_ft": -759.0,
+    "r_ft": 2641.397547,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 25300.0
+     }
+    ]
+   },
+   "answer": 5.452188478,
+   "tolerance": 0.00545,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "wall-010",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1820.0,
+    "T_ft2_day": 6000.0,
+    "S": 2.86e-05,
+    "leakance_per_day": null,
+    "days": 60.3,
+    "x_ft": -5890.0,
+    "y_ft": -1150.0,
+    "r_ft": 6001.216543,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 8530.0
+     }
+    ]
+   },
+   "answer": 49.56634873,
+   "tolerance": 0.0496,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "wall-011",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 39.9,
+    "T_ft2_day": 99.9,
+    "S": 0.000629,
+    "leakance_per_day": null,
+    "days": 52.2,
+    "x_ft": 1380.0,
+    "y_ft": 924.0,
+    "r_ft": 1660.775722,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -1680.0
+     }
+    ]
+   },
+   "answer": 14.45487429,
+   "tolerance": 0.0145,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "wall-012",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1270.0,
+    "T_ft2_day": 60.3,
+    "S": 0.000291,
+    "leakance_per_day": 0.000204,
+    "days": 2.41,
+    "x_ft": 467.0,
+    "y_ft": -1100.0,
+    "r_ft": 1195.026778,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -2050.0
+     }
+    ]
+   },
+   "answer": 43.28110695,
+   "tolerance": 0.0433,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "wall-013",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1080.0,
+    "T_ft2_day": 75.2,
+    "S": 0.000128,
+    "leakance_per_day": 0.00062,
+    "days": 134.0,
+    "x_ft": 682.0,
+    "y_ft": -324.0,
+    "r_ft": 755.0496672,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 24700.0
+     }
+    ]
+   },
+   "answer": 40.82878231,
+   "tolerance": 0.0408,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "wall-014",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 36.6,
+    "T_ft2_day": 2800.0,
+    "S": 0.000595,
+    "leakance_per_day": 3.38e-08,
+    "days": 315.0,
+    "x_ft": 306.0,
+    "y_ft": 6900.0,
+    "r_ft": 6906.781884,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 898.0
+     }
+    ]
+   },
+   "answer": 1.687921254,
+   "tolerance": 0.00169,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "wall-015",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 225.0,
+    "T_ft2_day": 4340.0,
+    "S": 0.000106,
+    "leakance_per_day": 2.52e-05,
+    "days": 1.52,
+    "x_ft": 15200.0,
+    "y_ft": -3520.0,
+    "r_ft": 15602.25625,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -12200.0
+     }
+    ]
+   },
+   "answer": 0.1422868639,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "wall-016",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 325.0,
+    "T_ft2_day": 27500.0,
+    "S": 1.88e-05,
+    "leakance_per_day": null,
+    "days": 354.0,
+    "x_ft": -7730.0,
+    "y_ft": -526.0,
+    "r_ft": 7747.87558,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 661.0
+     }
+    ]
+   },
+   "answer": 3.517367244,
+   "tolerance": 0.00352,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "wall-017",
+   "kind": "wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 7.14,
+    "T_ft2_day": 108.0,
+    "S": 9.81e-05,
+    "leakance_per_day": null,
+    "days": 259.0,
+    "x_ft": -2040.0,
+    "y_ft": -2440.0,
+    "r_ft": 3180.440221,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -14600.0
+     }
+    ]
+   },
+   "answer": 4.624941807,
+   "tolerance": 0.00462,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river_wall-012",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 668.0,
+    "T_ft2_day": 1.55,
+    "S": 2.51e-05,
+    "leakance_per_day": null,
+    "days": 30.6,
+    "x_ft": 3130.0,
+    "y_ft": 3660.0,
+    "r_ft": 4815.859217,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 5790.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -1360.0
+     }
+    ]
+   },
+   "answer": 80.66256162,
+   "tolerance": 0.0807,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river_wall-013",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 379.0,
+    "T_ft2_day": 1690.0,
+    "S": 0.000423,
+    "leakance_per_day": 0.000201,
+    "days": 48.9,
+    "x_ft": -641.0,
+    "y_ft": -7940.0,
+    "r_ft": 7965.832097,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 546.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -1050.0
+     }
+    ]
+   },
+   "answer": 0.003095590924,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river_wall-014",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 7.82,
+    "T_ft2_day": 3280.0,
+    "S": 2.81e-05,
+    "leakance_per_day": null,
+    "days": 16.8,
+    "x_ft": -440.0,
+    "y_ft": -1930.0,
+    "r_ft": 1979.520144,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 2650.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -3920.0
+     }
+    ]
+   },
+   "answer": 0.09335842771,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river_wall-015",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 405.0,
+    "T_ft2_day": 2110.0,
+    "S": 4e-05,
+    "leakance_per_day": null,
+    "days": 276.0,
+    "x_ft": -2130.0,
+    "y_ft": 3370.0,
+    "r_ft": 3986.702898,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 535.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -5460.0
+     }
+    ]
+   },
+   "answer": 1.051660099,
+   "tolerance": 0.00105,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river_wall-016",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 949.0,
+    "T_ft2_day": 342.0,
+    "S": 4.27e-05,
+    "leakance_per_day": 0.000281,
+    "days": 59.4,
+    "x_ft": -1030.0,
+    "y_ft": -633.0,
+    "r_ft": 1208.961951,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 711.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -8410.0
+     }
+    ]
+   },
+   "answer": 24.49690473,
+   "tolerance": 0.0245,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river_wall-017",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 2150.0,
+    "T_ft2_day": 36200.0,
+    "S": 0.000174,
+    "leakance_per_day": null,
+    "days": 6.13,
+    "x_ft": -626.0,
+    "y_ft": -9440.0,
+    "r_ft": 9460.733375,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 2820.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -849.0
+     }
+    ]
+   },
+   "answer": 0.1189949151,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river_wall-018",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 369.0,
+    "T_ft2_day": 709.0,
+    "S": 0.006,
+    "leakance_per_day": null,
+    "days": 13.9,
+    "x_ft": -441.0,
+    "y_ft": 1430.0,
+    "r_ft": 1496.456147,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 7750.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -1870.0
+     }
+    ]
+   },
+   "answer": 6.889246983,
+   "tolerance": 0.00689,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river_wall-019",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 430.0,
+    "T_ft2_day": 37400.0,
+    "S": 7.07e-05,
+    "leakance_per_day": null,
+    "days": 20.9,
+    "x_ft": 1680.0,
+    "y_ft": -309.0,
+    "r_ft": 1708.180611,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 3370.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -12700.0
+     }
+    ]
+   },
+   "answer": 0.3896643708,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river_wall-020",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 179.0,
+    "T_ft2_day": 154.0,
+    "S": 3.26e-05,
+    "leakance_per_day": null,
+    "days": 328.0,
+    "x_ft": 456.0,
+    "y_ft": -16900.0,
+    "r_ft": 16906.15083,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 2580.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -5720.0
+     }
+    ]
+   },
+   "answer": 1.070366419,
+   "tolerance": 0.00107,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river_wall-021",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 69.9,
+    "T_ft2_day": 17300.0,
+    "S": 0.000531,
+    "leakance_per_day": 1.33e-08,
+    "days": 27.1,
+    "x_ft": 2080.0,
+    "y_ft": 1700.0,
+    "r_ft": 2686.335794,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 14600.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -4970.0
+     }
+    ]
+   },
+   "answer": 0.3544432285,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river_wall-022",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 34.2,
+    "T_ft2_day": 12.6,
+    "S": 5.14e-05,
+    "leakance_per_day": 1.1e-08,
+    "days": 48.1,
+    "x_ft": 461.0,
+    "y_ft": 8410.0,
+    "r_ft": 8422.625541,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 8860.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -781.0
+     }
+    ]
+   },
+   "answer": 7.732823406,
+   "tolerance": 0.00773,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "river_wall-023",
+   "kind": "river_wall",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 408.0,
+    "T_ft2_day": 225.0,
+    "S": 0.000489,
+    "leakance_per_day": 8.56e-06,
+    "days": 52.2,
+    "x_ft": -849.0,
+    "y_ft": 435.0,
+    "r_ft": 953.952829,
+    "boundaries": [
+     {
+      "kind": "river",
+      "line": "x",
+      "at_ft": 6540.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -1590.0
+     }
+    ]
+   },
+   "answer": 141.1396309,
+   "tolerance": 0.141,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "strip-010",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 361.0,
+    "T_ft2_day": 37800.0,
+    "S": 0.000129,
+    "leakance_per_day": 1.26e-07,
+    "days": 9.55,
+    "x_ft": -7490.0,
+    "y_ft": -2320.0,
+    "r_ft": 7841.077732,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 8150.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -9850.0
+     }
+    ]
+   },
+   "answer": 2.795967511,
+   "tolerance": 0.0028,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "strip-011",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 546.0,
+    "T_ft2_day": 53800.0,
+    "S": 0.0777,
+    "leakance_per_day": null,
+    "days": 357.0,
+    "x_ft": -387.0,
+    "y_ft": -457.0,
+    "r_ft": 598.8472259,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 2480.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -677.0
+     }
+    ]
+   },
+   "answer": 5.640406467,
+   "tolerance": 0.00564,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "strip-012",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 48.3,
+    "T_ft2_day": 8.28,
+    "S": 4.39e-05,
+    "leakance_per_day": 2.27e-06,
+    "days": 6.45,
+    "x_ft": 1420.0,
+    "y_ft": -2520.0,
+    "r_ft": 2892.542135,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 11600.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -16300.0
+     }
+    ]
+   },
+   "answer": 5.063053188,
+   "tolerance": 0.00506,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "strip-013",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 294.0,
+    "T_ft2_day": 6360.0,
+    "S": 1.33e-05,
+    "leakance_per_day": null,
+    "days": 55.0,
+    "x_ft": -600.0,
+    "y_ft": -28500.0,
+    "r_ft": 28506.31509,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 6910.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -5910.0
+     }
+    ]
+   },
+   "answer": 54.10862441,
+   "tolerance": 0.0541,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "strip-014",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 16.0,
+    "T_ft2_day": 434.0,
+    "S": 0.000158,
+    "leakance_per_day": null,
+    "days": 6.04,
+    "x_ft": 331.0,
+    "y_ft": -6960.0,
+    "r_ft": 6967.866316,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 12000.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -15900.0
+     }
+    ]
+   },
+   "answer": 0.198901182,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "strip-015",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 970.0,
+    "T_ft2_day": 4000.0,
+    "S": 1.39e-05,
+    "leakance_per_day": 8.31e-08,
+    "days": 364.0,
+    "x_ft": -507.0,
+    "y_ft": -19300.0,
+    "r_ft": 19306.65815,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 3720.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -11200.0
+     }
+    ]
+   },
+   "answer": 301.7548289,
+   "tolerance": 0.302,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "strip-016",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 21.8,
+    "T_ft2_day": 29.0,
+    "S": 0.000108,
+    "leakance_per_day": null,
+    "days": 34.9,
+    "x_ft": -2530.0,
+    "y_ft": -307.0,
+    "r_ft": 2548.55822,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 807.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -18100.0
+     }
+    ]
+   },
+   "answer": 22.48080843,
+   "tolerance": 0.0225,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "strip-017",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 70.9,
+    "T_ft2_day": 2560.0,
+    "S": 4.1e-05,
+    "leakance_per_day": null,
+    "days": 45.6,
+    "x_ft": -2030.0,
+    "y_ft": -19100.0,
+    "r_ft": 19207.57403,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 4060.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -17900.0
+     }
+    ]
+   },
+   "answer": 5.282283672,
+   "tolerance": 0.00528,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "strip-018",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 155.0,
+    "T_ft2_day": 7300.0,
+    "S": 0.00159,
+    "leakance_per_day": null,
+    "days": 93.0,
+    "x_ft": -524.0,
+    "y_ft": 8930.0,
+    "r_ft": 8945.360585,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 10200.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -722.0
+     }
+    ]
+   },
+   "answer": 2.995067203,
+   "tolerance": 0.003,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "strip-019",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 685.0,
+    "T_ft2_day": 23.3,
+    "S": 0.000205,
+    "leakance_per_day": null,
+    "days": 41.4,
+    "x_ft": -921.0,
+    "y_ft": 6330.0,
+    "r_ft": 6396.650764,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 13000.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -3110.0
+     }
+    ]
+   },
+   "answer": 20.05678846,
+   "tolerance": 0.0201,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "strip-020",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 11.2,
+    "T_ft2_day": 2.65,
+    "S": 1.04e-05,
+    "leakance_per_day": null,
+    "days": 57.7,
+    "x_ft": 440.0,
+    "y_ft": -4740.0,
+    "r_ft": 4760.378136,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 622.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -2260.0
+     }
+    ]
+   },
+   "answer": 162.2986399,
+   "tolerance": 0.162,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "strip-021",
+   "kind": "strip",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 421.0,
+    "T_ft2_day": 17.4,
+    "S": 0.00986,
+    "leakance_per_day": 0.000184,
+    "days": 38.2,
+    "x_ft": 573.0,
+    "y_ft": -674.0,
+    "r_ft": 884.6496482,
+    "boundaries": [
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": 18400.0
+     },
+     {
+      "kind": "wall",
+      "line": "x",
+      "at_ft": -1130.0
+     }
+    ]
+   },
+   "answer": 3.086966396,
+   "tolerance": 0.00309,
+   "how": "direct numerical integration over pumping time of the spreading kernel between the edges; problem drawn at random with a fixed seed"
+  },
+  {
+   "id": "recovery-012",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 271.0,
+    "T_ft2_day": 17500.0,
+    "S": 0.00517,
+    "leakance_per_day": null,
+    "days": 4.13,
+    "x_ft": 380.0,
+    "y_ft": -3400.0,
+    "r_ft": 3421.169391,
+    "pump_days": 0.939
+   },
+   "answer": 0.04819939685,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-013",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 216.0,
+    "T_ft2_day": 11700.0,
+    "S": 0.000463,
+    "leakance_per_day": 0.000464,
+    "days": 5.73,
+    "x_ft": -654.0,
+    "y_ft": -1170.0,
+    "r_ft": 1340.379051,
+    "pump_days": 3.69
+   },
+   "answer": 0.01278361469,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-014",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 18.7,
+    "T_ft2_day": 104.0,
+    "S": 1.74e-05,
+    "leakance_per_day": 1.51e-07,
+    "days": 10.5,
+    "x_ft": 11900.0,
+    "y_ft": 333.0,
+    "r_ft": 11904.65829,
+    "pump_days": 3.59
+   },
+   "answer": 0.5322101566,
+   "tolerance": 0.000532,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-015",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 1310.0,
+    "T_ft2_day": 1450.0,
+    "S": 2.12e-05,
+    "leakance_per_day": null,
+    "days": 68.7,
+    "x_ft": -23200.0,
+    "y_ft": 17900.0,
+    "r_ft": 29302.73025,
+    "pump_days": 34.1
+   },
+   "answer": 8.89017169,
+   "tolerance": 0.00889,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-016",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 204.0,
+    "T_ft2_day": 30600.0,
+    "S": 0.00055,
+    "leakance_per_day": null,
+    "days": 7.63,
+    "x_ft": 432.0,
+    "y_ft": -20100.0,
+    "r_ft": 20104.64185,
+    "pump_days": 1.56
+   },
+   "answer": 0.01787974189,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-017",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 23.3,
+    "T_ft2_day": 62400.0,
+    "S": 0.000105,
+    "leakance_per_day": null,
+    "days": 161.0,
+    "x_ft": -549.0,
+    "y_ft": 5100.0,
+    "r_ft": 5129.464007,
+    "pump_days": 59.4
+   },
+   "answer": 0.002633010844,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-018",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 180.0,
+    "T_ft2_day": 10700.0,
+    "S": 8.07e-05,
+    "leakance_per_day": null,
+    "days": 144.0,
+    "x_ft": 2350.0,
+    "y_ft": 27400.0,
+    "r_ft": 27500.5909,
+    "pump_days": 89.1
+   },
+   "answer": 0.2443926674,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-019",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 52.4,
+    "T_ft2_day": 154.0,
+    "S": 0.0037,
+    "leakance_per_day": null,
+    "days": 33.9,
+    "x_ft": -484.0,
+    "y_ft": 483.0,
+    "r_ft": 683.772623,
+    "pump_days": 14.4
+   },
+   "answer": 2.580959328,
+   "tolerance": 0.00258,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  },
+  {
+   "id": "recovery-020",
+   "kind": "recovery",
+   "level": "core",
+   "inputs": {
+    "rate_gpm": 20.7,
+    "T_ft2_day": 8110.0,
+    "S": 4.01e-05,
+    "leakance_per_day": null,
+    "days": 42.4,
+    "x_ft": 2260.0,
+    "y_ft": -1880.0,
+    "r_ft": 2939.727879,
+    "pump_days": 32.9
+   },
+   "answer": 0.05845302624,
+   "tolerance": 0.0005,
+   "how": "direct numerical integration (scipy quad) of the well-function integral; problem drawn at random with a fixed seed",
+   "note": "days counts from the start of pumping; pumping stops at pump_days"
+  }
+ ]
+}

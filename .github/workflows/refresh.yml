@@ -2,10 +2,17 @@
 #
 # Every night GitHub runs this job on its own computers (not on any state
 # server). It downloads the public data, checks it, and saves any changes
-# to the repository. When it finishes, pages.yml publishes the website.
+# to the repository. When it finishes, pages.yml runs every project check
+# (scripts/check_all.sh) on the new commit and publishes the website only
+# if they all pass.
 #
 # If any check fails, the job stops, nothing is saved, and the run shows
 # red on the Actions tab, so the site keeps the last good data.
+#
+# The data is saved with the Actions token. A push made with that token
+# does not start other workflows, so checks.yml does not run on the data
+# commit by itself; the checks in pages.yml are what check it before it is
+# published. .github/scripts/test_workflows.py checks this file.
 
 name: Nightly data refresh
 
@@ -57,10 +64,17 @@ jobs:
           key: pipeline-cache-${{ github.run_id }}
           restore-keys: pipeline-cache-
 
+      # REFRESH_ALL is "--all" (rebuild everything) or empty (the usual
+      # nightly run). Written as an if, so an empty value adds no argument.
       - name: Download and build the data files
         env:
           REFRESH_ALL: ${{ inputs.refresh_all && '--all' || '' }}
-        run: python -m pipeline.build_all $REFRESH_ALL
+        run: |
+          if [ -n "$REFRESH_ALL" ]; then
+            python -m pipeline.build_all --all
+          else
+            python -m pipeline.build_all
+          fi
 
       - name: Keep the look-up tables for the next run
         if: always()
@@ -73,15 +87,24 @@ jobs:
         run: python -m unittest discover -s pipeline/tests -t . -v
 
       # The chart histories (site/data/history/) change every day, so they are
-      # not saved to the repository. They go to GitHub's cache instead, where
-      # the publish job picks up the newest copy. This runs only after the data
-      # checks pass, so a failed night never hands over bad histories.
-      - name: Hand the chart histories to the publish job
+      # not saved to the repository. They go to GitHub's cache instead. This
+      # runs only after the data checks pass, so a failed night never hands
+      # over bad histories.
+      # The cache name holds a fingerprint of the data files (site/data/
+      # without the histories), which are exactly the files the next step
+      # commits. So the checks (checks.yml) and the publish job (pages.yml)
+      # find the histories made with a commit's data by working out the same
+      # fingerprint from that commit. On a night with no new data the name
+      # already exists; GitHub keeps the earlier copy, shows a warning, and
+      # the job goes on.
+      - name: Hand the chart histories to the checks and the publish job
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: site/data/history
-          key: chart-history-${{ github.run_id }}
+          key: chart-history-data-${{ hashFiles('site/data/**', '!site/data/history/**') }}
 
+      # Saved with the Actions token: this push does not start checks.yml.
+      # pages.yml checks this commit before publishing it.
       - name: Save changed data files to the repository
         run: |
           git config user.name "github-actions[bot]"

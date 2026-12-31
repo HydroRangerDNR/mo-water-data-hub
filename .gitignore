@@ -30,3 +30,7 @@ site/data/history/
 # The offline download package, if built on a laptop (offline/build_offline_zip.py).
 # The publish workflow puts it on the "offline-latest" release instead.
 Missouri-Water-Data-Hub-offline.zip
+# The DNR county workbook and other internal files are never committed (ARCHITECTURE.md).
+*.xlsx
+# Node test output and local drawdown tool runs
+site/drawdown/**/node_modules/

@@ -4,14 +4,17 @@
   (DESIGN.md, "The Counted Ink Rule"). Every class here starts with "hg-".
 
   What is in this file, in order:
-    1. A graphic: the figure (caption, screening note, drawing, key,
-     summary), then its tables
+    1. A graphic: the figure (caption with its "Figure 7.N." number,
+     drawing, key, summary), then its tables
     2. Text inside the drawings (sizes match STYLES in graphics.js)
     3. "Not available" in place of a drawing
-    4. The drawdown table's assumed values
+    4. The printed report's frame: the drawdown draft sentence on every page
     5. The evidence board
     6. Saved surveys and the "What changed" table
     7. Narrow screens, reduced motion and paper
+
+  The pictures of the retired Python drawdown screening (DEC-86) and their
+  rules are gone; section 7.4's own look is in survey.css.
 
   Nothing here moves: there are no animations or transitions, so the
   reduced-motion setting needs no extra rule (style.css also switches off
@@ -22,14 +25,20 @@
 /* One graphic's box: the figure, then its tables and note. */
 .hg-block { margin: var(--space-6) 0 var(--space-8); max-width: 60rem; }
 .hg-figure { margin: 0; }
-/* The caption opens the figure like a plate's head: the title, the serif
-   italic line saying what is shown with its date in navy, and the source. */
+/* The caption opens the figure like a plate's head: the title, the upright
+   serif line saying what is shown with its date in navy, and the source. */
 .hg-cap { display: flex; flex-direction: column; gap: 2px; margin: 0 0 var(--space-3); padding-bottom: var(--space-2); border-bottom: 2px solid var(--navy); }
+/* The caption also carries the atlas's caption class (for its "Figure 7.N."
+   number, js/atlas.js); these rules keep the graphic's own caption look. */
+.hg-cap.at-caption { max-width: none; font: inherit; color: inherit; }
 .hg-cap__title { font-size: var(--text-base); font-weight: 700; line-height: 1.3; color: var(--navy); }
-.hg-cap__what { font-family: var(--font-plate); font-style: italic; font-size: var(--text-base); line-height: 1.35; color: var(--ink-soft); }
+/* "Figure 7.3." before the title, once it is written in. */
+.hg-cap__no { color: var(--ink); }
+.hg-cap__no:not(:empty) { margin-right: 0.35em; }
+.hg-cap__what { font-family: var(--font-plate); font-style: normal; font-size: var(--text-base); line-height: 1.35; color: var(--ink-soft); }
 .hg-cap__what time { font-weight: 600; color: var(--navy); }
 .hg-cap__source { font-size: var(--text-xs); line-height: 1.4; color: var(--ink-soft); }
-/* The screening label: a plain ruled box (no colored side bar). */
+/* A graphic's label line, when it has one: a plain ruled box. */
 .hg-screening {
   margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3);
   border: 1px solid var(--rule); border-radius: var(--radius); background: var(--tint-2);
@@ -65,7 +74,7 @@
 .hg-strong { font-size: 13px; font-weight: 700; }
 .hg-label { font-size: 12.5px; font-weight: 600; }
 .hg-note, .hg-tick { font-size: 12px; font-weight: 400; }
-.hg-svg .hg-water { font-family: var(--font-plate); font-style: italic; font-size: 13.5px; font-weight: 600; letter-spacing: 0.035em; }
+.hg-svg .hg-water { font-family: var(--font-water); font-style: italic; font-size: 13.5px; font-weight: 600; letter-spacing: 0.035em; }
 /* Letter colors (the halo copies keep the ground color given in the drawing). */
 .hg-lbl.hg-strong, .hg-lbl.hg-label { fill: var(--ink); }
 .hg-lbl.hg-note, .hg-lbl.hg-tick { fill: var(--ink-soft); }
@@ -79,12 +88,18 @@
 .hg-missing__title { margin: 0 0 var(--space-1); font-weight: 700; color: var(--navy); }
 .hg-missing__note { margin: 0; color: var(--ink-soft); font-size: var(--text-sm); max-width: 72ch; }
 
-/* ---- 4. The drawdown table's assumed values ----------------------------------------------------- */
-.hg-ddtable { margin: var(--space-4) 0 var(--space-8); max-width: 60rem; }
-.hg-assumptions__title { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-base); }
-.hg-assumptions { display: grid; grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-3); font-size: var(--text-sm); }
-.hg-assumptions dt { font-weight: 650; color: var(--ink); }
-.hg-assumptions dd { margin: 0; color: var(--ink); max-width: 64ch; }
+/* ---- 4. The printed report's frame ---------------------------------------------------------------
+   report.html sets the whole report in one table (js/report.js): its head
+   row holds the drawdown draft sentence (HubDraft.DRAWDOWN), and browsers
+   repeat a table's head row at the top of every printed page, so every
+   page of the report carries the sentence. On screen the frame is
+   invisible and the sentence shows once, at the top. */
+/* Fixed layout keeps the frame as wide as the page: a wide table inside
+   scrolls in its own box instead of widening the whole report. */
+.rp-frame { width: 100%; table-layout: fixed; border-collapse: collapse; background: none; font-size: inherit; }
+.rp-frame > thead > tr > td, .rp-frame > tbody > tr > td { padding: 0; border: 0; vertical-align: top; background: none; }
+.rp-frame > thead > tr > td { padding-bottom: var(--space-4); }
+.rp-draft { margin: 0; }
 
 /* ---- 5. The evidence board ---------------------------------------------------------------------
    One ruled row per item of the statute, all set alike: nothing in color,
@@ -154,11 +169,9 @@
 /* ---- 7. Narrow screens and paper -------------------------------------------------------------------- */
 @media (max-width: 720px) {
   .hg-entry { grid-template-columns: minmax(0, 1fr); }
-  .hg-assumptions { grid-template-columns: minmax(0, 1fr); }
-  .hg-assumptions dd { margin-bottom: var(--space-2); }
 }
 @media print {
-  .hg-block, .hg-ddtable, .hg-board { max-width: none; }
+  .hg-block, .hg-board { max-width: none; }
   /* Each figure (caption, drawing, key, summary) stays on one page; tables may run on. */
   .hg-figure, .hg-entry, .hg-missing { break-inside: avoid; }
   .hg-table tbody th { min-width: 0; }
@@ -193,13 +206,11 @@
      number it gives is in the figure's tables, so it is not printed. */
   .hg-summary { display: none; }
   .hg-screening { margin-bottom: 6pt; padding: 3pt 6pt; font-size: 9pt; }
-  /* Every well record, with its distance, is in the table of estimated drops
-     that follows, so the map's own list of records is not printed. */
-  .hg-table--onmap { display: none !important; }
-  /* The drawdown map: 4.4 inches wide (drawn at that width, graphics.js),
-     so under 3.8 inches tall, with its key in a column beside it. */
-  .hg-figure--plan { display: grid; grid-template-columns: 4.4in minmax(0, 1fr); column-gap: 12pt; align-items: start; }
-  .hg-figure--plan > * { grid-column: 1 / -1; }
-  .hg-figure--plan > .hg-plot { grid-column: 1; }
-  .hg-figure--plan > .hg-key { grid-column: 2; flex-direction: column; flex-wrap: nowrap; gap: 4pt; padding-top: 0; border-top: 0; }
+  /* The drawdown sentence at the top of every printed page (section 4).
+     The frame's rows may break across pages (style.css keeps ordinary
+     table rows whole, which would push the whole report off page 1). */
+  .rp-frame > tbody > tr, .rp-frame > thead > tr { break-inside: auto; }
+  .rp-frame > thead > tr > td { padding-bottom: 8pt; }
+  .rp-draft.at-notice { margin: 0; padding: 3pt 6pt; font-size: 9pt; line-height: 1.3; background: none; color: #000; border-color: #000; }
+  .rp-draft .at-draft { color: #000; border-color: #000; }
 }

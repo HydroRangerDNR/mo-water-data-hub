@@ -1,0 +1,36 @@
+/* Is that a big drop for this place? One answer, a choice of measured wells, one numbered figure, four facts. */
+.deep-normal .n-answer { font: 400 1.3125rem/1.45 var(--dp-serif); max-width: 46em; text-wrap: pretty; } .deep-normal .n-answer b { font-weight: 700; } .deep-normal .is-water { color: var(--water); }
+.deep-normal .n-say p + p { margin-top: var(--s2); font-size: var(--t-body); max-width: 66em; } .deep-normal .n-say .n-far + .n-answer { font-size: 1.3125rem; } .deep-normal .soft { color: var(--ink-2); }
+.deep-normal .n-far { border: 1px solid var(--ink); background: var(--dp-panel); padding: var(--s3) var(--s4); max-width: 46em; } .deep-normal .n-far b { font-weight: 700; }
+.deep-normal .n-say .deep-none { margin-top: var(--s3); }
+
+/* The measured wells to choose from: words on each button, the chosen one in ink */
+.deep-normal .n-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 330px)); gap: var(--s2); margin-top: var(--s4); }
+.deep-normal .n-pick button { text-align: left; border: 1px solid var(--ink); background: var(--dp-panel); padding: 9px 13px 10px; } .deep-normal .n-pick button:hover { background: var(--white); }
+.deep-normal .n-pick b, .deep-normal .n-pick span { display: block; line-height: 1.32; } .deep-normal .n-pick b { font: 700 1rem/1.3 var(--dp-serif); } .deep-normal .n-pick span { font-size: var(--t-small); color: var(--ink-2); }
+.deep-normal .n-pick button[aria-pressed=true] { background: var(--ink); color: var(--dp-panel); } .deep-normal .n-pick button[aria-pressed=true] span { color: var(--air-2, #E6DFD0); }
+
+/* The figure */
+.deep-normal .n-figure { margin-top: var(--s5); } .deep-normal .n-draw { position: relative; } .deep-normal .n-draw svg { display: block; overflow: visible; }
+.deep-normal .n-draw text { font: 500 13px var(--font); fill: var(--ink-2); font-variant-numeric: lining-nums tabular-nums; }
+.deep-normal .n-draw .bar-name { fill: var(--ink); font-size: 14px; } .deep-normal .n-draw .bar-value { fill: var(--ink); font: 400 21px var(--dp-serif); font-weight: 700; } .deep-normal .n-draw .bar-none { fill: var(--ink-2); font-size: 14px; font-style: italic; } .deep-normal .n-draw .key-name { font-size: 13px; } .deep-normal .n-draw .key-value { font-size: 14px; font-weight: 700; fill: var(--ink); }
+.deep-normal .years button { position: absolute; border-radius: 0; cursor: pointer; } .deep-normal .years button:focus-visible { outline: 3px solid var(--water); outline-offset: 1px; z-index: 2; }
+.deep-normal .n-year { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s4); align-items: start; margin-top: var(--s3); } .deep-normal .n-year p { font-size: var(--t-body); line-height: 1.45; min-height: 2.9em; padding-top: 4px; } .deep-normal .n-year b { font-weight: 700; }
+.deep-normal figcaption { max-width: 86ch; }
+
+/* Four facts from the record, each under a hairline */
+.deep-normal .n-facts dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 var(--s5); margin-top: var(--s5); } .deep-normal .n-facts div { border-top: 1px solid var(--ink); padding-top: var(--s2); }
+.deep-normal dt { font-size: var(--t-small); color: var(--ink-2); } .deep-normal dd b { display: block; font: 700 1.125rem/1.3 var(--dp-serif); margin: 1px 0 3px; } .deep-normal dd span { display: block; font-size: var(--t-small); line-height: 1.42; }
+.deep-normal .n-more { margin-top: var(--s4); font-size: var(--t-small); line-height: 1.45; } .deep-normal .n-more p { max-width: 74em; margin-bottom: var(--s2); }
+
+/* Every year in a table */
+.deep-normal .n-table { max-height: 420px; overflow: auto; margin-top: var(--s3); background: var(--dp-panel); border: 1px solid var(--ink); width: fit-content; max-width: 100%; }
+.deep-normal table { border-collapse: collapse; font-variant-numeric: lining-nums tabular-nums; } .deep-normal :is(th, td) { padding: 6px 16px 7px; text-align: right; font-weight: 450; } .deep-normal :is(th, td):first-child { text-align: left; }
+.deep-normal thead th { position: sticky; top: 0; background: var(--dp-panel); font-weight: 700; box-shadow: 0 1px 0 var(--ink); vertical-align: bottom; } .deep-normal tbody tr + tr > * { border-top: 1px solid var(--dp-hair); }
+.deep-normal td i { font-style: normal; color: var(--ink-2); display: inline-block; min-width: 7.4em; text-align: left; margin-left: var(--s2); }
+@media (max-width: 1159px) { .deep-normal .n-facts dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4) var(--s5); } }
+@media (max-width: 700px) {
+  .deep-normal .n-answer, .deep-normal .n-say .n-far + .n-answer { font-size: 1.1875rem; } .deep-normal .n-pick, .deep-normal .n-facts dl { grid-template-columns: minmax(0, 1fr); } .deep-normal .n-facts dl { gap: var(--s4); }
+  .deep-normal .n-year { grid-template-columns: 1fr 1fr; gap: var(--s3); } .deep-normal .n-year p { grid-column: 1 / -1; grid-row: 1; min-height: 8.7em; } .deep-normal .n-year button { padding: 12px 10px 13px; } .deep-normal .n-draw .bar-value { font-size: 18px; } .deep-normal .n-draw .bar-name { font-size: 13px; }
+  .deep-normal :is(th, td) { padding: 6px 8px 7px; } .deep-normal td i { display: block; min-width: 0; margin: 0; font-size: var(--t-label); }
+}

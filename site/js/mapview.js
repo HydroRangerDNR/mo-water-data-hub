@@ -87,7 +87,9 @@ function makeMap(elementId, options = {}) {
     scrollWheelZoom: false,
   }).fitBounds([[35.99, -95.78], [40.62, -89.09]]);
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
-  L.control.scale({ imperial: true, metric: false }).addTo(map);
+  // The atlas's scale bar and north arrow, inside the neat line (V2).
+  addAtlasScale(map);
+  addNorthArrow(map);
   if (wheelZoomWanted) zoomWithWheelOnlyAfterClick(map);
   addBasemap(map, { labelsAbove: basemapLabelsAbove });
   return map;
@@ -141,6 +143,81 @@ function zoomWithWheelOnlyAfterClick(map) {
   container.addEventListener("focusout", (event) => {
     if (!container.contains(event.relatedTarget)) turnOff();
   });
+}
+
+/*
+  The atlas's scale bar, as the approved plates draw it (V2): "0", a bar of
+  alternating navy and white quarters, the round length at its end and the
+  unit ("miles", or "feet" on a map zoomed in to less than a mile). The
+  length comes the way Leaflet's own scale finds it: the ground distance
+  across 120 pixels at the map's middle height, rounded down to 1, 2, 3 or 5
+  times a power of ten. Web maps stretch north to south, so the bar is
+  measured again whenever the map moves. Decoration for sighted readers
+  (the map's text and tables carry every distance), so hidden from screen
+  readers. Looks: .at-scalebar in css/style.css.
+*/
+const SCALE_MAX_PX = 120;
+
+/* 1, 2, 3 or 5 times a power of ten, at most n (as Leaflet's scale rounds). */
+function roundScaleLength(n) {
+  const pow10 = 10 ** (String(Math.floor(n)).length - 1);
+  const d = n / pow10;
+  return pow10 * (d >= 10 ? 10 : d >= 5 ? 5 : d >= 3 ? 3 : d >= 2 ? 2 : 1);
+}
+
+function addAtlasScale(map) {
+  const Scale = L.Control.extend({
+    options: { position: "bottomleft" },
+    onAdd() {
+      this._box = L.DomUtil.create("div", "at-scalebar");
+      this._box.setAttribute("aria-hidden", "true");
+      map.on("move zoom resize", this._update, this);
+      map.whenReady(this._update, this);
+      return this._box;
+    },
+    onRemove() { map.off("move zoom resize", this._update, this); },
+    _update() {
+      const y = map.getSize().y / 2;
+      if (!map.getSize().x) return;
+      const meters = map.distance(map.containerPointToLatLng([0, y]), map.containerPointToLatLng([SCALE_MAX_PX, y]));
+      const miles = meters / 1609.344;
+      const inMiles = miles >= 1;
+      const most = inMiles ? miles : meters * 3.2808399;
+      const length = roundScaleLength(most);
+      const width = Math.round((SCALE_MAX_PX * length) / most);
+      const unit = inMiles ? (length === 1 ? "mile" : "miles") : "feet";
+      const q = width / 4;
+      const parts = [0, 1, 2, 3].map((i) => `<rect x="${(8 + i * q).toFixed(1)}" y="15.5" width="${q.toFixed(1)}" height="4" class="${i % 2 ? "at-scalebar__light" : "at-scalebar__dark"}"/>`).join("");
+      const end = 8 + width;
+      this._box.innerHTML = `<svg width="${end + 52}" height="24" viewBox="0 0 ${end + 52} 24" focusable="false">` +
+        `${parts}<rect x="8" y="15.5" width="${width}" height="4" class="at-scalebar__edge"/>` +
+        `<text x="8" y="12" text-anchor="middle">0</text>` +
+        `<text x="${end}" y="12" text-anchor="middle">${length.toLocaleString("en-US")}</text>` +
+        `<text x="${end + 8}" y="21">${unit}</text></svg>`;
+    },
+  });
+  return new Scale().addTo(map);
+}
+
+/*
+  The north arrow in the bottom right corner, above the credit, as the
+  approved plates set it: a slim arrow with "N" under it. On these web
+  maps north is straight up everywhere, so it never turns. Decoration,
+  hidden from screen readers. Looks: .at-north in css/style.css.
+*/
+function addNorthArrow(map) {
+  const North = L.Control.extend({
+    options: { position: "bottomright" },
+    onAdd() {
+      const box = L.DomUtil.create("div", "at-north");
+      box.setAttribute("aria-hidden", "true");
+      box.innerHTML = '<svg width="16" height="34" viewBox="0 0 16 34" focusable="false">' +
+        '<path d="M8 1 L12.5 17 L8 14 L3.5 17 Z" class="at-north__head"/><path d="M8 14 V19"/>' +
+        '<text x="8" y="31" text-anchor="middle">N</text></svg>';
+      return box;
+    },
+  });
+  return new North().addTo(map);
 }
 
 /* A short line of small text in the bottom left corner of the map, above

@@ -1,0 +1,1194 @@
+{
+ "made": "2026-12-30",
+ "square": "row = floor((lat - 35.75) * 4), col = floor((lon + 96) * 4), the same squares as data/wells",
+ "columns": "id, label, lat, lon, gpm (average gallons per minute), period, source (number into sources), system (public water system ID), wells_sharing (active wells the system's amount is spread over), aquifer (DNR's or EIA's name), unit (aquifer code from data/wells), depth_ft, casing_ft, placed, why (only when gpm is null: the reason the system's census average is not used), shares (only for a well listed under two systems: each system's part; gpm is their sum)",
+ "rules": [
+  "A rate is water actually pumped on an average day, as reported to a public agency. Tested yield, pump capacity and supply capacity are never used as rates.",
+  "Public water systems: own groundwater = average daily consumption x (percent groundwater + percent groundwater under the influence of surface water) / 100; bought water is counted at the seller.",
+  "That amount is spread evenly over the system's active wells; emergency wells are left out.",
+  "A system is left out when its average is not available, is above its own supply capacity, or equals it. Its active wells are still listed, with gpm null and the reason in why.",
+  "EIA plants count only when the reported cooling water source names wells or an aquifer and nothing else."
+ ],
+ "sources": [
+  {
+   "id": 0,
+   "title": "Census of Missouri Public Water Systems, 2026 edition",
+   "publisher": "Missouri Department of Natural Resources, Public Drinking Water Branch",
+   "link": "https://dnr.mo.gov/water/what-were-doing/reports/census-public-systems",
+   "file": "https://dnr.mo.gov/sites/dnr/files/vfc/2026/03/main/2026%20CENSUS.pdf",
+   "period": "average daily consumption as listed in the 2026 census (the census does not say which months it covers)",
+   "what": "average daily consumption and source water shares for each community water system; spread evenly over the system's active wells from the Missouri DNR public drinking water wells map",
+   "wells_map": "https://gis.dnr.mo.gov/host/rest/services/water/PubDrinkingWaterWells_SWA/MapServer/0"
+  },
+  {
+   "id": 1,
+   "title": "U.S. Energy Information Administration thermoelectric cooling water data",
+   "via": "the hub's nightly copy, site/data/power_plants.geojson (eia.gov itself is not asked by this tool)",
+   "publisher": "U.S. Energy Information Administration",
+   "link": "https://www.eia.gov/electricity/data/water/",
+   "period": "2024 average",
+   "what": "average daily cooling water withdrawal for plants whose only reported source is wells or an aquifer; placed at the plant, because EIA does not give the wells' places",
+   "hub_copy": {
+    "retrieved_utc": "2026-12-21T21:46:41Z",
+    "data_date": "2026-10-31"
+   }
+  }
+ ],
+ "counts": {
+  "census community systems read": 1427,
+  "systems with no own groundwater (surface or bought water only)": 367,
+  "systems with own groundwater": 1060,
+  "systems used": 883,
+  "systems left out": 177,
+  "public water system wells used": 1988,
+  "public water system wells written with no usable rate (gpm null)": 277,
+  "wells listed under two systems (amounts added)": 1,
+  "public drinking water wells map records": 4140,
+  "EIA plants with all cooling water from wells": 4,
+  "EIA plants left out (wells and other water)": 3,
+  "wells outside the app's squares (left out)": 1,
+  "EIA plants written": 3,
+  "wells written": 2268
+ },
+ "squares": {
+  "0_23": 1,
+  "10_10": 10,
+  "10_11": 9,
+  "10_12": 5,
+  "10_13": 9,
+  "10_14": 4,
+  "10_15": 7,
+  "10_16": 11,
+  "10_17": 7,
+  "10_18": 10,
+  "10_19": 15,
+  "10_20": 29,
+  "10_21": 48,
+  "10_22": 8,
+  "11_10": 11,
+  "11_11": 24,
+  "11_12": 4,
+  "11_13": 9,
+  "11_14": 11,
+  "11_15": 21,
+  "11_16": 6,
+  "11_17": 4,
+  "11_18": 5,
+  "11_19": 13,
+  "11_20": 15,
+  "11_21": 13,
+  "11_22": 1,
+  "11_9": 18,
+  "12_10": 5,
+  "12_11": 1,
+  "12_12": 5,
+  "12_13": 4,
+  "12_14": 35,
+  "12_15": 7,
+  "12_16": 8,
+  "12_17": 4,
+  "12_18": 8,
+  "12_19": 36,
+  "12_20": 46,
+  "12_21": 23,
+  "12_22": 1,
+  "12_9": 11,
+  "13_10": 10,
+  "13_12": 5,
+  "13_14": 7,
+  "13_15": 14,
+  "13_16": 10,
+  "13_17": 4,
+  "13_18": 3,
+  "13_20": 11,
+  "13_21": 1,
+  "13_5": 29,
+  "13_6": 55,
+  "13_7": 15,
+  "13_8": 3,
+  "14_10": 5,
+  "14_11": 3,
+  "14_12": 6,
+  "14_20": 3,
+  "14_4": 4,
+  "14_5": 5,
+  "14_6": 6,
+  "14_7": 3,
+  "14_9": 4,
+  "15_7": 3,
+  "15_8": 2,
+  "15_9": 2,
+  "16_10": 5,
+  "16_11": 4,
+  "16_18": 6,
+  "16_3": 2,
+  "16_4": 11,
+  "16_8": 6,
+  "16_9": 8,
+  "17_17": 2,
+  "17_18": 2,
+  "17_2": 2,
+  "17_3": 5,
+  "17_4": 4,
+  "17_6": 1,
+  "17_7": 6,
+  "17_8": 6,
+  "18_1": 3,
+  "18_17": 5,
+  "18_3": 2,
+  "18_5": 5,
+  "18_6": 4,
+  "18_9": 7,
+  "19_4": 3,
+  "1_22": 2,
+  "1_23": 10,
+  "1_24": 3,
+  "1_25": 7,
+  "2_23": 5,
+  "2_24": 8,
+  "2_25": 2,
+  "3_10": 123,
+  "3_11": 63,
+  "3_13": 3,
+  "3_14": 5,
+  "3_15": 1,
+  "3_16": 6,
+  "3_17": 6,
+  "3_18": 3,
+  "3_20": 8,
+  "3_21": 3,
+  "3_22": 4,
+  "3_23": 4,
+  "3_24": 8,
+  "3_25": 6,
+  "3_5": 3,
+  "3_6": 14,
+  "3_7": 4,
+  "3_8": 19,
+  "3_9": 31,
+  "4_10": 14,
+  "4_11": 5,
+  "4_13": 3,
+  "4_15": 1,
+  "4_16": 7,
+  "4_17": 4,
+  "4_18": 1,
+  "4_19": 4,
+  "4_20": 1,
+  "4_21": 4,
+  "4_22": 16,
+  "4_23": 12,
+  "4_24": 12,
+  "4_25": 18,
+  "4_26": 10,
+  "4_27": 2,
+  "4_5": 6,
+  "4_6": 9,
+  "4_7": 9,
+  "4_8": 20,
+  "4_9": 7,
+  "5_10": 39,
+  "5_11": 31,
+  "5_12": 5,
+  "5_13": 7,
+  "5_14": 9,
+  "5_15": 4,
+  "5_16": 4,
+  "5_17": 3,
+  "5_18": 6,
+  "5_19": 1,
+  "5_20": 2,
+  "5_21": 1,
+  "5_22": 4,
+  "5_24": 6,
+  "5_25": 17,
+  "5_5": 12,
+  "5_6": 38,
+  "5_7": 2,
+  "5_8": 13,
+  "5_9": 8,
+  "6_10": 10,
+  "6_11": 12,
+  "6_12": 10,
+  "6_13": 1,
+  "6_15": 2,
+  "6_16": 16,
+  "6_19": 1,
+  "6_20": 3,
+  "6_21": 2,
+  "6_22": 1,
+  "6_23": 1,
+  "6_24": 9,
+  "6_25": 43,
+  "6_26": 2,
+  "6_5": 3,
+  "6_6": 5,
+  "6_7": 5,
+  "6_8": 5,
+  "6_9": 7,
+  "7_10": 14,
+  "7_11": 6,
+  "7_12": 4,
+  "7_13": 13,
+  "7_14": 1,
+  "7_15": 14,
+  "7_16": 2,
+  "7_17": 5,
+  "7_18": 1,
+  "7_19": 2,
+  "7_20": 1,
+  "7_21": 10,
+  "7_22": 4,
+  "7_23": 1,
+  "7_24": 11,
+  "7_25": 5,
+  "7_5": 2,
+  "7_6": 7,
+  "7_7": 3,
+  "7_8": 8,
+  "7_9": 3,
+  "8_10": 12,
+  "8_11": 5,
+  "8_12": 9,
+  "8_13": 10,
+  "8_14": 12,
+  "8_15": 48,
+  "8_16": 18,
+  "8_17": 16,
+  "8_18": 3,
+  "8_19": 1,
+  "8_20": 6,
+  "8_21": 28,
+  "8_22": 29,
+  "8_23": 10,
+  "8_24": 2,
+  "8_6": 4,
+  "8_7": 8,
+  "8_9": 5,
+  "9_10": 11,
+  "9_11": 16,
+  "9_12": 47,
+  "9_13": 65,
+  "9_14": 2,
+  "9_16": 3,
+  "9_17": 6,
+  "9_18": 10,
+  "9_19": 16,
+  "9_20": 1,
+  "9_21": 23,
+  "9_22": 18,
+  "9_23": 1,
+  "9_9": 6
+ },
+ "left_out": {
+  "public_water_systems": [
+   {
+    "id": "MO5010032",
+    "name": "Ash Grove PWS",
+    "reason": "own groundwater use (2.0000 mgd) is more than the supply capacity (1.3390 mgd); likely an entry error"
+   },
+   {
+    "id": "MO4010151",
+    "name": "Centerville PWS",
+    "reason": "own groundwater use (10.0870 mgd) is more than the supply capacity (0.0720 mgd); likely an entry error"
+   },
+   {
+    "id": "MO3010257",
+    "name": "Eugene PWS",
+    "reason": "no active well for this system on the DNR public drinking water wells map"
+   },
+   {
+    "id": "MO6010276",
+    "name": "Festus PWS",
+    "reason": "no active well for this system on the DNR public drinking water wells map"
+   },
+   {
+    "id": "MO4010959",
+    "name": "Hayti Heights PWS",
+    "reason": "no active well for this system on the DNR public drinking water wells map"
+   },
+   {
+    "id": "MO6010359",
+    "name": "Herculaneum PWS",
+    "reason": "own groundwater use (1.3600 mgd) is more than the supply capacity (0.7480 mgd); likely an entry error"
+   },
+   {
+    "id": "MO5010423",
+    "name": "Hurley PWS",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3010441",
+    "name": "Lake Ozark PWS",
+    "reason": "own groundwater use (0.4590 mgd) is more than the supply capacity (0.1800 mgd); likely an entry error"
+   },
+   {
+    "id": "MO3024413",
+    "name": "Laurie PWS",
+    "reason": "own groundwater use (0.1430 mgd) is more than the supply capacity (0.0600 mgd); likely an entry error"
+   },
+   {
+    "id": "MO1010464",
+    "name": "Lexington PWS",
+    "reason": "no active well for this system on the DNR public drinking water wells map"
+   },
+   {
+    "id": "MO1010625",
+    "name": "MO American Platte County",
+    "reason": "average daily consumption equals the supply capacity; it may be the capacity copied"
+   },
+   {
+    "id": "MO6010568",
+    "name": "New Haven PWS",
+    "reason": "own groundwater use (0.2230 mgd) is more than the supply capacity (0.1520 mgd); likely an entry error"
+   },
+   {
+    "id": "MO1010632",
+    "name": "Pattonsburg PWS",
+    "reason": "own groundwater use (0.2400 mgd) is more than the supply capacity (0.0300 mgd); likely an entry error"
+   },
+   {
+    "id": "MO4010729",
+    "name": "Sedgewickville PWS",
+    "reason": "own groundwater use (0.0280 mgd) is more than the supply capacity (0.0150 mgd); likely an entry error"
+   },
+   {
+    "id": "MO6011535",
+    "name": "St Paul PWS",
+    "reason": "own groundwater use (0.0400 mgd) is more than the supply capacity (0.0100 mgd); likely an entry error"
+   },
+   {
+    "id": "MO5031591",
+    "name": "Sunrise Beach Village Of PWS",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4010830",
+    "name": "Wardell PWS",
+    "reason": "own groundwater use (0.0500 mgd) is more than the supply capacity (0.0460 mgd); likely an entry error"
+   },
+   {
+    "id": "MO6010849",
+    "name": "Wentzville PWS",
+    "reason": "own groundwater use (1.5000 mgd) is more than the supply capacity (1.3000 mgd); likely an entry error"
+   },
+   {
+    "id": "MO3024091",
+    "name": "Camden County PWSD 2",
+    "reason": "own groundwater use (0.1250 mgd) is more than the supply capacity (0.0930 mgd); likely an entry error"
+   },
+   {
+    "id": "MO4024096",
+    "name": "Cape Perry County PWSD 1 South",
+    "reason": "own groundwater use (0.5930 mgd) is more than the supply capacity (0.5180 mgd); likely an entry error"
+   },
+   {
+    "id": "MO3024169",
+    "name": "Cooper County PWSD 1",
+    "reason": "own groundwater use (0.0700 mgd) is more than the supply capacity (0.0600 mgd); likely an entry error"
+   },
+   {
+    "id": "MO4024207",
+    "name": "Dunklin County PWSD 2",
+    "reason": "own groundwater use (1.7350 mgd) is more than the supply capacity (0.1440 mgd); likely an entry error"
+   },
+   {
+    "id": "MO5024287",
+    "name": "Jasper County PWSD 2",
+    "reason": "own groundwater use (0.3000 mgd) is more than the supply capacity (0.2880 mgd); likely an entry error"
+   },
+   {
+    "id": "MO6024304",
+    "name": "Jefferson County PWSD 12",
+    "reason": "own groundwater use (0.2640 mgd) is more than the supply capacity (0.2300 mgd); likely an entry error"
+   },
+   {
+    "id": "MO6024298",
+    "name": "Jefferson County PWSD 6",
+    "reason": "own groundwater use (0.6830 mgd) is more than the supply capacity (0.6480 mgd); likely an entry error"
+   },
+   {
+    "id": "MO1024310",
+    "name": "Johnson County PWSD 2",
+    "reason": "own groundwater use (381.0000 mgd) is more than the supply capacity (2.3300 mgd); likely an entry error"
+   },
+   {
+    "id": "MO2024355",
+    "name": "Livingston County PWSD 4",
+    "reason": "own groundwater use (0.3400 mgd) is more than the supply capacity (0.2880 mgd); likely an entry error"
+   },
+   {
+    "id": "MO5021168",
+    "name": "Mc Donald County PWSD 3",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4024448",
+    "name": "Pemiscot County Con PWSD 1",
+    "reason": "own groundwater use (1.0100 mgd) is more than the supply capacity (0.5460 mgd); likely an entry error"
+   },
+   {
+    "id": "MO6021633",
+    "name": "St Charles County PWSD 2 North Oak Dr",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5024602",
+    "name": "Taney County PWSD 3",
+    "reason": "own groundwater use (1.1000 mgd) is more than the supply capacity (1.0680 mgd); likely an entry error"
+   },
+   {
+    "id": "MO3190771",
+    "name": "5 81 Motel & Campground",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5238288",
+    "name": "Airport Village MHP",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6036126",
+    "name": "Argyle Estates Water Supply",
+    "reason": "average daily consumption equals the supply capacity; it may be the capacity copied"
+   },
+   {
+    "id": "MO6031409",
+    "name": "Auburn Lake Subdivision",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6069045",
+    "name": "Baisch Nursing Center",
+    "reason": "own groundwater use (0.0070 mgd) is more than the supply capacity (0.0040 mgd); likely an entry error"
+   },
+   {
+    "id": "MO6041162",
+    "name": "Big Valley Court",
+    "reason": "no active well for this system on the DNR public drinking water wells map"
+   },
+   {
+    "id": "MO5031298",
+    "name": "Blue Ridge Estates Subd",
+    "reason": "own groundwater use (0.2720 mgd) is more than the supply capacity (0.0280 mgd); likely an entry error"
+   },
+   {
+    "id": "MO5031330",
+    "name": "Blue Stem Estates Subd",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5041190",
+    "name": "Boondocks Enterprises LLC",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5282809",
+    "name": "Brandy Station",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5036158",
+    "name": "Branson Mountain Village",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031420",
+    "name": "Bridgeport 1ST Addition",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6031387",
+    "name": "Brook Hill Subdivision",
+    "reason": "average daily consumption equals the supply capacity; it may be the capacity copied"
+   },
+   {
+    "id": "MO6031657",
+    "name": "Bryants Creek Subdivision",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6251637",
+    "name": "Buelah Land Estates",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031605",
+    "name": "Bybee Estates",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6031385",
+    "name": "Calvey Brook Estates",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4048181",
+    "name": "Camelot Estates MHP",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031303",
+    "name": "Canyon Forest East And West",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031343",
+    "name": "Cape Fair Estates Water Association Inc",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031172",
+    "name": "Caps Cove Subd",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO1031517",
+    "name": "Cedar Gate Estates",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6036189",
+    "name": "Cedar Grove Village Subd",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031380",
+    "name": "Central Crossing Acres II",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5190909",
+    "name": "Chapel Hill Subd",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3036361",
+    "name": "Charity PWS",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5191413",
+    "name": "Christian Assoc Of Table Rock Lake",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5040555",
+    "name": "Citydel MHP",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031335",
+    "name": "Clear Cove Landing",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5240145",
+    "name": "Clevenger Branch Members Corp",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4061660",
+    "name": "Clubb Villa Senior Living",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6031357",
+    "name": "Confluence Rivers Fawn Lake Water System",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO1041228",
+    "name": "Confluence Rivers M & M MHP Wtp",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6031488",
+    "name": "Confluence Rivers Stone Ridge Meadows",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3036366",
+    "name": "Cool Water Townhomes",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3242566",
+    "name": "Country Lakes RV Resort",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5039093",
+    "name": "Country Meadows Estates",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4030275",
+    "name": "Country Village Estates Subdivision",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031192",
+    "name": "Crystal Beach Subd",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031473",
+    "name": "DD16 Poa",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3302411",
+    "name": "Eagle Bluff Apartments",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4031203",
+    "name": "Eagle Estates",
+    "reason": "own groundwater use (0.0260 mgd) is more than the supply capacity (0.0240 mgd); likely an entry error"
+   },
+   {
+    "id": "MO5031604",
+    "name": "Eagle Ridge Estates",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031539",
+    "name": "Eagles Landing Subdivision Association",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3031267",
+    "name": "Echo Valley Subdivision",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031235",
+    "name": "Edgewater Village",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3242220",
+    "name": "Encounter Cove Camp & Conference Center",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031149",
+    "name": "Fall Creek Heights Subd",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4030223",
+    "name": "Farrar Water Assn",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5036100",
+    "name": "Forest Park Deer Park",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6036323",
+    "name": "Foxboro Subdivision",
+    "reason": "average daily consumption equals the supply capacity; it may be the capacity copied"
+   },
+   {
+    "id": "MO6036075",
+    "name": "Franklin County PWSD 3 Lake Serene",
+    "reason": "own groundwater use (0.2100 mgd) is more than the supply capacity (0.0850 mgd); likely an entry error"
+   },
+   {
+    "id": "MO5238302",
+    "name": "Fugate Mobile Home Park",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6031360",
+    "name": "Glen Meadows",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5048286",
+    "name": "Gobblers Knob MHP",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5033098",
+    "name": "Gold Ridge North",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4010701",
+    "name": "Grayhawk Water",
+    "reason": "own groundwater use (0.2040 mgd) is more than the supply capacity (0.1300 mgd); likely an entry error"
+   },
+   {
+    "id": "MO6036386",
+    "name": "Great Oak Subdivision",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031533",
+    "name": "Green Acres MHP",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3248217",
+    "name": "Happy Acres",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3041238",
+    "name": "Hatton Hills MHP",
+    "reason": "no active well for this system on the DNR public drinking water wells map"
+   },
+   {
+    "id": "MO6031237",
+    "name": "Hayfield Water Works",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031153",
+    "name": "Hidden Shores Subd",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031284",
+    "name": "Horizon West Subdivision",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6031362",
+    "name": "Hunters Glen",
+    "reason": "own groundwater use (0.0270 mgd) is more than the supply capacity (0.0250 mgd); likely an entry error"
+   },
+   {
+    "id": "MO5036272",
+    "name": "Indian Hills Homeowners Assn",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6036142",
+    "name": "Innsbrook",
+    "reason": "average daily consumption equals the supply capacity; it may be the capacity copied"
+   },
+   {
+    "id": "MO5031315",
+    "name": "James River Estates Subd",
+    "reason": "average daily consumption equals the supply capacity; it may be the capacity copied"
+   },
+   {
+    "id": "MO5031103",
+    "name": "Kingdom Heights",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6031418",
+    "name": "Public water system MO6031418 (no name in the census)",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3243371",
+    "name": "Lake Ozarks RV Resort And Campground",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3031364",
+    "name": "Lake Ridge Bay",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3238263",
+    "name": "Lakeside Landing",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5046368",
+    "name": "Lazy J RV Park",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5036145",
+    "name": "Leisure Shores Unit 2",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031152",
+    "name": "Liberty Utilities Valley Woods Subd",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO2041594",
+    "name": "Linn Acres Mobile Home Park",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3031208",
+    "name": "Makalu Estates",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6036081",
+    "name": "Meadow Drive Subd",
+    "reason": "own groundwater use (0.0210 mgd) is more than the supply capacity (0.0200 mgd); likely an entry error"
+   },
+   {
+    "id": "MO5031142",
+    "name": "Meadow Hills Subdivision",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031145",
+    "name": "Melody Manor Subdivision",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031278",
+    "name": "Millwood Estates Prop Owners Assn",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3040761",
+    "name": "Mimosa Place RV Park",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031375",
+    "name": "MO American Saddlebrooke Village Of",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3031358",
+    "name": "Morgan County PWSD # 2",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4031614",
+    "name": "New Hamburg Central",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4031611",
+    "name": "New Hamburg South End",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4071423",
+    "name": "New Hope Residential Care Inc",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031513",
+    "name": "Nixa PWS Tuscany",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO1031536",
+    "name": "Oak Ridge Acres",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5041266",
+    "name": "Oak Ridge Estates",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031544",
+    "name": "Oak Shadows Subdivision",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO1031542",
+    "name": "Oakwood Water Assn",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO1041483",
+    "name": "Oasis At Ozark Park LLC",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5301550",
+    "name": "Ocwc Redbud Briarwood",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031340",
+    "name": "Ocwc Sweetwater Beach",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3238042",
+    "name": "Osage Beach Harbor Subd",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3031089",
+    "name": "Osage Highlands",
+    "reason": "own groundwater use (0.0400 mgd) is more than the supply capacity (0.0100 mgd); likely an entry error"
+   },
+   {
+    "id": "MO5036263",
+    "name": "Ozark Mountain Village Homes",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6036316",
+    "name": "Palisades Village",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6048206",
+    "name": "Paradise MHP",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031641",
+    "name": "Park Woods Water Company Inc",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5030380",
+    "name": "Patterson Duck Club Poa",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5036241",
+    "name": "Peace Of Mind Estates",
+    "reason": "own groundwater use (0.0070 mgd) is more than the supply capacity (0.0010 mgd); likely an entry error"
+   },
+   {
+    "id": "MO5036304",
+    "name": "Pembrook Village Subd",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031540",
+    "name": "Pinnacle Shores Subdivision",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5046385",
+    "name": "Plaza Park Estates MHP",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6041648",
+    "name": "Prairie Dell MHP",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5030183",
+    "name": "Quail Cove Subdivision",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6036271",
+    "name": "Raintree Plantation",
+    "reason": "own groundwater use (0.1790 mgd) is more than the supply capacity (0.0200 mgd); likely an entry error"
+   },
+   {
+    "id": "MO6036375",
+    "name": "Ridgecrest Subdivsion",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031084",
+    "name": "Roaring River Homeowners Assn Inc",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5030781",
+    "name": "Rockridge Estates Subd",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3036362",
+    "name": "Rolling Hills PWS",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4043109",
+    "name": "Route 66 Homes",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6251710",
+    "name": "Roy L Utilities",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5036353",
+    "name": "Scottsdale Park Property Owners Assn",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5033107",
+    "name": "Shady Lane Subdivision",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031210",
+    "name": "Silo Ridge",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5036382",
+    "name": "South Pine Estates",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6030528",
+    "name": "South Shore Water Assn",
+    "reason": "average daily consumption equals the supply capacity; it may be the capacity copied"
+   },
+   {
+    "id": "MO1041487",
+    "name": "Southview RV Park",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3031322",
+    "name": "Spring Branch Water",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4036383",
+    "name": "Spring Lake Subdivision",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3079511",
+    "name": "Spring Valley Apartments",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3031279",
+    "name": "St Tropez Subdivision",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5258070",
+    "name": "Starrlite Village 4TH Addition",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3048123",
+    "name": "Stately Mansion Mobile Villa",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4041636",
+    "name": "Streamline The Oaks",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031430",
+    "name": "Sunset MHP",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4211659",
+    "name": "Sunshine Apartments",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6048052",
+    "name": "Sycamore Green Acres MHP",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5029099",
+    "name": "Taney County PWSD 2 Cedar Meadows",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3252255",
+    "name": "The Knolls",
+    "reason": "own groundwater use (0.0430 mgd) is more than the supply capacity (0.0220 mgd); likely an entry error"
+   },
+   {
+    "id": "MO4071640",
+    "name": "The Legacy Ranch",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5048274",
+    "name": "Timberlost MHP",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5031277",
+    "name": "Twilite Home Sites",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO1041486",
+    "name": "Twin Lakes Mobile Home And RV Park LLC",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5240546",
+    "name": "Twin Oaks Harbor",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4030289",
+    "name": "Upper Bend Road Subdivision",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO6041184",
+    "name": "Walker Hill MHP",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5036359",
+    "name": "Wilderness Mountain Lodge",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO4031534",
+    "name": "Winfield Pointe Estates",
+    "reason": "own groundwater use (0.0020 mgd) is more than the supply capacity (0.0010 mgd); likely an entry error"
+   },
+   {
+    "id": "MO1041587",
+    "name": "Woolery MHP",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO5041314",
+    "name": "Youngberg Estates MHP",
+    "reason": "average daily consumption not available in the census"
+   },
+   {
+    "id": "MO3041171",
+    "name": "Zwanzig MHP",
+    "reason": "average daily consumption not available in the census"
+   }
+  ],
+  "eia_plants": [
+   {
+    "id": "EIA2098",
+    "source_named": "Missouri River; Well",
+    "reason": "the source names wells and other water; EIA does not give the share from wells"
+   },
+   {
+    "id": "EIA6195",
+    "source_named": "Wells; SW Wastewater Treatment Plant",
+    "reason": "the source names wells and other water; EIA does not give the share from wells"
+   },
+   {
+    "id": "EIA7296",
+    "source_named": "Municipal, Wells",
+    "reason": "the source names wells and other water; EIA does not give the share from wells"
+   },
+   {
+    "id": "EIA7845",
+    "label": "Lagoon Creek, wells (EIA plant 7845)",
+    "reason": "outside the app's squares (south of 35.75 degrees north or west of 96 degrees west)"
+   }
+  ]
+ }
+}

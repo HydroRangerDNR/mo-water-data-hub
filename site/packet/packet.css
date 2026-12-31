@@ -1,0 +1,287 @@
+/*
+  The printable review packet (packet/packet.html) and the re-check
+  comparison table (recheck.js). Owner: survey-packet.
+
+  Every rule is scoped: page rules to .packet-page, packet parts to
+  .packet-..., the comparison to .rc. The print page size is a named page
+  ("packet") used only by the packet page. So a page that shows the
+  comparison (the Site survey, Plate 8) can link this file without it
+  changing anything else on that page.
+
+  Colors and type are the hub's (DESIGN.md): WDH navy #1E3A62 and gold
+  #F2A900 on the endpaper #EEF1F4, Archivo for text, Source Serif 4 Italic
+  for the subtitle. One spacing scale: 4, 8, 12, 16, 24, 32, 48 px.
+  Text is 12 px or more on screen and 9 px or more on paper.
+
+  Sections: 1. Fonts  2. The page  3. The packet  4. The comparison  5. Print
+*/
+
+/* ---- 1. Fonts (the hub's own files, the same faces as css/style.css) ---------------- */
+@font-face {
+  font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap;
+  src: url("../fonts/archivo-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap;
+  src: url("../fonts/archivo-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Source Serif 4"; font-style: italic; font-weight: 200 900; font-display: swap;
+  src: url("../fonts/source-serif-4-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Archivo Fallback"; src: local("Arial"), local("Helvetica"), local("Liberation Sans");
+  size-adjust: 98%; ascent-override: 90%; descent-override: 21.5%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Source Serif Fallback"; font-style: italic; src: local("Times New Roman Italic"), local("Times New Roman"), local("Liberation Serif Italic"), local("Liberation Serif");
+  size-adjust: 93%; ascent-override: 112%; descent-override: 36.5%; line-gap-override: 0%;
+}
+
+/* ---- 2. The page -------------------------------------------------------------------- */
+.packet-page {
+  --pk-navy: #1E3A62;
+  --pk-navy-hover: #2B4A75;
+  --pk-gold: #F2A900;
+  --pk-gold-soft: #FFF4D6;
+  --pk-gold-ink: #7A4F00;
+  --pk-ink: #1A2B42;
+  --pk-ink-soft: #4A5869;
+  --pk-ground: #EEF1F4;
+  --pk-panel: #FFFFFF;
+  --pk-tint: #E4EAF1;
+  --pk-rule: #C6CFD9;
+  --pk-rule-soft: #DDE3EA;
+  --pk-link: #005A92;
+  --pk-error: #A91E23;
+  page: packet;
+  margin: 0;
+  background: var(--pk-ground);
+  color: var(--pk-ink);
+  font-family: "Archivo", "Archivo Fallback", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.packet-page a { color: var(--pk-link); }
+.packet {
+  max-width: 920px;
+  margin: 32px auto 48px;
+  padding: 32px 48px 24px;
+  background: var(--pk-panel);
+  border: 1px solid var(--pk-rule);
+  box-sizing: border-box;
+}
+@media (max-width: 720px) {
+  .packet { margin: 0; padding: 16px; border: 0; }
+}
+
+/* ---- 3. The packet ------------------------------------------------------------------ */
+/* The frame: one table, so its head row (the DRAFT sentence) and foot row
+   (which run this is) repeat on every printed page. */
+.packet-frame { width: 100%; border-collapse: collapse; }
+.packet-frame > thead > tr > td,
+.packet-frame > tbody > tr > td,
+.packet-frame > tfoot > tr > td { padding: 0; vertical-align: top; }
+
+.packet-draft {
+  margin: 0 0 24px;
+  padding: 8px 12px;
+  border-left: 4px solid var(--pk-gold);
+  background: var(--pk-gold-soft);
+  color: var(--pk-ink);
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.packet-frame__foot {
+  border-top: 1px solid var(--pk-rule);
+}
+.packet-frame > tfoot > tr > td.packet-frame__foot {
+  padding-top: 8px;
+  color: var(--pk-ink-soft);
+  font-size: 12px;
+}
+
+.packet-head { border-bottom: 2px solid var(--pk-navy); padding-bottom: 12px; margin-bottom: 16px; }
+.packet-head__hub {
+  margin: 0 0 4px;
+  color: var(--pk-navy);
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+.packet-head__pilot {
+  display: block;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--pk-ink-soft);
+}
+.packet-head__title {
+  margin: 0;
+  color: var(--pk-navy);
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+.packet-head__sub {
+  margin: 4px 0 0;
+  font-family: "Source Serif 4", "Source Serif Fallback", Georgia, serif;
+  font-style: italic;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.packet-head__meta { margin: 8px 0 0; color: var(--pk-ink-soft); font-size: 13px; }
+.packet-lede { margin: 0 0 16px; max-width: 70ch; }
+.packet-note, .packet-empty { margin: 0 0 8px; color: var(--pk-ink-soft); font-size: 13px; }
+
+.packet-section { margin-top: 32px; break-inside: auto; }
+.packet-section h2 {
+  margin: 0 0 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pk-rule);
+  color: var(--pk-navy);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.3;
+  break-after: avoid;
+}
+
+/* Ruled tables: a navy rule under the head, a soft rule under each row. */
+.packet-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.4; }
+.packet-table th, .packet-table td { padding: 6px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--pk-rule-soft); }
+.packet-table thead th { border-bottom: 2px solid var(--pk-navy); color: var(--pk-ink-soft); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.packet-table tbody th { width: 45%; font-weight: 600; }
+.packet-table td { overflow-wrap: anywhere; }
+.packet-table tr { break-inside: avoid; }
+
+.packet-sources { margin: 0; padding-left: 24px; }
+.packet-sources li { margin: 0 0 8px; overflow-wrap: anywhere; }
+.packet-source-url { color: var(--pk-ink-soft); }
+
+/* Buttons and links that look like buttons (DESIGN.md button-primary and button-secondary). */
+.packet-tools { margin: 0 0 8px; }
+.packet-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 16px;
+  margin: 0 8px 8px 0;
+  border: 1px solid var(--pk-navy);
+  border-radius: 2px;
+  background: var(--pk-panel);
+  color: var(--pk-navy);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.packet-page a.packet-button { color: var(--pk-navy); }
+.packet-button:hover { background: var(--pk-tint); }
+.packet-button--primary, .packet-page a.packet-button--primary { background: var(--pk-navy); color: #FFFFFF; }
+.packet-button--primary:hover { background: var(--pk-navy-hover); }
+.packet-button:focus-visible { outline: 3px solid var(--pk-gold); outline-offset: 2px; }
+
+.packet-receipt__label { display: block; margin: 0 0 4px; font-weight: 700; font-size: 14px; }
+.packet-receipt__row { display: flex; gap: 8px; align-items: flex-start; }
+.packet-receipt__row .packet-button { margin: 0; }
+.packet-receipt__link {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 96px;
+  padding: 8px;
+  border: 1px solid var(--pk-rule);
+  border-radius: 2px;
+  background: #F4F6F9;
+  color: var(--pk-ink);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  resize: vertical;
+  word-break: break-all;
+}
+.packet-receipt__status { min-height: 21px; margin: 4px 0 8px; font-size: 13px; }
+.packet-receipt__links { margin: 0; }
+.packet-receipt__print {
+  margin: 0 0 8px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  word-break: break-all;
+}
+
+.packet-problem {
+  margin: 16px 0;
+  padding: 12px 16px;
+  border-left: 4px solid var(--pk-error);
+  background: #FBEDEE;
+}
+.packet-problem__title { margin: 0 0 4px; font-weight: 700; color: var(--pk-error); }
+.packet-problem p:last-child { margin-bottom: 0; }
+
+.packet-print-only { display: none; }
+
+/* ---- 4. The comparison (recheck.js comparisonHtml) ---------------------------------- */
+/* Takes the host page's font and color. A changed row says "Changed" in
+   bold words and has a heavy left edge, so the change never rests on color. */
+.rc { margin: 24px 0; font: inherit; color: inherit; }
+.rc__title { margin: 0 0 8px; font-size: 19px; line-height: 1.3; }
+.rc__summary { margin: 0 0 4px; font-weight: 700; }
+.rc__rule { margin: 0 0 12px; font-size: 13px; opacity: 0.85; max-width: 80ch; }
+.rc__scroll { overflow-x: auto; }
+.rc__table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.4; }
+.rc__caption { text-align: left; font-size: 13px; padding: 0 0 4px; }
+/* break-word, not anywhere: a long value still wraps, but a column never shrinks below its longest word
+   (with anywhere, "Changed?" and "Same" broke letter by letter in a narrow column). */
+.rc__table th, .rc__table td { padding: 6px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid #DDE3EA; overflow-wrap: break-word; }
+.rc__table th[scope="row"] { width: 24%; }
+.rc__table thead th { border-bottom: 2px solid currentColor; font-size: 13px; }
+.rc__run { display: block; font-weight: 400; font-size: 12px; }
+.rc__group-head th { padding-top: 12px; border-bottom: 1px solid currentColor; font-weight: 700; }
+.rc__count { margin-left: 8px; font-weight: 400; font-size: 12px; }
+.rc__row th { font-weight: 600; border-left: 4px solid transparent; }
+.rc__row--changed th { border-left-color: #7A4F00; }
+.rc__row--changed > * { background: #FFF4D6; }
+.rc__changed { font-weight: 700; white-space: nowrap; }
+.rc__flag { white-space: nowrap; }
+.rc__note { font-size: 13px; }
+
+/* ---- 5. Print ------------------------------------------------------------------------ */
+/* Letter paper; the named page keeps this off any other page that links this file. */
+@page packet { size: letter; margin: 0.5in 0.55in; }
+@media print {
+  .packet-page { background: #FFFFFF; font-size: 11px; line-height: 1.4; }
+  .packet { max-width: none; margin: 0; padding: 0; border: 0; }
+  .packet-no-print { display: none; }
+  .packet-print-only { display: block; }
+  span.packet-print-only { display: inline; }
+  .packet-source-url::before { content: " "; }
+  .packet-draft {
+    margin: 0 0 12px;
+    padding: 4px 0 4px 8px;
+    border-left: 3px solid #000000;
+    background: none;
+    font-size: 10px;
+  }
+  .packet-frame > tfoot > tr > td.packet-frame__foot { padding-top: 6px; font-size: 9px; }
+  .packet-head { padding-bottom: 8px; margin-bottom: 12px; }
+  .packet-head__hub { font-size: 10px; }
+  .packet-head__title { font-size: 22px; }
+  .packet-head__sub { font-size: 13px; }
+  .packet-head__meta, .packet-note, .packet-empty { font-size: 10px; }
+  .packet-section { margin-top: 16px; }
+  .packet-section h2 { font-size: 13px; padding-top: 8px; margin-bottom: 6px; }
+  .packet-table { font-size: 10px; }
+  .packet-table th, .packet-table td { padding: 3px 6px; }
+  .packet-table thead th { font-size: 9px; }
+  .packet-receipt__label { font-size: 10px; }
+  .packet-receipt__print { font-size: 9px; line-height: 1.3; }
+  .packet-page a { color: inherit; text-decoration: none; }
+  .rc__table, .rc__note, .rc__run, .rc__count, .rc__rule { font-size: 9px; }
+}

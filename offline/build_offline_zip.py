@@ -24,6 +24,14 @@ in, the chart histories (data/history/) and the background map
 (basemap/missouri.pmtiles). If the map or the histories are missing, the
 package is still made, with a warning.
 
+Plate 8, Drawdown (site/drawdown/, about 170 MB with its data and map), is
+never in the package: Plate 8 and section 7.4 of the Site survey need an
+internet connection. The folder is left out whole, and the build stops
+with an error if any drawdown/ file would still enter the zip (checked
+twice: on the list of files before writing, and on the finished zip). In
+the package, the local server answers Plate 8's addresses with a short
+notice instead (serve_offline.py, serve_offline.ps1).
+
 Standard library only.
 """
 
@@ -33,7 +41,7 @@ import os
 import sys
 import zipfile
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 HERE = Path(__file__).resolve().parent
 TOP = "Missouri-Water-Data-Hub"  # the one folder the zip unpacks to
@@ -61,6 +69,10 @@ LEFT_OUT = {
 }
 LEFT_OUT_FOLDERS = {"__pycache__", ".git"}
 
+# Plate 8, Drawdown: its folder in site/ (the first part of a path). Left
+# out whole, with everything in it. See the note at the top.
+DRAWDOWN_FOLDER = "drawdown"
+
 # Files that are already compressed are stored as they are (faster, and
 # compressing them again saves nothing).
 ALREADY_COMPRESSED = {".pmtiles", ".woff2", ".png", ".zip", ".gz", ".jpg", ".jpeg"}
@@ -77,6 +89,66 @@ def warn(message):
     """Print a warning (shown in yellow on GitHub's Actions page)."""
     print(f"::warning title=Offline package::{message}" if "GITHUB_ACTIONS" in os.environ
           else f"WARNING: {message}")
+
+
+def fail(message):
+    """Stop the build with an error (shown in red on GitHub's Actions page)."""
+    raise SystemExit(f"::error title=Offline package::{message}" if "GITHUB_ACTIONS" in os.environ
+                     else f"ERROR: {message}")
+
+
+def in_drawdown(relative):
+    """True for a path inside site/ (such as "drawdown/index.html") that is
+    in Plate 8's folder. Any capitalization counts, because on Windows
+    "Drawdown/" and "drawdown/" are the same folder."""
+    parts = PurePosixPath(str(relative).replace("\\", "/")).parts
+    return bool(parts) and parts[0].lower() == DRAWDOWN_FOLDER
+
+
+def site_files(site):
+    """
+    The website files that go into the package, in a fixed order, as
+    (file on disk, path inside site/ with "/" between folders).
+
+    Left out: sw.js (LEFT_OUT), __pycache__ and .git folders anywhere, and
+    Plate 8's whole drawdown/ folder, which is not even opened (it holds
+    thousands of files that would never be used).
+    """
+    found = []
+    for folder, subfolders, files in os.walk(site):
+        here = Path(folder)
+        subfolders[:] = [name for name in subfolders if name not in LEFT_OUT_FOLDERS
+                         and not (here == site and in_drawdown(name))]
+        for name in files:
+            path = here / name
+            relative = path.relative_to(site).as_posix()
+            if relative not in LEFT_OUT:
+                found.append((path, relative))
+    return sorted(found, key=lambda item: item[1])
+
+
+def refuse_drawdown(relatives):
+    """Stop the build if any drawdown/ file is about to enter the package.
+    site_files() already leaves the folder out; this catches a later change
+    that lets one through by mistake."""
+    found = [relative for relative in relatives if in_drawdown(relative)]
+    if found:
+        fail(f"{len(found)} file(s) from {DRAWDOWN_FOLDER}/ would enter the offline package "
+             f"(first: {', '.join(found[:3])}). Plate 8, Drawdown, must stay out of it.")
+
+
+def check_package(output):
+    """Stop with an error if the finished zip holds anything from Plate 8's
+    folder (read back from the zip itself). The faulty zip is deleted, so
+    it cannot be published by mistake."""
+    prefix = f"{TOP}/site/"
+    with zipfile.ZipFile(output) as archive:
+        found = [name for name in archive.namelist()
+                 if name.startswith(prefix) and in_drawdown(name[len(prefix):])]
+    if found:
+        Path(output).unlink()
+        fail(f"The offline package held {len(found)} file(s) from {DRAWDOWN_FOLDER}/ "
+             f"(first: {', '.join(found[:3])}); it was deleted. Plate 8, Drawdown, must stay out of it.")
 
 
 def data_date_text(site):
@@ -120,6 +192,10 @@ def build(site, output):
         if not (site / part).exists():
             warn(f"Missing from the site: {words} ({part}). The package is made without it.")
 
+    # The website's files, chosen and checked before anything is written.
+    files = site_files(site)
+    refuse_drawdown(relative for _, relative in files)
+
     output.parent.mkdir(parents=True, exist_ok=True)
     count = 0
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6, allowZip64=True) as archive:
@@ -136,18 +212,19 @@ def build(site, output):
             add_bytes(archive, f"{TOP}/{place}", data, runnable=source in RUNNABLE)
             count += 1
 
-        # 2. The website, file by file.
-        for path in sorted(site.rglob("*")):
-            relative = path.relative_to(site)
-            if path.is_dir() or relative.as_posix() in LEFT_OUT or LEFT_OUT_FOLDERS & set(relative.parts):
-                continue
+        # 2. The website, file by file (never Plate 8's drawdown/ folder).
+        for path, relative in files:
             stored = path.suffix.lower() in ALREADY_COMPRESSED
-            archive.write(path, f"{TOP}/site/{relative.as_posix()}",
+            archive.write(path, f"{TOP}/site/{relative}",
                           compress_type=zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED)
             count += 1
 
+    # 3. Read the finished zip back: nothing from drawdown/ may be in it.
+    check_package(output)
     megabytes = output.stat().st_size / 1_000_000
     print(f"Made {output.name}: {count} files, {megabytes:.0f} MB.")
+    if (site / DRAWDOWN_FOLDER).exists():
+        print(f"Left out {DRAWDOWN_FOLDER}/ (Plate 8, Drawdown, needs an internet connection).")
     return output
 
 

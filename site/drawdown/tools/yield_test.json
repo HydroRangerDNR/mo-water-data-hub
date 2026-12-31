@@ -1,0 +1,262 @@
+{
+ "made": "2026-12-30",
+ "days": 1,
+ "note": "Verdict at each well's own listed yield, for one day. Hidden = the well's own record, and any other at the same spot, left out.",
+ "sets": {
+  "river and lowlands sand": {
+   "wells": 284,
+   "right_aquifer": 274,
+   "hidden": {
+    "yes": 278,
+    "stretch": 1,
+    "no": 5,
+    "none": 0
+   },
+   "as_run": {
+    "yes": 279,
+    "stretch": 1,
+    "no": 4,
+    "none": 0
+   },
+   "cannot": [
+    {
+     "id": "PW18647",
+     "lat": 37.2486,
+     "lon": -89.5553,
+     "depth_ft": 131,
+     "gpm": 2700,
+     "unit": "SEL",
+     "tool_unit": "OZU",
+     "allows_gpm": 72,
+     "why": "One well cannot make 2,700 gallons a minute here; it would take more than 25 wells. The water in the hole allows about 72. The largest yield listed in this aquifer within 25 miles is 304."
+    },
+    {
+     "id": "PW18646",
+     "lat": 37.2501,
+     "lon": -89.5565,
+     "depth_ft": 126,
+     "gpm": 2700,
+     "unit": "SEL",
+     "tool_unit": "OZU",
+     "allows_gpm": 28,
+     "why": "One well cannot make 2,700 gallons a minute here; it would take more than 25 wells. The water in the hole allows about 28. The largest yield listed in this aquifer within 25 miles is 304."
+    },
+    {
+     "id": "PW18645",
+     "lat": 37.2511,
+     "lon": -89.5572,
+     "depth_ft": 124,
+     "gpm": 2700,
+     "unit": "SEL",
+     "tool_unit": "OZU",
+     "allows_gpm": 28,
+     "why": "One well cannot make 2,700 gallons a minute here; it would take more than 25 wells. The water in the hole allows about 28. The largest yield listed in this aquifer within 25 miles is 304."
+    },
+    {
+     "id": "PW18644",
+     "lat": 37.2534,
+     "lon": -89.5589,
+     "depth_ft": 125,
+     "gpm": 2700,
+     "unit": "SEL",
+     "tool_unit": "OZU",
+     "allows_gpm": 28,
+     "why": "One well cannot make 2,700 gallons a minute here; it would take more than 25 wells. The water in the hole allows about 28. The largest yield listed in this aquifer within 25 miles is 304."
+    },
+    {
+     "id": "PW20411",
+     "lat": 38.6498,
+     "lon": -90.7433,
+     "depth_ft": 105,
+     "gpm": 3225,
+     "unit": "ALV",
+     "tool_unit": "ALV",
+     "allows_gpm": 1954,
+     "why": "One well cannot make 3,225 gallons a minute here; it would take about 2 wells, 500 feet apart. The water in the hole allows about 1,950. The largest yield listed in this aquifer within 25 miles is 3,220."
+    }
+   ],
+   "can_or_may_pct": {
+    "hidden": 98.2,
+    "as_run": 98.6
+   },
+   "right_aquifer_pct": 96.5
+  },
+  "rock": {
+   "wells": 414,
+   "right_aquifer": 397,
+   "hidden": {
+    "yes": 387,
+    "stretch": 15,
+    "no": 12,
+    "none": 0
+   },
+   "as_run": {
+    "yes": 405,
+    "stretch": 2,
+    "no": 7,
+    "none": 0
+   },
+   "cannot": [
+    {
+     "id": "PW18095",
+     "lat": 36.6035,
+     "lon": -94.4041,
+     "depth_ft": 1625,
+     "gpm": 600,
+     "unit": "OZL",
+     "tool_unit": "STF",
+     "allows_gpm": 187,
+     "why": "One well cannot make 600 gallons a minute here; it would take about 4 wells, 1,320 feet apart. The water in the hole allows about 187. No yield is listed for this aquifer within 25 miles."
+    },
+    {
+     "id": "PW11402",
+     "lat": 36.6058,
+     "lon": -93.4231,
+     "depth_ft": 1940,
+     "gpm": 300,
+     "unit": "OZL",
+     "tool_unit": "STF",
+     "allows_gpm": 287,
+     "why": "One well cannot make 300 gallons a minute here; it would take about 2 wells, 1,320 feet apart. The water in the hole allows about 287. No yield is listed for this aquifer within 25 miles."
+    },
+    {
+     "id": "PW18274",
+     "lat": 36.8924,
+     "lon": -93.5787,
+     "depth_ft": 1930,
+     "gpm": 300,
+     "unit": "OZL",
+     "tool_unit": "STF",
+     "allows_gpm": 233,
+     "why": "One well cannot make 300 gallons a minute here; it would take about 2 wells, 1,320 feet apart. The water in the hole allows about 233. The largest yield listed in this aquifer within 25 miles is 300."
+    },
+    {
+     "id": "PW11544",
+     "lat": 37.1623,
+     "lon": -94.2928,
+     "depth_ft": 1865,
+     "gpm": 900,
+     "unit": "OZL",
+     "tool_unit": "STF",
+     "allows_gpm": 694,
+     "why": "One well cannot make 900 gallons a minute here; it would take about 2 wells, 1,320 feet apart. The water in the hole allows about 694. No yield is listed for this aquifer within 25 miles."
+    },
+    {
+     "id": "PW16948",
+     "lat": 37.4073,
+     "lon": -89.6614,
+     "depth_ft": 1301,
+     "gpm": 1100,
+     "unit": "OZU",
+     "tool_unit": "OZM",
+     "allows_gpm": 935,
+     "why": "One well cannot make 1,100 gallons a minute here; it would take about 2 wells, 1,320 feet apart. The water in the hole allows about 935. A public well 4.7 miles away lists 1,000 gallons a minute."
+    },
+    {
+     "id": "PW12550",
+     "lat": 37.8251,
+     "lon": -92.5591,
+     "depth_ft": 1200,
+     "gpm": 300,
+     "unit": "OZL",
+     "tool_unit": "STF",
+     "allows_gpm": 161,
+     "why": "One well cannot make 300 gallons a minute here; it would take about 2 wells, 1,320 feet apart. The water in the hole allows about 161. No yield is listed for this aquifer within 25 miles."
+    },
+    {
+     "id": "PW10381",
+     "lat": 37.7507,
+     "lon": -91.138,
+     "depth_ft": 595,
+     "gpm": 350,
+     "unit": "STF",
+     "tool_unit": "STF",
+     "allows_gpm": 58,
+     "why": "One well this deep cannot make 350 gallons a minute here; it would take about 7 wells, 1,320 feet apart. The water in the hole allows about 58. The largest yield listed in this aquifer within 25 miles is 650. A deeper well (1,250 feet), 2.9 miles away, lists 650 gallons a minute."
+    },
+    {
+     "id": "PW18617",
+     "lat": 38.2056,
+     "lon": -93.003,
+     "depth_ft": 805,
+     "gpm": 200,
+     "unit": "OZL",
+     "tool_unit": "STF",
+     "allows_gpm": 94,
+     "why": "One well cannot make 200 gallons a minute here; it would take about 3 wells, 1,320 feet apart. The water in the hole allows about 94. No yield is listed for this aquifer within 25 miles."
+    },
+    {
+     "id": "PW18725",
+     "lat": 38.4803,
+     "lon": -91.855,
+     "depth_ft": 1000,
+     "gpm": 1000,
+     "unit": "OZL",
+     "tool_unit": "OZL",
+     "allows_gpm": 785,
+     "why": "One well cannot make 1,000 gallons a minute here; it would take about 2 wells, 1,320 feet apart. The water in the hole allows about 785. A public well 4.4 miles away lists 600 gallons a minute."
+    },
+    {
+     "id": "PW14000",
+     "lat": 38.2656,
+     "lon": -91.2952,
+     "depth_ft": 310,
+     "gpm": 256,
+     "unit": "OZL",
+     "tool_unit": "OZL",
+     "allows_gpm": 140,
+     "why": "One well cannot make 256 gallons a minute here; it would take about 2 wells, 1,320 feet apart. The water in the hole allows about 140. The largest yield listed in this aquifer within 25 miles is 500."
+    },
+    {
+     "id": "PW14086",
+     "lat": 38.4881,
+     "lon": -90.7942,
+     "depth_ft": 610,
+     "gpm": 1800,
+     "unit": "OZM",
+     "tool_unit": "OZL",
+     "allows_gpm": 738,
+     "why": "One well cannot make 1,800 gallons a minute here; it would take about 3 wells, 1,320 feet apart. The water in the hole allows about 738. A high-yield well 3.6 miles away lists 678 gallons a minute."
+    },
+    {
+     "id": "PW14144",
+     "lat": 38.6641,
+     "lon": -93.2283,
+     "depth_ft": 1516,
+     "gpm": 700,
+     "unit": "OZL",
+     "tool_unit": "STF",
+     "allows_gpm": 518,
+     "why": "One well cannot make 700 gallons a minute here; it would take about 2 wells, 1,320 feet apart. The water in the hole allows about 518. No yield is listed for this aquifer within 25 miles."
+    }
+   ],
+   "can_or_may_pct": {
+    "hidden": 97.1,
+    "as_run": 98.3
+   },
+   "right_aquifer_pct": 95.9
+  },
+  "Wilcox and McNairy sand": {
+   "wells": 77,
+   "right_aquifer": 73,
+   "hidden": {
+    "yes": 77,
+    "stretch": 0,
+    "no": 0,
+    "none": 0
+   },
+   "as_run": {
+    "yes": 77,
+    "stretch": 0,
+    "no": 0,
+    "none": 0
+   },
+   "cannot": [],
+   "can_or_may_pct": {
+    "hidden": 100,
+    "as_run": 100
+   },
+   "right_aquifer_pct": 94.8
+  }
+ }
+}

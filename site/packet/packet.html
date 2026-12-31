@@ -1,0 +1,41 @@
+<!doctype html>
+<!--
+  The review packet: a printable record of one run (a Site survey or a
+  drawdown site result) with its run receipt. Opened with the receipt in
+  the address after "#" (packet/packet.html#r=...). packet.js reads the
+  receipt, checks it and draws the packet; a missing or damaged receipt is
+  reported in plain words. Client-side only: nothing is sent anywhere.
+  "Save as PDF or print" opens the browser's print dialog; the DRAFT
+  sentence repeats at the top of every printed page.
+  Owner: survey-packet.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>Review packet (Missouri Water Data Hub, DRAFT)</title>
+  <meta name="theme-color" content="#1E3A62">
+  <link rel="stylesheet" href="../css/agreement.css">
+  <link rel="stylesheet" href="packet.css">
+</head>
+<body class="packet-page" data-packet-page>
+  <noscript><p class="agree-noscript">DRAFT. This site is a draft built from public data. It is not to be used for any purpose yet.</p></noscript>
+  <main id="main" class="packet">
+    <!-- packet.js draws the packet in here. Until then (and without
+         JavaScript) the page shows the DRAFT sentence and what it is for. -->
+    <div id="packet" class="packet__inner">
+      <p class="packet-draft" data-draft-sentence>DRAFT. This drawdown tool is still being built and checked. Its results are not to be used for any purpose yet.</p>
+      <header class="packet-head">
+        <p class="packet-head__hub">Missouri Water Data Hub <span class="packet-head__pilot">MoDNR Water Resources Center public-data pilot</span></p>
+        <h1 class="packet-head__title">Review packet</h1>
+      </header>
+      <p class="packet-empty">Reading the run receipt in this address...</p>
+      <noscript><p class="packet-empty">This packet is built in your browser from the run receipt in its address, so it needs JavaScript.</p></noscript>
+    </div>
+  </main>
+  <script src="../js/draft.js"></script>
+  <script src="../js/agreement.js"></script>
+  <script type="module" src="packet.js"></script>
+</body>
+</html>

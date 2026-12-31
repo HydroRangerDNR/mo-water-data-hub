@@ -3,9 +3,24 @@
 How the Site survey measures and computes what it adds for a scenario: the
 distance of each point to the Missouri state line, counties and county
 lines, wells by distance band, flow context, the river profile, drought
-declarations, the drawdown screening, the evidence board and the saved
-review package. The code is in `analysis/` (one file per part, named
-below); the result fields are listed in `docs/SURVEY_CONTRACT.md`.
+declarations, the evidence board and the saved review package. The code is
+in `analysis/` (one file per part, named below); the result fields are
+listed in `docs/SURVEY_CONTRACT.md`.
+
+**Drawdown is documented separately.** Section 7.4 of the survey and Plate
+8 use one drawdown engine (`site/drawdown/engine/`) and one method, with
+county aquifer values from the DNR county workbook, reviewed by Missouri
+Geological Survey staff. The equations, rules A to I, how the two value
+sources relate, the Vernon County and Rolla cases worked step by step, and
+pointers to the code are in [METHODS_DRAWDOWN.md](METHODS_DRAWDOWN.md),
+which Plate 8 also prints as its "Methods and math" page. Section 7 below
+describes the older Python drawdown screening, which the survey no longer
+uses.
+
+The whole project is a DRAFT. Section 7.4 and every drawdown result carry
+this sentence:
+
+> DRAFT. This drawdown tool is still being built and checked. Its results are not to be used for any purpose yet.
 
 The survey describes; it never decides. No part of it rates a scenario,
 says whether any part of § 640.406 RSMo applies, or says whether anyone
@@ -178,10 +193,16 @@ with the column "Order's text declares a state of emergency citing section
 recorded from each order's text. For context it also lists the five most
 recent orders in the file that named the county, whatever their status.
 
-## 7. Drawdown screening (`analysis/drawdown.py`)
+## 7. The older Python drawdown screening (`analysis/drawdown.py`), no longer used by the survey
 
-**Label everywhere it appears:** "Screening estimate with assumed aquifer
-values; not a finding". It is off unless the scenario turns it on.
+**Not used by the survey.** Since December 30, 2026 the survey no longer
+asks Python for this screening and never draws it (DEC-86): section 7.4
+uses the drawdown engine shared with Plate 8, whose method is in
+[METHODS_DRAWDOWN.md](METHODS_DRAWDOWN.md). The code and its tests stay in
+`analysis/`, so this section still describes what they do.
+
+**Label everywhere it appeared:** "Screening estimate with assumed aquifer
+values; not a finding". It is off unless a request turns it on.
 
 **What it answers:** if one well at the site pumped the amount to compare,
 how far could the water level drop at each nearby well record, as a range,
@@ -309,3 +330,20 @@ summary of key facts (`summary_of`). `diff(old_package, new_result)` runs
 the same summary on a new result and lists every data date and key fact,
 before and after, with `changed` true or false. A fact present on only one
 side reads "not available" on the other.
+
+## 10. Section 7.4, the review packet and the run receipt
+
+- **Section 7.4, drawdown** (`site/js/survey-drawdown.js`): runs Plate 8's
+  engine on the survey's main withdrawal point, amount and days, and shows
+  the worst case (low transmissivity), the central value with its range,
+  the evidence rating and whether a site test is needed. The method is in
+  [METHODS_DRAWDOWN.md](METHODS_DRAWDOWN.md); the fields are in
+  `docs/SURVEY_CONTRACT.md`, section 7.
+- **Review packet and run receipt** (`site/js/survey-packet.js` and
+  `site/packet/`): the run receipt is the run itself (the scenario as
+  entered, the key facts of section 9, the data dates, the engine and
+  values versions and the sources) in a link, with a check number, made and
+  read in the browser. "Re-check with today's data" runs the same scenario
+  again and compares the two runs item by item: results at 3 significant
+  figures (the precision shown), whole numbers, words, dates and versions
+  exactly, and a value missing from one run counts as a change.

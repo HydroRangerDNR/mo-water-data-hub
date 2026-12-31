@@ -1,18 +1,37 @@
 /*
-  The About tab: what the hub is, how it works, every data source with its
-  dates, how the numbers are worked out, what is not included yet, and the
-  accessibility statement.
+  About (#/about), set as a page of the State water atlas: what the hub is,
+  that it is a draft, the plates of the atlas, how it works, Plate 8 and
+  its draft notice, every data source with its dates, how the numbers are
+  worked out, what is not included yet, and the accessibility statement.
+
+  The page, from the top:
+    - the head (HubAtlas.plateHead, with no plate number): the title, a
+      sentence saying what the page holds, and the last data refresh at the
+      right;
+    - the sitewide draft notice, read from window.HubDraft.SITE (js/draft.js),
+      never retyped here;
+    - the body: the text in sections at the left, and at the right the rail
+      with "Plates in this atlas", Plate 1 to Plate 8, read from the plate
+      index (the one list of plates), each with a line saying what it shows.
+
+  The section on Plate 8, Drawdown, quotes window.HubDraft.DRAWDOWN word for
+  word and credits the county values to "the DNR county workbook, reviewed
+  by Missouri Geological Survey staff".
 
   The data source table is built from data/manifest.json, which the nightly
   job writes, so it always lists the sources and dates the site is using.
   The "Report a problem" link and the "Download for offline use" link are
   built from config.json's "repository" (owner/name), so they follow the
   repository if it moves to another GitHub organization.
+
+  Styles: css/plates/about.css (this page only), with the atlas's shared
+  css/atlas/plate.css (at-head, at-notice, at-section, at-rail, at-table).
 */
 "use strict";
 
 (function () {
   const NA = "not available";
+  const atlas = window.HubAtlas;
 
   // Public services the visitor's browser asks during a site survey (see data.js).
   const LIVE_SERVICES = [
@@ -36,6 +55,20 @@
     ["Much above normal", "Above the 90th"],
   ];
 
+  // What each plate shows, in one line, by plate number. The names and
+  // addresses come from the plate index (index.html); these names and
+  // addresses are used only if the index cannot be read.
+  const PLATES = [
+    { no: "1", name: "Overview", href: "#/overview", what: "Statewide water conditions on one map, with the latest from each plate." },
+    { no: "2", name: "Lakes", href: "#/lakes", what: "How full each large lake's conservation pool is, back to a year ago." },
+    { no: "3", name: "Lake groups", href: "#/groups", what: "Lakes added up statewide, by river basin and by Corps district." },
+    { no: "4", name: "Streamflow", href: "#/streamflow", what: "Flow at each streamgage compared with the same day in past years." },
+    { no: "5", name: "Groundwater", href: "#/groundwater", what: "Water levels in observation wells and their 30-day trends." },
+    { no: "6", name: "Drought", href: "#/drought", what: "The U.S. Drought Monitor category in each county, and two years of statewide drought." },
+    { no: "7", name: "Site survey", href: "#/survey", what: "A report on the public water facts near any point, arranged by the questions in § 640.406 RSMo." },
+    { no: "8", name: "Drawdown", href: "drawdown/index.html", what: "How far one pumping well could lower the water in wells nearby. A draft tool on its own page." },
+  ];
+
   // ---- Small formatting helpers ---------------------------------------------------------
   // dayText ("2026-12-15" -> "Dec 15, 2026") is shared, from format.js.
 
@@ -56,18 +89,34 @@
      given in missingText. */
   function cell(value, { header = false, numeric = false, date = false, missingText = NA } = {}) {
     const missing = value === null || value === undefined || value === "";
-    const cls = [numeric ? "num" : "", date && !missing ? "nowrap" : "", missing ? "na" : ""].filter(Boolean).join(" ");
+    const cls = [numeric ? "num" : "", date && !missing ? "nowrap" : "", missing ? "at-na" : ""].filter(Boolean).join(" ");
     const tag = header ? 'th scope="row"' : "td";
     return `<${tag}${cls ? ` class="${cls}"` : ""}>${escapeHtml(missing ? missingText : value)}</${header ? "th" : "td"}>`;
   }
 
-  /* A table that scrolls sideways on narrow screens (and can be scrolled with the keyboard). */
+  /* A ruled atlas table (at-table) that scrolls sideways on narrow screens
+     (and can be scrolled with the keyboard). The caption is under it, as
+     the atlas sets its captions. */
   function tableBlock(caption, headers, rows) {
     const head = headers.map(([label, numeric]) => `<th scope="col"${numeric ? ' class="num"' : ""}>${escapeHtml(label)}</th>`).join("");
-    return `<div class="table-wrap" role="region" aria-label="${escapeHtml(caption)}" tabindex="0">
-      <table><caption>${escapeHtml(caption)}</caption>
+    return `<div class="about-table" role="region" aria-label="${escapeHtml(caption)}" tabindex="0">
+      <table class="at-table"><caption>${escapeHtml(caption)}</caption>
       <thead><tr>${head}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
   }
+
+  /* A sentence from window.HubDraft in the atlas's ruled notice box, its
+     own first word ("DRAFT.") set as the red stamp, as section 7.4 and the
+     Plate 8 report set it. So the words read once, "DRAFT. This site is a
+     draft...", on screen, when copied and to a screen reader (a separate
+     stamp in front would read "Draft DRAFT."). The sentence is read, never
+     retyped; if draft.js did not load, the stamp alone is shown. */
+  function draftNotice(sentence, id) {
+    const at = sentence ? sentence.indexOf(" ") : -1;
+    const stamp = at > 0 ? sentence.slice(0, at) : "Draft";
+    const rest = at > 0 ? sentence.slice(at + 1) : sentence;
+    return `<p class="at-notice about-notice"${id ? ` id="${id}"` : ""}><span class="at-draft">${escapeHtml(stamp)}</span> ${rest ? escapeHtml(rest) : ""}</p>`;
+  }
+  const draftText = (name) => (window.HubDraft && typeof window.HubDraft[name] === "string" ? window.HubDraft[name] : "");
 
   // ---- The data source tables -------------------------------------------------------------
 
@@ -90,62 +139,94 @@
       <p>The last nightly refresh finished ${escapeHtml(refreshed)}. <strong>Date of data</strong> is the date the data
         describe, where the source publishes one; where it does not, the numbers from that source carry the day they
         were <strong>downloaded</strong>, when this site last saved a copy.</p>
-      ${rows.length ? tableBlock("Data saved on this site", [["Data"], ["Publisher"], ["Date of data"], ["Downloaded"], ["Records", true], ["Checked for updates"]], rows)
-        : '<p class="table-empty">The list of data sources is not available right now.</p>'}`;
+      ${rows.length ? tableBlock("Data saved on this site, one row per source.", [["Data"], ["Publisher"], ["Date of data"], ["Downloaded"], ["Records", true], ["Checked for updates"]], rows)
+        : '<p class="about-empty">The list of data sources is not available right now.</p>'}`;
   }
 
   /* The table of public services the site survey asks live, and what each is used for. */
   function liveServicesHtml() {
     const rows = LIVE_SERVICES.map(([name, publisher, use]) => `<tr>${cell(name, { header: true })}${cell(publisher)}${cell(use)}</tr>`);
-    return tableBlock("Asked live during a site survey", [["Service"], ["Publisher"], ["Used for"]], rows);
+    return tableBlock("Public services asked live during a site survey.", [["Service"], ["Publisher"], ["Used for"]], rows);
   }
 
   /* The table of percentile classes and the percentiles each covers. */
   function percentileTableHtml() {
     const rows = PERCENTILE_CLASSES.map(([name, range]) => `<tr>${cell(name, { header: true })}${cell(range)}</tr>`);
-    return tableBlock("Percentile classes", [["Class"], ["Percentile"]], rows);
+    return tableBlock("Percentile classes.", [["Class"], ["Percentile"]], rows);
   }
 
-  // ---- The tab's contents -----------------------------------------------------------------
+  // ---- The plates of the atlas --------------------------------------------------------------
 
-  /* The panel's opening paragraph, kept when the rest of the panel arrives. */
-  const LEAD = `<p class="lead">The hub brings public data on Missouri's lakes, streams, groundwater and drought together in
+  /* The plates from the plate index (number, name, address), with the
+     line saying what each shows. Falls back to PLATES if the index is
+     not on the page. */
+  function platesFromIndex() {
+    const links = [...document.querySelectorAll('nav[aria-label="Hub sections"] a[data-plate]')];
+    if (!links.length) return PLATES;
+    return links.map((a) => {
+      const no = a.dataset.plate;
+      const known = PLATES.find((p) => p.no === no) || {};
+      const nameEl = a.querySelector(".at-index__name");
+      return {
+        no,
+        name: (nameEl ? nameEl.textContent : known.name || "").trim(),
+        href: a.getAttribute("href") || known.href,
+        what: known.what || "",
+        draft: !!a.querySelector(".at-draft"),
+      };
+    });
+  }
+
+  /* "Plates in this atlas": Plate 1 to Plate 8, each a link with its line. */
+  function platesHtml() {
+    const items = platesFromIndex().map((p) => `<li class="about-plate">
+        <a class="about-plate__link" href="${escapeHtml(p.href)}"><span class="about-plate__no">Plate ${escapeHtml(p.no)}.</span> ${escapeHtml(p.name)}</a>${p.draft || p.no === "8" ? ' <span class="at-draft">Draft</span>' : ""}
+        ${p.what ? `<span class="about-plate__what">${escapeHtml(p.what)}</span>` : ""}
+      </li>`).join("");
+    return `<section class="about-plates" aria-labelledby="about-plates-title">
+        <h3 class="at-rh" id="about-plates-title">Plates in this atlas</h3>
+        <ol class="about-plates__list">${items}</ol>
+      </section>`;
+  }
+
+  // ---- The page's contents -----------------------------------------------------------------
+
+  /* The opening paragraph, kept when the rest of the page arrives. */
+  const LEAD = `<p class="about-lead">The hub brings public data on Missouri's lakes, streams, groundwater and drought together in
         one place, with a site survey that gathers the public facts bearing on the questions in § 640.406 RSMo (the
         Water Preservation Act, 2025) for a point and a scenario. The survey never decides a permit. The hub is a
         Missouri Department of Natural Resources Water Resources Center public-data pilot.</p>`;
 
-  /* The tab's head (the same as every tab's: title, serif subtitle with
-     the date of the data, navy rule), drawn at once. */
-  const HEAD = () => `
-    ${Hub.ui.headHtml({
-      id: "about",
-      title: "About the Missouri Water Data Hub",
-      subtitle: "Where the numbers on this site come from, how they are worked out, and what is not included; data refreshed",
-    })}
-    <div class="panel prose" id="about-body">
-      ${LEAD}
-      <p class="empty-state">Loading the list of data sources...</p>
-    </div>`;
+  /* One section of the text, under a navy rule. */
+  const section = (id, title, html) => `<section class="about-sec" aria-labelledby="about-${id}-title">
+      <h3 class="at-section__title" id="about-${id}-title">${escapeHtml(title)}</h3>
+      ${html}
+    </section>`;
 
-  /* The panel's contents, drawn in one step once the list of data sources
-     is known (sourcesBlock), so nothing below the list moves down when it
-     arrives. */
-  const bodyHtml = (sourcesBlock) => `
+  /* The text at the left, drawn in one step once the list of data
+     sources is known (sourcesBlock), so nothing moves when it arrives. */
+  const bodyHtml = (sourcesBlock) => [
+    section("what", "What the hub is", `
       ${LEAD}
-      <h3>How it works</h3>
+      <p>It is set as an atlas of eight numbered plates, each a map or a report with keys that count and the source and
+        date of every number. A plate's title says what it shows and the date of its data, and its figures are numbered
+        by plate: Figure 6.1 is the first figure on Plate 6. The hub describes water and rock; it does not rate or approve
+        any water use. The draft notice above covers every plate.</p>`),
+
+    section("how", "How it works", `
       <ul>
         <li>The hub is a static website on GitHub Pages. There is no application server, no database and no sign-in.</li>
         <li>Every night a scheduled job downloads each public data source that is due, checks it (record counts, fields
           and dates) and saves it as files on this site. If a check fails, the site keeps the last good data.</li>
-        <li>The tabs read those saved files. Every number shows the date of its data.</li>
+        <li>The plates read those saved files. Every number shows the date of its data.</li>
         <li>The Site survey runs its analysis as Python inside your browser, using Pyodide. Python is downloaded only
-          when you open the Site survey tab. During a survey your browser asks three public services directly for the
+          when you open the Site survey plate. During a survey your browser asks three public services directly for the
           river trace and current flows; only the main withdrawal point's location is sent to them.</li>
         <li>If a source does not answer, that part reads "not available" and everything else still works.</li>
         <li>The hub can also be installed as an app, or downloaded for use with no connection (see below).</li>
-      </ul>
+      </ul>`),
 
-      <h3>The Site survey and § 640.406 RSMo</h3>
+    section("survey", "Plate 7, the Site survey, and § 640.406 RSMo", `
       <p>The Site survey gathers public facts that bear on the questions in
         <a href="https://revisor.mo.gov/main/OneSection.aspx?section=640.406">§ 640.406 RSMo</a> (the Water
         Preservation Act, 2025) for a scenario someone describes: one to five withdrawal points, an end use, an amount
@@ -159,15 +240,37 @@
           quoted exactly.</li>
         <li>Items that turn on information only an applicant or staff would have say "Not in public data: applicant or
           staff"; items for staff and the commission say "Staff determination".</li>
-        <li>The drawdown screening is off unless chosen. It uses assumed aquifer values and is labeled "Screening
-          estimate with assumed aquifer values; not a finding".</li>
+        <li>The drawdown screening (section 7.4) is off unless chosen. It uses the same engine as Plate 8, Drawdown,
+          carries the same draft notice, and can open the same point in Plate 8 and come back.</li>
         <li><strong>Saved surveys.</strong> "Save this survey to a file" downloads a small file with the scenario as
           entered, the date of each data file and the key facts. "Open a saved survey file" puts the scenario back,
           runs it again on today's data and shows "What changed since this survey was saved". Recent surveys are kept
-          in this browser. Nothing leaves your device.</li>
-      </ul>
+          in this browser. Saved files and the recent list stay on this device. Running a survey again asks the same
+          public services as any survey.</li>
+        <li><strong>Review packet and run receipt.</strong> On the survey report and on a Plate 8 result, one button
+          builds a printable review packet (the inputs, results, data dates, engine and values versions, sources and the
+          draft notice) and a run receipt: a link that reopens the same run. "Re-check with today's data" runs it again
+          and shows what changed, side by side. The packet and receipt are made in your browser; there is no server.</li>
+      </ul>`),
 
-      <h3>Use the hub as an app, or offline</h3>
+    section("drawdown", "Plate 8, Drawdown: a draft tool", `
+      <p>Plate 8, Drawdown, works out how far one pumping well could lower the water in the rock and in wells nearby.
+        It is a draft tool on its own page, set on its own paper, and it loads its data only when the plate is opened.
+        Every view of it, the survey's drawdown section and every printed page carry this notice:</p>
+      ${draftNotice(draftText("DRAWDOWN"), "about-drawdown-draft")}
+      <ul>
+        <li>Its county aquifer values come from the DNR county workbook, reviewed by Missouri Geological Survey staff.
+          Each result gives a worst case and a central value with its range, an evidence rating, whether a site test is
+          needed, and which source each value came from.</li>
+        <li>"How this was made", on Plate 8, explains the method and how it was checked, with a printable "Methods and
+          math" page for technical reviewers.</li>
+        <li>Plate 8 needs an internet connection. It is not part of the installed app's saved copy or of the offline
+          download.</li>
+      </ul>
+      <p class="about-links"><a href="drawdown/index.html">Open Plate 8, Drawdown</a>
+        <a href="drawdown/index.html#/notes">How this was made</a></p>`),
+
+    section("offline", "Use the hub as an app, or offline", `
       <p>The hub can be installed as an app on a computer or a phone. The app opens in its own window and also works
         without a connection: it shows the data it last downloaded, and the line at the top right then reads
         "Offline: data as of" and the date.</p>
@@ -177,26 +280,30 @@
           then <strong>Install this site as an app</strong>.</li>
         <li><strong>Google Chrome</strong> on a computer: select the install icon at the right of the address bar.</li>
         <li>In either browser, when it offers to install the hub, an <strong>Install app</strong> button also appears
-          at the right of the tab bar (in windows wider than 900 pixels).</li>
+          at the right of the plate index (in windows wider than 900 pixels).</li>
         <li><strong>iPhone or iPad</strong> (Safari): select <strong>Share</strong>, then <strong>Add to Home
           Screen</strong>.</li>
         <li><strong>Android phone</strong> (Chrome): open the menu (the three dots), then <strong>Add to Home
           screen</strong> or <strong>Install app</strong>.</li>
       </ul>
-      <p>Offline, every data tab works with the data from the last time the hub was opened online, and so do the
-        charts that were opened then. The background map shows only the areas already viewed; elsewhere the data sit on
-        a plain background. The Site survey works offline after it has been used once online (that saves Python, about
-        13 MB, on the computer); offline, its river trace and current flows read "not available". Everything is kept
-        in the browser on your own computer or phone; nothing is sent anywhere.</p>
-      <p id="about-download" hidden></p>
+      <p>Offline, Plates 1 to 6 work with the data from the last time the hub was opened online, and so do the charts
+        that were opened then. The background map shows only the areas already viewed; elsewhere the data sit on a
+        plain background. The Site survey works offline after it has been used once online (that saves Python, about
+        13 MB, on the computer); offline, its river trace and current flows read "not available", and its drawdown
+        section says it needs an internet connection. Plate 8, Drawdown, is not saved for offline use. The saved copy is
+        kept in the browser on your own computer or phone, not on a server.</p>
+      <p id="about-download" hidden></p>`),
 
-      <h3>Data sources and dates</h3>
+    section("sources", "Data sources and dates", `
       <div id="about-sources">${sourcesBlock}</div>
       ${liveServicesHtml()}
       <p>Background map: streets, places, rivers and lakes from OpenStreetMap contributors, packaged by Protomaps and
         rebuilt monthly when the site is published.</p>
+      <p>Plate 8, Drawdown, keeps its own data: county aquifer values from the DNR county workbook, reviewed by Missouri
+        Geological Survey staff, and the other public sources it names by report in its printed report and in "How this
+        was made".</p>`),
 
-      <h3>Methods and definitions</h3>
+    section("methods", "Methods and definitions", `
       <dl class="definitions">
         <dt>Percent full (one lake)</dt>
         <dd>The lake's conservation storage divided by the capacity of its conservation pool, as a percent.</dd>
@@ -213,9 +320,10 @@
         <dt>In Missouri, and in and near Missouri</dt>
         <dd>Streamgages, observation wells, dams and power plants are downloaded for a rectangle around Missouri, so a
           river traced across the state line still finds them; the rectangle reaches up to about 150 miles past the line
-          in places. Every statewide headline counts only the records inside the state line. The maps and tables also show the records in neighboring states, and say how many there are. A lake
-          counts as in Missouri when its dam is: Bull Shoals and Norfork, whose dams are in Arkansas, are shown with the
-          Corps lakes in and near Missouri but not in the total for lakes in Missouri.</dd>
+          in places. Every statewide headline counts only the records inside the state line. The maps and tables also
+          show the records in neighboring states, and say how many there are. A lake counts as in Missouri when its dam
+          is: Bull Shoals and Norfork, whose dams are in Arkansas, are shown with the Corps lakes in and near Missouri
+          but not in the total for lakes in Missouri.</dd>
 
         <dt>Counties</dt>
         <dd>Missouri has 114 counties and one independent city, the City of St. Louis. The county files and the U.S.
@@ -233,7 +341,7 @@
         <dd>One number for how much of a county is in drought and how severe it is, from 0 (no drought or abnormal
           dryness) to 500 (all of the county in D4): the percent of the county's area in D0 or worse, plus the percent
           in D1 or worse, D2 or worse, D3 or worse and D4. It is the index the U.S. Drought Monitor publishes for each
-          county. The Drought tab compares it with the map 4 weeks earlier: a county is "worse" or "better" when the
+          county. Plate 6, Drought, compares it with the map 4 weeks earlier: a county is "worse" or "better" when the
           index moved more than 5 points, so a county moving from D3 to D4 shows as worse even when all of it was
           already in drought.</dd>
 
@@ -257,26 +365,28 @@
 
         <dt>Not available</dt>
         <dd>A value the source did not publish, or that could not be retrieved. It is never shown as zero.</dd>
-      </dl>
+      </dl>`),
 
-      <h3>Not included yet</h3>
+    section("missing", "Not included yet", `
       <ul>
         <li>Registered major water users: not in public data.</li>
         <li>StreamStats low-flow estimates for streams without a gage: not yet connected. The site survey reads "not
           available" for them.</li>
       </ul>
       <p>Never shown: owner names and addresses, business names, site addresses, driller names, and the locations of
-        public water supply wells, intakes, treatment plants and tanks. Public supply wells are counted by county only.</p>
+        intakes, treatment plants and tanks. Outside the drawdown tool, public water supply wells are counted by county
+        only; the drawdown tool (Plate 8, and the survey's drawdown section, which uses it) draws public water supply
+        wells only where the Missouri Department of Natural Resources already publishes their locations.</p>`),
 
-      <h3>Accessibility</h3>
+    section("access", "Accessibility", `
       <p>This site is built to meet the Web Content Accessibility Guidelines (WCAG) 2.2 Level AA, plus WCAG 2.1
         criterion 4.1.1.</p>
       <ul>
-        <li>Everything works with a keyboard. The tabs are ordinary links, and the browser's Back and Forward buttons
+        <li>Everything works with a keyboard. The plates are ordinary links, and the browser's Back and Forward buttons
           move between them.</li>
         <li>A map is never the only way to see something: each map has a table with the same records, and every map
           action in the Site survey has a form field or button that does the same thing.</li>
-        <li>Map symbols differ by shape as well as color.</li>
+        <li>Map symbols differ by shape or hatching as well as color.</li>
         <li>Text and controls are designed to meet WCAG contrast minimums, and motion is turned off when your device asks for reduced
           motion.</li>
         <li>Every change to the site is tested automatically (axe-core) at desktop and phone widths, and a keyboard-only
@@ -284,7 +394,43 @@
       </ul>
       <p>If something on this site does not work for you, please contact the Missouri Department of Natural Resources
         Water Resources Center.</p>
-      <p id="about-issues" hidden></p>`;
+      <p id="about-issues" hidden></p>`),
+  ].join("");
+
+  /* The page's frame, drawn at once: the head, the draft notice, the body
+     with the opening paragraph (the rest arrives with the list of data
+     sources) and the rail with the plates. */
+  function frame(container) {
+    container.innerHTML = `
+      <div class="at-plate about">
+        <div data-about-slot="head"></div>
+        ${draftNotice(draftText("SITE"), "about-draft")}
+        <div class="at-body about-body">
+          <div class="about-main" id="about-body">
+            ${section("what", "What the hub is", LEAD)}
+            <p class="about-loading">Loading the list of data sources...</p>
+          </div>
+          <div class="at-rail about-rail">${platesHtml()}</div>
+        </div>
+      </div>`;
+    // The refresh line at the right of the head: a gray bar until manifest.json answers.
+    const refresh = atlas.el("p", { class: "about-refresh" }, "Data refreshed ", atlas.el("span", { class: "at-skeleton", style: "width:9.5em" }), ".");
+    const head = atlas.plateHead({
+      no: null, id: "about", title: "About the Missouri Water Data Hub", dataDate: false, dateLabel: false,
+      sentence: "What this atlas shows, where its numbers come from, how they are worked out, and what is not included yet.",
+      meta: refresh,
+    });
+    container.querySelector('[data-about-slot="head"]').replaceWith(head);
+    return refresh;
+  }
+
+  /* The last refresh as a day in Missouri ("December 30, 2026"), or "not available". */
+  function fillRefresh(line, manifest) {
+    const when = new Date((manifest && manifest.refreshed_utc) || "");
+    if (Number.isNaN(when.getTime())) { line.replaceChildren(`Data refresh date ${NA}.`); return; }
+    const iso = when.toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+    line.replaceChildren("Data refreshed ", atlas.el("time", { datetime: iso }, atlas.longDate(iso) || iso), ".");
+  }
 
   /* The repository's GitHub Issues page, from config.json's "repository"
      ("owner/name"), or null if it is missing or not in that form. */
@@ -313,10 +459,11 @@
         download.innerHTML = zipUrl
           ? `<strong>For a computer with no internet connection:</strong>
              <a href="${escapeHtml(zipUrl)}">Download for offline use</a> (a zip file, ${OFFLINE_ZIP_SIZE}): a complete
-             copy of the hub, with the background map. Unzip it, then double-click <strong>Start Water Data Hub.bat</strong>
-             (Windows) or run <strong>start.sh</strong> (Mac or Linux); the hub opens in your web browser and runs only on
-             your computer. Its data are as of the day you download it; download it again for newer data. The file is
-             replaced with a new copy every night.`
+             copy of Plates 1 to 7 and About, with the background map. Unzip it, then double-click <strong>Start Water Data
+             Hub.bat</strong> (Windows) or run <strong>start.sh</strong> (Mac or Linux); the hub opens in your web browser
+             and runs only on your computer. Its data are as of the day you download it; download it again for newer data.
+             The file is replaced with a new copy every night. It does not include Plate 8, Drawdown, which needs an
+             internet connection.`
           : "";
         download.hidden = !zipUrl;
 
@@ -334,21 +481,18 @@
     id: "about",
     label: "About",
     mount(container) {
-      container.innerHTML = HEAD();
+      const refresh = frame(container);
       const body = container.querySelector("#about-body");
       // The shell has usually fetched manifest.json already (for the header),
       // so this is normally immediate.
       return Hub.file("manifest.json")
         .then((manifest) => {
-          // The subtitle's date: the last refresh, as a day in Missouri.
-          const when = new Date((manifest && manifest.refreshed_utc) || "");
-          Hub.ui.fillHeadDate(container, "about", Number.isNaN(when.getTime()) ? null
-            : when.toLocaleDateString("en-CA", { timeZone: "America/Chicago" }));
+          fillRefresh(refresh, manifest);
           return sourcesHtml(manifest);
         })
         .catch(() => {
-          Hub.ui.fillHeadDate(container, "about", null);
-          return '<p class="table-empty">The list of data sources is not available right now.</p>';
+          fillRefresh(refresh, null);
+          return '<p class="about-empty">The list of data sources is not available right now.</p>';
         })
         .then((sourcesBlock) => {
           body.innerHTML = bodyHtml(sourcesBlock);

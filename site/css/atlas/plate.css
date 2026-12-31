@@ -1,0 +1,231 @@
+/*
+  State water atlas: the plate frame, shared by every hub plate.
+
+  A plate is set like a page of a printed state atlas: the plate head
+  (the plate number in its ruled block, the title that says what is shown,
+  the editable sentence, the data date on the right, all closed by a
+  double navy rule), then the plate's body (its main figure at the left,
+  the rail of answers, keys and "Ask next" at the right), numbered figures
+  with serif captions, ruled keys that count, and the atlas's linework on
+  every map (a neat line, degree ticks and figures, engraved crosses).
+
+  The parts are drawn by js/atlas.js (window.HubAtlas). Every class starts
+  with "at-"; every value comes from css/atlas/tokens.css. Each plate's
+  own rules are in css/plates/; the map library's frame, labels and
+  controls are in views.css (section 3).
+
+  Owner: hub-plates. See ARCHITECTURE.md section 4 and DESIGN.md.
+
+  What is in this file, in order:
+    1. The plate and its head
+    2. The editable sentence: blanks
+    3. The plate's body: figure and rail
+    4. Figures and captions
+    5. The rail: headings, answers, notes
+    6. The ruled key
+    7. Ask next, the plate's foot, lower sections
+    8. Ruled tables
+    9. The draft notice, loading bars, missing values
+   10. Map linework and labels (SVG maps)
+   11. Narrower windows and paper
+*/
+
+/* ---- 1. The plate and its head ----------------------------------------------------------- */
+.at-plate { display: block; min-width: 0; }
+.at-head {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-6);
+  padding: var(--space-3) 0; border-bottom: var(--rule-mark) double var(--navy);
+}
+.at-head--plain { grid-template-columns: minmax(0, 1fr) auto; }
+/* The plate number in a ruled block: a line and a second line just
+   outside it, like the plate numbers of an engraved atlas. */
+.at-pno {
+  display: grid; justify-items: center; align-content: center; gap: 2px;
+  width: 4.625rem; height: 4.625rem; margin: var(--space-1);
+  border: var(--rule-line) solid var(--navy); outline: var(--rule-line) solid var(--navy); outline-offset: 3px;
+  color: var(--navy);
+}
+.at-pno span { font: 600 var(--text-xs)/1 var(--font-ui); letter-spacing: 0.18em; padding-left: 0.18em; text-transform: uppercase; }
+.at-pno b { font: 400 var(--text-plate-no)/1 var(--font-plate); }
+.at-head__words { min-width: 0; }
+/* The title says what the plate shows, with its number and data date. */
+.at-head__title {
+  margin: 0; color: var(--navy); text-wrap: balance;
+  font: 400 var(--text-title)/1.12 var(--font-plate); letter-spacing: -0.005em;
+}
+.at-head__title:focus, .at-head__title:focus-visible { outline: none; }
+.at-head__title time { white-space: nowrap; }
+.at-sentence { margin: var(--space-1) 0 0; font: 400 var(--text-md)/1.55 var(--font-plate); color: var(--ink); max-width: 72rem; }
+.at-sentence time { font-weight: 600; color: var(--navy); white-space: nowrap; }
+.at-head__meta { max-width: 18.75rem; margin: 0; font-size: var(--text-sm); line-height: 1.45; color: var(--ink-soft); text-align: right; }
+.at-head__meta > * { margin: 0; }
+.at-head__meta > * + * { margin-top: var(--space-2); }
+.at-head__date time { color: var(--ink); font-weight: 650; white-space: nowrap; }
+
+/* ---- 2. The editable sentence: blanks -------------------------------------------------------
+   A blank is a real drop-down set as underlined words in the sentence's
+   own line: navy Archivo with a navy underline and a small chevron. */
+.at-blank {
+  appearance: none; -webkit-appearance: none; field-sizing: content;
+  display: inline-block; vertical-align: baseline; min-height: 1.5rem; max-width: 100%;
+  margin: 0; padding: 0 1rem 1px 0; border: 0; border-bottom: 2px solid var(--navy); border-radius: 0;
+  font: normal 650 0.9em/1.3 var(--font-ui); color: var(--navy); cursor: pointer;
+  /* The chevron, drawn in the navy token's value (#1E3A62). */
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 7'%3E%3Cpath d='M1 1.2L5 5.4L9 1.2' fill='none' stroke='%231E3A62' stroke-width='1.7'/%3E%3C/svg%3E") right 2px center / 10px 7px no-repeat;
+}
+.at-blank:hover { background-color: var(--gold-soft); }
+.at-blank:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.at-blank option { font: normal 400 var(--text-base) var(--font-ui); color: var(--ink); }
+
+/* ---- 3. The plate's body: the main figure and the rail ------------------------------------
+   The figure takes the width; the rail beside it is 376 px (344 px at
+   1280 by 800). Both start on one line under the head. */
+.at-body {
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--rail); column-gap: var(--space-8);
+  align-items: start; margin-top: var(--space-4);
+}
+.at-body > * { min-width: 0; }
+
+/* ---- 4. Figures and captions ----------------------------------------------------------------
+   Every figure ends with "Figure N.M." and a serif caption saying what it
+   shows, its date and its source. */
+.at-figure { margin: 0; min-width: 0; }
+.at-caption {
+  margin-top: var(--space-2); max-width: 86ch;
+  font: 400 var(--text-sm)/1.45 var(--font-plate); color: var(--ink-soft);
+}
+.at-caption__no { font-weight: 700; color: var(--ink); }
+.at-caption__title { color: var(--ink); }
+.at-caption time { white-space: nowrap; }
+
+/* ---- 5. The rail: headings, answers, notes ----------------------------------------------------
+   The rail's parts follow one another under navy rules, not in boxes. */
+.at-rail { min-width: 0; }
+.at-rail > * + * { margin-top: var(--space-6); padding-top: var(--space-4); border-top: var(--rule-line) solid var(--navy); }
+.at-rh { margin: 0 0 var(--space-2); font: 700 var(--text-md)/1.25 var(--font-plate); color: var(--navy); letter-spacing: 0; }
+.at-rh small { margin-left: var(--space-2); font: normal 400 var(--text-sm) var(--font-ui); color: var(--ink-soft); }
+/* The answer: the plate's main finding, in one or two sentences. */
+.at-answer { margin: 0; font: 400 var(--text-answer)/1.38 var(--font-plate); color: var(--ink); text-wrap: pretty; }
+.at-answer b, .at-answer strong { font-weight: 700; }
+.at-answer + p { margin-top: var(--space-2); font-size: var(--text-table); color: var(--ink-soft); }
+.at-note { margin: var(--space-2) 0 0; font-size: var(--text-sm); line-height: 1.45; color: var(--ink-soft); }
+
+/* ---- 6. The ruled key ---------------------------------------------------------------------------
+   A table that counts: symbol, words (with the range beneath), an
+   optional share bar, and the count in bold navy figures; a total under a
+   navy rule. Every row is the same height, so switching a key's layer
+   never moves the page. Never color alone: every class has its words. */
+.at-keyblock { min-width: 0; }
+.at-key { width: 100%; border-collapse: collapse; background: none; font-size: var(--text-sm); }
+.at-key__title {
+  caption-side: top; padding: 0 0 var(--space-2); text-align: left;
+  font: 700 var(--text-md)/1.25 var(--font-plate); color: var(--navy);
+}
+.at-key th, .at-key td { border: 0; padding: 0; background: none; vertical-align: middle; text-align: left; }
+.at-key thead :is(th, td) {
+  height: 2rem; padding-bottom: var(--space-1); vertical-align: bottom; border-bottom: var(--rule-line) solid var(--navy);
+  font-size: var(--text-xs); font-weight: 600; line-height: 1.25; color: var(--ink-soft);
+}
+.at-key tbody tr > * { height: 2.75rem; border-bottom: var(--rule-line) solid var(--rule); }
+.at-key tbody th { font-weight: 400; }
+.at-key__s { width: 2rem; }
+.at-key__s svg { display: block; }
+.at-key__words { display: block; font-weight: 600; line-height: 1.25; color: var(--ink); }
+.at-key__detail { display: block; font-size: var(--text-xs); line-height: 1.3; color: var(--ink-soft); }
+.at-key .at-key__n { padding-left: var(--space-3); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.at-key tbody .at-key__n, .at-key tfoot .at-key__n { font-size: var(--text-base); font-weight: 700; color: var(--navy); }
+.at-key__bar { width: 4rem; padding-left: var(--space-3) !important; }
+.at-key__bar i { display: block; height: 6px; background: var(--navy); }
+.at-key tfoot tr > * { height: 2.75rem; border-top: var(--rule-line) solid var(--navy); }
+.at-key tfoot th { font-weight: 650; color: var(--ink); }
+.at-key .at-na { font-size: var(--text-xs); font-weight: 400; }
+.at-key__note { margin: var(--space-3) 0 0; font-size: var(--text-xs); line-height: 1.45; color: var(--ink-soft); }
+
+/* ---- 7. Ask next, the plate's foot, lower sections ---------------------------------------------- */
+.at-next { margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.at-next li { padding: var(--space-1) 0; }
+.at-next a { font: 400 var(--text-md)/1.3 var(--font-plate); }
+.at-next__end { white-space: nowrap; }
+.at-next .at-arrow { margin-left: var(--space-1); vertical-align: -1px; }
+/* Where the question leads ("Plate 4"), inside the link after its arrow:
+   an inline block, so the link's underline stops at the arrow. */
+.at-next__plate { display: inline-block; margin-left: var(--space-1); font: 600 var(--text-xs) var(--font-ui); color: var(--ink-soft); letter-spacing: 0.02em; white-space: nowrap; text-decoration: none; }
+/* The plate's foot: its sources at the left, the hub's neutral promise at the right. */
+.at-foot {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-6);
+  margin: var(--space-8) 0 0; padding-top: var(--space-3); border-top: var(--rule-line) solid var(--navy);
+  font-size: var(--text-sm); color: var(--ink-soft);
+}
+.at-foot > * { margin: 0; }
+/* A section under the plate's body (a table, a second figure). */
+.at-section { margin-top: var(--space-8); padding-top: var(--space-4); border-top: var(--rule-line) solid var(--navy); min-width: 0; }
+.at-section__title { margin: 0 0 var(--space-3); font: 700 var(--text-lg)/1.25 var(--font-plate); color: var(--navy); }
+.at-section__title:focus { outline: none; }
+
+/* ---- 8. Ruled tables --------------------------------------------------------------------------------
+   Rows ruled in soft lines under a navy head rule, no boxes and no
+   column lines; numbers right-aligned in tabular figures. The same
+   measures as the data plates' tables (.hub-table, views.css section 7):
+   15 px cells in rows 2.25rem tall, 13 px headers, so two tables on one
+   plate (Plate 1's Figures 1.2 and 1.3) read alike. */
+.at-table { width: 100%; border-collapse: collapse; background: none; font-size: var(--text-table); }
+.at-table caption { caption-side: bottom; padding: var(--space-2) 0 0; text-align: left; font: 400 var(--text-sm)/1.45 var(--font-plate); color: var(--ink-soft); }
+.at-table th, .at-table td { border: 0; background: none; }
+.at-table thead th {
+  padding: var(--space-1) var(--space-2); vertical-align: bottom; text-align: left; white-space: nowrap;
+  font-size: var(--text-xs); font-weight: 600; line-height: 1.25; color: var(--ink-soft); border-bottom: var(--rule-line) solid var(--navy);
+}
+.at-table tbody :is(th, td) { height: 2.25rem; padding: var(--space-1) var(--space-2); vertical-align: middle; text-align: left; border-bottom: var(--rule-line) solid var(--rule); white-space: nowrap; }
+.at-table tbody th { font-weight: 600; color: var(--ink); }
+.at-table :is(th, td).num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---- 9. The draft notice, loading bars, missing values ------------------------------------------- */
+/* The drawdown's draft sentence, in a ruled red box with its stamp. */
+.at-notice {
+  margin: var(--space-3) 0 0; padding: var(--space-2) var(--space-3);
+  border: var(--rule-line) solid var(--at-stamp); background: var(--at-stamp-tint); color: var(--at-stamp-deep);
+  font: 500 var(--text-table)/1.4 var(--font-ui);
+}
+.at-notice .at-draft { margin-right: var(--space-2); }
+/* A gray bar where a value will be (no animation). It takes the line's
+   height, so the finished text is exactly as tall. */
+.at-skeleton { display: inline-block; height: 0.75em; max-width: 100%; vertical-align: middle; border-radius: var(--radius); background: var(--tint); }
+.at-na { color: var(--ink-soft); font-style: normal; }
+
+/* ---- 10. Map linework and labels (SVG maps) --------------------------------------------------------
+   Drawn by HubAtlas.neatLine and HubAtlas.graticule, on a plate's own SVG
+   maps and over the Leaflet maps (HubUI.frameTicks). Text on a map is 12 px
+   or more on screen. */
+.at-neat__line { fill: none; stroke: var(--navy); stroke-width: var(--rule-neat); }
+.at-neat__hair { fill: none; stroke: var(--navy); stroke-width: var(--rule-hair); }
+.at-graticule__ticks { fill: none; stroke: var(--navy); stroke-width: 1; }
+.at-gr { font: 600 var(--text-map) var(--font-ui); font-stretch: 85%; fill: var(--navy); font-variant-numeric: tabular-nums; }
+.at-crosses__path { fill: none; stroke: var(--navy); stroke-width: 0.8; opacity: 0.5; }
+/* Names set on a plate's SVG map (section 7.4's ring map), each with a
+   pale halo so it reads over lines and fills: water (serif italic) and a
+   reading; the scale bar's figures; a leader from a name to its place. */
+.at-map-water { font-family: var(--font-water); font-style: italic; font-size: 15px; fill: var(--water-deep); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; letter-spacing: 0.03em; }
+.at-map-value { font: 600 13.5px var(--font-ui); fill: var(--ink); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; font-variant-numeric: tabular-nums; }
+.at-map-scale { font: 600 var(--text-map) var(--font-ui); fill: var(--navy); }
+.at-map-leader { fill: none; stroke: var(--ink); stroke-width: 0.9; }
+
+/* ---- 11. Narrower windows and paper ------------------------------------------------------------------ */
+@media (max-width: 1360px) {
+  .at-head__meta { max-width: 15.625rem; }
+}
+/* Below 1100 px the rail goes under the figure. */
+@media (max-width: 1100px) {
+  .at-body { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-6); }
+}
+@media (max-width: 720px) {
+  .at-head { grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); }
+  .at-head--plain { grid-template-columns: minmax(0, 1fr); }
+  .at-head__meta { grid-column: 1 / -1; max-width: none; text-align: left; }
+  .at-pno { width: 3.5rem; height: 3.5rem; }
+  .at-sentence { font-size: var(--text-base); }
+}
+@media print {
+  .at-head { border-bottom-width: 3pt; }
+  .at-blank { background-image: none; padding-right: 0; }
+  .at-figure, .at-keyblock { break-inside: avoid; }
+}

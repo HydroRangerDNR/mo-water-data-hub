@@ -1,12 +1,22 @@
 <!doctype html>
 <!--
-  Printable site survey report. Shows the last survey run on the Site
-  survey tab (index.html#/survey), kept in this browser tab's session
-  storage, laid out for paper: a cover with the scenario, the map and the
-  facts at a glance, then the report by review question (js/report.js).
+  Printable site survey report (Plate 7). Shows the last survey run on
+  Plate 7, Site survey (index.html#/survey), kept in this browser tab's
+  session storage, laid out for paper: a cover with the scenario, the map
+  (Figure 7.1) and the facts at a glance, then the report by review
+  question, numbered 7.1 to 7.9 as on the plate (js/report.js), with
+  section 7.4 drawn by the drawdown engine shared with Plate 8
+  (js/survey-drawdown.js).
+
+  Draft notices: the sitewide sentence (HubDraft.SITE) sits under the
+  masthead and in the colophon; the drawdown sentence (HubDraft.DRAWDOWN)
+  heads every printed page, because the report is set in one table whose
+  head row browsers repeat on each page (css/report-graphics.css, section 4).
+
   "Save as PDF or print" opens the browser's print dialog, where "Save as
-  PDF" (or "Microsoft Print to PDF") creates the PDF file. Nothing is sent
-  anywhere.
+  PDF" (or "Microsoft Print to PDF") creates the PDF file. The review
+  packet button (js/survey-packet.js) builds the printable review packet
+  and run receipt. Nothing is sent anywhere.
 -->
 <html lang="en">
 <head>
@@ -28,56 +38,85 @@
   <link rel="preload" href="fonts/source-serif-4-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="css/style.css">
-  <!-- The head, map frame, map key and ruled tables, drawn as on the tabs. -->
+  <!-- The head, map frame, map key and ruled tables, drawn as on the plates. -->
   <link rel="stylesheet" href="css/views.css">
+  <!-- The atlas: the masthead and colophon (binding.css) and the plate
+       frame (plate.css: plate head, figures, captions, the draft notice). -->
+  <link rel="stylesheet" href="css/atlas/binding.css">
+  <link rel="stylesheet" href="css/atlas/plate.css">
   <!-- The report graphics (border ruler, river strip, flow chart, wells,
-       drawdown screening, evidence board) and the "What changed" table. -->
+       evidence board), the "What changed" table and the printed frame. -->
   <link rel="stylesheet" href="css/report-graphics.css">
+  <link rel="stylesheet" href="css/survey.css">
+  <link rel="stylesheet" href="css/agreement.css">
 </head>
 <body class="print-page">
-  <!-- The same masthead as the main page (navy on screen, white with a navy
-       rule on paper; see the print styles in css/style.css). -->
-  <header class="site-header">
-    <div class="site-header__inner">
-      <div class="site-header__brand">
-        <!-- A small outline of Missouri crossed by the Missouri River (decoration). -->
-        <svg class="site-header__mark" viewBox="0 0 32 29" width="28" height="25" aria-hidden="true" focusable="false">
+  <noscript><p class="agree-noscript">DRAFT. This site is a draft built from public data. It is not to be used for any purpose yet.</p></noscript>
+  <!-- The atlas masthead (navy cloth on screen, navy on white on paper;
+       css/atlas/binding.css), with the sitewide Draft stamp. -->
+  <header class="at-binding rp-binding">
+    <div class="at-cloth">
+      <div class="at-mark">
+        <!-- The outline of Missouri crossed by the Missouri River (decoration). -->
+        <svg class="at-mark__glyph" viewBox="0 0 32 29" width="36" height="33" aria-hidden="true" focusable="false">
           <path fill="currentColor" d="M1.0 1.2 19.2 1.0 20.1 2.2 20.6 2.3 20.2 3.8 20.8 6.1 23.7 8.8 24.0 10.7 24.4 11.0 25.0 10.4 26.5 11.1 26.0 11.9 26.1 12.5 25.3 14.1 25.4 14.7 26.4 15.8 27.3 16.2 27.1 16.4 27.2 16.6 27.7 16.5 29.1 17.7 29.3 18.3 29.1 18.6 29.6 19.5 29.1 20.1 29.7 21.4 30.2 21.8 30.1 21.3 30.3 21.3 30.6 21.8 31.0 21.9 30.6 22.7 30.9 23.1 30.5 23.2 30.7 23.6 30.4 24.2 29.8 23.8 29.4 24.8 29.3 24.2 28.9 24.2 29.2 25.3 28.7 25.6 29.0 26.0 28.3 26.0 28.8 26.6 28.3 27.4 25.3 27.4 26.7 25.7 26.7 25.2 26.3 25.1 26.2 24.6 6.2 24.6 6.3 9.4 5.2 9.0 4.9 8.4 5.0 8.0 4.0 7.1 4.6 6.0 5.1 6.0 4.8 5.8 5.0 5.6 4.8 5.1 3.9 5.2 2.7 4.3 2.7 3.8 2.3 3.1 1.5 2.7 1.7 2.5 1.3 1.6 1.5 1.4 1.1 1.5Z"/>
           <path fill="none" stroke="#1E3A62" stroke-width="1.7" stroke-linecap="round" d="M4.6 8.6 C8.6 9.2 11.4 13.6 15.6 12.7 S21.9 11.0 25.6 12.2"/>
         </svg>
-        <div class="site-header__titles">
-          <h1>Missouri Water Data Hub <span class="h1-sub">Site survey report</span></h1>
-          <p class="pilot-label">MoDNR Water Resources Center public-data pilot</p>
+        <div class="at-mark__words">
+          <div class="at-mark__line">
+            <h1 class="at-mark__name">Missouri Water Data Hub</h1>
+            <span class="at-draft">Draft</span>
+          </div>
+          <p class="at-mark__sub">Plate 7, Site survey report. MoDNR Water Resources Center public-data pilot</p>
         </div>
       </div>
     </div>
   </header>
   <main id="main" class="print-main">
-    <div class="button-row no-print">
+    <div class="button-row no-print rp-tools">
       <button type="button" id="print" class="button button--primary">Save as PDF or print</button>
       <a class="button button--secondary" href="index.html#/survey">Back to the site survey</a>
+      <!-- The review packet's button (js/survey-packet.js). -->
+      <span id="report-packet-tools" class="sv-packet-tools"></span>
     </div>
     <p class="help no-print">In the print dialog, choose "Save as PDF" (or "Microsoft Print to PDF") as the printer.</p>
-    <div id="report-root">
-      <p class="empty-state">No survey to show yet. <a href="index.html#/survey">Run a site survey</a> first; the report opens here.</p>
-    </div>
+    <!-- The sitewide draft sentence (HubDraft.SITE), written in by js/report.js. -->
+    <p class="rp-site-draft" id="report-site-draft"></p>
+    <!-- The report's frame: its head row (the drawdown draft sentence,
+         HubDraft.DRAWDOWN) is repeated at the top of every printed page. -->
+    <table class="rp-frame" role="presentation">
+      <thead><tr><td id="report-page-head"></td></tr></thead>
+      <tbody><tr><td>
+        <div id="report-root">
+          <p class="empty-state">No survey to show yet. <a href="index.html#/survey">Run a site survey</a> first; the report opens here.</p>
+        </div>
+      </td></tr></tbody>
+    </table>
   </main>
-  <footer class="site-footer">
+  <footer class="at-colophon rp-colophon">
+    <p class="at-colophon__draft" id="site-draft"></p>
     <p>MoDNR Water Resources Center public-data pilot. Public data only. Each value lists its source and date. Missing values say "not available"; they are never shown as zero. This report describes; it decides no permit.</p>
   </footer>
+  <script src="js/draft.js"></script>
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/protomaps-leaflet/protomaps-leaflet.js"></script>
   <script src="js/basemap.js"></script>
   <script src="js/format.js"></script>
   <script src="js/mapview.js"></script>
+  <!-- The atlas helpers (window.HubAtlas): the plate head and figure numbers. -->
+  <script src="js/atlas.js"></script>
   <!-- data.js reads the state line for the map's 30-mile band; graphics.js
        and reviews.js draw the graphics and the "What changed" table. -->
   <script src="js/data.js"></script>
   <script src="js/graphics.js"></script>
   <script src="js/reviews.js"></script>
   <script src="js/render.js"></script>
+  <!-- Section 7.4 (the shared drawdown engine) and the review packet. -->
+  <script src="js/survey-drawdown.js"></script>
+  <script src="js/survey-packet.js"></script>
   <script src="js/report.js"></script>
   <!-- Offline use (the service worker; this page has no Install app button). -->
   <script src="js/installable.js"></script>
+  <script src="js/agreement.js"></script>
 </body>
 </html>

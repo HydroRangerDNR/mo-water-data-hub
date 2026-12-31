@@ -1,0 +1,1326 @@
+{
+ "made": "2026-12-30",
+ "notes": [
+  {
+   "id": "wells",
+   "step": "records",
+   "title": "The wells on the map",
+   "one": "222,249 wells from public records in Missouri and within 10 miles of its border, with no owner, address or driller.",
+   "short": "The map holds 222,249 wells from public lists: 200,015 from Missouri's lists and the observation well lists, and 22,234 from neighboring states within 10 miles of the line. Missouri's list starts in late 1986, so older farm wells are mostly missing. About 29,000 are drawn at the center of a one-mile section, because the record gives nothing closer.",
+   "what": [
+    "Each dot is a well in a public record. There are 222,249: 200,015 from Missouri's lists and the observation well lists, and 22,234 from neighboring states' lists, within 10 miles of the state line. No owner, address or driller is shown."
+   ],
+   "why": [
+    "The tool answers one question: how far does the water fall in the wells already here? That needs each neighbor's place, depth and water level."
+   ],
+   "how": [
+    "We joined Missouri's certified wells, public drinking water wells and observation wells, then added the lists of eight neighboring states. A well found in two Missouri lists is shown once.",
+    "Depth, water level, yield and casing come from the driller's report on the day the well was finished. We blanked 431 impossible values in the certified list, such as a well 99,999 feet deep. Blank means the record does not say."
+   ],
+   "tested": {
+    "text": "About 29,000 Missouri wells are recorded only to a one-mile survey section, so they are drawn at its center. Of those, 98 are also in the state's public drinking water list with a better location, and we measured the gap.",
+    "head": [
+     "Section-center wells: how far half of them are from a better location",
+     "within 2,000 feet"
+    ],
+    "rows": [
+     {
+      "what": "Section-center wells, half of them are within",
+      "got": "2,000 feet of the better location"
+     },
+     {
+      "what": "Section-center wells, nine in ten are within",
+      "got": "3,200 feet"
+     }
+    ]
+   },
+   "limits": [
+    "An empty map does not mean there are no wells. Missouri's list starts in late 1986, so an old farm well is there only if it serves a public system or is measured as an observation well.",
+    "A well marked \"rough location\" can be off by half a mile or more, so its distance is rough too.",
+    "Water levels are from the day the well was finished. Only observation wells can show a recent level."
+   ],
+   "sources": [
+    {
+     "title": "Missouri DNR certified water wells (drillers' records)",
+     "link": "https://gis.dnr.mo.gov/host/rest/services/geology/water_wells/MapServer/1",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "Missouri DNR public drinking water wells",
+     "link": "https://gis.dnr.mo.gov/host/rest/services/",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "Well lists of Kansas, Nebraska, Iowa, Illinois, Oklahoma, and USGS for Arkansas, Kentucky and Tennessee",
+     "link": null,
+     "date": "2026 copies",
+     "read": "opened"
+    }
+   ]
+  },
+  {
+   "id": "bedrock-column",
+   "step": "rock",
+   "title": "Which rock a well is in",
+   "one": "Depth to each rock layer, from 26,203 state well logs and a USGS model, checked on wells drilled since 2016.",
+   "short": "The rock column comes from 26,203 DNR well logs, and in the south from the USGS Ozark model moved to fit nearby logs. On hidden logs drilled since 2016 the typical miss was 26 feet, against 36 for the USGS model alone, and the rock at the bottom of the well was right 88 percent of the time. Northern layers are less certain.",
+   "what": [
+    "For every square mile of Missouri, and about 12 miles past the state line, the depth to the top and bottom of nine rock units, from Pennsylvanian shale down to Precambrian basement."
+   ],
+   "why": [
+    "Pumping lowers water in wells open to the same rock. If a well is put in the wrong layer, every number after that describes the wrong aquifer."
+   ],
+   "how": [
+    "We sorted the 357 formation names in 26,203 DNR well logs into the nine units. In the south, the layer surfaces of the USGS Ozark model were moved up or down to match nearby logs. In the north, the surfaces come from the logs.",
+    "Depth to bedrock also uses 158,537 drillers' records. DNR's 1:500,000 bedrock map decides which rock is at the surface."
+   ],
+   "tested": {
+    "text": "The fair test in the south is logs drilled since 2016, the least likely to be in the USGS model. We hid them all, then asked the map for the depths. In the north we hid whole 14-mile blocks of logs.",
+    "head": [
+     "Hidden logs drilled since 2016: typical miss on a layer top",
+     "26 feet (USGS model alone: 36 feet)"
+    ],
+    "rows": [
+     {
+      "what": "South, logs drilled since 2016: typical miss on a layer top",
+      "got": "26 feet (USGS model alone: 36 feet)"
+     },
+     {
+      "what": "Same logs: rock at the bottom of the well",
+      "got": "right 88 percent of the time"
+     },
+     {
+      "what": "North, hidden blocks: typical miss on the five upper surfaces",
+      "got": "31 to 49 feet"
+     },
+     {
+      "what": "North, hidden blocks: rock at the bottom of the well",
+      "got": "right 75 percent of the time"
+     }
+    ]
+   },
+   "limits": [
+    "Below the Ozark aquifer in northern Missouri, where few wells go that deep.",
+    "Near large faults, which are not modeled.",
+    "On buried granite knobs near the St. Francois Mountains.",
+    "In the Bootheel, where about 40 logs reach bedrock beneath the young sand and clay.",
+    "Outside Missouri, where no logs were used."
+   ],
+   "sources": [
+    {
+     "title": "Missouri DNR well logs and formation picks",
+     "link": "https://gis.dnr.mo.gov/host/rest/services/geology/well_logs/MapServer/0",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "Missouri DNR certified water wells (drillers' records)",
+     "link": "https://gis.dnr.mo.gov/host/rest/services/geology/water_wells/MapServer/1",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "USGS, Ozark Plateaus groundwater model files, version 1.1 (Duncan and Clark)",
+     "link": "https://doi.org/10.5066/P9H0PQ93",
+     "date": "2019",
+     "read": "opened"
+    },
+    {
+     "title": "Missouri DNR bedrock map, 1:500,000",
+     "link": "https://gis.dnr.mo.gov/host/rest/services/geology/bedrock_500ktile/MapServer/0",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "Missouri DNR depth to bedrock contours",
+     "link": "https://gis.dnr.mo.gov/host/rest/services/geology/bedrock_depth/MapServer/0",
+     "date": "2026 copy",
+     "read": "opened"
+    }
+   ]
+  },
+  {
+   "id": "river-sand",
+   "step": "rock",
+   "title": "River sand and gravel",
+   "one": "Drillers' words turned into feet of sand, then into a value, set by 11 real aquifer tests on big rivers.",
+   "short": "River values come from drillers' logs. Words became feet of sand, each material got a value fitted on 20,531 tested Nebraska wells, and nearby tests adjusted the result. Big-river values were raised 3.41 times to match real aquifer tests. The bottom of the sand was refitted to 266 public wells. The range held 84 of 100 hidden big-river well tests.",
+   "what": [
+    "A map of how easily water moves through the sand and gravel along Missouri's rivers (transmissivity), and how much water it gives up when levels fall (storage). It covers the Missouri and Mississippi floodplains and the smaller stream valleys."
+   ],
+   "why": [
+    "River sand is where the largest wells are. Its drop is shallow and wide where sand is thick, and deep where a valley is narrow or silty."
+   ],
+   "how": [
+    "We turned the words in DNR's driller logs into feet of sand and gravel. Each material got a value fitted on 20,531 tested Nebraska wells. Twice the sand does not carry twice the water, so a thickness step lowers thick sections a little.",
+    "Tested wells nearby then moved the estimate up or down. Last, we set the overall level with published river values. On the big rivers, real aquifer tests ran 3.41 times higher than single-well tests, so big-river values were raised by that much.",
+    "The bottom of the sand was refitted after a separate science check found it too shallow. It now uses logs that hit rock and 266 public wells drilled in the sand. The middle big-river bottom moved from 75 to 92 feet. Of the 296 public wells DNR lists in river sand, 275 are now placed in sand, against 170 before.",
+    "For \"can one well make it\", every listed yield within 5 miles now counts, not only wells with a recorded drop. At McBaine Bottoms near Columbia that reads 3,000 gallons a minute, where the older count said 351."
+   ],
+   "tested": {
+    "text": "Nearby tests were hidden and the map was asked for them. \"1.64 times\" means a well that tested at 1,640 when the map said 1,000, or the reverse.",
+    "head": [
+     "Big rivers: typical miss on a hidden well test",
+     "1.64 times"
+    ],
+    "rows": [
+     {
+      "what": "Big rivers: typical miss on a hidden well test",
+      "got": "1.64 times"
+     },
+     {
+      "what": "Small valleys: typical miss on a hidden well test",
+      "got": "1.54 times"
+     },
+     {
+      "what": "Hidden tests inside the low-to-high range (goal 80)",
+      "got": "84 of 100 on big rivers, 81 of 100 in small valleys"
+     },
+     {
+      "what": "Real big-river aquifer tests inside the range",
+      "got": "9 of 11"
+     },
+     {
+      "what": "Bottom of the sand, whole areas hidden: typical miss",
+      "got": "10 feet; 29 percent of public wells still go over 10 feet deeper"
+     },
+     {
+      "what": "Public sand wells told they can or may make their own listed yield",
+      "got": "98 percent"
+     }
+    ]
+   },
+   "limits": [
+    "Only 14 of the 173 test wells are in Missouri. The rest are close by in Nebraska and Kansas.",
+    "The bottom of the sand now leans deep. The middle is 92 feet, and USGS gives an average near 80 for these floodplains.",
+    "Close to the bluffs, where one St. Charles County test gave 900.",
+    "Small valleys filled with silt, where tests gave as little as 1.6.",
+    "Small valleys in the Ozarks and southwest, where almost no wells were tested.",
+    "This is a map value. An aquifer test at the site would measure the real one."
+   ],
+   "sources": [
+    {
+     "title": "Missouri DNR certified water wells (drillers' records)",
+     "link": "https://gis.dnr.mo.gov/host/rest/services/geology/water_wells/MapServer/1",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "Nebraska DNR registered wells",
+     "link": null,
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Resources Investigations 82-27, northwestern Missouri, table 8",
+     "link": "https://pubs.usgs.gov/publication/wri8227",
+     "date": "1982",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Resources Investigations 00-4052, Missouri River flood plain, table 11",
+     "link": "https://pubs.usgs.gov/publication/wri004052",
+     "date": "2000",
+     "read": "opened"
+    },
+    {
+     "title": "Missouri DNR public drinking water wells",
+     "link": "https://gis.dnr.mo.gov/host/rest/services/",
+     "date": "2026 copy",
+     "read": "opened"
+    }
+   ]
+  },
+  {
+   "id": "drift",
+   "step": "rock",
+   "title": "Glacial drift and buried valleys",
+   "one": "Where thick sand is likely under the northern clay, from 8,033 logs, tested by hiding logs and checking them.",
+   "short": "Northern Missouri is covered by clay-rich glacial drift that gives little water, except in old river channels buried beneath it. We mapped those channels from 8,033 DNR logs. When logs were hidden, 56 of 100 inside a mapped channel found thick deep sand, against about 2 in 100 outside. The map finds about a third of the known deep sands.",
+   "what": [
+    "Two maps. Glacial drift is the clay-rich till over northern Missouri, with thin patches of sand. Buried valleys are old river channels under the drift, filled with thicker sand and gravel."
+   ],
+   "why": [
+    "Most spots in drift are nearly dry clay, and a few hold good sand. The difference is whether the hole meets that sand, so the tool has to say how likely it is."
+   ],
+   "how": [
+    "We looked in 8,033 DNR logs for 10 feet or more of sand below 40 feet. The map combines nearby finds with the depth to rock, and marks a buried valley where the chance of finding that sand is at least 30 percent.",
+    "Water values start from published USGS numbers, in square feet a day: 0.0021 to 51 for till, and 240 to 3,600 for buried-valley sand."
+   ],
+   "tested": {
+    "text": "We hid logs, asked the map for the chance of thick deep sand at each, and checked what the driller found.",
+    "head": [
+     "Hidden holes inside a mapped buried valley that found thick deep sand",
+     "56 of 100"
+    ],
+    "rows": [
+     {
+      "what": "Hidden holes inside a mapped buried valley that found thick deep sand",
+      "got": "56 of 100"
+     },
+     {
+      "what": "Hidden holes outside that found it",
+      "got": "about 2 of 100"
+     },
+     {
+      "what": "Tested Nebraska wells in similar ground inside the range",
+      "got": "77 of 100"
+     }
+    ]
+   },
+   "limits": [
+    "The buried-valley map finds only about a third of the known deep sands, so a blank area does not mean no sand.",
+    "Even inside a mapped valley, a hole can miss.",
+    "In drift, a well that hits sand can do hundreds of times better than the best estimate. Two tested Clark County wells did.",
+    "Only a test hole shows what is under one spot."
+   ],
+   "sources": [
+    {
+     "title": "Missouri DNR certified water wells (drillers' records)",
+     "link": "https://gis.dnr.mo.gov/host/rest/services/geology/water_wells/MapServer/1",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Resources Investigations 85-4102, Macon-Huntsville area, table 4",
+     "link": "https://pubs.usgs.gov/publication/wri854102",
+     "date": "1986",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Resources Investigations 82-27, northwestern Missouri, table 8",
+     "link": "https://pubs.usgs.gov/publication/wri8227",
+     "date": "1982",
+     "read": "opened"
+    },
+    {
+     "title": "Iowa Geological Survey pumping tests",
+     "link": "https://igs.iihr.uiowa.edu/igs/pump-test/",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "Nebraska DNR registered wells",
+     "link": null,
+     "date": "2026 copy",
+     "read": "opened"
+    }
+   ]
+  },
+  {
+   "id": "bootheel",
+   "step": "rock",
+   "title": "The Bootheel sands",
+   "one": "Three sands stacked under the Southeast Lowlands: the shallow irrigation sand, the Wilcox and the McNairy.",
+   "short": "The Bootheel has a shallow sand and gravel and two deep sands, the Wilcox and the McNairy, with clay between those two. Shallow values start from 81 tested wells, raised 2.25 times to match real aquifer tests. The range held 83 of 100 hidden shallow wells. No aquifer test was found for the Wilcox, so its range is wide.",
+   "what": [
+    "Values and depths for three aquifers in the Southeast Lowlands: the shallow sand and gravel that feeds irrigation, and the deeper Wilcox and McNairy sands, with the Porters Creek clay between those two."
+   ],
+   "why": [
+    "A farm well and a city well here can be 1,000 feet apart, one above the other, in sands that hardly touch. Each needs its own values."
+   ],
+   "how": [
+    "Shallow depths come from a USGS map and DNR logs. The shallow value starts from 81 tested wells, raised 2.25 times to match real aquifer tests.",
+    "The deep layers come from DNR logs, stop at the limits on DNR and USGS maps, and end at hard rock. Where no log is near, the Wilcox and the clay follow a USGS model surface. McNairy values use 27 tested wells and published tests in Tennessee and Kentucky. Wilcox keeps the USGS expected value of 15,000 square feet a day.",
+    "In the first days of pumping the shallow sand acts as if sealed, because clay sits on it, so a drop spreads faster. The tool uses small storage then (0.001 on day 1) and full draining from day 30 (0.2)."
+   ],
+   "tested": {
+    "text": "Tested wells were hidden, then predicted. For the deep layers, every log within 4 miles was hidden.",
+    "head": [
+     "Shallow sand: typical miss on a hidden well",
+     "1.16 times"
+    ],
+    "rows": [
+     {
+      "what": "Shallow sand: typical miss on a hidden well",
+      "got": "1.16 times"
+     },
+     {
+      "what": "Shallow sand: inside the range",
+      "got": "83 of 100 hidden wells, and 6 of 8 Missouri aquifer tests"
+     },
+     {
+      "what": "Top of the McNairy: typical miss",
+      "got": "48 feet"
+     },
+     {
+      "what": "Top of the Porters Creek clay: typical miss",
+      "got": "56 feet"
+     },
+     {
+      "what": "Deep sands: inside the range",
+      "got": "22 of 27 McNairy wells, 11 of 13 Wilcox wells"
+     },
+     {
+      "what": "Real pumping in the shallow sand, 24 hours at Portageville",
+      "got": "1.04 feet given, about 1.0 measured"
+     }
+    ]
+   },
+   "limits": [
+    "Stoddard County beside Crowley's Ridge, where two tests gave about half the usual value.",
+    "Southern Butler and Ripley Counties, where the edge of the McNairy rests on few logs.",
+    "The Wilcox, where no aquifer test was found and the range is wide.",
+    "In Pemiscot and Dunklin Counties, \"Wilcox\" here also includes younger sands above it."
+   ],
+   "sources": [
+    {
+     "title": "Missouri DNR well logs and formation picks",
+     "link": "https://gis.dnr.mo.gov/host/rest/services/geology/well_logs/MapServer/0",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Resources Investigations 84-4277, southeast lowlands",
+     "link": "https://pubs.usgs.gov/publication/wri844277",
+     "date": "1985",
+     "read": "opened"
+    },
+    {
+     "title": "USGS base of the Mississippi River Valley alluvium, map and test list",
+     "link": "https://www.sciencebase.gov/catalog/item/62101ac1d34e6c7e83bab22e",
+     "date": "2022",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Mississippi embayment surfaces (SIR 2008-5098 data)",
+     "link": "https://doi.org/10.5066/P1VRSZLE",
+     "date": "2008",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Professional Paper 448-C, Cretaceous aquifers in the Mississippi embayment",
+     "link": "https://pubs.usgs.gov/publication/pp448C",
+     "date": "1965",
+     "read": "opened"
+    }
+   ]
+  },
+  {
+   "id": "bedrock-values",
+   "step": "values",
+   "title": "How easily water moves through bedrock",
+   "one": "From 2,601 wells with a measured yield and drop, set half way to the USGS models where shale covers the Ozark.",
+   "short": "Bedrock values come from 2,601 DNR wells with a measured yield and drop, times 0.7 to match real aquifer tests. Where shale covers the Ozark aquifer, the value for drops at a distance sits half way between those wells and the USGS regional models, because long tests fit that better. Against ten measured drops the typical miss fell from 2.0 to 1.7 times.",
+   "what": [
+    "A map of how much water each bedrock aquifer can pass (transmissivity), how much it gives up when levels fall (storage), and how fast water leaks in through the shale above (leakance)."
+   ],
+   "why": [
+    "This is the number that matters most. Where water moves easily, the drop is shallow and spreads far. Where it does not, the drop is deep and close."
+   ],
+   "how": [
+    "DNR's well logs and public supply records hold 2,601 bedrock wells with a measured yield and a measured drop in water level. We turned each pair into a transmissivity. A statistical map then combined the rock each well is open to, the feet of open hole, the type of well, and the wells around it.",
+    "We made two corrections. The value was stretched to the aquifer's full thickness. It was then multiplied by 0.7, because real aquifer tests in 32 Missouri wells came out about 30 percent below the simple yield-and-drawdown estimate.",
+    "Where shale covers the Ozark, the value used for drops at a distance sits half way between the wells and the USGS regional model. At four of the five sites with long or multi-well tests there, the tests fall between the two. Half way is a judgment the evidence supports, not a fitted number.",
+    "Where the wells and the USGS model still disagree, the tool gives both answers side by side, and the range covers both. That is 19 percent of the Ozark, most of it where the rock is at the surface, as in the south-central karst."
+   ],
+   "tested": {
+    "text": "We hid whole 20-mile squares of wells and predicted them from the rest. Two similar wells under a third of a mile apart typically differ by about 2.7 times, so no map can match every well. Then drops at a distance were compared with ten measured ones.",
+    "head": [
+     "Ten measured drops in the Ozark: typical miss (first version: 2.0 times)",
+     "1.7 times"
+    ],
+    "rows": [
+     {
+      "what": "Ten measured drops in the Ozark: typical miss",
+      "got": "2.0 times before the revision, 1.7 times after"
+     },
+     {
+      "what": "Typical miss on a hidden well",
+      "got": "2.49 times"
+     },
+     {
+      "what": "Older method, nearest nine tested wells",
+      "got": "2.75 times"
+     },
+     {
+      "what": "USGS regional model, as published",
+      "got": "5.06 times"
+     },
+     {
+      "what": "USGS regional model, average offset removed",
+      "got": "2.92 times"
+     },
+     {
+      "what": "USGS atlas tests inside the one-spot range",
+      "got": "22 of 31 (71 percent), below the goal of 80"
+     }
+    ]
+   },
+   "limits": [
+    "South-central karst (Oregon, Ozark, Howell, Carter and Ripley Counties), where the USGS regional model runs 6 to 18 times higher than the wells suggest. The tool shows both answers.",
+    "Springfield, where the measured cones ran deeper than the best estimate.",
+    "Pennsylvanian shale and the St. Francois aquifer, where tests are few.",
+    "North of the Missouri River and in the far northwest, where tests are few.",
+    "This is a map value. An aquifer test at the site would measure the real one."
+   ],
+   "sources": [
+    {
+     "title": "Missouri DNR well logs and formation picks",
+     "link": "https://gis.dnr.mo.gov/host/rest/services/geology/well_logs/MapServer/0",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "Missouri DNR public drinking water wells",
+     "link": "https://gis.dnr.mo.gov/host/rest/services/",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Hydrologic Atlas 550, south-central Missouri, aquifer test table",
+     "link": "https://pubs.usgs.gov/ha/550/plate-2.pdf",
+     "date": "1976",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Hydrologic Atlas 491, west-central Missouri, aquifer test table",
+     "link": "https://pubs.usgs.gov/ha/491/plate-2.pdf",
+     "date": "1974",
+     "read": "opened"
+    },
+    {
+     "title": "Iowa Geological Survey pumping tests",
+     "link": "https://igs.iihr.uiowa.edu/igs/pump-test/",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Professional Paper 1305, Cambrian-Ordovician aquifer in northern Missouri (Imes)",
+     "link": "https://pubs.usgs.gov/publication/pp1305",
+     "date": "1985",
+     "read": "opened"
+    },
+    {
+     "title": "USGS, Ozark Plateaus groundwater model files, version 1.1 (Duncan and Clark)",
+     "link": "https://doi.org/10.5066/P9H0PQ93",
+     "date": "2019",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Scientific Investigations Report 2010-5227, Greene County (Fulbright 64-day test)",
+     "link": "https://pubs.usgs.gov/publication/sir20105227",
+     "date": "2010",
+     "read": "opened"
+    }
+   ]
+  },
+  {
+   "id": "range",
+   "step": "values",
+   "title": "The two ranges: one spot, and the area between wells",
+   "one": "One range for a single new well, and a tighter one for the average rock between wells, both tested.",
+   "short": "Each value has two ranges. The one-spot range is what one new well test would read. The area range is for the average rock over a few miles, about 3 times either way in the Ozark, and it sets the drop at a distance. The whole answer was then checked against 17 published cases of real pumping, and 14 fell inside.",
+   "what": [
+    "Each value has a best number and two ranges. The one-spot range is what one new well test would read. The area range is for the average rock over a few miles. Drawdown a mile or more away depends on that average."
+   ],
+   "why": [
+    "A single number hides how much rock changes from place to place. The range says how far off the best number could be, and it has to be tested like the number itself."
+   ],
+   "how": [
+    "Similar wells a short walk apart typically differ by about 2.7 times, because one meets open cracks and the other does not. That scatter belongs in the one-spot range. It mostly cancels in an average.",
+    "The area range keeps the rest: the map's own error, plus the uncertainty in our corrections. For the Ozark aquifer it is typically about 3 times either way, against about 6 for one spot. It widens where the wells and the USGS model disagree. Every drop away from the pumping well uses it."
+   ],
+   "tested": {
+    "text": "A good range of this kind should hold about 8 of 10. We hid wells, then groups of wells, then true aquifer tests, and last compared whole answers with real pumping.",
+    "head": [
+     "Hidden wells inside the one-spot range (goal 80 percent)",
+     "81 percent of 2,601"
+    ],
+    "rows": [
+     {
+      "what": "One-spot range, hidden wells inside",
+      "got": "81 percent of 2,601"
+     },
+     {
+      "what": "Area range, true aquifer tests inside, each site left out in turn",
+      "got": "6 of 6 (the method was chosen knowing these tests)"
+     },
+     {
+      "what": "Area range, first version, hidden groups of Ozark wells inside",
+      "got": "89 percent of 88 groups"
+     },
+     {
+      "what": "Whole answer against published cases of real pumping",
+      "got": "14 of 17 inside"
+     }
+    ]
+   },
+   "limits": [
+    "The range does not cover a wrong depth, a wrong aquifer, an unmapped fault or a sinkhole.",
+    "In the south-central karst the USGS model lies beyond the range, so the tool shows it as a second answer.",
+    "The hidden groups were run on the first version. The middle value under shale has moved since, and that test has not been repeated.",
+    "Shallow limestone, Pennsylvanian rock and the St. Francois aquifer have too few tests, so both ranges are the same."
+   ],
+   "sources": [
+    {
+     "title": "Missouri DNR well logs and formation picks",
+     "link": "https://gis.dnr.mo.gov/host/rest/services/geology/well_logs/MapServer/0",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Hydrologic Atlas 550, south-central Missouri, aquifer test table",
+     "link": "https://pubs.usgs.gov/ha/550/plate-2.pdf",
+     "date": "1976",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Hydrologic Atlas 491, west-central Missouri, aquifer test table",
+     "link": "https://pubs.usgs.gov/ha/491/plate-2.pdf",
+     "date": "1974",
+     "read": "opened"
+    },
+    {
+     "title": "USGS, Ozark Plateaus groundwater model files, version 1.1 (Duncan and Clark)",
+     "link": "https://doi.org/10.5066/P9H0PQ93",
+     "date": "2019",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Scientific Investigations Report 2010-5227, Greene County (Fulbright 64-day test)",
+     "link": "https://pubs.usgs.gov/publication/sir20105227",
+     "date": "2010",
+     "read": "opened"
+    }
+   ]
+  },
+  {
+   "id": "storage",
+   "step": "values",
+   "title": "Storage: how much water comes out",
+   "one": "How much water the ground gives up per foot of drop. Small at first, it grows as pumping goes on.",
+   "short": "Storage is how much water the ground gives up when its level falls one foot. It grows with pumping time: rock and sand first give water by being squeezed, and later by draining. After months the tool uses 0.2 for big-river sand and 0.00025 for Ozark rock under shale. Well records do not measure it, so the ranges are wide.",
+   "what": [
+    "Storage is the share of the ground's volume that comes out as water when the level falls one foot. Under one square foot of river sand that has drained, it is about a gallon and a half. Under one square foot of Ozark rock beneath shale, after months of pumping, it is about a teaspoon and a half."
+   ],
+   "why": [
+    "Storage sets how fast and how far a drop spreads. With little storage, a well has to reach miles out to find its water."
+   ],
+   "how": [
+    "Storage now depends on how long the well pumps. In the first days, clay holds the sand under pressure and little water comes out. By day 30 the sand is draining. In the Bootheel the middle value goes from 0.001 on day 1 to 0.2 on day 30. In Ozark rock under shale it goes from 0.0001 on day 1 to 0.00025 at 180 days or more. Between those days it changes smoothly.",
+    "Values blend across the edge of the shale, so a drop no longer jumps at the line. Where the water level is already below the top of the aquifer, the rock is draining, and the larger value for open rock is used."
+   ],
+   "tested": {
+    "text": "Well records do not measure storage, so there is nothing to hide and predict. The long cases in the note on real pumping give the only check.",
+    "head": [
+     "Storage values",
+     "not tested on wells; checked only by the long cases of real pumping"
+    ],
+    "rows": [
+     {
+      "what": "Long Ozark cases: storage values that fit about equally well",
+      "got": "0.00016 to 0.0004"
+     },
+     {
+      "what": "Neighboring squares where storage alone moves the drop by over 15 percent",
+      "got": "0.02 percent, down from 3.4 percent"
+     },
+     {
+      "what": "Bootheel, day 1: basis",
+      "got": "eight tests of 25 hours or less"
+     },
+     {
+      "what": "Pennsylvanian shale: the one Missouri test site found",
+      "got": "0.008 to 0.05"
+     }
+    ]
+   },
+   "limits": [
+    "Between day 1 and day 30 in sand. No 10-day test was found, so those values are filled in between.",
+    "USGS models use larger storage under shale, 0.0013 to 0.0027. The high end reaches them. No measured drop here confirms them.",
+    "A single-well test does not measure storage. It takes an observation well."
+   ],
+   "sources": [
+    {
+     "title": "USGS Scientific Investigations Report 2010-5227, Greene County (Fulbright 64-day test)",
+     "link": "https://pubs.usgs.gov/publication/sir20105227",
+     "date": "2010",
+     "read": "opened"
+    },
+    {
+     "title": "USGS, Ozark Plateaus groundwater model files, version 1.1 (Duncan and Clark)",
+     "link": "https://doi.org/10.5066/P9H0PQ93",
+     "date": "2019",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Resources Investigations 84-4277, southeast lowlands",
+     "link": "https://pubs.usgs.gov/publication/wri844277",
+     "date": "1985",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Resources Investigations 00-4293, Viburnum Trend mines",
+     "link": "https://pubs.usgs.gov/publication/wri004293",
+     "date": "2001",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Professional Paper 1305, Cambrian-Ordovician aquifer in northern Missouri (Imes)",
+     "link": "https://pubs.usgs.gov/publication/pp1305",
+     "date": "1985",
+     "read": "opened"
+    },
+    {
+     "title": "Missouri DNR, Well drawdown methods and values for Missouri, by county (county workbook, reviewed by Missouri Geological Survey staff)",
+     "link": null,
+     "date": "December 30, 2026",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Resources Investigations 87-4204, Bates County shale (p. 14, 22, 23, 56, 57)",
+     "link": null,
+     "date": "1987",
+     "read": "opened"
+    }
+   ]
+  },
+  {
+   "id": "formulas",
+   "step": "drop",
+   "title": "The formulas, and how we checked them",
+   "one": "Standard equations, checked on 224 formula cases worked out by a separate program and rerun by the tests on every change. A separate grid model check was made on 2026-12-29.",
+   "short": "The drop comes from two published equations: Theis for a sealed aquifer and Hantush-Jacob for one that leaks. We check our version on 224 formula cases worked out by a separate program. The tests rerun all 224 on every change, and all pass. A separate check on 2026-12-29 ran 43 more cases with the USGS MODFLOW 6 grid model, against an earlier version of the engine; those cases are not in the published test set. With fine cells the grid model came within 1.5 percent of the formulas everywhere.",
+   "what": [
+    "Two published equations turn pumping and rock values into feet of drop. Theis (1935) treats the aquifer as sealed above and below. Hantush-Jacob (1955) lets water leak in from the layer above. Drops from several wells are added together."
+   ],
+   "why": [
+    "The rock values carry most of the uncertainty. The arithmetic should carry none."
+   ],
+   "how": [
+    "The equations were written in plain JavaScript and run on your screen as you move a number. A second program, written separately in Python and never derived from the first, solved the same problems by direct integration. Those 224 formula cases are published with the tests, which rerun them on every change. In a separate check on 2026-12-29, the USGS grid model MODFLOW 6 solved eight problems again, cell by cell, against an earlier version of the engine. Its 43 grid cases are not in the published test set, because their grid results are not kept with the project, so the tests cannot rerun them."
+   ],
+   "tested": {
+    "text": "Percent gaps are for drops of 0.1 foot or more, from 1 to 365 days.",
+    "head": [
+     "Formula answers against a separate program",
+     "224 of 224 within tolerance"
+    ],
+    "rows": [
+     {
+      "what": "Formula cases matched within tolerance, rerun by the tests on every change",
+      "got": "224 of 224"
+     },
+     {
+      "what": "Theis against MODFLOW 6, 2026-12-29 check: largest gap, coarse to fine cells",
+      "got": "6.6, 3.1, then 1.5 percent"
+     },
+     {
+      "what": "Leaky against MODFLOW 6, 2026-12-29 check: largest gap, fine cells",
+      "got": "1.3 percent"
+     },
+     {
+      "what": "Printed leaky table (Reed, 1980) matched to the last digit",
+      "got": "111 of 113"
+     },
+     {
+      "what": "Can the test fail? In the 2026-12-29 check, each of the 267 answers then in the set was shifted by three tolerances, one at a time",
+      "got": "the test failed all 267 times, as it should"
+     }
+    ]
+   },
+   "limits": [
+    "Both equations assume the same rock in every direction. Real rock changes from mile to mile.",
+    "They do not follow caves, conduits or single fractures.",
+    "Close to a well open to only part of a thick aquifer, a neighbor's drop can be higher or lower than shown. In a test case 1,000 feet thick, the gap was within 5 percent beyond 0.4 mile, or beyond 1.5 miles where water moves 100 times more easily sideways than up and down."
+   ],
+   "sources": [
+    {
+     "title": "Theis, lowering of the piezometric surface and the rate and duration of discharge (USGS reprint)",
+     "link": "https://water.usgs.gov/ogw/pubs/Theis-1935.pdf",
+     "date": "1935",
+     "read": "opened"
+    },
+    {
+     "title": "Hantush and Jacob, non-steady radial flow in an infinite leaky aquifer",
+     "link": "https://doi.org/10.1029/TR036i001p00095",
+     "date": "1955",
+     "read": "not opened"
+    },
+    {
+     "title": "USGS Professional Paper 708, Ground-water hydraulics (Lohman)",
+     "link": "https://pubs.usgs.gov/publication/pp708",
+     "date": "1972",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Techniques 3-B3, type curves for flow to wells (Reed)",
+     "link": "https://pubs.usgs.gov/publication/twri03B3",
+     "date": "1980",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Supply Paper 1536-E, Theory of aquifer tests (Ferris and others)",
+     "link": "https://pubs.usgs.gov/publication/wsp1536E",
+     "date": "1962",
+     "read": "opened"
+    },
+    {
+     "title": "USGS MODFLOW 6, version 6.8.2 (used as the check)",
+     "link": "https://github.com/MODFLOW-ORG/executables",
+     "date": "2026 copy",
+     "read": "opened"
+    }
+   ]
+  },
+  {
+   "id": "leaky",
+   "step": "drop",
+   "title": "Leakage: water that seeps in from above",
+   "one": "Shale above the aquifer lets a little water down, which holds the drop back more each month.",
+   "short": "Where shale covers the aquifer, a little water seeps down through it and slows the drop. The tool uses the Hantush-Jacob equation in the form that changes with time, and only where the shale is mapped. Against the USGS Ozark model it was off by 8 percent on average at 1 and 2 miles. Leaving leakage out was off by 25 percent.",
+   "what": [
+    "Where shale covers an aquifer, pumping pulls a little water down through it. That water does not have to come from farther out, so the cone of low water stops growing sooner."
+   ],
+   "why": [
+    "Leaving leakage out makes the drop too large, more so with time and distance. Using the final steady state too early makes it too large as well, because the cone has not finished growing."
+   ],
+   "how": [
+    "We use the Hantush-Jacob equation in the form that changes with time, never the final steady state. Leakage is applied only where the confining shale is mapped at the site.",
+    "How fast water leaks (leakance) is how easily water passes down through the shale, divided by its thickness. The middle comes from the USGS Ozark model, and from USGS Professional Paper 1305 in the north. The range is now wider. In the southwest it runs 30 times either way, held to the published 0.000000043 to 0.00017 per day. Elsewhere it runs 10 times either way, which is a judgment.",
+    "For the St. Francois aquifer the middle now comes from rock cores, and it is far smaller than before. Near Viburnum it fell from 0.0001 to 0.0000000025 per day, which acts as almost no leakage."
+   ],
+   "tested": {
+    "text": "The equation was tested against two grid models. The leakance values were not tested, because wells do not measure them.",
+    "head": [
+     "Leaky formula against the USGS Ozark model, 1 and 2 miles out",
+     "off by 8 percent on average; the leakage rates themselves were not tested"
+    ],
+    "rows": [
+     {
+      "what": "USGS Ozark model, 1 and 2 miles: leaky formula off by",
+      "got": "8 percent on average"
+     },
+     {
+      "what": "Same places: no-leakage formula off by",
+      "got": "25 percent on average, always high"
+     },
+     {
+      "what": "MODFLOW 6 with leakage, fine cells: largest gap",
+      "got": "1.3 percent"
+     },
+     {
+      "what": "Steady-state shortcut used at 180 days, 1 mile away",
+      "got": "more than 10 percent too high in 18 of 36 cases, so we do not use it"
+     }
+    ]
+   },
+   "limits": [
+    "The equation lets the layer above feed the aquifer forever. In Howell County that layer is tight rock holding little water, and the formula came out 6 to 16 percent low.",
+    "In six southwest counties the shale covers only 39 to 74 percent of the county. Where it is missing the tool applies no leakage. The answer without leakage is always shown beside the main one.",
+    "Water stored in the shale itself is left out."
+   ],
+   "sources": [
+    {
+     "title": "Hantush and Jacob, non-steady radial flow in an infinite leaky aquifer",
+     "link": "https://doi.org/10.1029/TR036i001p00095",
+     "date": "1955",
+     "read": "not opened"
+    },
+    {
+     "title": "USGS Techniques 3-B3, type curves for flow to wells (Reed)",
+     "link": "https://pubs.usgs.gov/publication/twri03B3",
+     "date": "1980",
+     "read": "opened"
+    },
+    {
+     "title": "USGS, Ozark Plateaus groundwater model files, version 1.1 (Duncan and Clark)",
+     "link": "https://doi.org/10.5066/P9H0PQ93",
+     "date": "2019",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Professional Paper 1305, Cambrian-Ordovician aquifer in northern Missouri (Imes)",
+     "link": "https://pubs.usgs.gov/publication/pp1305",
+     "date": "1985",
+     "read": "opened"
+    },
+    {
+     "title": "USGS MODFLOW 6, version 6.8.2 (used as the check)",
+     "link": "https://github.com/MODFLOW-ORG/executables",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Scientific Investigations Report 2009-5148, Tri-State area, table 2",
+     "link": "https://pubs.usgs.gov/publication/sir20095148",
+     "date": "2009",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Resources Investigations 01-4270, St. Francois confining unit cores",
+     "link": "https://pubs.usgs.gov/publication/wri014270",
+     "date": "2001",
+     "read": "opened"
+    }
+   ]
+  },
+  {
+   "id": "river-edge",
+   "step": "drop",
+   "title": "Rivers and valley walls",
+   "one": "A river holds the water up, less so if its bed is silted. A bluff makes the water fall farther.",
+   "short": "A river that feeds the sand holds water levels up. A bluff lets no water through, so levels fall farther. The tool adds both with mirror-image wells, a standard USGS method. Silt on the riverbed weakens the river, so the range covers an open bed, a partly silted one and a silted one. Against a MODFLOW 6 grid model the largest gap was 1.1 percent.",
+   "what": [
+    "River sand has edges. A river that feeds the sand holds water levels up. A bluff or valley wall lets no water through, so levels fall farther. The tool includes both."
+   ],
+   "why": [
+    "In a valley one mile wide, leaving out a wall can make the answer several times too small. Leaving out the river makes it too large."
+   ],
+   "how": [
+    "We use a mirror-image well. Picture a second well the same distance beyond the river, putting water in at the same rate. Add the two, and the level at the river never moves, which is what a river does. A wall is the same trick with a second well that pumps.",
+    "With an edge on each side, every mirror reflects in the other one, so the tool keeps adding pairs until the rest no longer matter. Edges come from mapped valley shapes and USGS stream lines. The Cap au Gres fault in the Lincoln County area is treated as a wall.",
+    "Silt on the riverbed holds water back, which works like moving the river farther from the well. The range covers three beds: open (0 extra feet, 40 of every 100 draws), partly silted (270 feet, 40 of 100) and silted (1,800 feet, 20 of 100).",
+    "The 270 comes from the one published case we found, a calibrated USGS model of the Missouri River at Kansas City (WRI 96-4250). Its riverbed values work out to about 30 to 270 feet, and the report calls the river well connected there. The 1,800 is an assumed high end, not a measurement, and so are the shares."
+   ],
+   "tested": {
+    "text": "MODFLOW 6 solved the same valleys cell by cell, with no mirror wells.",
+    "head": [
+     "River and wall together against a MODFLOW 6 grid model",
+     "largest gap 1.1 percent"
+    ],
+    "rows": [
+     {
+      "what": "River: largest gap",
+      "got": "0.8 percent"
+     },
+     {
+      "what": "Wall: largest gap",
+      "got": "0.9 percent"
+     },
+     {
+      "what": "River and wall together: largest gap",
+      "got": "1.1 percent"
+     },
+     {
+      "what": "Valley one mile wide, two walls: largest gap",
+      "got": "1.5 percent"
+     }
+    ]
+   },
+   "limits": [
+    "The river is taken to cut the full depth of the sand. Where it does not, less water gets in and the drop is larger.",
+    "No measured riverbed was found for any other stretch of the Missouri or Mississippi, so the three beds and their shares are the same everywhere.",
+    "Edges are straight lines. Real valleys bend.",
+    "Wells across the river or beyond the wall are shown as \"not reached by this method\", which is not a finding that nothing happens there."
+   ],
+   "sources": [
+    {
+     "title": "USGS Water-Supply Paper 1536-E, Theory of aquifer tests (Ferris and others)",
+     "link": "https://pubs.usgs.gov/publication/wsp1536E",
+     "date": "1962",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Resources Investigations 96-4250, Missouri River alluvial aquifer at Kansas City (Kelly), table 1 and page 31",
+     "link": "https://pubs.usgs.gov/publication/wri964250",
+     "date": "1996",
+     "read": "opened"
+    },
+    {
+     "title": "USGS MODFLOW 6, version 6.8.2 (used as the check)",
+     "link": "https://github.com/MODFLOW-ORG/executables",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "Hunt, unsteady stream depletion from groundwater pumping",
+     "link": "https://doi.org/10.1111/j.1745-6584.1999.tb00962.x",
+     "date": "1999",
+     "read": "not opened"
+    },
+    {
+     "title": "USGS Professional Paper 1305, Cambrian-Ordovician aquifer in northern Missouri (Imes)",
+     "link": "https://pubs.usgs.gov/publication/pp1305",
+     "date": "1985",
+     "read": "opened"
+    }
+   ]
+  },
+  {
+   "id": "thinning",
+   "step": "drop",
+   "title": "Sand that thins as it drains",
+   "one": "In shallow sand, pumping drains the layer the water flows through, so the drop is larger than the simple formula says.",
+   "short": "In shallow sand the water table itself falls, so there is less wet sand left to carry water and the level drops farther. The tool adds Jacob's correction after summing all wells. Against a MODFLOW 6 model whose layer really thins, the corrected answer ran 0 to 3.2 percent high, where the plain formula was up to 16.5 percent low.",
+   "what": [
+    "In open sand and gravel, pumping lowers the water table itself. Less wet sand is left to carry the water, so the level has to fall farther to move the same amount."
+   ],
+   "why": [
+    "In sand 40 feet thick, ignoring this makes the drop near the well too small, which is the wrong direction to miss."
+   ],
+   "how": [
+    "We add up the drops from every well and mirror well as if the sand stayed full, then correct the total once with Jacob's formula. When the full-thickness drop passes half the thickness, the sand there would run dry. The tool then holds the drop at the full thickness of the wet sand.",
+    "The wet thickness runs from the water level down to the bottom of the sand. That bottom was refitted, and on the big rivers the middle moved from 75 to 92 feet, so there is more wet sand to work with and this correction is smaller than it was."
+   ],
+   "tested": {
+    "text": "A MODFLOW 6 model whose layer really thins as it drains, for sand 40 feet thick pumped at 200 gallons a minute, 1 to 365 days.",
+    "head": [
+     "Corrected formula against a MODFLOW 6 model that drains",
+     "0.0 to 3.2 percent high"
+    ],
+    "rows": [
+     {
+      "what": "Plain formula against that model",
+      "got": "16.5 percent low to 2.6 percent high"
+     },
+     {
+      "what": "With the correction",
+      "got": "0.0 to 3.2 percent high"
+     },
+     {
+      "what": "Right at a well near its limit (full-thickness drop 49 percent of the sand)",
+      "got": "20 percent high: 35.1 feet against 29.2"
+     }
+    ]
+   },
+   "limits": [
+    "Inside a pumped well close to its limit, where the correction reads high.",
+    "The bottom of the sand is typically 10 feet off, and the correction depends on it."
+   ],
+   "sources": [
+    {
+     "title": "USGS Water-Supply Paper 1536-I, Jacob's correction for a thinning aquifer",
+     "link": "https://pubs.usgs.gov/publication/wsp1536I",
+     "date": "1963",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Professional Paper 708, Ground-water hydraulics (Lohman)",
+     "link": "https://pubs.usgs.gov/publication/pp708",
+     "date": "1972",
+     "read": "opened"
+    },
+    {
+     "title": "USGS MODFLOW 6, version 6.8.2 (used as the check)",
+     "link": "https://github.com/MODFLOW-ORG/executables",
+     "date": "2026 copy",
+     "read": "opened"
+    }
+   ]
+  },
+  {
+   "id": "stream-share",
+   "step": "drop",
+   "title": "Water taken from the stream",
+   "one": "The share of the pumping that comes out of a nearby stream instead of out of storage.",
+   "short": "A well near a stream first drains the sand, then takes more and more of its water from the stream. The tool uses the Glover-Balmer formula from USGS Circular 1376. Against a MODFLOW 6 model with a falling water table it agreed within about 0.01. A silty bed would make the real share smaller.",
+   "what": [
+    "A well beside a stream starts by draining the sand around it. As the cone reaches the stream, more of each gallon comes from the stream instead."
+   ],
+   "why": [
+    "The same river that holds water levels up is giving up the water. In a small valley, low streamflow can matter as much as the drop in wells."
+   ],
+   "how": [
+    "We use the Glover-Balmer formula, as explained in USGS Circular 1376 and Jenkins (1968). It needs four things: distance to the stream, days, and the sand's transmissivity and storage. A valley wall behind the well raises the share, and mirror wells handle that too."
+   ],
+   "tested": {
+    "text": "The share after 180 days was compared with a MODFLOW 6 model with a falling water table.",
+    "head": [
+     "Share from a stream 1,000 feet away after 180 days",
+     "0.86 by formula, 0.86 by grid model"
+    ],
+    "rows": [
+     {
+      "what": "Stream 1,000 feet away, 180 days",
+      "got": "0.86 by formula, 0.86 by grid model"
+     },
+     {
+      "what": "Stream 300 feet away, 180 days",
+      "got": "0.94 by formula, 0.94 by grid model"
+     }
+    ]
+   },
+   "limits": [
+    "A silty streambed slows the exchange, so the real share is smaller.",
+    "A stream that runs dry cannot give water. That case was not tested.",
+    "The stream is taken to cut the full depth of the sand."
+   ],
+   "sources": [
+    {
+     "title": "USGS Circular 1376, Streamflow depletion by wells (Barlow and Leake)",
+     "link": "https://pubs.usgs.gov/publication/cir1376",
+     "date": "2012",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Techniques 4-D1, rate and volume of stream depletion by wells (Jenkins)",
+     "link": "https://pubs.usgs.gov/publication/twri04D1",
+     "date": "1968",
+     "read": "opened"
+    },
+    {
+     "title": "Glover and Balmer, river depletion resulting from pumping a well near a river",
+     "link": "https://doi.org/10.1029/TR035i003p00468",
+     "date": "1954",
+     "read": "not opened"
+    },
+    {
+     "title": "Hunt, unsteady stream depletion from groundwater pumping",
+     "link": "https://doi.org/10.1111/j.1745-6584.1999.tb00962.x",
+     "date": "1999",
+     "read": "not opened"
+    },
+    {
+     "title": "USGS MODFLOW 6, version 6.8.2 (used as the check)",
+     "link": "https://github.com/MODFLOW-ORG/executables",
+     "date": "2026 copy",
+     "read": "opened"
+    }
+   ]
+  },
+  {
+   "id": "usgs-model-test",
+   "step": "answer",
+   "title": "The formulas against the USGS Ozark model",
+   "one": "At five places the leaky formula came within 8 percent of the USGS model on average, 1 and 2 miles out.",
+   "short": "We added a well at five places in the USGS model of the Ozark aquifers and compared it with the formulas, using the model's own rock values. At 1 and 2 miles the leaky formula was off by 8 percent on average and 21 percent at worst. The no-leakage formula was off by 25 percent and always too high.",
+   "what": [
+    "The U.S. Geological Survey has a calibrated computer model of the Ozark aquifers in Missouri and neighboring states, with nine rock layers, square-mile cells, streams and the wells already pumping. We used it to test our two formulas."
+   ],
+   "why": [
+    "A formula sees one kind of rock and no streams. The USGS model sees rock that changes and streams that feed it. If the two agree, the simple answer is good enough to screen with."
+   ],
+   "how": [
+    "We added a new well to the model at five places, ran it for 180 and 365 days, and read how far water levels fell 1, 2, 5 and 10 miles away. Then we gave the formulas the model's own rock values and compared.",
+    "The worst leaky miss, in Greene County, came from using the rock value at a single spot. Averaging the rock within 2 miles cut that miss to about 7 percent, so the tool now averages the same way."
+   ],
+   "tested": {
+    "text": "Twenty comparisons at 1 and 2 miles: five sites, two distances, two lengths of time.",
+    "head": [
+     "Leaky formula at five sites in the USGS model",
+     "off by 8 percent on average, 21 percent at worst"
+    ],
+    "rows": [
+     {
+      "what": "Leaky formula (Hantush-Jacob)",
+      "got": "off by 8 percent on average, 21 percent at worst"
+     },
+     {
+      "what": "No-leakage formula (Theis)",
+      "got": "off by 25 percent on average, always too high"
+     },
+     {
+      "what": "Leaky formula, rock averaged within 2 miles",
+      "got": "off by 6 percent on average"
+     },
+     {
+      "what": "At 5 and 10 miles, leaky formula",
+      "got": "never off by more than 0.42 foot"
+     }
+    ]
+   },
+   "limits": [
+    "It checks the formulas, not the rock values that go into them. A wrong rock value gives a wrong drop in both.",
+    "It cannot check drops closer than 1 mile, or inside the pumped well.",
+    "The USGS model is regional. Its own typical error on water levels is 80 feet, and one value stands for a square mile."
+   ],
+   "sources": [
+    {
+     "title": "USGS, Ozark Plateaus groundwater model files, version 1.1 (Duncan and Clark)",
+     "link": "https://doi.org/10.5066/P9H0PQ93",
+     "date": "2019",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Professional Paper 1854, groundwater availability in the Ozark Plateaus",
+     "link": "https://pubs.usgs.gov/publication/pp1854",
+     "date": "2019",
+     "read": "opened"
+    },
+    {
+     "title": "Theis, lowering of the piezometric surface and the rate and duration of discharge (USGS reprint)",
+     "link": "https://water.usgs.gov/ogw/pubs/Theis-1935.pdf",
+     "date": "1935",
+     "read": "opened"
+    },
+    {
+     "title": "Hantush and Jacob, non-steady radial flow in an infinite leaky aquifer",
+     "link": "https://doi.org/10.1029/TR036i001p00095",
+     "date": "1955",
+     "read": "not opened"
+    }
+   ]
+  },
+  {
+   "id": "workbook",
+   "step": "answer",
+   "title": "The DNR county workbook",
+   "one": "The reviewed county values that drive each answer, set beside the tool's statewide grid.",
+   "short": "The DNR county workbook, reviewed by Missouri Geological Survey staff on December 30, 2026, gives each county and aquifer a low, central and high value, an evidence rating and the reports behind it. Its values drive the worst case, the central value and its range, the rating and the site-test flag. The statewide grid at the point runs as a second answer. Where the two differ by more than 3 times, both are shown.",
+   "what": [
+    "The DNR county workbook, Well drawdown methods and values for Missouri, by county, sets out which method fits which county. It holds 360 rows of county and aquifer values with low, central and high transmissivity and storage, an evidence rating from 1 to 5, and the reports behind each row. Missouri Geological Survey staff reviewed it on December 30, 2026."
+   ],
+   "why": [
+    "The county values are the reviewed screening values, so they lead. Two answers worked out from different evidence should land near each other. Where they do not, the reader sees both."
+   ],
+   "how": [
+    "For each bedrock county with an Ozark, Cambrian-Ordovician or St. Francois value, the workbook's low, central and high values are set beside the middle of the statewide grid in that county. Both draw on some of the same USGS reports, so this is a comparison and not an independent test."
+   ],
+   "tested": {
+    "text": "72 counties with an Ozark, Cambrian-Ordovician or St. Francois bedrock value (methods B1 to B4).",
+    "head": [
+     "The workbook's central value inside the statewide grid's one-spot and area ranges",
+     "Worked out from the values file when the page opens"
+    ],
+    "rows": []
+   },
+   "limits": [
+    "A county value and a map value answer different questions. The workbook's is for the county, the map's is for one spot.",
+    "In the south-central karst (Oregon, Ozark, Howell, Carter and Ripley Counties) the workbook flags DISAGREEMENT between local tests and the USGS model, the same split the statewide grid shows.",
+    "These are screening values. They do not replace a site aquifer test."
+   ],
+   "sources": [
+    {
+     "title": "Missouri DNR, Well drawdown methods and values for Missouri, by county (county workbook, reviewed by Missouri Geological Survey staff)",
+     "link": null,
+     "date": "December 30, 2026",
+     "read": "opened"
+    },
+    {
+     "title": "Missouri DNR, Pump test, Water Resources Program fact sheet PUB3025",
+     "link": "https://dnr.mo.gov/print/document-search/pub3025",
+     "date": "January 10, 2022",
+     "read": "opened"
+    },
+    {
+     "title": "Missouri DNR well logs and formation picks",
+     "link": "https://gis.dnr.mo.gov/host/rest/services/geology/well_logs/MapServer/0",
+     "date": "2026 copy",
+     "read": "opened"
+    },
+    {
+     "title": "USGS, Ozark Plateaus groundwater model files, version 1.1 (Duncan and Clark)",
+     "link": "https://doi.org/10.5066/P9H0PQ93",
+     "date": "2019",
+     "read": "opened"
+    }
+   ]
+  },
+  {
+   "id": "measured",
+   "step": "answer",
+   "title": "Checked against real pumping",
+   "one": "In 17 published cases of real pumping, the measured drop fell inside the tool's range 14 times.",
+   "short": "Seventeen published reports say how far real pumping lowered the water. The tool was run on the same wells, amounts and days. The measured drop fell inside its range in 14 of 17, and the best estimate was typically within 1.3 times. Most of these cases helped set a value in the tool. Three did not, and two of those three fell inside.",
+   "what": [
+    "Seventeen times, a published report says how much was pumped, for how long, and how far the water fell. This note puts each measured drop beside what the tool gives for the same place, amount and time."
+   ],
+   "why": [
+    "Every other test here checks one part: a layer, a rock value, an equation. This one checks the whole answer against water levels people measured."
+   ],
+   "how": [
+    "The cases were collected during a separate science check. They run from a 5-hour test in the Bootheel to the 79 years of pumping at the city of Mexico. The screens take one steady amount for up to a year, so these cases were run with the same engine, values and 400 draws, given each case's real wells and dates.",
+    "The first version of the tool held 12 of the 17. The values were then revised, partly because of what these cases showed, so 14 of 17 is not a clean test. The nine Ozark cases from Pittsburg to Springfield were also run with each site's own tests left out, and all nine stayed inside.",
+    "Fourteen of the 17 cases have a link to the tool's values: a test at the same place was used, or the report set a value for that kind of ground. Three have none: Branson, Bixby and Greene County."
+   ],
+   "tested": {
+    "text": "Inside means the measured drop is between the tool's low and high.",
+    "head": [
+     "Measured drops of real pumping inside the tool's range",
+     "14 of 17 (first version: 12)"
+    ],
+    "rows": [
+     {
+      "what": "All cases inside the range",
+      "got": "14 of 17"
+     },
+     {
+      "what": "Best estimate, typical miss",
+      "got": "1.3 times"
+     },
+     {
+      "what": "Cases that played no part in any value",
+      "got": "2 of 3 inside"
+     },
+     {
+      "what": "Nine Ozark cases, each site's own tests left out",
+      "got": "9 of 9 inside"
+     },
+     {
+      "what": "First version, before the revision",
+      "got": "12 of 17"
+     }
+    ]
+   },
+   "limits": [
+    "Miami, Oklahoma, test 3: 8.3 feet measured, 2.2 given, 7.58 at the high end. The site is just off the map, so values 4.3 miles away stand in, and a fault that holds water back is suspected.",
+    "Greene County Water District 5: 50 to 60 feet measured, 4.79 given. The rock there is far tighter than the map says, or the drop was read in or beside the pumped well. The report does not say which.",
+    "Pascola, Pemiscot County: 0.95 foot measured, 1.78 given, 1.13 at the low end. This miss is high. It is a 5-hour test, and the report prints no pumping rate, so the rate was worked out from its figure.",
+    "Springfield: both cones fall inside the range, and both ran deeper than the best estimate, by 2.2 times in 1974 and 1.6 times in 1987. The pumping history is partly assumed.",
+    "Seventeen cases is a small set. None is in glacial drift, a buried valley, the Wilcox, the McNairy or the south-central karst."
+   ],
+   "sources": [
+    {
+     "title": "Kansas Geological Survey Open-File Report 2007-20, Pittsburg pumping tests (p. 35, 38, 41 to 46)",
+     "link": null,
+     "date": "2007",
+     "read": "opened"
+    },
+    {
+     "title": "Oklahoma Geological Survey Bulletin 72, Miami tests of 1944 (p. 99, 100, 104, 105)",
+     "link": null,
+     "date": "Bulletin 72",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Open-File Report 90-570, Miami test read again (p. 24, 25)",
+     "link": null,
+     "date": "1990",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Open-File Report 84-245, Audrain County (p. 16 to 18, 29)",
+     "link": "https://pubs.usgs.gov/publication/ofr84245",
+     "date": "1984",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Resources Investigations 89-4079, Springfield (p. 25, 48)",
+     "link": "https://pubs.usgs.gov/publication/wri894079",
+     "date": "1989",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Scientific Investigations Report 2010-5227, Springfield (p. 5)",
+     "link": "https://pubs.usgs.gov/publication/sir20105227",
+     "date": "2010",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Resources Investigations 91-4057, Branson (p. 29, 53)",
+     "link": "https://pubs.usgs.gov/publication/wri914057",
+     "date": "1991",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Scientific Investigations Report 2008-5182, McBaine Bottoms (p. 2, 54 to 56)",
+     "link": "https://pubs.usgs.gov/publication/sir20085182",
+     "date": "2008",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Resources Investigations 87-4204, Bates County shale (p. 14, 22, 23, 56, 57)",
+     "link": null,
+     "date": "1987",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Resources Investigations 00-4293, Viburnum Trend mines (p. 7, 8)",
+     "link": "https://pubs.usgs.gov/publication/wri004293",
+     "date": "2001",
+     "read": "opened"
+    },
+    {
+     "title": "USGS Water-Resources Investigations 84-4277, southeast lowlands (p. 33, 35, 36)",
+     "link": "https://pubs.usgs.gov/publication/wri844277",
+     "date": "1985",
+     "read": "opened"
+    }
+   ]
+  }
+ ]
+}

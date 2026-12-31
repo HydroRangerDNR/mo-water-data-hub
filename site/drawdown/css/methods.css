@@ -1,0 +1,165 @@
+/*
+  The printable methods page (methods.html, made from docs/METHODS_DRAWDOWN.md by scripts/make_methods_page.py).
+  Owner: infra-docs.
+
+  The page is printed in Plate 8's D1 inks on D1's warm paper, like the rest of the drawdown tool. It brings its own copy
+  of the few colors and fonts it needs instead of loading css/tokens.css, so a change to the tool's screens cannot move
+  this page, and every class starts with "mt-" so nothing here can touch the agreement box (css/agreement.css).
+
+  Layout: one frame table. Its head row holds the DRAFT sentence and its foot row names the document. Browsers repeat a
+  table's head and foot rows on every printed page, so the DRAFT sentence is at the top of each sheet (the review packet
+  does the same). On screen the head row is the DRAFT band at the top of the page.
+
+  Sizes: body text 16 px on screen, nothing under 12 px; on paper body text 10.5 px and nothing under 9 px.
+  Colors, with contrast (WCAG) on the paper #F2EDE2: ink #1D1A15 14.9:1, second voice #4F483D 7.7:1, links #1D4F7A
+  7.3:1, the Draft tag #A3271B 6.3:1; the DRAFT band's #7A1D14 on #F5E4DC 8.5:1; white on the navy plate number 11.4:1.
+*/
+
+@font-face { font-family: "Commissioner"; src: url(../fonts/commissioner.woff2) format("woff2"); font-weight: 100 900; font-style: oblique 0deg 12deg; font-display: swap; }
+
+.mt-page {
+  --mt-paper: #F2EDE2;      /* the page */
+  --mt-paper-hi: #FAF7F0;   /* equation and code panels */
+  --mt-paper-lo: #E6DFD0;   /* inline code */
+  --mt-table: #DCD3C0;      /* table heads */
+  --mt-ink: #1D1A15;
+  --mt-ink-2: #4F483D;
+  --mt-rule: #2A2620;
+  --mt-rule-soft: #B5AB98;
+  --mt-red: #A3271B;        /* the Draft tag */
+  --mt-red-deep: #7A1D14;   /* words on the DRAFT band */
+  --mt-red-tint: #F5E4DC;   /* the DRAFT band */
+  --mt-link: #1D4F7A;
+  --mt-hydro: #1F5F8B;      /* focus rings */
+  --mt-navy: #1E3A62;       /* the plate number, as in the atlas binding */
+  --mt-serif: "Century Schoolbook", "C059", "New Century Schoolbook", "TeX Gyre Schola", Georgia, serif;
+  --mt-sans: "Commissioner", Arial, sans-serif;
+  --mt-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  /* D1's one spacing scale */
+  --mt-s1: 4px; --mt-s2: 8px; --mt-s3: 12px; --mt-s4: 16px; --mt-s5: 24px; --mt-s6: 32px; --mt-s7: 48px;
+  --mt-wide: 1000px;        /* tables and equations */
+  --mt-measure: 46rem;      /* lines of text */
+  margin: 0;
+  background: var(--mt-paper);
+  color: var(--mt-ink);
+  font: 400 16px/1.55 var(--mt-sans);
+  font-variant-numeric: lining-nums proportional-nums;
+  -webkit-text-size-adjust: 100%;
+}
+/* Only the page's own parts: the agreement box (a <dialog> added to the body) keeps its own styles. */
+.mt-frame, .mt-frame *, .mt-frame *::before, .mt-frame *::after, .mt-skip { box-sizing: border-box; }
+.mt-frame :focus-visible, .mt-skip:focus-visible { outline: 2px solid var(--mt-hydro); outline-offset: 3px; }
+.mt-frame a { color: var(--mt-link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.mt-frame a:hover { color: var(--mt-ink); }
+
+/* A skip link, seen only when it has keyboard focus. */
+.mt-skip { position: absolute; left: var(--mt-s4); top: -60px; z-index: 2; background: var(--mt-ink); color: var(--mt-paper-hi) !important; padding: var(--mt-s2) var(--mt-s3); font-weight: 650; }
+.mt-skip:focus { top: var(--mt-s4); }
+
+/* ---- The frame ---------------------------------------------------------------------- */
+/* Fixed layout: the frame is exactly the window's width, so a wide table scrolls in its own box on a narrow screen. */
+.mt-frame { width: 100%; table-layout: fixed; border-collapse: collapse; border-spacing: 0; }
+.mt-frame > thead > tr > td, .mt-frame > tbody > tr > td, .mt-frame > tfoot > tr > td { padding: 0; vertical-align: top; }
+
+/* The DRAFT band: the exact sentence from js/draft.js, on screen and on every printed page. */
+.mt-draft {
+  margin: 0;
+  padding: var(--mt-s3) var(--mt-s6);
+  background: var(--mt-red-tint);
+  border-bottom: 1px solid var(--mt-red);
+  color: var(--mt-red-deep);
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: center;
+}
+.mt-foot {
+  max-width: var(--mt-wide);
+  margin: var(--mt-s7) auto 0;
+  padding: var(--mt-s3) var(--mt-s6) var(--mt-s6);
+  border-top: 1px solid var(--mt-rule-soft);
+  color: var(--mt-ink-2);
+  font-size: 13px;
+}
+
+/* ---- The masthead --------------------------------------------------------------------- */
+.mt-mast {
+  max-width: var(--mt-wide);
+  margin: 0 auto;
+  padding: var(--mt-s5) var(--mt-s6) 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mt-s3) var(--mt-s5);
+}
+.mt-hub { margin: 0; display: flex; align-items: center; gap: var(--mt-s2); font-weight: 650; font-size: 15px; }
+.mt-no { display: inline-block; min-width: 28px; padding: 2px 6px; background: var(--mt-navy); color: #FFFFFF; text-align: center; font-weight: 750; }
+.mt-tag { border: 1px solid var(--mt-red); color: var(--mt-red); padding: 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.mt-back { display: flex; flex-wrap: wrap; gap: var(--mt-s4); font-size: 15px; font-weight: 600; }
+
+/* ---- The document --------------------------------------------------------------------- */
+.mt-main { max-width: var(--mt-wide); margin: 0 auto; padding: var(--mt-s5) var(--mt-s6) 0; }
+.mt-main:focus { outline: none; }
+.mt-main h1, .mt-main h2, .mt-main h3, .mt-main h4 { font-family: var(--mt-serif); font-weight: 700; line-height: 1.2; color: var(--mt-ink); max-width: var(--mt-measure); }
+.mt-main h1 { margin: var(--mt-s4) 0 var(--mt-s5); font-size: 40px; }
+.mt-main h2 { margin: var(--mt-s7) 0 var(--mt-s4); padding-top: var(--mt-s4); border-top: 2px solid var(--mt-rule); max-width: none; font-size: 27px; }
+.mt-main h3 { margin: var(--mt-s6) 0 var(--mt-s3); font-size: 21px; }
+.mt-main h4 { margin: var(--mt-s5) 0 var(--mt-s2); font-size: 18px; }
+.mt-main p, .mt-main ul, .mt-main ol, .mt-main blockquote { max-width: var(--mt-measure); margin: 0 0 var(--mt-s4); }
+.mt-main ul, .mt-main ol { padding-left: var(--mt-s5); }
+.mt-main li { margin: 0 0 var(--mt-s2); }
+.mt-main li > ul, .mt-main li > ol { margin: var(--mt-s2) 0 0; }
+.mt-main blockquote { padding-left: var(--mt-s4); border-left: 3px solid var(--mt-rule-soft); color: var(--mt-ink-2); }
+.mt-main code { font-family: var(--mt-mono); font-size: .875em; background: var(--mt-paper-lo); padding: 1px 4px; overflow-wrap: anywhere; }
+
+/* Equations: written out as readable text, set in a panel with an ink rule, as in a printed method. */
+.mt-main pre { margin: 0 0 var(--mt-s4); padding: var(--mt-s3) var(--mt-s4); background: var(--mt-paper-hi); border-left: 3px solid var(--mt-rule);
+  font-family: var(--mt-mono); font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mt-main pre code { background: none; padding: 0; font-size: inherit; }
+.mt-main pre.mt-eq { font-size: 15px; }
+
+/* Tables: ruled like the tool's report sheets. On a narrow screen a wide table scrolls inside its box, never the page. */
+.mt-table { margin: 0 0 var(--mt-s5); overflow-x: auto; }
+.mt-main table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.4; font-variant-numeric: lining-nums tabular-nums; }
+.mt-main th, .mt-main td { padding: 6px 10px 6px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--mt-rule-soft); }
+.mt-main thead th { background: var(--mt-table); padding: 7px 10px 7px var(--mt-s2); border-bottom: 2px solid var(--mt-rule); font-weight: 700; font-size: 13px; }
+.mt-main tbody td:first-child { padding-left: var(--mt-s2); }
+.mt-main .mt-right { text-align: right; }
+.mt-main .mt-center { text-align: center; }
+
+@media (max-width: 700px) {
+  .mt-draft { padding: var(--mt-s3) var(--mt-s4); }
+  .mt-mast, .mt-main, .mt-foot { padding-left: var(--mt-s4); padding-right: var(--mt-s4); }
+  .mt-main h1 { font-size: 30px; }
+  .mt-main h2 { font-size: 23px; }
+}
+
+/* ---- Paper ---------------------------------------------------------------------------- */
+/* Letter paper. The head row (the DRAFT sentence) and the foot row repeat on every printed page. */
+@page { size: letter; margin: 0.5in 0.6in; }
+@media print {
+  .mt-page { background: #FFFFFF; font-size: 10.5px; line-height: 1.45; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .mt-skip, .mt-back { display: none; }
+  .mt-draft { padding: 4px 8px; margin: 0 0 10px; border: 0; border-left: 3px solid var(--mt-red); background: var(--mt-red-tint); font-size: 10px; text-align: left; }
+  .mt-foot { max-width: none; margin: 10px 0 0; padding: 4px 0 0; font-size: 9px; }
+  .mt-mast { max-width: none; padding: 0; }
+  .mt-hub { font-size: 10px; }
+  .mt-no { min-width: 20px; padding: 0 4px; }
+  .mt-tag { font-size: 9px; }
+  .mt-main { max-width: none; padding: 0; }
+  .mt-main h1 { font-size: 22px; margin: 8px 0 12px; }
+  .mt-main h2 { font-size: 15px; margin: 18px 0 8px; padding-top: 6px; border-top-width: 1.5px; break-after: avoid; }
+  .mt-main h3, .mt-main h4 { font-size: 12px; margin: 12px 0 6px; break-after: avoid; }
+  .mt-main p, .mt-main ul, .mt-main ol, .mt-main blockquote { max-width: none; margin-bottom: 7px; }
+  .mt-main li { margin-bottom: 3px; }
+  .mt-main pre, .mt-main pre.mt-eq { font-size: 9.5px; padding: 6px 8px; margin-bottom: 8px; break-inside: avoid; }
+  .mt-main code { font-size: 9px; }
+  .mt-table { overflow: visible; margin-bottom: 10px; }
+  .mt-main table { font-size: 9.5px; }
+  .mt-main thead th { font-size: 9px; padding: 3px 6px; }
+  .mt-main th, .mt-main td { padding: 3px 6px 3px 0; }
+  .mt-main tbody td:first-child { padding-left: 6px; }
+  .mt-main tr { break-inside: avoid; }
+  .mt-frame a { color: inherit; }
+}

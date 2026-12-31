@@ -1,0 +1,212 @@
+{
+  "about": "Hand-made cases for pipeline/drawdown_values/tests/test_rules.py, one section per rule. Records are made up for the tests (invented well and system names), except the worked examples, which use county-level numbers the DNR county workbook (reviewed by Missouri Geological Survey staff, December 30, 2026) already states, and the two public-well-layer rows named for rule B2. A record gives only the fields a rule reads; test_rules.py fills the rest with empty values. T is in ft²/day.",
+
+  "A1": [
+    {"case": "MGS list marks the test questionable", "test": {"notes": "MGS list: questionable"}, "flagged": true},
+    {"case": "chart note says do not use", "test": {"notes": "Chart note: \"Bad PT - don't use\""}, "flagged": true},
+    {"case": "MGS list says the pump did not stress the well", "test": {"notes": "MGS list: did not stress the well"}, "flagged": true},
+    {"case": "MGS analysis says the aquifer was not stressed enough", "test": {"notes": "MGS analysis says the aquifer was not stressed enough for an accurate test."}, "flagged": true},
+    {"case": "moved to the questionable folder for a short test", "test": {"notes": "MGS list: completed but moved to questionable folder due to insufficient duration of test"}, "flagged": true},
+    {"case": "too few readings", "test": {"notes": "MGS list: poor quality test, not enough data"}, "flagged": true},
+    {"case": "a caution on a solution MGS still reported is not a flag", "test": {"notes": "MGS note: may not have stressed well, can at least calculate recovery though"}, "flagged": false},
+    {"case": "an MGS note that only says a test could be set aside is not a flag", "test": {"notes": "MGS note: could be moved to questionable folder due to the inadequate length of the pumping test"}, "flagged": false},
+    {"case": "an MGS note before a set-aside remark still flags the test", "test": {"notes": "MGS note: reported results. MGS list: questionable"}, "flagged": true},
+    {"case": "no notes", "test": {"notes": ""}, "flagged": false},
+    {"case": "a plain note about how T was found", "test": {"notes": "Drawdown steady at 40 ft from about 4 minutes, so T is from yield and drawdown."}, "flagged": false},
+    {"case": "an MGS note that sets the test aside outright flags it", "test": {"notes": "MGS note: do not use."}, "flagged": true},
+    {"case": "the workbook's own note that calls the test questionable flags it", "test": {"notes": "Questionable test."}, "flagged": true},
+    {"case": "an MGS list remark of poor recovery data flags the test", "test": {"notes": "MGS list: poor recovery data"}, "flagged": true}
+  ],
+
+  "A2": [
+    {"case": "SPADE well 1 is removed", "test": {"county": "Montgomery", "well": "SPADE well 1", "analysis_method": "Yield and drawdown, Theis 1 day, calculated for this workbook", "notes": ""}, "removed": true},
+    {"case": "Eureka well 9 is removed", "test": {"county": "St. Louis", "well": "City of Eureka, well 9", "analysis_method": "Yield and drawdown, Theis 1 day, calculated for this workbook", "notes": ""}, "removed": true},
+    {"case": "SPADE well 2 stays (back to static only after the pump stopped)", "test": {"county": "Montgomery", "well": "SPADE well 2", "analysis_method": "Yield and drawdown, Theis 1 day, calculated for this workbook", "notes": "Made-up readings: level steady at 41 ft of drawdown from minute 5 to 480, then 44 ft to the end; back to static in 6 minutes."}, "removed": false},
+    {"case": "another Eureka well stays", "test": {"county": "St. Louis", "well": "City of Eureka, well 8", "notes": ""}, "removed": false},
+    {"case": "drawdown change too small to measure", "test": {"notes": "Drawdown change too small to measure T"}, "removed": true},
+    {"case": "level came back up while still pumping", "test": {"notes": "Level came back to static while still pumping 178 gpm; no drawdown to analyze."}, "removed": true},
+    {"case": "level fell below the airline", "test": {"notes": "Water level fell below the end of the airline, so the true drawdown is not known."}, "removed": true},
+    {"case": "no drawdown recorded, from the analysis column", "test": {"analysis_method": "None; no drawdown recorded", "notes": "Levels went from 128 to 125 ft while pumping."}, "removed": true},
+    {"case": "an ordinary test", "test": {"notes": "Fit from 15 minutes."}, "removed": false},
+    {"case": "SPADE well 1 with no county on the record is still removed", "test": {"county": "", "well": "SPADE well 1", "analysis_method": "Yield and drawdown, Theis 1 day, calculated for this workbook", "notes": ""}, "removed": true},
+    {"case": "Eureka #9 written without the word well is still removed", "test": {"county": "St. Louis", "well": "Eureka #9", "analysis_method": "Yield and drawdown, Theis 1 day, calculated for this workbook", "notes": ""}, "removed": true}
+  ],
+
+  "A3": [
+    {"case": "Ozark record at 4 ft is out", "record": "PublicWellTest", "values": {"aquifer": "Ozark Aquifer", "yield_gpm": 300, "drawdown_ft": 4}, "below_floor": true},
+    {"case": "alluvium record at 4 ft is in", "record": "PublicWellTest", "values": {"aquifer": "Alluvial Aquifer", "yield_gpm": 1370, "drawdown_ft": 4}, "below_floor": false},
+    {"case": "drift record at 40 gpm is in", "record": "PublicWellTest", "values": {"aquifer": "Glacial Drift Aquifer", "yield_gpm": 40, "drawdown_ft": 20}, "below_floor": false},
+    {"case": "drift yield estimate at 40 gpm on the Pump Tests sheet is in", "record": "PumpTest", "values": {"slot": "Upland drift", "aquifer": "Glacial Drift Aquifer", "rate_gpm": 40, "drawdown_ft": 12, "analysis_method": "Yield and drawdown, Theis 1 day, calculated for this workbook"}, "below_floor": false},
+    {"case": "St. Clair County test, 1.25 ft at 40 gpm, is listed not used", "record": "PumpTest", "values": {"county": "St. Clair", "aquifer": "Ozark", "slot": "Bedrock", "rate_gpm": 40, "drawdown_ft": 1.25, "analysis_method": "Yield and drawdown, Theis 1 day, calculated for this workbook"}, "below_floor": true},
+    {"case": "exactly 5 ft and 50 gpm is in", "record": "PublicWellTest", "values": {"aquifer": "Ozark Aquifer", "yield_gpm": 50, "drawdown_ft": 5}, "below_floor": false},
+    {"case": "Cambrian-Ordovician at 49 gpm is out", "record": "PublicWellTest", "values": {"aquifer": "Cambrian-Ordovician Aquifer", "yield_gpm": 49, "drawdown_ft": 60}, "below_floor": true},
+    {"case": "St. Francois at 30 gpm is out", "record": "PublicWellTest", "values": {"aquifer": "St. Francois Aquifer", "yield_gpm": 30, "drawdown_ft": 80}, "below_floor": true},
+    {"case": "Wilcox at 4 ft is out", "record": "PublicWellTest", "values": {"aquifer": "Wilcox Aquifer", "yield_gpm": 600, "drawdown_ft": 4}, "below_floor": true},
+    {"case": "McNairy at 40 gpm is in (not a floored aquifer)", "record": "PublicWellTest", "values": {"aquifer": "McNairy Aquifer", "yield_gpm": 40, "drawdown_ft": 30}, "below_floor": false},
+    {"case": "a curve-type Ozark test at 15 gpm is in (floors are for yield records)", "record": "PumpTest", "values": {"aquifer": "Ozark", "slot": "Bedrock", "rate_gpm": 15, "analysis_method": "Cooper-Jacob straight line"}, "below_floor": false},
+    {"case": "unnamed bedrock aquifer, county row says Ozark, 20 gpm is out", "record": "PumpTest", "values": {"aquifer": null, "slot": "Bedrock", "rate_gpm": 20, "drawdown_ft": 30, "analysis_method": "Yield and drawdown, Theis 1 day, calculated for this workbook"}, "aquifer": "Ozark Aquifer (confined, leaky)", "below_floor": true},
+    {"case": "unnamed bedrock aquifer with no county aquifer given cannot be floored", "record": "PumpTest", "values": {"aquifer": null, "slot": "Bedrock", "rate_gpm": 20, "drawdown_ft": 30, "analysis_method": "Yield and drawdown, Theis 1 day, calculated for this workbook"}, "below_floor": false},
+    {"case": "a record in an alluvium slot is exempt even when its aquifer column says Ozark", "record": "PumpTest", "values": {"aquifer": "Ozark", "slot": "Alluvial", "rate_gpm": 100, "drawdown_ft": 3, "analysis_method": "Yield and drawdown, Theis 1 day, calculated for this workbook"}, "below_floor": false},
+    {"case": "a rate of 0 gpm as written is under the 50 gpm floor", "record": "PumpTest", "values": {"aquifer": "Ozark", "slot": "Bedrock", "rate_gpm": 0, "drawdown_ft": 20, "analysis_method": "Yield and drawdown, Theis 1 day, calculated for this workbook"}, "below_floor": true}
+  ],
+
+  "A4": {
+    "tests": [
+      {"county": "Example", "well": "City of Testville #15", "well_group": "Example 01", "T_values": [320]},
+      {"county": "Example", "well": "Sample Utilities Red Rock, well 2", "well_group": "Example 02", "aquifer": "Ozark", "rate_gpm": 750, "drawdown_ft": 40, "analysis_method": "Yield and drawdown, Theis 1 day, calculated for this workbook", "T_values": [5870]},
+      {"county": "Example", "well": "Example Co PWSD #1 Well #5", "well_group": "Example 03", "T_values": [255]},
+      {"county": "Example", "well": "City of Flagtown #3", "well_group": "Example 04", "notes": "MGS list: questionable", "T_values": [3400]},
+      {"county": "Example", "well": "City of Notown #7", "well_group": "Example 05", "T_values": []}
+    ],
+    "records": [
+      {"case": "same system and well number: replaced", "values": {"county": "Example", "water_system": "TESTVILLE PWS", "well": "Well #15"}, "replaced": true},
+      {"case": "same system, another well: kept", "values": {"county": "Example", "water_system": "TESTVILLE PWS", "well": "Well #21"}, "replaced": false},
+      {"case": "matched by the well's own name: replaced", "values": {"county": "Example", "water_system": "LAKESIDE SOUTH PWS", "well": "Red Rock Well #2"}, "replaced": true},
+      {"case": "same district number and well number: replaced", "values": {"county": "Example", "water_system": "EXAMPLE COUNTY PWSD 1", "well": "Well #5"}, "replaced": true},
+      {"case": "another district with the same well number: kept", "values": {"county": "Example", "water_system": "EXAMPLE COUNTY PWSD 2", "well": "Well #5"}, "replaced": false},
+      {"case": "the only test of the well is flagged (A1): kept", "values": {"county": "Example", "water_system": "FLAGTOWN PWS", "well": "Well #3"}, "replaced": false},
+      {"case": "the test of the well has no T: kept", "values": {"county": "Example", "water_system": "NOTOWN PWS", "well": "Well #7"}, "replaced": false},
+      {"case": "same names in another county: kept", "values": {"county": "Elsewhere", "water_system": "TESTVILLE PWS", "well": "Well #15"}, "replaced": false}
+    ]
+  },
+
+  "B1": [
+    {"case": "fit starts at 15 minutes and leaves out the casing-storage readings",
+     "rate_gpm": 200,
+     "readings": [[1, 2.0], [2, 4.0], [5, 8.0], [10, 12.0], [15, 16.7609], [20, 18.0103], [30, 19.7712], [60, 22.7815], [120, 25.7918]],
+     "T": 705.45, "start_min": 15, "readings_used": 5},
+    {"case": "a reading at 14.9 minutes is before the start",
+     "rate_gpm": 200,
+     "readings": [[14.9, 99.0], [15, 16.7609], [20, 18.0103], [30, 19.7712], [60, 22.7815], [120, 25.7918]],
+     "T": 705.45, "start_min": 15, "readings_used": 5},
+    {"case": "readings at 15 and 20 minutes make a line (a 30-minute start would give none)",
+     "rate_gpm": 200,
+     "readings": [[1, 2.0], [2, 4.0], [5, 8.0], [10, 12.0], [15, 16.7609], [20, 18.0103]],
+     "T": 705.45, "start_min": 15, "readings_used": 2},
+    {"case": "an end time leaves out a later, steeper segment",
+     "rate_gpm": 200, "end_min": 120,
+     "readings": [[15, 16.7609], [20, 18.0103], [30, 19.7712], [60, 22.7815], [120, 25.7918], [240, 40.0], [480, 60.0]],
+     "T": 705.45, "start_min": 15, "readings_used": 5},
+    {"case": "a flat line gives no T (use B2)",
+     "rate_gpm": 200,
+     "readings": [[15, 30.0], [30, 30.0], [60, 30.0], [120, 30.0]],
+     "T": null},
+    {"case": "only early readings give no T",
+     "rate_gpm": 200,
+     "readings": [[1, 2.0], [2, 4.0], [5, 8.0], [10, 12.0]],
+     "T": null}
+  ],
+
+  "B2": [
+    {"case": "Cassville 1B (Public Well Tests): 375 gpm, 130 ft, 12 in", "rate_gpm": 375, "drawdown_ft": 130, "slot": "Ozark Aquifer", "diameter_in": 12, "T": 799, "S": 0.0001},
+    {"case": "Monett Well #1 (Public Well Tests): 235 gpm, 293 ft, 10 in", "rate_gpm": 235, "drawdown_ft": 293, "slot": "Ozark Aquifer", "diameter_in": 10, "T": 210, "S": 0.0001},
+    {"case": "drift uses S 0.001", "rate_gpm": 100, "drawdown_ft": 20, "slot": "Upland drift", "diameter_in": 8, "S": 0.001},
+    {"case": "alluvium uses S 0.2", "rate_gpm": 980, "drawdown_ft": 25, "slot": "Alluvial Aquifer", "diameter_in": 10, "S": 0.2},
+    {"case": "no diameter gives no T", "rate_gpm": 375, "drawdown_ft": 130, "slot": "Bedrock", "diameter_in": null, "T": null},
+    {"case": "no drawdown gives no T", "rate_gpm": 375, "drawdown_ft": 0, "slot": "Bedrock", "diameter_in": 12, "T": null},
+    {"case": "a buried valley is drift even when its name says alluvium", "rate_gpm": 300, "drawdown_ft": 10, "slot": "Buried valley alluvium", "diameter_in": 12, "T": 8332.3, "S": 0.001},
+    {"case": "alluvium over glacial till is alluvium", "rate_gpm": 300, "drawdown_ft": 10, "slot": "Alluvium over glacial till", "diameter_in": 12, "T": 5724.9, "S": 0.2}
+  ],
+
+  "B3": [
+    {"case": "1991 Norwood test: three lines, the late one is used", "T_values": [328, 2451, 513], "T": 513},
+    {"case": "one line", "T_values": [521], "T": 521},
+    {"case": "no T on the row", "T_values": [], "T": null}
+  ],
+
+  "C": [
+    {"case": "published aquifer test in the county", "evidence": {"published_test_in_county": true, "local_wells": 23, "model_value": true}, "rating": 1, "words": "Aquifer test in county"},
+    {"case": "three local wells (Wright)", "evidence": {"local_wells": 3, "model_value": true}, "rating": 2, "words": "Well tests (3 or more)"},
+    {"case": "two local wells (Hickory)", "evidence": {"local_wells": 2, "model_value": true}, "rating": 3, "words": "Well tests (1 or 2) plus model"},
+    {"case": "one local well and a map value (Montgomery)", "evidence": {"local_wells": 1, "model_value": true}, "rating": 3, "words": "Well tests (1 or 2) plus model"},
+    {"case": "model only (Henry)", "evidence": {"local_wells": 0, "model_value": true}, "rating": 4, "words": "Calibrated model only"},
+    {"case": "borrowed value", "evidence": {}, "rating": 5, "words": "Regional or analog value"}
+  ],
+
+  "D": [
+    {"case": "Wright: 471, 513 and 521 gives 513", "pump_tests": [471, 513, 521], "central": 513, "step": 2},
+    {"case": "Wright from records: the 1991 line set uses its late line", "pump_tests": [
+        {"record": "PumpTest", "values": {"county": "Wright", "well_group": "W1", "T_values": [521]}},
+        {"record": "PumpTest", "values": {"county": "Wright", "well_group": "W2", "T_values": [328, 2451, 513]}},
+        {"record": "PumpTest", "values": {"county": "Wright", "well_group": "W3", "T_values": [471]}}],
+     "central": 513, "step": 2},
+    {"case": "Hickory: 743 and 112 gives about 288", "pump_tests": [743], "yield_estimates": [112], "central": 288, "step": 3},
+    {"case": "Montgomery: 5,160 and 960 gives about 2,230", "yield_estimates": [5160], "regional": 960, "central": 2230, "step": 4},
+    {"case": "Henry: 2,096 and 984 gives about 1,440", "model_median": 2096, "central": 1440, "step": 5},
+    {"case": "repeat analyses of one well are averaged first (geometric mean)", "pump_tests": [
+        {"record": "PumpTest", "values": {"county": "Example", "well_group": "Example 01", "T_values": [400]}},
+        {"record": "PumpTest", "values": {"county": "Example", "well_group": "Example 01", "T_values": [900]}}],
+     "yield_estimates": [{"record": "PublicWellTest", "values": {"county": "Example", "water_system": "EXAMPLE PWS", "well": "Well #2", "T_estimated": 150}}],
+     "central": 300, "step": 3},
+    {"case": "a published test in the county comes first", "published": 2480, "pump_tests": [100, 200, 300], "central": 2480, "step": 1},
+    {"case": "one published test written as two numbers (2,146 to 2,821) gives their geometric mean, as build_values passes it", "published": [2146, 2821], "pump_tests": [100, 200, 300], "central": 2460.460526, "step": 1},
+    {"case": "three pump-tested wells leave the yield estimates out", "pump_tests": [400, 500, 600], "yield_estimates": [5000], "central": 500, "step": 2},
+    {"case": "with two pump-tested wells the yield estimate is added", "pump_tests": [400, 600], "yield_estimates": [5000], "central": 600, "step": 2},
+    {"case": "one well blends with the model median before a regional value", "pump_tests": [100], "model_median": 400, "regional": 10000, "central": 200, "step": 4},
+    {"case": "outside the Ozark aquifer the model median stands alone (no 984)", "model_median": 313, "fallback_T": null, "central": 313, "step": 5},
+    {"case": "a value read from USGS maps when there is no well and no model", "regional": 820, "central": 820, "step": 5},
+    {"case": "nothing at all is not available", "central": null}
+  ],
+
+  "E": [
+    {"case": "Wright: three wells give the full spread", "wells": [471, 513, 521], "model_range": [1499, 4286], "low": 471, "high": 521},
+    {"case": "five wells give the 10th and 90th percentiles", "wells": [100, 200, 300, 400, 500], "low": 140, "high": 460},
+    {"case": "Hickory: two wells widened to cover the model range", "wells": [743, 112], "model_range": [1110, 3970], "low": 112, "high": 3970},
+    {"case": "Montgomery: one well widened to cover the map range", "wells": [5160], "model_range": [605, 1100], "low": 605, "high": 5160},
+    {"case": "Henry: no well, the model range and the 984 in the central value", "wells": [], "model_range": [1287, 3271], "also_cover": [984], "low": 984, "high": 3271},
+    {"case": "five wells widened to cover a published test range", "wells": [1000, 2000, 2500, 2600, 2700], "also_cover": [2146, 2821], "low": 1400, "high": 2821},
+    {"case": "nothing at all is not available", "wells": [], "low": null, "high": null},
+    {"case": "a model range given as low, central and high is read by its ends", "wells": [500], "model_range": {"low": 100, "central": 300, "high": 900}, "low": 100, "high": 900}
+  ],
+
+  "F": {
+    "plausible": [
+      {"case": "lower edge 0.00001 is plausible", "S": 0.00001, "plausible": true},
+      {"case": "upper edge 0.3 is plausible", "S": 0.3, "plausible": true},
+      {"case": "just under the lower edge is unrealistic", "S": 0.0000099, "plausible": false},
+      {"case": "just over the upper edge is unrealistic", "S": 0.31, "plausible": false},
+      {"case": "a confined value is plausible", "S": 0.0001, "plausible": true},
+      {"case": "1x10^-10 is unrealistic", "S": 1e-10, "plausible": false},
+      {"case": "14.1 is unrealistic", "S": 14.1, "plausible": false},
+      {"case": "no value", "S": null, "plausible": null}
+    ],
+    "karst": [
+      {"case": "county high 0.02", "S": 0.02, "low": 0.0002, "high": 0.02},
+      {"case": "county high above 0.02 is capped", "S": 0.05, "low": 0.0002, "high": 0.02},
+      {"case": "county high under 0.02 is used (up to 0.02)", "S": 0.0044, "low": 0.0002, "high": 0.0044},
+      {"case": "no county high gives 0.02", "S": null, "low": 0.0002, "high": 0.02},
+      {"case": "county high under the low run uses the Methods sheet's 0.02", "S": 0.0001, "low": 0.0002, "high": 0.02}
+    ],
+    "storage": [
+      {"case": "USGS values are used and a pumped-well value is only checked", "usgs": [0.0002, 0.0036, 0.02], "reported": [0.63], "value": [0.0002, 0.0036, 0.02], "reported_checked": [[0.63, false]]},
+      {"case": "no USGS value is not available", "usgs": null, "reported": [0.0001], "value": null, "reported_checked": [[0.0001, true]]}
+    ]
+  },
+
+  "G": [
+    {"case": "Wright: local 513 against model 2,337 is a DISAGREEMENT", "local_T": 513, "model_T": 2337, "disagreement": true, "ratio": 0.2195},
+    {"case": "Montgomery: local 5,160 against map 960 is a DISAGREEMENT", "local_T": 5160, "model_T": 960, "disagreement": true, "ratio": 5.375},
+    {"case": "exactly 3 times higher is not more than 3", "local_T": 300, "model_T": 100, "disagreement": false, "ratio": 3},
+    {"case": "exactly 3 times lower is not more than 3", "local_T": 100, "model_T": 300, "disagreement": false, "ratio": 0.3333},
+    {"case": "just over 3 times is a DISAGREEMENT", "local_T": 301, "model_T": 100, "disagreement": true, "ratio": 3.01},
+    {"case": "within 3 times", "local_T": 1440, "model_T": 2096, "disagreement": false, "ratio": 0.687},
+    {"case": "no model value", "local_T": 513, "model_T": null, "disagreement": null}
+  ],
+
+  "H": [
+    {"case": "Grand River: specific capacity 16", "specific_capacity": 16, "low": 2136, "central": 4272, "high": 6408},
+    {"case": "Shoal Creek: specific capacity 5.4", "specific_capacity": 5.4, "low": 720.9, "central": 1441.8, "high": 2162.7},
+    {"case": "one gpm per ft", "specific_capacity": 1, "low": 133.5, "central": 267, "high": 400.5},
+    {"case": "no specific capacity", "specific_capacity": null, "central": null}
+  ],
+
+  "I": [
+    {"case": "rating 3, no well affected, 10,000,000 gal/day: no site test", "rating": 3, "affects": false, "withdrawal_gal_per_day": 10000000, "needed": false},
+    {"case": "rating 2, no well affected, 50,000,000 gal/day: no site test", "rating": 2, "affects": false, "withdrawal_gal_per_day": 50000000, "needed": false},
+    {"case": "rating 4 needs a site test", "rating": 4, "affects": false, "needed": true, "reasons": ["rating 4 or 5"]},
+    {"case": "rating 5 needs a site test", "rating": 5, "affects": false, "needed": true, "reasons": ["rating 4 or 5"]},
+    {"case": "the high case affects a neighbor well", "rating": 1, "affects": "Neighbor well A", "needed": true, "reasons": ["the high case affects Neighbor well A"]},
+    {"case": "both triggers", "rating": 5, "affects": ["Neighbor well A", "Neighbor well B"], "needed": true, "reasons": ["rating 4 or 5", "the high case affects Neighbor well A", "the high case affects Neighbor well B"]},
+    {"case": "no rating and no well affected", "rating": null, "affects": false, "needed": false}
+  ]
+}

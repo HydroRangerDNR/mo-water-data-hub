@@ -1,7 +1,13 @@
 # Data sources and licenses
 
+The project is a DRAFT:
+
+> DRAFT. This site is a draft built from public data. It is not to be used for any purpose yet.
+
 Each data file in `site/data/` records its source, publisher, source address
-and retrieval date. The site shows the date beside every value.
+and retrieval date. The site shows the date beside every value. Plate 8,
+Drawdown, keeps its own data in `site/drawdown/data/`; its sources are in
+"Plate 8, Drawdown: data and value sources" below.
 
 ## Built nightly into static files
 
@@ -59,7 +65,10 @@ Privacy screening built into the pipeline:
 - Well records: only well type, depth, water level, yield and year are
   requested; owner, business, site address and driller fields are never
   requested. Coordinates are rounded to 3 decimals (about 100 m). Public water
-  supply wells are counted by county only, never mapped.
+  supply wells are counted by county only, never mapped, by this pipeline.
+  Plate 8, and section 7.4 of the Site survey on Plate 7, read the drawdown
+  tool's own well files instead and map the wells near a site there; see
+  "The tool's other data" below for what they show.
 - Public water systems: counts and population served by county only.
 - Each well, dam, plant and water system test fails if a field name suggests
   an owner, address or contact.
@@ -167,7 +176,180 @@ shows "not available" for it. If a live service does not answer, the report
 shows "not available" for that part only.
 
 ## Not in public data
-- Registered major water users: not in public data.
+- Registered major water users: not in public data at the site level. The
+  Missouri DNR Major Water Users program (§§ 256.400 to 256.433 RSMo) keeps
+  each registered user's wells and average daily withdrawal in a sign-in
+  system, so Plate 8 cannot add their pumping. Its method notes say so on
+  every result.
+
+## Plate 8, Drawdown: data and value sources
+
+Plate 8's data live in `site/drawdown/data/` and load only when the plate,
+or section 7.4 of the Site survey, needs them. None of it is in the
+offline download or the installed app. Every file records where its
+numbers came from. The tool's citations, one entry per source with its
+report, page or table and link, are in
+`site/drawdown/data/notes/citations.json` (96 sources); its printed reports
+list them.
+
+### Two value sources for the aquifer
+
+Every drawdown result names, for every number, which of the two it used
+(`values_used`), with `values_version` and the engine's `ENGINE_VERSION`.
+
+**1. County values from the DNR county workbook, reviewed by Missouri
+Geological Survey staff** (`site/drawdown/data/values/county_values.json`).
+One row for each county and aquifer slot: 360 rows for the 114 counties and
+the City of St. Louis (Alluvial 115, Bedrock 111, Upland drift 44, Buried
+valley 25, Springfield Plateau 23, St. Francois 14, Shallow Mississippian
+10, Tributary 7, McNairy 6, Wilcox 5).
+
+- **What each row holds:** the workbook's low, central and high
+  transmissivity (T, ft²/day) and storage (S), leakance where it gives one,
+  the evidence rating (1, an aquifer test in the county, to 5, a regional or
+  borrowed value), the DISAGREEMENT flag, the USGS Ozark model's values for
+  the county where the model covers the aquifer, the basis in words, and the
+  sources by report name.
+- **Version:** `values_version` "mgs-2026-12-30.2", reviewed December 30,
+  2026. The file names the SHA-256 of the exact workbook it was made from.
+  It changes whenever a value changes, and every result, report and run
+  receipt records it.
+- **Provenance:** every number keeps the workbook cell it came from, such
+  as `"T.central": "Aquifer Values!G5"`.
+- **Reproduction:** `pipeline/drawdown_values/build_values.py` runs rules A
+  to I on the workbook's own records for each row and compares the answer
+  with the workbook's published numbers (within 0.6 percent, the workbook's
+  three significant figures). The result is in each row (`reproduced`) and
+  in `reproduction.json` and `reproduction.md` beside the file: of the 360
+  rows, 66 match, 110 differ, each with a reason, and 184 have a number that
+  cannot be checked from the records, each with a reason (December 30, 2026
+  workbook). The published values always stay the workbook's numbers.
+- **Sources cited by the rows:** U.S. Geological Survey reports
+  (Professional Papers, Scientific Investigations Reports, Water-Resources
+  Investigations Reports, Hydrologic Atlases and Open-File Reports, such as
+  PP 1854 with the Ozark Plateaus model v1.1, SIR 2016-5137, WRI 82-27 and
+  WRI 85-4102), Missouri DNR water resources reports (WR series), the
+  Missouri DNR public drinking water wells layer, and pump tests compiled
+  by the Missouri Geological Survey and the Missouri DNR.
+- **Kept out:** the file holds only county-level values, ratings, sources by
+  report name and cell references. The workbook itself is never committed,
+  because its Pump Tests sheet holds per-well internal test analyses; no
+  per-well test row, well owner name, address, internal file name or staff
+  name is published. A row's basis sentence may name a public water supply
+  well and give the T its test gave (for example "Pump tests: 1 well, T
+  544" for a city well, or two city wells' T values), because that is how
+  the workbook explains a county value that rests on one or two wells, and
+  public water system names are published (DEC-70). It never gives the
+  test's date, its readings, an MGS WL number or where the test file is
+  kept. `pipeline/drawdown_values/privacy.py` scans the file,
+  and the `privacy` check runs the scan.
+- More in `site/drawdown/data/values/README.md`.
+
+**2. The statewide grid** (`site/drawdown/data/grid/`, the calibrated
+bedrock and sand maps, with a 400-draw range), as before. Its sources are
+listed in `site/drawdown/data/value_sources.json`: Missouri DNR well logs
+and public supply wells; USGS Professional Paper 1305 (transmissivity and
+leakage maps); for sand, Missouri DNR driller logs and tested wells
+(with Nebraska DNR and Kansas WWC5 tested wells for the big rivers), corrected
+to the published Missouri River aquifer tests and the river values in USGS
+WRI 82-27, USGS WRI 84-4277 and WRI 85-4102, the USGS Mississippi Alluvial
+Plain test list and base-of-alluvium map, USGS PP 448-C, MERAS (USGS SIR
+2008-5098), and Missouri DNR 1:100,000 bedrock maps.
+
+**How the two relate.** The county values drive the worst case (low T), the
+central value and its range, the evidence rating and the site-test flag for
+the county and aquifer slot the well draws from. The statewide grid value
+at the point runs as the second answer. When the two differ by more than 3
+times, rule G flags DISAGREEMENT and both runs are shown. Where the county
+file has no row for the slot, the statewide grid is used and the result
+says so. As the Missouri DNR fact sheet PUB3025 ("Pump test", 2022) puts
+it, due to Missouri's geology, transmissivity values "are only locally
+accurate, and cannot be applied to other locations." The method is in
+`docs/METHODS_DRAWDOWN.md`.
+
+### Drought water levels (`site/drawdown/data/drought/levels.json`)
+
+For comparing drawdown with the water above the pump in each neighbor well
+at drought water levels.
+
+- **Source:** U.S. Geological Survey, Water Data for the Nation: daily depth
+  to water below land surface (parameter 72019), at the observation wells
+  of the USGS and the Missouri Geological Survey
+  (`https://waterdata.usgs.gov/monitoring-location/<id>/`). Made December
+  30, 2026 from readings through December 29, 2026.
+- **Rule:** for each of the 163 observation wells with at least 60 months of
+  record in its last 15 years, the 90th percentile of the monthly average
+  depth to water (only the driest 10 percent of months go that deep; USGS
+  calls a level below its 10th percentile "much below normal") and the
+  median. A neighbor's drought level is its own recorded water level plus
+  that difference, from the nearest observation well in the same aquifer
+  within 30 miles.
+- **Pump depth, an estimate, always labeled so:** no public record gives
+  the pump depth of a private well. The Missouri DNR public drinking water
+  wells map (`https://gis.dnr.mo.gov/host/rest/services/water/PubDrinkingWaterWells_SWA/MapServer/0`,
+  fields TOTDEPTH, STATICLEVE and PUMPDEPTH; 2,477 of 4,140 records usable,
+  read December 30, 2026) gives the share of the water column above the
+  pump, by size of water column. The tool applies that share to each
+  neighbor's recorded depth and water level. Casing is not used: in the
+  same records a rule built on casing missed by more (median miss 40
+  percent, against 27 percent for the rule used).
+
+### Public pumping rates (`site/drawdown/data/pumping/`)
+
+For adding drawdown from nearby pumping wells, where a public source gives
+what a well pumps on an average day.
+
+| Source | Used for |
+|---|---|
+| Census of Missouri Public Water Systems, 2026 edition (Missouri DNR) | Each community water system's average daily consumption and its groundwater share, spread evenly over its active wells (an assumption, labeled so) |
+| Missouri DNR public drinking water wells map | Well places, status and aquifer (its capacity fields are never used as rates) |
+| U.S. Energy Information Administration thermoelectric cooling water data (the hub's copy, `site/data/power_plants.geojson`) | The plants whose only reported cooling water source is wells or an aquifer, placed at the plant |
+
+Built December 30, 2026: 2,268 wells (1,988 with a rate, 277 listed with no
+usable rate, 3 plants). Wells of homes, farms, businesses and industry,
+noncommunity systems, and water systems in other states have no public
+pumping rate, so their pumping is not added, and the method notes say so.
+A driller's tested yield is a capacity and is never used as a rate. Every
+source checked, and why each was used or not, is in
+`site/drawdown/data/pumping/README.md`.
+
+### The tool's other data
+- **Wells:** Missouri DNR certified wells, public drinking water wells and
+  observation wells; USGS observation wells; Kansas Geological Survey,
+  Nebraska DNR, Iowa DNR, Illinois State Geological Survey and Oklahoma
+  Water Resources Board well records; the USGS well inventory for Arkansas,
+  Kentucky and Tennessee (`data/wells/`). Plate 8, and section 7.4 of the
+  Site survey on Plate 7, map and list the well records near a site from
+  these files. Public water supply wells are shown by system name and well
+  number, as the Missouri DNR already publishes them on its public drinking
+  water wells map (DEC-70), and observation wells by their public site
+  number. Every other record (home, high-yield, shared home and other wells,
+  the certified-well copies of public supply wells, and other states'
+  records) is shown by kind, depth, water level, yield, casing, year and
+  place only: it has no record identifier from its source (no state
+  reference number, which is the key to the owner's name and address in
+  DNR's well service), only an opaque id that holds for one file, and its
+  place is rounded to 3 decimals (about 100 m), as the hub's own well layer
+  is. A Missouri certified well that the hub's well layer
+  (`site/data/water_wells/`) also shows has the hub's place exactly, so one
+  well never has two published places that together would pin it closer.
+  No owner name or address is in these files.
+  `site/drawdown/tools/make_public_wells.py` writes them this way, and the
+  privacy check fails on a private well record with a reference number or
+  more than 3 decimals, or with a place other than the hub layer's for the
+  same well, in the files or in commits not yet pushed
+  (`site/drawdown/data/wells/README.md`).
+- **Rivers:** USGS NHDPlus Version 2 flowlines, with modeled average and
+  August flows (`data/rivers/`).
+- **Streams and low flows:** USGS approved daily flows, the Watershed
+  Boundary Dataset and NHDPlus Version 2; 7Q10 worked out for the tool with
+  the method of USGS SIR 2013-5090 (`data/streams/`).
+- **Usual water levels:** the same USGS daily depth to water as the drought
+  levels (`data/normal/`).
+- **Map base:** OpenStreetMap (Protomaps daily build of December 29, 2026),
+  USGS National Hydrography Dataset, Census TIGERweb boundaries and Mapzen
+  terrain tiles (USGS 3DEP), as plain files in `site/drawdown/basemap/`
+  (credits and licenses in `site/drawdown/basemap/SOURCES.md`).
 
 ## Background map
 | Data | Publisher | Source | Refresh | Terms |
@@ -184,3 +366,5 @@ site is published and is never saved in the repository.
 | protomaps-leaflet (draws the background map) | 5.1.0 | BSD 3-Clause | `site/vendor/protomaps-leaflet/` (self-hosted) |
 | Pyodide (runs Python in the browser), core only | 314.0.8 | Mozilla Public License 2.0 | `site/vendor/pyodide/` (self-hosted) |
 | pmtiles command-line tool (builds the background map; not part of the site) | 1.31.2 | BSD 3-Clause | Downloaded during publishing, checksum verified |
+| MapLibre GL JS (Plate 8's map) | 5.24.2 | BSD 3-Clause | `site/drawdown/basemap/vendor/maplibre/` (self-hosted) |
+| three.js (Plate 8's 3D block) | r159 | MIT | `site/drawdown/vendor/three.min.js` (self-hosted) |

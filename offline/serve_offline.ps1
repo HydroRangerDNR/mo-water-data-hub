@@ -23,6 +23,11 @@
   in small pieces ("range requests", HTTP status 206); this server answers
   those.
 
+  Plate 8, Drawdown, is not in the offline copy (it needs an internet
+  connection). Any address under /drawdown/ for a file that is not in the
+  site folder gets a short page that says so ($drawdownNotice), instead of
+  a bare "404 File not found".
+
   How it is started: "Start Water Data Hub.bat" runs
       powershell -NoProfile -ExecutionPolicy Bypass -File server\serve_offline.ps1 -Open
   "-ExecutionPolicy Bypass" lets this one script run, in that window only;
@@ -66,6 +71,67 @@ $fileTypes = @{
   '.ico'         = 'image/x-icon'
   '.woff2'       = 'font/woff2'
   '.pmtiles'     = 'application/octet-stream'
+}
+
+# ---- Plate 8, Drawdown: not in the offline copy -------------------------------
+# The page given for Plate 8's addresses. It is the same page, word for
+# word, as DRAWDOWN_NOTICE in serve_offline.py, with the drawdown tool's
+# draft sentence (offline/tests/test_drawdown_excluded.py compares them).
+# A literal here-string: nothing inside it is read as PowerShell.
+$drawdownNotice = @'
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plate 8. Drawdown (draft) | Missouri Water Data Hub</title>
+<style>
+@font-face { font-family: "Archivo"; src: url("/fonts/archivo-latin.woff2") format("woff2"); font-weight: 100 900; }
+body { margin: 0; background: #EEF1F4; color: #1A2B42; font: 16px/1.5 "Archivo", system-ui, sans-serif; }
+main { max-width: 36rem; margin: 48px auto; padding: 24px 32px 32px; background: #FFFFFF; border-top: 4px solid #F2A900; }
+.kicker { margin: 0; color: #4A5869; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+h1 { margin: 8px 0 16px; color: #1E3A62; font-size: 28px; line-height: 1.2; }
+.lead { font-size: 18px; font-weight: 600; }
+.draft { padding: 12px 16px; background: #F5E4DC; color: #7A1D14; font-weight: 600; }
+a { color: #005A92; }
+a:focus-visible { outline: 3px solid #005A92; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+<p class="kicker">Missouri Water Data Hub</p>
+<h1>Plate 8. Drawdown</h1>
+<p class="lead">Drawdown needs an internet connection; not available offline.</p>
+<p>This offline copy of the hub has every plate except this one: the drawdown tool and its data are not in it. Plate 8 and section 7.4 of the Site survey work only on the website, with an internet connection.</p>
+<p class="draft">DRAFT. This drawdown tool is still being built and checked. Its results are not to be used for any purpose yet.</p>
+<p><a href="/index.html">Back to the Water Data Hub</a></p>
+</main>
+</body>
+</html>
+'@
+# Its own security policy: its inline style and this site's font only.
+$drawdownPolicy = "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'"
+
+# True for an address in Plate 8's folder: "/drawdown", "/drawdown/" and
+# everything under it, in any capitalization (as Windows treats folders).
+function Test-Drawdown($path) {
+  return ($path -ieq '/drawdown') -or $path.StartsWith('/drawdown/', [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+# The Plate 8 notice. Status 404: the files are not in this copy, so a
+# script or data request for one fails plainly too, while a visitor who
+# opens Plate 8 reads why.
+function Send-DrawdownNotice($request, $response) {
+  $body = [System.Text.Encoding]::UTF8.GetBytes($drawdownNotice)
+  $response.StatusCode = 404
+  $response.ContentType = 'text/html; charset=utf-8'
+  $response.AddHeader('Content-Security-Policy', $drawdownPolicy)
+  $response.ContentLength64 = $body.Length
+  if ($request.HttpMethod -ne 'HEAD') {
+    $response.OutputStream.Write($body, 0, $body.Length)
+    $response.OutputStream.Close()
+  }
+  $response.Close()
 }
 
 # ---- Start on the first free port ---------------------------------------------
@@ -131,6 +197,11 @@ function Send-Answer($context) {
   $relative = $path.TrimStart('/').Replace('/', [System.IO.Path]::DirectorySeparatorChar)
   $full = [System.IO.Path]::GetFullPath((Join-Path $site $relative))
   $inside = $full.StartsWith($site + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)
+  if ($inside -and (Test-Drawdown $path) -and -not [System.IO.File]::Exists($full)) {
+    # Plate 8 is not in this copy: say so, instead of a bare 404.
+    Send-DrawdownNotice $request $response
+    return
+  }
   if (-not $inside -or -not [System.IO.File]::Exists($full)) {
     $response.StatusCode = 404
     $response.Close()

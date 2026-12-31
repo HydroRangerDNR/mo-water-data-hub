@@ -1,7 +1,8 @@
 /*
-  The Site survey tab: connects the scenario form, the map, the analysis
-  engine, the report and the saved surveys. (This was app.js when the site
-  was a single page.)
+  Plate 7, the Site survey: connects the scenario (written as a sentence),
+  the map, the analysis engine, the report, section 7.4 (drawdown), the
+  review packet and the saved surveys. (This was app.js when the site was
+  a single page.)
 
   What the survey is for: it gathers the public facts that bear on the
   questions in § 640.406 RSMo (the Water Preservation Act, 2025) for a
@@ -9,19 +10,42 @@
   would be used, how much and when. It never decides a permit, and nothing
   in it rates the scenario.
 
+  The plate (V2, "State water atlas"): the plate head, then a column at the
+  left with the scenario written as a sentence whose underlined words are
+  the form's own fields ("Withdraw 1,000,000 gallons a day at 39.13274,
+  -94.43694 in Jackson County, all 12 months, searching 2 miles around it
+  and 30 river miles up and down the river."), the section 7.4 line
+  ("Include section 7.4, drawdown (draft): a well ... feet deep, pumping
+  for ... days."), "Change more" (other withdrawal points, end use, peak
+  rate, months, source and transport) and "Open a saved survey"; under it,
+  once a survey has run, "The report" (sections 7.1 to 7.9, each with a
+  short fact) and the facts at a glance. At the right: the map (Figure
+  7.1) with its key, then the report and the saved surveys.
+
   Order of a site survey:
-    1. Check the form ("Describe the scenario"): the main withdrawal point
-       must be a Missouri latitude and longitude; up to 4 more withdrawal
-       points (also in Missouri), an optional end use (anywhere), the
-       amount, months, source and transport as described, the search
-       settings, and the opt-in drawdown screening.
+    1. Check the form: the main withdrawal point must be a Missouri
+       latitude and longitude; up to 4 more withdrawal points (also in
+       Missouri), an optional end use (anywhere), the amount, months,
+       source and transport as described, the search settings, and the
+       section 7.4 settings (scenario.drawdown, below).
     2. Ask Python which data files are needed, and download them.
     3. Ask the live services for the river trace and current readings, then
        download the daily flow histories of the gages on the trace.
     4. Run the survey in Python.
     5. Show the findings, the map and the full report (arranged by review
-       question, js/render.js), and keep a copy for the printable report
-       page (report.html) and for "Save this survey".
+       question and numbered 7.1 to 7.9, js/render.js), hand section 7.4 to
+       the drawdown engine (js/survey-drawdown.js) and the report's toolbar
+       to the review packet (js/survey-packet.js), and keep a copy for the
+       printable report page (report.html) and for "Save this survey".
+
+  Section 7.4 (drawdown) uses the drawdown engine shared with Plate 8, not
+  Python: the survey no longer asks Python for its drawdown screening
+  (analysis/drawdown.py), whose code and tests stay (DEC-86). The scenario
+  keeps the section's settings as
+    scenario.drawdown = { enabled, depth_ft, days, days_basis }
+  (drawdownSettings in js/render.js): depth_ft null lets the engine choose;
+  days is the field's number, else the months of use times 30.4 when fewer
+  than all 12 months are chosen, else 180.
 
   Saved surveys (js/reviews.js, window.HubReviews): "Save this survey"
   downloads a small file (the scenario as entered, the data dates and key
@@ -30,15 +54,34 @@
   this survey was saved". A list of recent surveys is kept in this browser.
   Nothing leaves the device.
 
-  The Python engine is started the first time this tab is opened, never
+  For the review packet and run receipt (js/survey-packet.js), this file
+  offers window.HubSurvey:
+    run(scenario)          put a scenario in the form and run the survey
+                           on today's data; a promise of the finished
+                           result (rejected with the reason when it cannot run)
+    show(scenario, result) put a scenario in the form and show a finished
+                           result without running anything (true), or, when
+                           result is not a whole survey result (a receipt
+                           keeps key results only), clear the results and
+                           return false, so the caller shows its own
+    current()              the survey on screen, { scenario, result, address },
+                           or null
+    runSlot()              the empty box at the top of the plate for a
+                           reopened run's saved results and its comparison
+  When the plate opens with run= in its address (a run receipt link), it
+  calls HubSurveyPacket.reopen(params).
+
+  The Python engine is started the first time this plate is opened, never
   before (see engine.js). One exception: when this browser tab already ran
-  a survey (for example the visitor opened the printable report and came
-  back), the tab shows that survey again from session storage, with the
-  form filled in as it was, and starts Python only when a new survey is run.
+  a survey (for example the visitor opened the printable report or Plate 8
+  and came back), the plate shows that survey again from session storage,
+  with the form filled in as it was, and starts Python only when a new
+  survey is run.
 
   The address can carry a site to fill in, for example
-  #/survey?lat=39.13274&lon=-94.43694. The survey still runs only when the
-  visitor chooses "Run site survey".
+  #/survey?lat=39.13274&lon=-94.43694, and a section to open at
+  (section=7.4, the return trip from Plate 8). The survey still runs only
+  when the visitor chooses "Run site survey".
 */
 "use strict";
 
@@ -55,8 +98,16 @@
   // Where the last finished survey is kept for this browser tab. The
   // printable report page (report.html) reads the same key.
   const LAST_REPORT_KEY = "wdh-last-report";
+  // The search radius and river trace offered in the sentence (the same
+  // ranges the engine accepts: 0.5 to 5 miles, 5 to 100 river miles).
+  const RADIUS_CHOICES = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+  const TRACE_CHOICES = Array.from({ length: 20 }, (_, i) => 5 * (i + 1));
+  // Section 7.4's limits, the same as Plate 8's (drawdown/js/lib/units.js),
+  // so a value handed over is never changed there.
+  const DEPTH_FT = { min: 20, max: 3500 };
+  const PUMP_DAYS = { min: 1, max: 365 };
 
-  let root = null;        // this tab's <section>
+  let root = null;        // this plate's <section>
   let map = null;
   let bandLayer = null;   // the 30-mile band on each side of the state line
   let siteLayer = null;   // the points being placed, before a survey runs
@@ -67,213 +118,218 @@
   let extras = [];        // the other withdrawal points, as typed: [{ lat, lon }]
   let reviewsPanel = null;
   let appVersion = "not available";
+  let running = false;    // a survey is running now
+  let lastProblem = "";   // why the last survey did not finish, in words
+  let reopenedRun = null; // the run= value already handed to HubSurveyPacket.reopen
+  let openedSection = ""; // the section= value already opened
 
-  // Every element of this tab is looked up inside its own section.
+  // Every element of this plate is looked up inside its own section.
   const $ = (id) => root.querySelector(`#${id}`);
 
-  // ---- The tab's contents -----------------------------------------------------------
-  // The head is the same as every tab's (HubUI.headHtml): the title, a
-  // serif subtitle ending with the date of the data the survey reads, and
-  // the navy rule. The map's key comes from render.js, which takes its
-  // symbols from mapview.js (which also draws them), so the two never differ.
+  // ---- The plate's contents -----------------------------------------------------------
+  // The head is the atlas plate head (HubUI.headHtml): "Plate 7.", the
+  // title with the date of the data the survey reads, the sentence and a
+  // short note at the right. The map's key comes from render.js, which
+  // takes its symbols from mapview.js (which also draws them), so the two
+  // never differ.
   const monthBoxes = MONTHS.map((name, i) => `
             <div class="month-check"><input type="checkbox" id="month-${i + 1}" name="months" value="${i + 1}" checked><label for="month-${i + 1}"><span aria-hidden="true">${name.slice(0, 3)}</span><span class="visually-hidden">${name}</span></label></div>`).join("");
 
   const TEMPLATE = `
     ${Hub.ui.headHtml({
       id: "survey",
-      title: "Site survey",
+      title: "Site survey of a point",
       subtitle: "Public facts near a point in Missouri that bear on § 640.406 RSMo, from data refreshed",
-      aside: "The survey gathers public facts that bear on the questions in § 640.406 RSMo (the Water Preservation Act, 2025). It never decides a permit and rates nothing. The analysis runs in your browser; only the main withdrawal point's location leaves it, sent to the public USGS and NOAA services that trace the river and read current flows.",
+      aside: "The survey never decides a permit and rates nothing. It runs in your browser; only the main withdrawal point's location is sent, to the public USGS and NOAA services that trace the river and read current flows.",
     })}
 
-    <!-- The hero row, as on the data tabs: a column at the left with the
-         form (first, so keyboard users reach it before the map), the facts
-         at a glance and the map key, and the framed map at the right. The
-         page scrolls as one (the column has no scroll box of its own); on
-         wide screens the map stays in view beside the column. -->
-    <div class="hub-hero">
-      <div class="hub-side">
-        <!-- 1. Describe the scenario: every map action can also be done here.
-             After a survey runs, the form folds into a short "Scenario, as
-             entered" summary with an Edit button, so the results lead the column. -->
-        <section class="panel panel--form" aria-labelledby="form-title">
-          <h3 id="form-title" tabindex="-1">Describe the scenario</h3>
-          <!-- Open a saved survey: the file field (js/reviews.js puts it here). -->
-          <div id="open-saved" class="open-saved"></div>
-          <div id="scenario-summary" class="scenario-summary" hidden>
-            <dl id="scenario-summary-list" class="scenario-summary__list"></dl>
-            <button type="button" id="edit-scenario" class="button button--secondary">Edit the scenario</button>
-          </div>
-          <div id="scenario-edit">
-          <p class="help form-intro">Enter the scenario as it is described. Only the main withdrawal point is needed; everything else is optional.</p>
+    <!-- The plate's body: the scenario column at the left (first, so
+         keyboard users reach the form before the map), the map and the
+         report at the right. The page scrolls as one. -->
+    <div class="sv-body">
+      <div class="sv-scn">
+        <!-- The scenario, written as a sentence: each underlined word is a
+             field of the form. Every map action can also be done here. -->
+        <section class="sv-part sv-form" aria-labelledby="form-title">
+          <h3 id="form-title" class="sv-rh" tabindex="-1">The scenario</h3>
           <form id="site-form" novalidate>
-            <fieldset class="form-group" id="main-point">
-              <legend>Main withdrawal point</legend>
-              <div class="field-pair field-pair--coords">
-                <div class="field">
-                  <label for="lat">Latitude</label>
-                  <input id="lat" name="lat" inputmode="decimal" autocomplete="off" aria-describedby="coord-help" required>
-                </div>
-                <div class="field">
-                  <label for="lon">Longitude</label>
-                  <input id="lon" name="lon" inputmode="decimal" autocomplete="off" aria-describedby="coord-help" required>
-                </div>
-              </div>
-              <p id="coord-help" class="help">Decimal degrees, such as 39.13274 and -94.43694. You can paste both into Latitude.</p>
-              <div class="button-row button-row--pair">
-                <button type="button" id="pick" class="button button--secondary" aria-pressed="false">Place on map</button>
-                <button type="button" id="use-center" class="button button--secondary">Use map center</button>
-              </div>
-              <p class="help"><button type="button" id="sample" class="link-button">Fill in the sample site (Missouri River near Sugar Creek)</button></p>
-            </fieldset>
-
-            <fieldset class="form-group" id="more-points">
-              <legend>Other withdrawal points <span class="unit">(optional, up to ${MAX_EXTRA_POINTS})</span></legend>
-              <p class="help" id="more-help">Each must be in Missouri. The survey checks each one's distance from the state line and its county.</p>
-              <ol id="extra-list" class="point-list"></ol>
-              <button type="button" id="add-point" class="button button--secondary button--wide">Add another withdrawal point</button>
-            </fieldset>
-
-            <fieldset class="form-group" id="end-use">
-              <legend>End use <span class="unit">(optional; may be outside Missouri)</span></legend>
-              <div class="field-pair field-pair--coords">
-                <div class="field">
-                  <label for="end-lat">Latitude</label>
-                  <input id="end-lat" name="end-lat" inputmode="decimal" autocomplete="off" aria-describedby="end-help">
-                </div>
-                <div class="field">
-                  <label for="end-lon">Longitude</label>
-                  <input id="end-lon" name="end-lon" inputmode="decimal" autocomplete="off" aria-describedby="end-help">
-                </div>
-              </div>
-              <p id="end-help" class="help">Where the water would be used, as described. Enter both or leave both blank.</p>
-              <div class="button-row button-row--pair">
-                <button type="button" id="end-pick" class="button button--secondary" aria-pressed="false">Place on map</button>
-                <button type="button" id="end-clear" class="button button--secondary">Clear end use</button>
-              </div>
-              <div class="field">
-                <label for="end-desc">End use, as described <span class="unit">(optional)</span></label>
-                <input id="end-desc" name="end-desc" maxlength="300" autocomplete="off" aria-describedby="end-desc-help">
-                <p id="end-desc-help" class="help">A few words, up to 300 characters. Shown as entered.</p>
-              </div>
-            </fieldset>
-
-            <fieldset class="form-group">
-              <legend>Amount and timing</legend>
-              <div class="field">
-                <label for="gpd">Amount to compare <span class="unit">(gallons per day, optional)</span></label>
-                <input id="gpd" name="gpd" inputmode="numeric" autocomplete="off" value="1,000,000" aria-describedby="gpd-help">
-                <p id="gpd-help" class="help">Compared with river flows and used for the drawdown screening.</p>
-              </div>
-              <div class="field">
-                <label for="peak">Peak rate <span class="unit">(gallons per minute, optional)</span></label>
-                <input id="peak" name="peak" inputmode="numeric" autocomplete="off">
-              </div>
-              <fieldset class="months" aria-describedby="months-help">
-                <legend>Months of use</legend>
-                <div class="month-grid">${monthBoxes}
-                </div>
-                <p id="months-help" class="help">All months unless you clear some. <button type="button" id="months-all" class="link-button">Choose all months</button></p>
-              </fieldset>
-            </fieldset>
-
-            <fieldset class="form-group">
-              <legend>Source and transport, as described</legend>
-              <div class="field-pair">
-                <div class="field">
-                  <label for="source-type">Source</label>
-                  <select id="source-type" name="source-type">
-                    <option value="not stated">Not stated</option>
-                    <option value="surface">Surface water</option>
-                    <option value="groundwater">Groundwater</option>
-                    <option value="both">Both</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="transport">Transport</label>
-                  <select id="transport" name="transport">
-                    <option value="not stated">Not stated</option>
-                    <option value="pipeline">Pipeline</option>
-                    <option value="other">Other</option>
-                  </select>
-                </div>
-              </div>
-              <p class="help">Reported as entered; the survey does not check them.</p>
-            </fieldset>
-
-            <fieldset class="form-group">
-              <legend>Search area</legend>
-              <div class="field-pair">
-                <div class="field">
-                  <label for="radius">Search radius <span class="unit">(miles)</span></label>
-                  <input id="radius" name="radius" type="number" min="0.5" max="5" step="0.5" value="2" aria-describedby="radius-help">
-                  <p id="radius-help" class="help">0.5 to 5</p>
-                </div>
-                <div class="field">
-                  <label for="trace">River trace <span class="unit">(miles up and down)</span></label>
-                  <input id="trace" name="trace" type="number" min="5" max="100" step="5" value="30" aria-describedby="trace-help">
-                  <p id="trace-help" class="help">5 to 100</p>
-                </div>
-              </div>
-            </fieldset>
-
-            <div class="opt-in">
-              <input type="checkbox" id="drawdown" name="drawdown" aria-describedby="drawdown-help">
-              <label for="drawdown">Include screening estimate of well drawdown (assumed aquifer values)</label>
-              <p id="drawdown-help" class="help">Off unless chosen. A screening estimate with assumed aquifer values, not a finding; available where the main point is in mapped Missouri River alluvium.</p>
+            <p class="sv-sentence" id="scenario-sentence">Withdraw
+              <input id="gpd" name="gpd" class="sv-blank sv-blank--amount" size="9" inputmode="numeric" autocomplete="off" value="1,000,000" aria-label="Amount to compare, gallons a day (optional)" aria-describedby="gpd-help">
+              gallons a day at
+              <input id="lat" name="lat" class="sv-blank sv-blank--coord" size="8" inputmode="decimal" autocomplete="off" placeholder="latitude" aria-label="Main withdrawal point, latitude" aria-describedby="coord-help" required>,
+              <input id="lon" name="lon" class="sv-blank sv-blank--coord" size="9" inputmode="decimal" autocomplete="off" placeholder="longitude" aria-label="Main withdrawal point, longitude" aria-describedby="coord-help" required>
+              <span id="scenario-where">in Missouri</span>,
+              <button type="button" id="months-blank" class="sv-blank sv-blank--choice" aria-controls="scenario-more" aria-describedby="months-blank-help">all 12 months</button>,
+              searching <span data-blank="radius"></span> around it and <span data-blank="trace"></span> up and down the river.</p>
+            <p id="coord-help" class="help">Decimal degrees, such as 39.13274 and -94.43694. You can paste both into the latitude.</p>
+            <p id="gpd-help" class="visually-hidden">Compared with river flows, and the pumping rate for section 7.4.</p>
+            <p id="months-blank-help" class="visually-hidden">Opens the months of use, under Change more.</p>
+            <div class="button-row button-row--pair">
+              <button type="button" id="pick" class="button button--secondary" aria-pressed="false">Place on map</button>
+              <button type="button" id="use-center" class="button button--secondary">Use map center</button>
             </div>
+            <p class="help"><button type="button" id="sample" class="link-button">Fill in the sample site (Missouri River near Sugar Creek)</button></p>
+
+            <!-- Section 7.4: drawdown from the engine shared with Plate 8. -->
+            <div class="sv-dd-field">
+              <input type="checkbox" id="drawdown" name="drawdown" aria-describedby="drawdown-help">
+              <p class="sv-sentence sv-sentence--dd"><label for="drawdown">Include section 7.4, drawdown <span class="sv-check__draft">(draft)</span>:</label>
+                a well <input id="dd-depth" name="dd-depth" class="sv-blank sv-blank--short" size="9" inputmode="numeric" autocomplete="off" placeholder="suggested" aria-label="Well depth for section 7.4, feet (blank: the drawdown engine suggests one)" aria-describedby="drawdown-help">
+                feet deep, pumping for
+                <input id="dd-days" name="dd-days" class="sv-blank sv-blank--short" size="4" inputmode="numeric" autocomplete="off" placeholder="180" aria-label="Days of pumping for section 7.4" aria-describedby="drawdown-help">
+                days.</p>
+              <p id="drawdown-help" class="help">Off unless chosen. A blank depth lets the drawdown engine suggest the depth a large well there would use. Blank days: the months of use at 30.4 days a month, or 180 days for all 12 months.</p>
+            </div>
+
+            <p class="help sv-tip">Change any underlined word. Only the main withdrawal point is needed.</p>
+            <div class="sv-acts">
+              <button type="button" id="edit-scenario" class="link-button sv-toggle" aria-expanded="false" aria-controls="scenario-more">Change more</button>
+              <button type="button" id="open-saved-toggle" class="link-button sv-toggle" aria-expanded="false" aria-controls="open-saved">Open a saved survey</button>
+            </div>
+            <!-- What the scenario says beyond the sentence, while Change more is shut. -->
+            <p id="scenario-more-summary" class="help sv-more-summary" hidden></p>
+
+            <!-- Change more: everything else the scenario can say. -->
+            <div id="scenario-more" class="sv-more" hidden>
+              <fieldset class="form-group" id="more-points">
+                <legend>Other withdrawal points <span class="unit">(optional, up to ${MAX_EXTRA_POINTS})</span></legend>
+                <p class="help" id="more-help">Each must be in Missouri. The survey checks each one's distance from the state line and its county.</p>
+                <ol id="extra-list" class="point-list"></ol>
+                <button type="button" id="add-point" class="button button--secondary button--wide">Add another withdrawal point</button>
+              </fieldset>
+
+              <fieldset class="form-group" id="end-use">
+                <legend>End use <span class="unit">(optional; may be outside Missouri)</span></legend>
+                <div class="field-pair field-pair--coords">
+                  <div class="field">
+                    <label for="end-lat">Latitude</label>
+                    <input id="end-lat" name="end-lat" inputmode="decimal" autocomplete="off" aria-describedby="end-help">
+                  </div>
+                  <div class="field">
+                    <label for="end-lon">Longitude</label>
+                    <input id="end-lon" name="end-lon" inputmode="decimal" autocomplete="off" aria-describedby="end-help">
+                  </div>
+                </div>
+                <p id="end-help" class="help">Where the water would be used, as described. Enter both or leave both blank.</p>
+                <div class="button-row button-row--pair">
+                  <button type="button" id="end-pick" class="button button--secondary" aria-pressed="false">Place on map</button>
+                  <button type="button" id="end-clear" class="button button--secondary">Clear end use</button>
+                </div>
+                <div class="field">
+                  <label for="end-desc">End use, as described <span class="unit">(optional)</span></label>
+                  <input id="end-desc" name="end-desc" maxlength="300" autocomplete="off" aria-describedby="end-desc-help">
+                  <p id="end-desc-help" class="help">A few words, up to 300 characters. Shown as entered.</p>
+                </div>
+              </fieldset>
+
+              <fieldset class="form-group">
+                <legend>Peak rate and months</legend>
+                <div class="field">
+                  <label for="peak">Peak rate <span class="unit">(gallons per minute, optional)</span></label>
+                  <input id="peak" name="peak" inputmode="numeric" autocomplete="off">
+                </div>
+                <fieldset class="months" aria-describedby="months-help">
+                  <legend>Months of use</legend>
+                  <div class="month-grid">${monthBoxes}
+                  </div>
+                  <p id="months-help" class="help">All months unless you clear some. <button type="button" id="months-all" class="link-button">Choose all months</button></p>
+                </fieldset>
+              </fieldset>
+
+              <fieldset class="form-group">
+                <legend>Source and transport, as described</legend>
+                <div class="field-pair">
+                  <div class="field">
+                    <label for="source-type">Source</label>
+                    <select id="source-type" name="source-type">
+                      <option value="not stated">Not stated</option>
+                      <option value="surface">Surface water</option>
+                      <option value="groundwater">Groundwater</option>
+                      <option value="both">Both</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="transport">Transport</label>
+                    <select id="transport" name="transport">
+                      <option value="not stated">Not stated</option>
+                      <option value="pipeline">Pipeline</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+                </div>
+                <p class="help">Reported as entered; the survey does not check them.</p>
+              </fieldset>
+            </div>
+            <!-- Open a saved survey: the file field (js/reviews.js puts it here). -->
+            <div id="open-saved" class="open-saved sv-more" hidden></div>
 
             <button type="submit" id="run" class="button button--primary">Run site survey</button>
             <p id="form-error" class="message message--error" role="alert"></p>
           </form>
-          </div>
           <p id="engine-status" class="engine-status" role="status">Starting the analysis engine...</p>
         </section>
 
-        <!-- 2. Facts at a glance (focus moves here when a survey ends). -->
-        <section class="panel panel--findings" aria-labelledby="results" id="findings">
-          <h3 id="results" tabindex="-1">Facts at a glance</h3>
+        <!-- The report's sections, 7.1 to 7.9, each with a short fact. -->
+        <nav class="sv-part sv-toc" id="survey-toc" aria-labelledby="survey-toc-title" hidden>
+          <h3 id="survey-toc-title" class="sv-rh">The report</h3>
+          <ol id="survey-toc-list" class="sv-toc__list"></ol>
+        </nav>
+
+        <!-- Facts at a glance (focus moves here when a survey ends). -->
+        <section class="sv-part panel--findings" aria-labelledby="results" id="findings">
+          <h3 id="results" class="sv-rh" tabindex="-1">Facts at a glance</h3>
           <div id="findings-body">
             <p class="empty-state">Describe the scenario and choose <strong>Run site survey</strong>. You will get the border and county facts, the river and its flows, wells by distance, drought, existing uses and the facts filed by item of § 640.406, and a full report you can save as a PDF.</p>
           </div>
         </section>
+      </div>
 
-        <!-- 3. The map's key: what each symbol is, and how many the map shows. -->
-        <section class="panel hub-keybox" aria-labelledby="survey-key-title">
-          <h3 class="hub-panel-title" id="survey-key-title">Map key</h3>
-          <div id="survey-key">${surveyKeyHtml(null)}</div>
+      <div class="sv-main">
+        <!-- A reopened run (a run receipt link): its saved results and the
+             re-check, drawn by js/survey-packet.js. -->
+        <section id="survey-run" class="sv-run" aria-label="Reopened run" hidden></section>
+
+        <!-- Figure 7.1: the map, in the plate frame, with its key. Everything
+             on it is also in the tables. -->
+        <section class="sv-mapsec" aria-labelledby="map-title">
+          <h3 id="map-title" class="visually-hidden">Map of the scenario</h3>
+          <figure class="at-figure sv-mapfig" data-plate="7">
+            <div class="hub-mapframe">
+              <div id="map" class="map hub-map" role="region" aria-label="Map. Arrow keys pan, plus and minus zoom. Every feature on the map is also listed in the results tables."></div>
+              <div class="hub-ticks" aria-hidden="true"></div>
+            </div>
+            <div class="sv-mapkey" role="group" aria-labelledby="survey-key-title">
+              <h4 class="sv-mapkey__title" id="survey-key-title">Map key</h4>
+              <div id="survey-key">${surveyKeyHtml(null)}</div>
+            </div>
+            <figcaption class="at-caption"><b class="at-caption__no">Figure 7.1.</b> <span class="at-caption__title">The scenario on the map.</span> <span class="at-caption__text" id="map-caption"></span></figcaption>
+          </figure>
         </section>
-      </div>
 
-      <!-- 4. The map, in the plate frame: a picture of the results.
-           Everything on it is also in the tables. -->
-      <section class="hub-mapbox" aria-labelledby="map-title">
-        <h3 id="map-title" class="visually-hidden">Map</h3>
-        <div class="hub-mapframe">
-          <div id="map" class="map hub-map" role="region" aria-label="Map. Arrow keys pan, plus and minus zoom. Every feature on the map is also listed in the results tables."></div>
-          <div class="hub-ticks" aria-hidden="true"></div>
-        </div>
-      </section>
+        <!-- The full report, by review question, numbered 7.1 to 7.9. -->
+        <section id="report" class="sv-report" aria-labelledby="report-title" hidden>
+          <div class="report__head">
+            <h3 id="report-title" class="sv-rh" tabindex="-1">The report, section by section</h3>
+            <div class="button-row sv-report__tools">
+              <a id="open-print" class="button button--primary" href="report.html">Open printable report (PDF)</a>
+              <button type="button" id="download-csv" class="button button--secondary">Download tables (CSV)</button>
+              <!-- The review packet's button (js/survey-packet.js). -->
+              <span id="survey-packet-tools" class="sv-packet-tools"></span>
+            </div>
+          </div>
+          <p class="report__lede">Public facts that bear on the questions in § 640.406 RSMo, with their sources and dates. The survey describes; it does not decide a permit or rate the scenario.</p>
+          <div id="report-body"></div>
+        </section>
+
+        <!-- Saved surveys: save, open a saved survey, and the recent list.
+             Filled in by HubReviews.panel (js/reviews.js). -->
+        <section id="saved-surveys" class="panel survey-saved" aria-label="Saved surveys"></section>
+      </div>
     </div>
-
-    <!-- 5. Saved surveys: save, open a saved survey, and the recent list.
-         Filled in by HubReviews.panel (js/reviews.js). -->
-    <section id="saved-surveys" class="panel survey-saved" aria-label="Saved surveys"></section>
-
-    <!-- 6. The full on-screen report, by review question. -->
-    <section id="report" class="panel survey-report" aria-labelledby="report-title" hidden>
-      <div class="report__head">
-        <h3 id="report-title" tabindex="-1">Site report</h3>
-        <div class="button-row">
-          <a id="open-print" class="button button--primary" href="report.html">Open printable report (PDF)</a>
-          <button type="button" id="download-csv" class="button button--secondary">Download tables (CSV)</button>
-        </div>
-      </div>
-      <p class="report__lede">Public facts that bear on the questions in § 640.406 RSMo, with their sources and dates. The survey describes; it does not decide a permit or rate the scenario.</p>
-      <div id="report-body"></div>
-    </section>`;
-
+    <div class="at-foot sv-foot">
+      <p>Rivers and flows: U.S. Geological Survey and National Weather Service. Wells: Missouri DNR well records. Drought: U.S. Drought Monitor. County and state lines: U.S. Census Bureau.</p>
+      <p>The survey rates nothing and decides no permit.</p>
+    </div>`;
   // ---- Status messages ------------------------------------------------------------------
   function setStatus(text) { $("engine-status").textContent = text; }
 
@@ -283,14 +339,19 @@
   }
 
   /* Show a problem under the Run button (announced at once: role="alert"),
-     mark the field it is about and move focus there. */
+     mark the field it is about and move focus there (opening "Change more"
+     first when the field is in it). */
   function showFormError(text, field) {
     $("form-error").textContent = text;
+    lastProblem = text;
     for (const input of formFields()) {
       if (input.type === "checkbox") continue;
       input.setAttribute("aria-invalid", String(input.id === field));
     }
-    if (field && $(field)) $(field).focus();
+    if (field && $(field)) {
+      if ($("scenario-more").contains($(field))) showMore(true);
+      $(field).focus();
+    }
   }
 
   /* Start the Python engine in the background and say in the status line when it is ready (or that
@@ -387,6 +448,7 @@
       setStatus(`Withdrawal ${index + 2} set to ${latText}, ${lonText}.`);
     }
     drawDraft();
+    updateWhere();
   }
 
   /* Draw the points typed or placed so far (before a survey runs): the main
@@ -425,6 +487,8 @@
     if (!(lat >= MISSOURI.south && lat <= MISSOURI.north && lon >= MISSOURI.west && lon <= MISSOURI.east)) return;
     if (`${lat},${lon}` === addressSite) return;
     addressSite = `${lat},${lon}`;
+    // Already in the form (the survey on screen, coming back from Plate 8): leave it.
+    if (Number($("lat").value) === lat && Number($("lon").value) === lon) return;
     fillSite(lat, lon);
     map.setView([lat, lon], 10, { animate: false });
   }
@@ -519,6 +583,91 @@
     return parts.length === 2 && parts.every((p) => /^[-+]?\d+(\.\d+)?$/.test(p)) ? parts : null;
   }
 
+  // ---- The sentence's own words ---------------------------------------------------------------
+  /* The search radius and river trace, as underlined drop-downs in the
+     sentence (HubAtlas.blank: real <select> elements, set as words). */
+  function setUpBlanks() {
+    const atlas = window.HubAtlas;
+    const miles = (v, unit) => `${v} ${unit}${v === 1 ? "" : "s"}`;
+    const radius = atlas.blank({ id: "radius", label: "Search radius, miles", value: 2,
+      options: RADIUS_CHOICES.map((v) => ({ value: String(v), label: miles(v, "mile") })) });
+    const trace = atlas.blank({ id: "trace", label: "River trace, miles up and down the river", value: 30,
+      options: TRACE_CHOICES.map((v) => ({ value: String(v), label: `${v} river miles` })) });
+    root.querySelector('[data-blank="radius"]').replaceWith(radius);
+    root.querySelector('[data-blank="trace"]').replaceWith(trace);
+  }
+
+  /* Choose a value in a sentence blank (a <select>), adding it as a choice
+     when it is not one already (a saved survey with an uncommon radius). */
+  function setChoice(id, value, unitWords) {
+    const select = $(id);
+    const text = String(Number(value));
+    if (![...select.options].some((o) => o.value === text)) {
+      const option = document.createElement("option");
+      option.value = text;
+      option.textContent = `${text} ${unitWords}`;
+      select.append(option);
+    }
+    select.value = text;
+    select.dispatchEvent(new Event("change"));
+  }
+
+  /* The months of use, in the sentence's words: "all 12 months",
+     "3 months, Jul to Sep" or "Jan, Mar and Oct". */
+  function monthsWords() {
+    const chosen = [...root.querySelectorAll('input[name="months"]:checked')].map((box) => Number(box.value));
+    if (chosen.length === 12) return "all 12 months";
+    if (!chosen.length) return "no months chosen";
+    const short = chosen.map((m) => MONTHS[m - 1].slice(0, 3));
+    const inARow = chosen.every((m, i) => i === 0 || m === chosen[i - 1] + 1);
+    if (chosen.length > 2 && inARow) return `${chosen.length} months, ${short[0]} to ${short[short.length - 1]}`;
+    if (chosen.length === 1) return `${MONTHS[chosen[0] - 1]} only`;
+    return `${short.slice(0, -1).join(", ")} and ${short[short.length - 1]}`;
+  }
+
+  /* Keep the sentence's months word and the days hint of section 7.4 in
+     step with the month boxes. */
+  function updateMonths() {
+    $("months-blank").textContent = monthsWords();
+    $("months-blank").setAttribute("aria-label", `Months of use: ${monthsWords()}. Change them`);
+    const chosen = [...root.querySelectorAll('input[name="months"]:checked')].map((box) => Number(box.value));
+    const settings = drawdownSettings({ months: chosen.length < 12 ? chosen : undefined, drawdown: { enabled: true, days_basis: "months" } });
+    $("dd-days").placeholder = String(settings.days);
+  }
+
+  /* "in Jackson County" once the survey on screen is for the point in the
+     form; "in Missouri" before that. */
+  function updateWhere() {
+    const main = lastReport && ((lastReport.border && lastReport.border.points) || []).find((p) => p.main);
+    const same = lastReport && lastReport.request
+      && Number($("lat").value.replace(/,/g, "")).toFixed(5) === Number(lastReport.request.lat).toFixed(5)
+      && Number($("lon").value.replace(/,/g, "")).toFixed(5) === Number(lastReport.request.lon).toFixed(5);
+    $("scenario-where").textContent = same && main && main.county ? `in ${main.county}` : "in Missouri";
+  }
+
+  /* Open (true) or close "Change more", the rest of the scenario. */
+  function showMore(open) {
+    $("scenario-more").hidden = !open;
+    $("edit-scenario").setAttribute("aria-expanded", String(open));
+    updateMoreSummary();
+  }
+
+  /* While "Change more" is shut, one line says what the scenario holds
+     there besides the usual (so nothing set is out of sight). */
+  function updateMoreSummary() {
+    const said = [];
+    const others = extras.filter((p) => String(p.lat).trim() || String(p.lon).trim()).length;
+    if (others) said.push(`${others} other withdrawal point${others === 1 ? "" : "s"}`);
+    if ($("end-lat").value.trim() || $("end-lon").value.trim() || $("end-desc").value.trim()) said.push("an end use");
+    if ($("peak").value.trim()) said.push(`a peak rate of ${$("peak").value.trim()} gallons a minute`);
+    const source = $("source-type"), transport = $("transport");
+    if (source.value !== "not stated") said.push(`source: ${source.options[source.selectedIndex].textContent.toLowerCase()}`);
+    if (transport.value !== "not stated") said.push(`transport: ${transport.options[transport.selectedIndex].textContent.toLowerCase()}`);
+    const line = $("scenario-more-summary");
+    line.textContent = said.length ? `Also in this scenario: ${said.join("; ")}.` : "";
+    line.hidden = !said.length || !$("scenario-more").hidden;
+  }
+
   // ---- The form's buttons ---------------------------------------------------------------
   function wireForm() {
     $("pick").addEventListener("click", () => setPicking(picking === "main" ? null : "main"));
@@ -544,6 +693,7 @@
 
     $("months-all").addEventListener("click", () => {
       root.querySelectorAll('input[name="months"]').forEach((box) => { box.checked = true; });
+      updateMonths();
       setStatus("All twelve months chosen.");
     });
 
@@ -555,18 +705,30 @@
         event.preventDefault();
         $(latId).value = pair[0]; $(lonId).value = pair[1];
         drawDraft();
+        updateWhere();
       });
     }
     for (const id of ["lat", "lon", "end-lat", "end-lon"]) $(id).addEventListener("change", drawDraft);
 
+    for (const id of ["lat", "lon"]) $(id).addEventListener("input", updateWhere);
+
     wireExtras();
     $("site-form").addEventListener("submit", (event) => { event.preventDefault(); runSurvey(); });
-    // "Edit the scenario": open the folded form again, its heading in focus.
-    $("edit-scenario").addEventListener("click", () => {
-      foldForm(false);
-      $("form-title").focus();
-      setStatus("The scenario form is open. Change it and choose Run site survey.");
+    // "Change more" and "Open a saved survey" open and close their parts of the form.
+    $("edit-scenario").addEventListener("click", () => showMore($("scenario-more").hidden));
+    $("open-saved-toggle").addEventListener("click", () => {
+      const open = $("open-saved").hidden;
+      $("open-saved").hidden = !open;
+      $("open-saved-toggle").setAttribute("aria-expanded", String(open));
+      if (open) { const file = $("open-saved").querySelector("input"); if (file) file.focus(); }
     });
+    // The months word in the sentence opens the month boxes.
+    $("months-blank").addEventListener("click", () => {
+      showMore(true);
+      $("month-1").focus();
+    });
+    root.querySelector(".month-grid").addEventListener("change", updateMonths);
+    $("scenario-more").addEventListener("change", updateMoreSummary);
 
     $("download-csv").addEventListener("click", () => {
       if (!lastReport) return;
@@ -579,8 +741,10 @@
   }
 
   // ---- Read the form ---------------------------------------------------------------------
-  /* The scenario as entered, ready for the engine, or { error, field }.
-     Numbers may be typed with commas. Blank optional boxes are left out. */
+  /* The scenario as entered, or { error, field }. Numbers may be typed
+     with commas. Blank optional boxes are left out. Section 7.4's settings
+     are kept as scenario.drawdown (drawdownSettings in js/render.js); they
+     are not sent to Python (pythonRequest). */
   function readForm() {
     const text = (id) => String($(id).value).trim();
     const number = (id) => Number(text(id).replace(/,/g, ""));
@@ -629,8 +793,30 @@
     if (months.length < 12) request.months = months;
     request.source_type = $("source-type").value;
     request.transport = $("transport").value;
-    request.drawdown = $("drawdown").checked;
+
+    // Section 7.4: checked only when it is turned on (a value left in a
+    // field while it is off is kept when it is usable, and otherwise dropped).
+    const on = $("drawdown").checked;
+    const depthText = text("dd-depth"), daysText = text("dd-days");
+    const depth = number("dd-depth"), days = number("dd-days");
+    const depthOk = depth >= DEPTH_FT.min && depth <= DEPTH_FT.max;
+    const daysOk = days >= PUMP_DAYS.min && days <= PUMP_DAYS.max;
+    if (on && depthText && !depthOk) return { error: `Section 7.4: enter a well depth from ${DEPTH_FT.min} to ${DEPTH_FT.max.toLocaleString("en-US")} feet, or leave it blank so the drawdown engine suggests one.`, field: "dd-depth" };
+    if (on && daysText && !daysOk) return { error: `Section 7.4: enter ${PUMP_DAYS.min} to ${PUMP_DAYS.max} days of pumping, or leave it blank to use the months of use.`, field: "dd-days" };
+    request.drawdown = drawdownSettings({ months: request.months, drawdown: {
+      enabled: on,
+      depth_ft: depthText && depthOk ? Math.round(depth) : null,
+      days: daysText && daysOk ? Math.round(days) : null,
+      days_basis: daysText && daysOk ? "entered" : "months",
+    } });
     return request;
+  }
+
+  /* What Python is asked: the scenario without section 7.4's settings, so
+     it never runs its own drawdown screening (DEC-86). */
+  function pythonRequest(scenario) {
+    const { drawdown, ...rest } = scenario;
+    return rest;
   }
 
   /* Put a scenario back in the form (a saved survey, the last survey of
@@ -656,26 +842,37 @@
     root.querySelectorAll('input[name="months"]').forEach((box) => { box.checked = !months || months.includes(Number(box.value)); });
     $("source-type").value = ["surface", "groundwater", "both"].includes(s.source_type) ? s.source_type : "not stated";
     $("transport").value = ["pipeline", "other"].includes(s.transport) ? s.transport : "not stated";
-    $("radius").value = String(s.radius_mi ?? 2);
-    $("trace").value = String(s.trace_mi ?? 30);
-    const dd = s.drawdown;
-    $("drawdown").checked = dd === true || Boolean(dd && typeof dd === "object" && dd.enabled);
+    setChoice("radius", Number(s.radius_mi) >= 0.5 && Number(s.radius_mi) <= 5 ? s.radius_mi : 2, "miles");
+    setChoice("trace", Number(s.trace_mi) >= 5 && Number(s.trace_mi) <= 100 ? s.trace_mi : 30, "river miles");
+    // Section 7.4: the days field shows only days the visitor typed, so
+    // days worked out from the months follow the months when they change.
+    const dd = drawdownSettings(s);
+    $("drawdown").checked = dd.enabled;
+    $("dd-depth").value = dd.depth_ft === null ? "" : dd.depth_ft.toLocaleString("en-US");
+    $("dd-days").value = dd.days_basis === "entered" ? String(dd.days) : "";
+    updateMonths();
+    updateMoreSummary();
     drawDraft();
+    updateWhere();
   }
 
   // ---- Run a survey ---------------------------------------------------------------------
   /* Run the survey of the scenario in the form. compareWith: a saved
      survey being run again; its "What changed" table is shown with the
-     results. */
+     results. Returns the finished report, or null (lastProblem says why). */
   async function runSurvey({ compareWith = null } = {}) {
+    if (running) { lastProblem = "A survey is already running. Wait for it to finish."; return null; }
     const request = readForm();
-    if (request.error) { foldForm(false); showFormError(request.error, request.field); return; }
+    if (request.error) { showFormError(request.error, request.field); return null; }
     showFormError("", null);
+    lastProblem = "";
+    running = true;
     setPicking(null);
     drawDraft();
     // Clear the previous results so they are never shown under a new scenario.
     resultLayer.clearLayers();
     $("report").hidden = true;
+    $("survey-toc").hidden = true;
     $("survey-key").innerHTML = surveyKeyHtml(null);
     $("findings-body").innerHTML = '<p class="empty-state">Running the survey...</p>';
     $("run").disabled = true;
@@ -687,7 +884,8 @@
       setStatus("Downloading data for this site...");
       const indexes = {};
       for (const layer of GRID_LAYERS) indexes[layer] = await siteFile(`${layer}/index.json`).catch(() => ({}));
-      const files = engine.filesNeeded(request.lat, request.lon, request.radius_mi, indexes, request);
+      const python = pythonRequest(request);
+      const files = engine.filesNeeded(python.lat, python.lon, python.radius_mi, indexes, python);
       const data = await siteFiles(files);
       for (const layer of GRID_LAYERS) data[`${layer}/index.json`] = indexes[layer];
 
@@ -708,19 +906,19 @@
       Object.assign(data, await siteFiles(histories));
 
       setStatus("Running the analysis...");
-      const report = engine.runQuery(request, data, live);
+      const report = engine.runQuery(python, data, live);
       if (!report.ok) {
         // The engine's sentences say which point or value to fix.
         const problems = report.problems || [];
         const field = /Withdrawal (\d)/.exec(problems.join(" "));
-        foldForm(false);   // the form opens again, so the field to fix is in view
         showFormError(problems.join(" "), field && field[1] !== "1" ? `extra-${Number(field[1]) - 2}-lat` : /End use/.test(problems.join(" ")) ? "end-lat" : "lat");
         $("findings-body").innerHTML = '<p class="empty-state">No results. Fix the scenario and run the survey again.</p>';
         setStatus("Ready.");
-        return;
+        return null;
       }
-      // Kept with the report: the scenario as entered, and the saved-survey
-      // package (built by the engine, analysis/review.py).
+      // Kept with the report: the scenario as entered (with section 7.4's
+      // settings), and the saved-survey package (built by the engine,
+      // analysis/review.py), which keeps the same scenario.
       report.entered = request;
       report.package = engine.buildPackage(request, report, appVersion);
       if (compareWith) report.compare = { saved: compareWith.saved, rows: engine.diff(compareWith, report) };
@@ -729,12 +927,15 @@
       setStatus(compareWith
         ? `Survey run again with today's data: ${report.title}. See "What changed since this survey was saved".`
         : `Survey finished: ${report.title}.`);
+      return report;
     } catch (error) {
       console.error(error);
       $("findings-body").innerHTML = '<p class="empty-state">No results. Something went wrong running the survey; please try again.</p>';
-      foldForm(false);
-      setStatus("Something went wrong running the survey. Please try again.");
+      lastProblem = "Something went wrong running the survey. Please try again.";
+      setStatus(lastProblem);
+      return null;
     } finally {
+      running = false;
       $("run").disabled = false;
     }
   }
@@ -748,9 +949,12 @@
     offline. After each survey, once the service worker is in charge, any
     of those files it has not kept yet are asked for again through it (the
     browser usually still has them, so this is quick). Only this site's
-    own files are asked for; nothing is sent anywhere.
+    own files are asked for; nothing is sent anywhere. Plate 8's files
+    (drawdown/, which section 7.4 reads) are never kept offline, so they
+    are not asked for again.
   */
   const OFFLINE_KEEP = /\/(vendor\/pyodide|py\/analysis|data)\//;
+  const NEVER_OFFLINE = /\/drawdown\//;
   /* Keep a copy of every file this survey downloaded for offline use (see the note above). */
   async function keepForOffline() {
     try {
@@ -765,7 +969,7 @@
       }
       if (!navigator.serviceWorker.controller) return;
       const urls = new Set(performance.getEntriesByType("resource").map((entry) => entry.name)
-        .filter((name) => { const u = new URL(name); return u.origin === location.origin && OFFLINE_KEEP.test(u.pathname); }));
+        .filter((name) => { const u = new URL(name); return u.origin === location.origin && OFFLINE_KEEP.test(u.pathname) && !NEVER_OFFLINE.test(u.pathname); }));
       for (const url of urls) {
         if (!(await caches.match(url, { ignoreSearch: false }))) await fetch(url).catch(() => null);
       }
@@ -774,49 +978,9 @@
     }
   }
 
-  // ---- The form, folded after a survey ------------------------------------------------------
-  /*
-    After a survey runs, the form folds into a short summary, "Scenario, as
-    entered", with an "Edit the scenario" button, so the facts at a glance
-    lead the column. folded: true to fold (report: the finished survey, for
-    the summary), false to open the form again. The form stays in the page
-    while folded (hidden), so its values are kept and can be run again.
-  */
-  function foldForm(folded, report = lastReport) {
-    if (folded && report) $("scenario-summary-list").innerHTML = scenarioSummaryHtml(report);
-    const fold = Boolean(folded && report);
-    $("scenario-summary").hidden = !fold;
-    $("scenario-edit").hidden = fold;
-    // "Open a saved survey" belongs to the open form (Edit brings it back).
-    $("open-saved").hidden = fold;
-    $("form-title").textContent = fold ? "Scenario, as entered" : "Describe the scenario";
-  }
-
-  /* The summary's rows (label and value), from the scenario as entered. */
-  function scenarioSummaryHtml(report) {
-    const r = report.entered || report.request || {};
-    const sc = report.scenario || {};
-    const coords = (lat, lon) => `${Number(lat).toFixed(5)}, ${Number(lon).toFixed(5)}`.replace(/-/g, "\u2212");
-    const others = Array.isArray(r.withdrawals) ? r.withdrawals : [];
-    const end = r.end_use && Number.isFinite(Number(r.end_use.lat)) ? r.end_use : null;
-    const months = Array.isArray(r.months) && r.months.length && r.months.length < 12
-      ? r.months.map((m) => MONTHS[m - 1].slice(0, 3)).join(", ") : "All months";
-    const rows = [
-      ["Main withdrawal point", coords(r.lat, r.lon)],
-      // Other withdrawal points only when there are some, to keep the summary short.
-      ...(others.length ? [["Other withdrawal points", others.map((p) => coords(p.lat, p.lon)).join("; ")]] : []),
-      ["End use", end ? `${coords(end.lat, end.lon)}${r.end_use_description ? `; ${r.end_use_description}` : ""}` : "none entered"],
-      ["Amount to compare", r.gpd === null || r.gpd === undefined ? "not entered" : `${Number(r.gpd).toLocaleString("en-US")} gallons per day`],
-      ["Months of use", sc.months_text || months],
-      ["Search", `${r.radius_mi} mile radius; ${r.trace_mi} river miles up and down`],
-      ["Drawdown screening", r.drawdown ? "On" : "Off"],
-    ];
-    return rows.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("");
-  }
-
   // ---- Show the results -------------------------------------------------------------------
   /* Show a finished survey. restored: it is the last survey of this browser
-     tab, shown again when the tab is built (it is already in session
+     tab, shown again when the plate is built (it is already in session
      storage, and the shell decides where focus goes). */
   function showReport(report, { restored = false } = {}) {
     lastReport = report;
@@ -837,19 +1001,74 @@
       ${tableHtml(found, "findings-table-")}
       <p><a href="#report-title">Read the full report</a></p>`;
     // The map key counts what this survey drew (same rows as before, so
-    // the panel keeps its height).
+    // the key keeps its height), and the caption says what is drawn.
     $("survey-key").innerHTML = surveyKeyHtml(report);
-    // The form folds into its summary, so the facts lead the column; and the
-    // survey can now be saved.
-    foldForm(true, report);
+    $("map-caption").textContent = surveyMapCaption(report);
+    $("run").textContent = "Run the survey again";
+    updateWhere();
     if (reviewsPanel && reviewsPanel.setSaveEnabled) reviewsPanel.setSaveEnabled(true);
-    // The report's groups sit under the "Site report" heading (h3), so they are h4.
+    // The report's groups sit under the report's heading (h3), so they are h4.
+    // "The report" list in the left column replaces the report's own list.
     const body = $("report-body");
-    body.replaceChildren(surveyReportNode(report, { level: 4, compare: report.compare || null }));
+    body.replaceChildren(surveyReportNode(report, { level: 4, compare: report.compare || null, toc: false }));
+    drawToc(report);
     $("report").hidden = false;
     if (window.HubGraphics) window.HubGraphics.redrawAll();
-    // Move focus to the results, unless the visitor has gone to another tab meanwhile.
+    numberFigures(document);
+    // Section 7.4 and the review packet's button, from their own scripts.
+    const survey = surveyOf(report);
+    mountSurveyDrawdown(body, survey);
+    mountPacket(survey);
+    // Move focus to the results, unless the visitor has gone to another plate meanwhile.
     if (!restored && !root.hidden) $("results").focus();
+  }
+
+  /* "The report": sections 7.1 to 7.9 as links, each with a short fact. */
+  function drawToc(report) {
+    const list = $("survey-toc-list");
+    list.replaceChildren(...reportSections(report).map((s) => {
+      const item = document.createElement("li");
+      item.className = `sv-toc__item${s.draft ? " sv-toc__item--draft" : ""}`;
+      item.innerHTML = `<span class="sv-toc__no">${escapeHtml(s.no)}</span><span class="sv-toc__words"><a href="#group-${escapeHtml(s.id)}">${escapeHtml(s.title)}</a>${s.draft ? ' <span class="at-draft">Draft</span>' : ""}${s.line ? `<small>${escapeHtml(s.line)}</small>` : ""}</span>`;
+      return item;
+    }));
+    $("survey-toc").hidden = false;
+  }
+
+  /* The review packet's button, in the report's toolbar (js/survey-packet.js).
+     The toolbar's packet part is emptied first, so a new report never
+     shows two buttons. */
+  function mountPacket(survey) {
+    const tools = $("survey-packet-tools");
+    tools.replaceChildren();
+    const packet = window.HubSurveyPacket;
+    if (!packet || typeof packet.mount !== "function") return;
+    try {
+      packet.mount(tools, survey);
+    } catch (error) {
+      console.warn("The review packet button could not be added:", error);
+    }
+  }
+
+  /* Take a finished survey off the plate (its map layers, facts, report and
+     list of sections), keeping the form as it is. */
+  function clearResults() {
+    lastReport = null;
+    resultLayer.clearLayers();
+    $("report").hidden = true;
+    $("survey-toc").hidden = true;
+    $("survey-key").innerHTML = surveyKeyHtml(null);
+    $("map-caption").textContent = draftMapCaption();
+    $("findings-body").innerHTML = '<p class="empty-state">No survey on screen. Choose <strong>Run site survey</strong> to run this scenario on today\'s data.</p>';
+    $("run").textContent = "Run site survey";
+    if (reviewsPanel && reviewsPanel.setSaveEnabled) reviewsPanel.setSaveEnabled(false);
+    drawDraft();
+    updateWhere();
+  }
+
+  /* The map's caption before a survey runs. */
+  function draftMapCaption() {
+    return "The main withdrawal point (red ring) and any other points as they are placed, over Missouri's counties, with the area within 30 miles of the state line on both sides (pale tint). \"Place on map\" lets the next click set a point; a click never moves the map. County and state lines: U.S. Census Bureau.";
   }
 
   /* The last survey run in this browser tab, or null. Anything that does not
@@ -857,12 +1076,16 @@
   function savedReport() {
     try {
       const report = JSON.parse(sessionStorage.getItem(LAST_REPORT_KEY) || "null");
-      const ok = report && report.ok && report.request && Array.isArray(report.sections) && report.map
-        && Array.isArray(report.headline) && report.graphics && report.scenario;
-      return ok ? report : null;
+      return isWholeReport(report) ? report : null;
     } catch (error) {
       return null;
     }
+  }
+
+  /* True for a whole survey result (what the Python analysis returns). */
+  function isWholeReport(report) {
+    return Boolean(report && report.ok && report.request && Array.isArray(report.sections) && report.map
+      && Array.isArray(report.headline) && report.graphics && report.scenario);
   }
 
   /* Show the last survey of this browser tab again. Returns true if there was one.
@@ -892,15 +1115,20 @@
     return { ...lastReport.package, saved: new Date().toISOString().replace(/\.\d+Z$/, "Z") };
   }
 
+  /* Put a scenario in the form and center the map on its main point. */
+  function putScenario(scenario) {
+    fillForm(scenario);
+    if (Number.isFinite(Number(scenario.lat)) && Number.isFinite(Number(scenario.lon))) {
+      map.setView([Number(scenario.lat), Number(scenario.lon)], 10, { animate: false });
+    }
+  }
+
   /* A saved survey was opened (from a file or the recent list): put its
      scenario in the form and run it again on today's data, then show what
      changed since it was saved. */
   function openSaved(pkg) {
     if (!pkg || !pkg.scenario) return;
-    fillForm(pkg.scenario);
-    if (Number.isFinite(Number(pkg.scenario.lat)) && Number.isFinite(Number(pkg.scenario.lon))) {
-      map.setView([Number(pkg.scenario.lat), Number(pkg.scenario.lon)], 10, { animate: false });
-    }
+    putScenario(pkg.scenario);
     setStatus(`Opened the survey saved ${dayText(String(pkg.saved || "").slice(0, 10))}. Running it again with today's data...`);
     runSurvey({ compareWith: pkg });
   }
@@ -921,6 +1149,75 @@
     slot.replaceWith(reviewsPanel);
   }
 
+  // ---- For the review packet and run receipt: window.HubSurvey -----------------------------------
+  /* The same path as a saved survey (putScenario, then runSurvey), for a
+     run reopened from its receipt (js/survey-packet.js). */
+  window.HubSurvey = Object.freeze({
+    /* Run a scenario on today's data: a promise of the finished result. */
+    run(scenario) {
+      if (!root) return Promise.reject(new Error("Plate 7, Site survey, is not open."));
+      if (!scenario || typeof scenario !== "object") return Promise.reject(new Error("There is no scenario to run."));
+      putScenario(scenario);
+      setStatus("Running the survey again with today's data...");
+      return runSurvey().then((report) => {
+        if (!report) throw new Error(lastProblem || "The survey could not run.");
+        return report;
+      });
+    },
+    /* Show a scenario and a finished result without running anything:
+       true when result is a whole survey result and is now on screen;
+       false when it is not (the results are cleared for the caller's own). */
+    show(scenario, result) {
+      if (!root || !scenario) return false;
+      putScenario(scenario);
+      if (!isWholeReport(result)) { clearResults(); return false; }
+      showReport({ ...result, entered: result.entered || scenario });
+      return true;
+    },
+    /* The survey on screen: { scenario, result, address }, or null. */
+    current() {
+      return surveyOf(lastReport);
+    },
+    /* The empty box at the top of the plate for a reopened run. */
+    runSlot() {
+      return root ? $("survey-run") : null;
+    },
+  });
+
+  /* What the address asks for, besides a site to fill in: a run to reopen
+     (run=, from a run receipt link) and a section to open at (section=7.4,
+     the return trip from Plate 8). Each value is acted on once. */
+  function followAddress(params) {
+    const p = params || {};
+    if (p.run && p.run !== reopenedRun) {
+      reopenedRun = p.run;
+      const packet = window.HubSurveyPacket;
+      if (packet && typeof packet.reopen === "function") {
+        try {
+          packet.reopen(p);
+        } catch (error) {
+          console.warn("The run could not be reopened:", error);
+        }
+      }
+    }
+    if (p.section && p.section !== openedSection) {
+      openedSection = p.section;
+      openSection(p.section);
+    }
+  }
+
+  /* Bring a numbered section ("7.4") into view and put focus on its
+     heading, when the survey on screen has it. */
+  function openSection(no) {
+    const id = (reportSections(lastReport || { sections: [] }).find((s) => s.no === no) || {}).id;
+    const heading = id && $(`group-${id}-h`);
+    if (!heading || $("report").hidden) return;
+    requestAnimationFrame(() => {
+      heading.scrollIntoView({ block: "start" });
+      heading.focus({ preventScroll: true });
+    });
+  }
+
   // ---- The view, as the shell expects it (docs/FRONTEND.md) ---------------------------------
   Hub.views.survey = {
     id: "survey",
@@ -928,7 +1225,7 @@
     mount(container, params) {
       root = container;
       root.innerHTML = TEMPLATE;
-      // The subtitle's date: the day of the last nightly data refresh, in
+      // The head's date: the day of the last nightly data refresh, in
       // Missouri's time zone (the survey reads the files that refresh saved).
       Hub.file("manifest.json")
         .then((manifest) => {
@@ -940,18 +1237,26 @@
       readAppVersion();
       // Room to remember every file a survey downloads (keepForOffline reads the list).
       if (performance.setResourceTimingBufferSize) performance.setResourceTimingBufferSize(3000);
+      setUpBlanks();
       setUpMap();
+      $("map-caption").textContent = draftMapCaption();
       drawExtras();
       wireForm();
+      updateMonths();
       setUpSavedSurveys();
-      if (!restoreLastReport()) startEngine();
+      // A run receipt link opens that run (js/survey-packet.js), not the
+      // last survey of this browser tab.
+      const reopening = Boolean(params && params.run);
+      if (reopening || !restoreLastReport()) startEngine();
       fillFromAddress(params);
+      followAddress(params);
     },
     update(params) {
       fillFromAddress(params);
+      followAddress(params);
     },
     shown() {
-      // The map may have been resized while this tab was hidden.
+      // The map may have been resized while this plate was hidden.
       if (map) map.invalidateSize({ animate: false });
       if (ticks) ticks.draw();
     },

@@ -1,0 +1,48 @@
+/* The site screen's figures: the engraved block (Figure 8.4), the maps from above (8.6 and "From above"), the range
+   scale, the time chart (8.5) and the wells at true depth (8.7). Each SVG is drawn at its width in pixels, so these
+   sizes are the sizes on screen: none is under 11 px. Colors are the plate's own (css/site.css). */
+.site svg text { font-family: var(--sans); font-variant-numeric: lining-nums tabular-nums; }
+.site .halo { paint-order: stroke; stroke: var(--paper-hi); stroke-width: 3.2px; stroke-linejoin: round; }
+
+/* The block. */
+svg.block { display: block; max-width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+.block .bk-s { font: 500 12px var(--sans); fill: var(--ink); }
+.block .bk-l { font: 650 13px var(--sans); fill: var(--ink); }
+.block .bk-c { font: 650 12.5px var(--sans); fill: var(--ink); } .block .bk-c.key { font-size: 14.5px; font-weight: 750; }
+.block .key-n { font: 650 12.5px var(--sans); fill: var(--ink); }
+.block .key-d { font: 400 12px var(--sans); fill: var(--ink-2); } .block .key-d.open { fill: var(--red); font-weight: 600; }
+.block .nb { cursor: pointer; } .block .nb:hover :is(path, circle) { stroke-width: 2; }
+
+/* Maps from above. */
+.wmap .w { cursor: pointer; } .wmap .w:hover :is(path, circle, polygon) { stroke-width: 2.2; }
+.wmap .mp-s { font: 500 13.5px var(--sans); fill: var(--ink); }
+.wmap .mp-c { font: 650 13.5px var(--sans); fill: var(--ink); }
+.wmap .mp-t { font: 600 14px var(--sans); fill: var(--ink); }
+.wmap .mp-r { font: italic 400 14.5px var(--serif); fill: var(--hydro); }
+.wmap .mp-g { font: 500 13.5px var(--sans); fill: var(--ink-2); }
+
+/* The range scale, the time chart, the wells at true depth. */
+.rscale .rsl { font: 500 12px var(--sans); fill: var(--ink-2); }
+.tchart .tc { font: 500 14px var(--sans); fill: var(--ink-2); } .tchart .tc.b { font-weight: 700; fill: var(--ink); font-size: 14.5px; }
+.nbchart .nb-b { font: 600 15px var(--sans); fill: var(--ink); }
+.nbchart .nb-t { font: 500 15px var(--sans); fill: var(--ink-2); } .nbchart .nb-t.b { font-weight: 700; fill: var(--ink); }
+.nbchart .w { cursor: pointer; } .nbchart .w:hover path { stroke-width: 2.2; }
+
+/* What a well is, or the drop under the pointer: a slip of paper by the pointer. */
+.hovertip { position: absolute; left: 0; top: 0; z-index: 6; max-width: 290px; padding: 6px 9px 7px; background: var(--paper-hi); border: 1px solid var(--ink); font: 400 13.5px/1.35 var(--sans); color: var(--ink); pointer-events: none; box-shadow: 0 2px 6px rgba(29, 26, 21, .18); text-wrap: pretty; }
+.hovertip b { font-weight: 650; }
+
+/* The grips on the block: the well bottom (depth) and the pump (place). Large enough to take with a finger. */
+.grip { position: absolute; left: 0; top: 0; width: 36px; height: 36px; margin: -18px 0 0 -18px; touch-action: none; border-radius: 50%; z-index: 3; }
+.grip::before { content: ""; position: absolute; inset: 11px; border-radius: 50%; background: var(--gold); border: 2px solid var(--ink); }
+.grip:hover::before, .grip:focus-visible::before { inset: 9px; }
+.depth-grip { cursor: ns-resize; }
+.well-grip { cursor: move; } .well-grip::before { opacity: 0; } .well-grip:hover::before, .well-grip:focus-visible::before, .well-grip.carried::before { opacity: 1; }
+.well-grip::after { content: attr(data-where); position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); background: var(--ink); color: var(--paper-hi); font: 600 13px/1.3 var(--sans); padding: 3px 7px; white-space: nowrap; }
+.well-grip:not([data-where])::after { display: none; }
+
+/* While a place loads, its rock is laid down bed by bed. */
+.laying { position: absolute; inset: 0; z-index: 4; text-align: center; padding-top: var(--g4); background: var(--paper); }          /* covers the old drawing while the new place loads */
+.laying canvas { display: block; margin: 0 auto; width: min(560px, 90%); height: auto; }
+.laying p { margin-top: 12px; font: 600 15px var(--sans); color: var(--ink-2); }
+.nodraw { padding: 12vh var(--g5); text-align: center; font-weight: 600; }

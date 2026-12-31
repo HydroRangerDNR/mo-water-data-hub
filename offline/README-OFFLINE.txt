@@ -1,12 +1,16 @@
 MISSOURI WATER DATA HUB - OFFLINE COPY
-MoDNR Water Resources Center public-data pilot
+MoDNR Water Resources Center public-data pilot (DRAFT)
 ======================================================================
 
+DRAFT. This site is a draft built from public data. It is not to be
+used for any purpose yet.
+
 WHAT THIS IS
-A complete copy of the Missouri Water Data Hub website (lakes,
-streamflow, groundwater, drought and the site survey, with the
-background map) that runs on your own computer, with no internet
-connection needed. It uses public data only.
+A copy of the Missouri Water Data Hub website (lakes, streamflow,
+groundwater, drought and the site survey, with the background map)
+that runs on your own computer, with no internet connection needed.
+It uses public data only. Every plate is in it except Plate 8,
+Drawdown (see NEEDS AN INTERNET CONNECTION below).
 
 Data in this copy: as of {{DATA_DATE}}
 This copy was made: {{PACKAGED_DATE}}
@@ -43,15 +47,30 @@ Close the small window (or press Ctrl+C in it). The hub stops working
 in the browser until you start it again.
 
 
+NEEDS AN INTERNET CONNECTION
+Plate 8, Drawdown, and section 7.4 of the Site survey (drawdown) need
+an internet connection. The drawdown tool and its data are not in this
+copy. Here, opening Plate 8 shows a short page that says so, and
+section 7.4 reads "Drawdown needs an internet connection; not
+available offline." Every other part of the site survey works here.
+To use them, open the Water Data Hub website with an internet
+connection.
+
+The drawdown tool is a draft:
+DRAFT. This drawdown tool is still being built and checked. Its
+results are not to be used for any purpose yet.
+
+
 GOOD TO KNOW
 - It runs only on this computer. The small web server it starts can be
   reached only from this computer (address 127.0.0.1 or localhost),
   hands out only the hub's own files, and sends nothing anywhere.
 - The line at the top right of the hub reads "Offline: data as of" and
   the date of the data in this copy.
-- The Site survey works offline. Its river trace and current flows come
-  from live USGS and NOAA services: with an internet connection they
-  work as usual; without one they read "not available".
+- The Site survey works offline, except its drawdown section (7.4).
+  Its river trace and current flows come from live USGS and NOAA
+  services: with an internet connection they work as usual; without
+  one they read "not available".
 - To remove the copy, delete the extracted folder.
 
 

@@ -1,0 +1,13 @@
+/*
+  Plate 5, Groundwater: rules for this plate only, scoped to its view (.view--groundwater).
+  Owner: hub-plates (the task for this plate). Shared rules go in css/atlas/.
+
+  The parts Plate 5 shares with Plate 4 (the look-back ruler, the chosen
+  well's card, the line under the answer) are drawn by
+  js/views/streamflow.js and styled once, for both plates, in
+  css/plates/streamflow.css section 1. Only Plate 5's own rules are here.
+*/
+
+/* The second line of the chosen well's card (how its level compares with
+   past years) sits under the trend, lined up with the trend's words. */
+.view--groundwater .pp-card__words + .pp-card__words { padding-left: calc(16px + var(--space-2)); color: var(--ink-soft); }

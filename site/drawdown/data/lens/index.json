@@ -1,0 +1,177 @@
+{
+ "made": "2026-12-29",
+ "rows": 299,
+ "cols": 432,
+ "order": "rows south to north, columns west to east",
+ "lat0": 35.96875,
+ "lon0": -95.796875,
+ "cells_per_degree": 64,
+ "byte_order": "little-endian",
+ "missing": {
+  "uint8": 255,
+  "uint16": 65535
+ },
+ "well": {
+  "rate_gpd": 1000000,
+  "days": 180,
+  "distance_mi": 1
+ },
+ "rule": "Only aquifers with a yield on record within 25 miles count, plus the sand of the big rivers and the Bootheel. The shallowest fresh one where one well can make the amount. If none can, the shallowest salty one that can, marked as salty. If none can at all, the fresh one where a well makes the most.",
+ "units": [
+  "ALV",
+  "SEL",
+  "DRF",
+  "BVD",
+  "WLX",
+  "MCN",
+  "PEN",
+  "MIS",
+  "OZU",
+  "OZM",
+  "OZL",
+  "STF"
+ ],
+ "lenses": {
+  "drop1mi": {
+   "file": "drop1mi.bin",
+   "type": "uint16",
+   "shape": [
+    299,
+    432
+   ],
+   "scale": 0.01,
+   "units": "feet",
+   "title": "Drop at 1 mile, best estimate"
+  },
+  "drop1mi_low": {
+   "file": "drop1mi_low.bin",
+   "type": "uint16",
+   "shape": [
+    299,
+    432
+   ],
+   "scale": 0.01,
+   "units": "feet",
+   "title": "Drop at 1 mile, low end of the likely range"
+  },
+  "drop1mi_high": {
+   "file": "drop1mi_high.bin",
+   "type": "uint16",
+   "shape": [
+    299,
+    432
+   ],
+   "scale": 0.01,
+   "units": "feet",
+   "title": "Drop at 1 mile, high end of the likely range"
+  },
+  "unit": {
+   "file": "unit.bin",
+   "type": "uint8",
+   "shape": [
+    299,
+    432
+   ],
+   "scale": 1,
+   "units": "number into units",
+   "title": "Rock at the bottom of the well the rule picks"
+  },
+  "one_well": {
+   "file": "one_well.bin",
+   "type": "uint8",
+   "shape": [
+    299,
+    432
+   ],
+   "scale": 1,
+   "units": "0 no, 1 stretch, 2 yes",
+   "title": "Can one well make the amount"
+  },
+  "evidence": {
+   "file": "evidence.bin",
+   "type": "uint8",
+   "shape": [
+    299,
+    432
+   ],
+   "scale": 1,
+   "units": "1 best to 5 weakest",
+   "title": "Evidence rating"
+  },
+  "best_yield": {
+   "file": "best_yield.bin",
+   "type": "uint8",
+   "shape": [
+    299,
+    432
+   ],
+   "scale": 10,
+   "units": "gallons a minute",
+   "title": "Largest yield on record within 25 miles in that aquifer (2,540 means 2,540 or more)"
+  },
+  "most_one_well": {
+   "file": "most_one_well.bin",
+   "type": "uint8",
+   "shape": [
+    299,
+    432
+   ],
+   "scale": 10,
+   "units": "gallons a minute",
+   "title": "Most one well can make, best estimate (2,540 means 2,540 or more)"
+  },
+  "salty": {
+   "file": "salty.bin",
+   "type": "uint8",
+   "shape": [
+    299,
+    432
+   ],
+   "scale": 1,
+   "units": "0 no, 1 yes",
+   "title": "The aquifer picked is mapped as salty"
+  },
+  "well_depth": {
+   "file": "well_depth.bin",
+   "type": "uint16",
+   "shape": [
+    299,
+    432
+   ],
+   "scale": 1,
+   "units": "feet",
+   "title": "Depth of the well the rule picks"
+  }
+ },
+ "layers": {
+  "file": "layers.bin",
+  "type": "uint16",
+  "shape": [
+   16,
+   299,
+   432
+  ],
+  "scale": 1,
+  "units": "feet below ground to the top of the unit",
+  "codes": [
+   "ALV",
+   "SEL",
+   "DRF",
+   "BVD",
+   "WLX",
+   "PCC",
+   "MCN",
+   "PEN",
+   "MIS",
+   "OCU",
+   "OZU",
+   "OZM",
+   "OZL",
+   "SCU",
+   "STF",
+   "PCB"
+  ],
+  "note": "At depth d the rock is the unit with the deepest top at or above d; when two tops are equal, the later one in the list. Missing means the unit is not there. Where no listed unit starts at or above d, it is soil and loose material. Drift below buried-valley sand is not listed twice."
+ },
+ "limits": "Cell centers only: a valley narrower than about a mile can fall between them. No other pumping wells. Where one_well is 0, do not show drop1mi: one well cannot make the amount there, and the site screen gives no drop past 25 wells."
+}

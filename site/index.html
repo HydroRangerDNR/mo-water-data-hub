@@ -1,16 +1,20 @@
 <!doctype html>
 <!--
-  Missouri Water Data Hub: the whole web app, in tabs.
+  Missouri Water Data Hub: the whole web app, set as a state water atlas.
 
-  The tab bar below lists the eight tabs. The part of the address after "#"
-  picks the tab and its settings (for example #/lakes?id=HAST), so every tab
-  can be bookmarked and the browser's Back button works. js/shell.js reads
-  the address, shows the right tab and builds it the first time it is opened.
-  Each tab's code is in js/views/ (the Site survey tab is js/survey.js).
-  See docs/FRONTEND.md, and DESIGN.md for the look.
+  The binding below (masthead and plate index) lists the plates: 1 Overview
+  to 7 Site survey and About are views of this page; 8 Drawdown is its own
+  page (drawdown/index.html), loaded only when it is opened. The part of
+  the address after "#" picks the plate and its settings (for example
+  #/lakes?id=HAST), so every plate can be bookmarked and the browser's Back
+  button works. js/shell.js reads the address, shows the right plate and
+  builds it the first time it is opened. Each plate's code is in js/views/
+  (the Site survey, Plate 7, is js/survey.js); the shared plate frame is
+  js/atlas.js and css/atlas/. See docs/FRONTEND.md, ARCHITECTURE.md
+  section 4, and DESIGN.md for the look.
 
   The Site survey's analysis runs as Python inside the visitor's browser.
-  Python (Pyodide) is downloaded only when the Site survey tab is opened.
+  Python (Pyodide) is downloaded only when the Site survey is opened.
 
   The hub can also be installed as an app and opened without a connection
   (manifest.webmanifest, sw.js and js/installable.js; see docs/FRONTEND.md).
@@ -42,60 +46,86 @@
   <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/source-serif-4-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <!-- style.css loads the atlas's tokens first (css/atlas/tokens.css, by
+       its @import), then the fonts and the shared parts. -->
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/views.css">
   <link rel="stylesheet" href="css/overview.css">
   <!-- The Site survey's report graphics and saved surveys (classes start with hg-). -->
   <link rel="stylesheet" href="css/report-graphics.css">
+  <!-- The State water atlas design system (css/atlas/, shared by every
+       plate: the binding, and the plate frame), each plate's own rules
+       (css/plates/), Plate 7 (survey.css) and the first-visit agreement
+       box. See ARCHITECTURE.md section 4. -->
+  <link rel="stylesheet" href="css/atlas/binding.css">
+  <link rel="stylesheet" href="css/atlas/plate.css">
+  <link rel="stylesheet" href="css/plates/lakes.css">
+  <link rel="stylesheet" href="css/plates/groups.css">
+  <link rel="stylesheet" href="css/plates/streamflow.css">
+  <link rel="stylesheet" href="css/plates/groundwater.css">
+  <link rel="stylesheet" href="css/plates/drought.css">
+  <link rel="stylesheet" href="css/plates/about.css">
+  <link rel="stylesheet" href="css/survey.css">
+  <link rel="stylesheet" href="css/agreement.css">
 </head>
 <body>
+  <!-- With JavaScript off there is no agreement box (js/agreement.js), so the draft notice is shown here. -->
+  <noscript><p class="agree-noscript">DRAFT. This site is a draft built from public data. It is not to be used for any purpose yet.</p></noscript>
   <a class="skip-link" href="#main">Skip to main content</a>
 
-  <header class="site-header hub-header">
-    <div class="site-header__inner">
-      <div class="site-header__brand">
-        <!-- A small outline of Missouri crossed by the Missouri River (decoration). -->
-        <svg class="site-header__mark" viewBox="0 0 32 29" width="28" height="25" aria-hidden="true" focusable="false">
+  <!-- The binding: the navy cloth masthead and the numbered plate index. -->
+  <header class="at-binding">
+    <div class="at-cloth">
+      <div class="at-mark">
+        <!-- The outline of Missouri crossed by the Missouri River (decoration). -->
+        <svg class="at-mark__glyph" viewBox="0 0 32 29" width="36" height="33" aria-hidden="true" focusable="false">
           <path fill="currentColor" d="M1.0 1.2 19.2 1.0 20.1 2.2 20.6 2.3 20.2 3.8 20.8 6.1 23.7 8.8 24.0 10.7 24.4 11.0 25.0 10.4 26.5 11.1 26.0 11.9 26.1 12.5 25.3 14.1 25.4 14.7 26.4 15.8 27.3 16.2 27.1 16.4 27.2 16.6 27.7 16.5 29.1 17.7 29.3 18.3 29.1 18.6 29.6 19.5 29.1 20.1 29.7 21.4 30.2 21.8 30.1 21.3 30.3 21.3 30.6 21.8 31.0 21.9 30.6 22.7 30.9 23.1 30.5 23.2 30.7 23.6 30.4 24.2 29.8 23.8 29.4 24.8 29.3 24.2 28.9 24.2 29.2 25.3 28.7 25.6 29.0 26.0 28.3 26.0 28.8 26.6 28.3 27.4 25.3 27.4 26.7 25.7 26.7 25.2 26.3 25.1 26.2 24.6 6.2 24.6 6.3 9.4 5.2 9.0 4.9 8.4 5.0 8.0 4.0 7.1 4.6 6.0 5.1 6.0 4.8 5.8 5.0 5.6 4.8 5.1 3.9 5.2 2.7 4.3 2.7 3.8 2.3 3.1 1.5 2.7 1.7 2.5 1.3 1.6 1.5 1.4 1.1 1.5Z"/>
           <path fill="none" stroke="#1E3A62" stroke-width="1.7" stroke-linecap="round" d="M4.6 8.6 C8.6 9.2 11.4 13.6 15.6 12.7 S21.9 11.0 25.6 12.2"/>
         </svg>
-        <div class="site-header__titles">
-          <h1>Missouri Water Data Hub</h1>
-          <p class="pilot-label">MoDNR Water Resources Center public-data pilot</p>
+        <div class="at-mark__words">
+          <div class="at-mark__line">
+            <h1 class="at-mark__name">Missouri Water Data Hub</h1>
+            <!-- The sitewide draft label (the full sentence, HubDraft.SITE, is in the colophon). -->
+            <span class="at-draft">Draft</span>
+          </div>
+          <p class="at-mark__sub">A living atlas of Missouri's water. MoDNR Water Resources Center public-data pilot</p>
         </div>
       </div>
-      <!-- Filled in by js/shell.js; its size is kept fixed in css/style.css. -->
-      <p id="data-status" class="data-status">Data refresh time loading</p>
+      <!-- Filled in by js/shell.js ("Data refreshed ..." or "Offline: data as of ..."). -->
+      <p id="data-status" class="at-fresh">Data refresh time loading</p>
     </div>
-    <!-- The tab bar. Each tab is an ordinary link; js/shell.js marks the open
-         one. At its right, the "Install app" button, hidden unless the
-         browser offers to install the hub as an app (js/installable.js). -->
-    <div class="tabs">
-      <div class="tabs__row">
-        <nav class="tabs__nav" aria-label="Hub sections">
-          <ul class="tabs__list">
-            <li><a class="tabs__link" href="#/overview">Overview</a></li>
-            <li><a class="tabs__link" href="#/lakes">Lakes</a></li>
-            <li><a class="tabs__link" href="#/groups">Lake groups</a></li>
-            <li><a class="tabs__link" href="#/streamflow">Streamflow</a></li>
-            <li><a class="tabs__link" href="#/groundwater">Groundwater</a></li>
-            <li><a class="tabs__link" href="#/drought">Drought</a></li>
-            <li><a class="tabs__link" href="#/survey">Site survey</a></li>
-            <li><a class="tabs__link" href="#/about">About</a></li>
-          </ul>
-        </nav>
-        <button type="button" id="install-app" class="install-app" hidden>
-          <!-- A downward arrow into a tray (decoration). -->
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
-            <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11v2.5h11V11"/>
-          </svg>
-          Install app
-        </button>
-      </div>
+    <!-- The plate index. Each plate is an ordinary link; js/shell.js reads
+         the views from the links whose address starts with "#/" and marks
+         the open one (aria-current="page"). Plate 8, Drawdown, is its own
+         module and page (drawdown/), loaded only when opened: a plain
+         link, not a view of this page. After the list, the "Install app"
+         button, hidden unless the browser offers to install the hub as an
+         app (js/installable.js). -->
+    <div class="at-index">
+      <nav class="at-index__nav" aria-label="Hub sections">
+        <ul class="at-index__list">
+          <li><a class="at-index__link" href="#/overview" data-plate="1"><span class="at-index__no"><span class="visually-hidden">Plate </span>1</span> <span class="at-index__name">Overview</span></a></li>
+          <li><a class="at-index__link" href="#/lakes" data-plate="2"><span class="at-index__no"><span class="visually-hidden">Plate </span>2</span> <span class="at-index__name">Lakes</span></a></li>
+          <li><a class="at-index__link" href="#/groups" data-plate="3"><span class="at-index__no"><span class="visually-hidden">Plate </span>3</span> <span class="at-index__name">Lake groups</span></a></li>
+          <li><a class="at-index__link" href="#/streamflow" data-plate="4"><span class="at-index__no"><span class="visually-hidden">Plate </span>4</span> <span class="at-index__name">Streamflow</span></a></li>
+          <li><a class="at-index__link" href="#/groundwater" data-plate="5"><span class="at-index__no"><span class="visually-hidden">Plate </span>5</span> <span class="at-index__name">Groundwater</span></a></li>
+          <li><a class="at-index__link" href="#/drought" data-plate="6"><span class="at-index__no"><span class="visually-hidden">Plate </span>6</span> <span class="at-index__name">Drought</span></a></li>
+          <li><a class="at-index__link" href="#/survey" data-plate="7"><span class="at-index__no"><span class="visually-hidden">Plate </span>7</span> <span class="at-index__name">Site survey</span></a></li>
+          <li><a class="at-index__link at-index__link--module" href="drawdown/index.html" data-plate="8"><span class="at-index__no"><span class="visually-hidden">Plate </span>8</span> <span class="at-index__name">Drawdown</span> <span class="at-draft">Draft</span></a></li>
+          <li class="at-index__end"><a class="at-index__link" href="#/about"><span class="at-index__name">About</span></a></li>
+        </ul>
+      </nav>
+      <button type="button" id="install-app" class="install-app" hidden>
+        <!-- A downward arrow into a tray (decoration). -->
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+          <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11v2.5h11V11"/>
+        </svg>
+        Install app
+      </button>
     </div>
   </header>
 
-  <!-- Each tab gets its own <section> in here the first time it is opened. -->
+  <!-- Each plate gets its own <section> in here the first time it is opened. -->
   <main id="main" class="views" tabindex="-1">
     <noscript>
       <p class="load-error">This site needs JavaScript turned on to show its data and run the site survey.</p>
@@ -105,20 +135,29 @@
   <!-- Short messages for screen reader users (Hub.announce). -->
   <div id="hub-announcer" class="visually-hidden" role="status" aria-live="polite"></div>
 
-  <footer class="site-footer hub-footer">
-    <p>Public data only. Each value lists its source and date. Missing values say "not available"; they are never shown as zero.</p>
+  <!-- The colophon, as on the approved plates: the sitewide draft sentence
+       (js/shell.js writes HubDraft.SITE, js/draft.js, into its first line),
+       then a short "About this atlas" and the link to About. Each plate's
+       own foot names its sources, so they are not repeated here. -->
+  <footer class="at-colophon">
+    <p class="at-colophon__draft" id="site-draft"></p>
+    <p><b>About this atlas.</b> The Missouri Water Data Hub puts public data on lakes, rivers, groundwater and drought in one place, refreshed each night. It is a pilot of the Missouri Department of Natural Resources Water Resources Center. Missing values say "not available"; they are never shown as zero. The hub describes conditions; it does not rate or approve any water use.</p>
     <p><a href="#/about">About the data, methods and accessibility</a></p>
   </footer>
 
+  <!-- The draft notices (window.HubDraft), read by the other scripts. -->
+  <script src="js/draft.js"></script>
   <!-- Map library and the shared helpers. -->
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/protomaps-leaflet/protomaps-leaflet.js"></script>
   <script src="js/basemap.js"></script>
   <script src="js/format.js"></script>
   <script src="js/mapview.js"></script>
-  <!-- The shell: defines window.Hub; starts showing tabs once every script below has run. -->
+  <!-- The atlas design system's helpers (window.HubAtlas). -->
+  <script src="js/atlas.js"></script>
+  <!-- The shell: defines window.Hub; starts showing plates once every script below has run. -->
   <script src="js/shell.js"></script>
-  <!-- The data tabs. -->
+  <!-- The data plates (1 to 6). -->
   <script src="js/components.js"></script>
   <script src="js/views/overview.js"></script>
   <script src="js/views/lakes.js"></script>
@@ -126,7 +165,7 @@
   <script src="js/views/streamflow.js"></script>
   <script src="js/views/groundwater.js"></script>
   <script src="js/views/drought.js"></script>
-  <!-- The Site survey tab (Python itself is loaded only when the tab opens). -->
+  <!-- Plate 7, the Site survey (Python itself is loaded only when the plate opens). -->
   <script src="js/data.js"></script>
   <script src="js/engine.js"></script>
   <!-- Report graphics (window.HubGraphics) and saved surveys (window.HubReviews); both need format.js. -->
@@ -134,9 +173,14 @@
   <script src="js/reviews.js"></script>
   <script src="js/render.js"></script>
   <script src="js/survey.js"></script>
-  <!-- The About tab. -->
+  <!-- Section 7.4 (drawdown, the shared engine) and the review packet for the survey. -->
+  <script src="js/survey-drawdown.js"></script>
+  <script src="js/survey-packet.js"></script>
+  <!-- About. -->
   <script src="js/views/about.js"></script>
   <!-- Offline use and the Install app button. -->
   <script src="js/installable.js"></script>
+  <!-- The first-visit agreement box. -->
+  <script src="js/agreement.js"></script>
 </body>
 </html>

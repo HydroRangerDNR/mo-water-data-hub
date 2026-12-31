@@ -1,10 +1,28 @@
-# Survey contract: what goes into the Site survey engine and what comes out
+# Survey contract: what goes into the Site survey and what comes out
 
-The Site survey's engine is the Python in `analysis/`. The web page runs it
-in the browser (Pyodide); the tests run the same files with ordinary
-Python. This page lists every input, every output field and what each
-means, in plain words. How each number is computed is in
-`docs/METHODS.md`; the data files themselves are in `docs/DATA_CONTRACT.md`.
+Plate 7, the Site survey, has two engines:
+
+- **The Python in `analysis/`** for sections 7.1 to 7.3 and 7.5 to 7.9. The
+  web page runs it in the browser (Pyodide); the tests run the same files
+  with ordinary Python. Sections 1 to 6 below cover it.
+- **The drawdown engine shared with Plate 8** (`site/drawdown/engine/`, plain
+  JavaScript) for section 7.4, drawdown. Section 7 below covers how the page
+  calls it, `scenario.drawdown`, and the handoff to Plate 8 and back. The
+  Python drawdown screening (`analysis/drawdown.py`) is no longer requested
+  or drawn by the survey; its code and tests stay (DEC-86).
+
+Section 8 covers the review packet and run receipt (`HubSurveyPacket`) and
+the page's own `HubSurvey` object.
+
+Section 7.4 is a draft. Wherever it shows, it carries this sentence word for
+word:
+
+> DRAFT. This drawdown tool is still being built and checked. Its results are not to be used for any purpose yet.
+
+This page lists every input, every output field and what each means, in
+plain words. How each survey number is computed is in `docs/METHODS.md`;
+the drawdown math is in `docs/METHODS_DRAWDOWN.md`; the data files
+themselves are in `docs/DATA_CONTRACT.md`.
 
 Rules that hold everywhere:
 
@@ -20,7 +38,7 @@ Rules that hold everywhere:
 
 | Call (in `analysis/`) | What it does |
 |---|---|
-| `query.files_needed(lat, lon, radius_mi, grid_indexes, scenario=None)` | The data files to download: the required statewide files and grid squares (well records out to 10 miles, other grid layers to the radius), then the optional files. Pass the scenario as the 5th argument so the rivers file is added when the drawdown screening is on. Missing optional files are fine. |
+| `query.files_needed(lat, lon, radius_mi, grid_indexes, scenario=None)` | The data files to download: the required statewide files and grid squares (well records out to 10 miles, other grid layers to the radius), then the optional files. Pass the scenario as the 5th argument (the rivers file is added only when the scenario turns the Python drawdown screening on, which the page never does). Missing optional files are fine. |
 | `query.trace_request_km(trace_mi)` | Unchanged: how far to ask the river trace service to go. |
 | `query.history_files_needed(data, live)` | After the river trace: the daily flow history files (`history/gages/<id>.json`) of the active gages on the trace. Download what you can and add them to `data` before `run_query`; each is optional. |
 | `query.run_query(request, data, live)` | Runs the survey; JSON in, JSON out (or Python objects). Entry point unchanged. |
@@ -32,6 +50,8 @@ The page must load these Python files (`site/js/engine.js`,
 `PYTHON_FILES`): `__init__.py`, `grid.py`, `geo.py`, `trace.py`,
 `query.py`, `report.py`, `scenario.py`, `border.py`, `flow.py`, `wells.py`,
 `declarations.py`, `drawdown.py`, `evidence.py`, `review.py`.
+(`drawdown.py` is still loaded because `report.py` imports it to build the
+"off" drawdown block; the page never asks it for a screening.)
 
 ## 2. The request (the scenario as described)
 
@@ -51,7 +71,7 @@ Everything except `lat` and `lon` is optional. Old requests (only `lat`,
 | `months` | Months of use, numbers 1 to 12. Blank means all months. |
 | `source_type` | `"surface"`, `"groundwater"`, `"both"` or `"not stated"` (as described). |
 | `transport` | `"pipeline"`, `"other"` or `"not stated"` (as described). |
-| `drawdown` | `true`/`false`, or `{"enabled", "days" (1 to 36,500, or "long term"), "transmissivity_gpd_ft": [low, high], "storativity": [low, high], "river_distance_ft": [low, high], "radius_mi" (0.1 to 10)}`. Off unless enabled. Values left out use the assumed values. |
+| `drawdown` | The Python drawdown screening: `true`/`false`, or `{"enabled", "days" (1 to 36,500, or "long term"), "transmissivity_gpd_ft": [low, high], "storativity": [low, high], "river_distance_ft": [low, high], "radius_mi" (0.1 to 10)}`. Off unless enabled. Values left out use the assumed values. **The page never sends it:** the page keeps section 7.4's own settings under the same name (section 7) and takes `drawdown` out of the request before Python sees it (`pythonRequest` in `js/survey.js`). Kept for the Python tests. |
 
 Gentle checks: a problem that stops the survey comes back as
 `{"ok": false, "problems": ["plain sentence", ...]}` (for example "Withdrawal
@@ -120,7 +140,7 @@ sections are marked *new*.
 | `flow` *new* | Flow context | `flow_context`: each nearest gage (today's flow and date, amount as % of it, lowest 10th percentile of the chosen months and its month, amount as % of it). `flow_record`: for each gage, one row per fact and period (gage, item, cfs, date, amount as % of it): "Lowest daily flow, whole record (1928-2026)", on the Missouri River main stem also "Lowest daily flow since the reservoir system filled (Oct 1967-2026)", then the median daily flow for each period. `flow_months`: percentiles by gage, period ("Whole record (1928-2026)" or "Since the reservoir system filled (Oct 1967-2026)") and chosen month. `nav_targets` (Missouri River only): each target with season and amount as % of it. Notes: percentiles are medians of daily percentiles (approximate); today's flow is provisional; long records include years before upstream dams changed flows; on the main stem, the Master Manual's statement about 1967. |
 | `groundwater` | Groundwater | unchanged |
 | `wells` *new* | Wells by distance | `wells_bands`: each band (counts by type, total, in mapped alluvium). `wells_nearest`: nearest record of each type. `wells_public`: public supply well records in the county (count only). |
-| `drawdown` *new, only when on* | Drawdown screening | `drawdown_inputs`: every input with its value and basis. `drawdown_wells`: each well record in the radius (label, miles, estimated drop range or "across the river: no estimate", water above the bottom, depth, water level, year, note: "A river channel lies between the site and this well; the estimate does not account for it; staff check (channel name)." when the straight line from the site crosses another channel in the rivers file, else blank). `drawdown_rings`: each ring (feet, farthest reach, stopped at the river or valley wall). The first summary line is the label "Screening estimate with assumed aquifer values; not a finding." |
+| `drawdown` *only when the request turns it on; the page never does* | Drawdown screening (Python) | `drawdown_inputs`: every input with its value and basis. `drawdown_wells`: each well record in the radius (label, miles, estimated drop range or "across the river: no estimate", water above the bottom, depth, water level, year, note: "A river channel lies between the site and this well; the estimate does not account for it; staff check (channel name)." when the straight line from the site crosses another channel in the rivers file, else blank). `drawdown_rings`: each ring (feet, farthest reach, stopped at the river or valley wall). The first summary line is the label "Screening estimate with assumed aquifer values; not a finding." |
 | `drought` | Drought | unchanged |
 | `declarations` *new* | Drought declarations | `declarations`: orders in force for the county or the state (order, title, signed, ends, area, and "Order's text declares a state of emergency citing section 44.100": Yes, No or "Not verified in the record"). `declarations_recent`: up to 5 most recent orders naming the county, any status. Notes quote § 640.406.12. |
 | `uses` | Existing water uses | unchanged |
@@ -178,7 +198,9 @@ year, in_alluvium), `public_supply_by_county` (`{county, count}`), `note`,
 Multi-Family; they have no irrigation or industrial type, so draw the bars
 from `types`.
 
-**`graphics.drawdown`**: when off, `{enabled: false, label, note}`. When on
+**`graphics.drawdown`** (the Python screening; with the page's requests it
+is always the "off" form, and section 7.4 draws from the shared engine
+instead): when off, `{enabled: false, label, note}`. When on
 but not computable, `{enabled: true, label, note (the reason), rings: [],
 wells: [], section: null, ...}`. When computed:
 
@@ -222,7 +244,8 @@ points `<label>.county`, `<label>.miles_to_county_line` (label in lower
 case with underscores, such as `withdrawal_1`, `end_use`); `flow.gage`,
 `flow.today_cfs`, `flow.today_date`; `river.name`, `river.records_on_trace`;
 `wells.0_to_1_mi` ... `wells.5_to_10_mi`, `wells.public_supply_in_county`;
-`drawdown.nearest_low_ft`, `drawdown.nearest_high_ft` (when on);
+`drawdown.nearest_low_ft`, `drawdown.nearest_high_ft` (only when the
+Python screening is on, so never from the page);
 `declarations.facts`; `drought.site`.
 
 `diff(old_package, new_result)` returns rows `{item, before, after,
@@ -243,4 +266,125 @@ survey still runs. The engine accepts these shapes.
 | `navigation_targets.json` | `targets`: `[{location ("Kansas City, Missouri"), full_service_cfs, minimum_service_cfs, season_opening, season_closing (MM-DD)}]`; or `[{gage_id, label, cfs}]`. |
 | `drought_declarations.json` | `declarations`: `[{id, title, signed, expires, status, area (county names), area_geoids, area_note, states_emergency_under_44_100, url}]`; `metadata.data_date` is the date "in force" is judged on. |
 | `history/gages/<id>.json` | As the Streamflow tab's history files: `series`: `[[date, cfs], ...]`. |
-| `rivers.geojson` | The hub's rivers file (drawdown only). |
+| `rivers.geojson` | The hub's rivers file (the Python drawdown screening only). |
+
+## 7. Section 7.4: drawdown from the shared engine (`js/survey-drawdown.js`)
+
+Section 7.4 is drawn by `window.HubSurveyDrawdown`, not by Python. It
+loads Plate 8's engine on demand, the first time the section is drawn:
+`import(new URL("drawdown/engine/index.js", document.baseURI))` (with
+`engine/names.js`, `js/lib/units.js` and `js/lib/symbols.js` from the same
+folder), and reads Plate 8's data with its own `get(path)`, which fetches
+`drawdown/<path>`. Nothing of Plate 8 loads until then.
+
+### The calls
+
+| Call | What it does |
+|---|---|
+| `HubSurveyDrawdown.mount(container, survey)` | Draws section 7.4 on Plate 7. |
+| `HubSurveyDrawdown.print(container, survey)` | Draws it for the printed report (`report.html`). |
+| `HubSurveyDrawdown.openLink(survey)` | The "Open in Drawdown" address (below), or `null` without a place. |
+| `HubSurveyDrawdown.run(survey)` | A promise of the numbers 7.4 shows, for the review packet (below). |
+| `HubSurveyDrawdown.OFFLINE` | "Drawdown needs an internet connection; not available offline." |
+
+`survey = { scenario, result, address }` (`surveyOf` in `js/render.js`):
+the scenario as entered, the Python result, and the survey's own
+`#/survey?...` address (opened at `section=7.4`) for the trip back.
+
+### `scenario.drawdown`
+
+The page keeps section 7.4's settings in the scenario as entered
+(`drawdownSettings` in `js/render.js`):
+
+| Field | Meaning |
+|---|---|
+| `enabled` | The visitor ticked "Include section 7.4, drawdown". Off by default. |
+| `depth_ft` | The well depth in feet, or `null`: the engine suggests the depth a large well there would use (`suggestWell`), else 300 ft, as Plate 8 does. |
+| `days` | Days of pumping: the number entered, else the months of use times 30.4 when fewer than all 12 months are chosen, else 180. |
+| `days_basis` | `"entered"` or `"months"`: where `days` came from. |
+
+The pumping rate is the scenario's amount to compare (`gpd`, gallons a
+day). The section works on the main withdrawal point only. It calls the
+engine exactly as Plate 8 does (`drawdown/js/store.js`): `loadSite` with
+the 5-mile well search, Plate 8's reading and limits of each number
+(`readNumber` in `js/lib/units.js`), Plate 8's starting settings, and the
+engine's reading distance (1 mile unless a reader changes it on Plate 8),
+so the same inputs give the same numbers on both.
+
+### What it shows
+
+From the engine's `result.mgs_method` (fields in
+`site/drawdown/engine/ENGINE.md`): the drawdown DRAFT sentence; the worst
+case (low transmissivity) and the central value with its range at the
+reading distance; the evidence rating (1 to 5, on the DNR county
+workbook's scale, where 1 is strongest); whether a site test is needed,
+with its reasons; which values were used (the county workbook row or the
+statewide grid), `values_version` and `ENGINE_VERSION`; the statewide map's
+answer as the second run; both runs when the two value sources disagree by
+more than 3 times (rule G), and the karst storage runs (rule F) when
+present; the well, drought and nearby-pumping lines; a ring map and a drop
+profile, numbered Figure 7.N with their keys; and "Open in Drawdown".
+
+Outcomes other than a result: `off` (not included; the section says how to
+include it), `missing` (no place or no amount; it says which), `offline`
+(the OFFLINE sentence above), `error`, and `no-answer` (the engine gave no
+drop and says why). Offline (the installed app or the offline download,
+neither of which holds Plate 8), the section shows the OFFLINE sentence.
+
+`run(survey)` gives `{ state, link, inputs: { lat, lon, rate_gpd, days,
+depth_ft, depth_suggested }, at_mi, worst_ft, central_ft, range_ft: { low,
+high }, rating, site_test_needed, disagreement, engine_version,
+values_version, values_source, data_date }` when there is a result, and
+`{ state, link }` otherwise.
+
+### The handoff to Plate 8 and back
+
+`openLink(survey)` returns
+
+    drawdown/index.html#/site?lat=<>&lon=<>&depth=<ft>&rate=<gal/day>&days=<>&from=survey&back=<encodeURIComponent(survey address)>
+
+with the tool's own short names (`js/store.js`): `depth` is left out when
+the survey gives none, so Plate 8 chooses it, and `rate` when the survey
+gives no amount. Plate 8 reads `from=survey`, shows the strip of values
+carried over (and says which fell back to its own defaults), and points
+"Return to Plate 7" at `../index.html` plus the `back` value (default
+`#/survey`), which reopens the survey at section 7.4 with the form as it
+was. `tests/ui/test_survey_handoff.py` runs the trip both ways and checks
+that section 7.4 and Plate 8 give the same numbers.
+
+## 8. Review packet, run receipt and `HubSurvey`
+
+### `HubSurveyPacket` (`js/survey-packet.js`)
+
+| Call | What it does |
+|---|---|
+| `HubSurveyPacket.mount(toolbar, survey)` | `js/survey.js` (Plate 7) and `js/report.js` (the printable report) call it when a report is drawn. It adds **Review packet and run receipt**: the printable packet opens in a new tab (`packet/packet.html#r=<receipt>`) and the toolbar then offers the run receipt link. |
+| `HubSurveyPacket.reopen(params)` | `js/survey.js` calls it when Plate 7 opens with `run=` in its address (`index.html#/survey?run=<receipt>`). It reads and checks the receipt, puts the saved scenario back in the form, shows the saved results, and offers **Re-check with today's data**, which runs the same scenario again and sets the saved run and today's run side by side. `recheck=1` in the address does that on opening. |
+| `HubSurveyPacket.runOf(survey)` | A promise of the survey's run, as the receipt carries it. |
+
+A survey's run is `{ kind: "survey", inputs, results, data_dates,
+engine_version, values_version, sources, made }`: the scenario as entered
+(inputs), the key facts the saved-survey package keeps (results,
+`summary_of` in `analysis/review.py`), the date of every data file the
+survey read, the survey engine's version and the sources by name. When
+section 7.4 is on, the numbers `HubSurveyDrawdown.run` gives are added with
+the drawdown engine's and the values' versions; when it has none, the run
+says why.
+
+The receipt format, the packet page and the comparison are shared with
+Plate 8 (`site/packet/receipt.js`, `packet.js`, `recheck.js`; see
+docs/FRONTEND.md). The comparison counts a result as changed at 3
+significant figures, the precision shown; whole numbers, words, dates and
+versions exactly; a value missing from one run counts as a change and reads
+"not available" there. A receipt can come from anyone, so every value from
+it is set as text, never as HTML. A damaged or cut-short receipt is said in
+plain words. Nothing is sent anywhere.
+
+### `HubSurvey` (`js/survey.js`)
+
+| Call | What it does |
+|---|---|
+| `HubSurvey.run(scenario)` | Put a scenario in the form and run the survey on today's data; a promise of the finished result (rejected with the reason when it cannot run). |
+| `HubSurvey.show(scenario, result)` | Put a scenario in the form and show a finished result without running anything (true), or, when `result` is not a whole survey result (a receipt keeps key results only), clear the results and return false, so the caller shows its own. |
+| `HubSurvey.current()` | The survey on screen, `{ scenario, result, address }`, or `null`. |
+| `HubSurvey.runSlot()` | The empty box at the top of the plate for a reopened run's saved results and its comparison. |

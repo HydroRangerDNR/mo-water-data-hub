@@ -1,20 +1,36 @@
 /*
-  Drought tab (#/drought).
+  Plate 6, Drought (#/drought), in the State water atlas's form.
 
   Shows the U.S. Drought Monitor for each Missouri county this week, and
   Missouri's drought over the past two years. Missouri has 114 counties and
   one independent city, the City of St. Louis; the Drought Monitor lists
   the city with the counties, so counts read "114 counties and the City
   of St. Louis", never "115 counties".
-    - Headline (beside the map): counties with any moderate drought or
-      worse and the statewide share of area in drought; under the map, the
-      full row adds how many counties got worse or better over 4 weeks.
-    - Map: each county colored by its main drought category, in the
-      official U.S. Drought Monitor colors, with a hatching per category
-      that gets denser as drought gets worse, so the map also reads
-      without color. Every category has its name in the map key (which
-      counts the counties in each), the table and the county's popup.
-    - Filters: climate division and main drought category.
+
+  The plate is drawn by HubUI.explorer (js/components.js), which sets the
+  atlas plate: the plate head, Figure 6.1 (the map in its frame), the rail,
+  the counting map key, the table figure with its CSV download, and the
+  notes. This file gives it the drought's parts:
+    - Head: "Plate 6. Drought in Missouri's counties, <map date>". The
+      sentence under it has two blanks (HubAtlas.blank), the climate
+      division and the drought category; each is the same choice as the
+      matching filter in the rail, and the two are kept in step both ways.
+      On the right: the Drought Monitor map date and its source.
+    - Rail: the answer (counties with any moderate drought or worse) and
+      Missouri's share of area in drought now, 4 weeks and a year earlier;
+      the filters; the key that counts the counties in each category; the
+      chosen county's details; "Ask next".
+    - Figure 6.1, the map: each county colored by its main drought
+      category, in the official U.S. Drought Monitor colors, with a
+      hatching per category that gets denser as drought gets worse, so the
+      map also reads without color. Hovering a county shows its name and
+      category; clicking chooses it and never moves or zooms the map.
+    - Figure 6.2, under the map: Missouri's area in each category, week by
+      week for the last two years (drought_state.json), with the numbers
+      as a table.
+    - Under the body: the full row of numbers (latest back to a year ago,
+      with the counties that got worse or better over 4 weeks), Figure
+      6.3, the table of counties, and the notes and sources.
     - Table: the same counties, sortable: main drought category, the share
       of area in each category, D1 to D4 percent, the Drought Severity and
       Coverage Index and its 4-week change. By default the worst counties
@@ -30,23 +46,28 @@
   Drought Monitor publishes. A county moving from D3 to D4 shows as worse
   even when its share in D1 to D4 stays at 100%. trend_4wk says "Worse" or
   "Better" when the index moved more than 5 points, else "No change".
-    - Details: one county's shares as bars with their numbers written out.
-    - Chart: Missouri's area in each category, week by week, for the last
-      two years (drought_state.json), with the numbers as a table.
-  A link such as #/drought?id=29001 opens the tab with that county chosen.
+  A link such as #/drought?id=29001 opens the plate with that county chosen.
+
+  Every number comes from the data files; a missing value reads "not
+  available", never zero.
 
   Data: missouri_counties.geojson, drought_by_county.json and
   drought_state.json (see docs/DATA_CONTRACT.md).
+  Styles: css/plates/drought.css (this plate only) and the atlas's shared
+  css/atlas/ and views.css.
 */
 "use strict";
 
 (function () {
   const ui = window.HubUI;
+  const atlas = window.HubAtlas;
   const esc = (text) => escapeHtml(text);
   const scale = ui.droughtScale;
   let explorer = null;
   let mapDate = null; // the Drought Monitor map date: the change columns count back from it
 
+  const PLATE_TITLE = "Drought in Missouri's counties";
+  const PUBLISHER = "National Drought Mitigation Center, USDA and NOAA";
   const MAIN_LABEL = "Main drought category";
   const MAIN_NOTE = "The category covering the most area among None and D0 to D4; a tie goes to the worse category.";
   const INDEX_NAME = "Drought Severity and Coverage Index";
@@ -87,7 +108,7 @@
   const divisionNumber = (value) => Number((String(value).match(/\((\d+)\)/) || [])[1]) || 99;
 
   // The map key's classes: None, D0 to D4, then "not available". The
-  // hatching patterns they use are drawn once at the top of the tab.
+  // hatching patterns they use are drawn once at the top of the plate.
   const KEY_CLASSES = [
     ...scale.categories.map((c) => ({ id: String(c.cls), symbol: scale.swatch(c.cls), name: scale.label(c.cls), range: null })),
     { id: "na", symbol: scale.swatch(null), name: "Not available", range: null },
@@ -98,7 +119,9 @@
   }));
 
   /* The table columns. The change headers carry the dates they run
-     between, so they are built once the map date is known. */
+     between, so they are built once the map date is known. The index's
+     header uses the short name the popup uses ("Drought index"); the
+     table's caption and the CSV give its full name. */
   function columnsFor(date) {
     const span4 = changeSpan(4, date);
     const span12 = changeSpan(12, date);
@@ -109,7 +132,7 @@
       // Sorted by the value as shown (one decimal), so 100.01 and 100.0 tie
       // and the worse main category decides, as a reader would expect.
       { key: "d1_d4", label: "D1 to D4 (%)", type: "number", value: (r) => (ui.isMissing(r.d1_d4) ? null : Math.round(r.d1_d4 * 10) / 10), text: (r) => ui.number(r.d1_d4, 1), csv: (r) => r.d1_d4 },
-      { key: "dsci", label: `${INDEX_NAME} (0 to 500)`, type: "number", text: (r) => ui.number(r.dsci, 0) },
+      { key: "dsci", label: "Drought index (0 to 500)", csvLabel: `${INDEX_NAME} (0 to 500)`, type: "number", text: (r) => ui.number(r.dsci, 0) },
       {
         key: "dsci_change_4wk", label: `Index change${span4 ? `, ${span4}` : ", 4 weeks"}`, type: "number", text: indexChangeText,
         csv: (r) => r.dsci_change_4wk, csvLabel: `${INDEX_NAME}, change over 4 weeks${span4 ? ` (${span4})` : ""} (index points)`,
@@ -159,13 +182,18 @@
     return r.name;
   }
 
-  /* The headline beside the map (the sentence and Missouri's share in
-     drought now, 4 weeks and a year earlier), the full row under it (with
-     the counties that got worse or better) and the notes. */
+  /* The answer at the top of the rail (the count of counties with any
+     moderate drought or worse, in bold, as the atlas's answers are set),
+     Missouri's share in drought now, 4 weeks and a year earlier, the full
+     row under the body (with the counties that got worse or better), and
+     the notes. */
   function summaryParts(countyFile, stateFile) {
     const sum = ui.summaries.drought(countyFile, stateFile);
+    const n = sum.counties.withDrought;
+    const answer = `<b>${esc(n.toLocaleString("en-US"))}</b> of Missouri's ${esc(ui.countiesText(sum.counties.total, sum.counties.hasCity))} ` +
+      `${n === 1 ? "has" : "have"} some area in moderate drought or worse (D1 to D4).`;
     return {
-      headline: `<p class="hub-lead">${esc(sum.lead)}</p>
+      headline: `<p class="hub-lead">${answer}</p>
         ${ui.statRow(sum.items.slice(0, 3), { label: "Missouri's area in moderate drought or worse" })}`,
       summary: ui.statRow(sum.items, { label: "Drought in Missouri, latest back to a year ago" }),
       notes: `${ui.asOf(sum.counties.mapDate, { what: "Drought Monitor map", source: ui.fileSource(countyFile) })}
@@ -173,43 +201,210 @@
     };
   }
 
-  /* The statewide chart under the table: two years of weekly shares. */
+  // ---- The editable sentence ------------------------------------------------------------
+  /*
+    The sentence under the title: "Showing [every drought category] in
+    [all of Missouri], county by county." Each blank is the same choice as
+    one of the rail's filters (the explorer's drop-downs,
+    #drought-filter-<key>). Choosing in either one sets the other, so the
+    sentence always says what the map shows. The words are kept short so
+    the sentence stays on one line at 1440 and 1280 pixels.
+  */
+  const BLANKS = [
+    { key: "category", label: "Drought category shown", allLabel: "every drought category", words: categoryWords },
+    { key: "division", label: "Climate division shown", allLabel: "all of Missouri", words: divisionWords },
+  ];
+  const blanks = new Map(); // filter key -> the blank's <select>
+  let syncing = false; // true while a blank is set from its filter, so it does not set the filter back
+
+  /* A category filter value as words in the sentence: "D2 Severe drought". */
+  function categoryWords(value) {
+    if (value === "__none__") return "no category";
+    const cls = Number(value);
+    return cls < 0 ? "no drought (None)" : scale.label(cls);
+  }
+
+  /* A climate division filter value as words: the division's own name, "West Ozarks (4)". */
+  function divisionWords(value) {
+    return value === "__none__" ? "no climate division" : String(value);
+  }
+
+  /* The sentence, with its two blanks (disabled until the data arrive). */
+  function makeSentence() {
+    const parts = {};
+    for (const b of BLANKS) {
+      const blank = atlas.blank({
+        id: `drought-blank-${b.key}`, label: b.label, value: "",
+        options: [{ value: "", label: b.allLabel }],
+        onChange: (value) => setFilter(b.key, value),
+      });
+      blank.disabled = true;
+      blanks.set(b.key, blank);
+      parts[b.key] = blank;
+    }
+    return ["Showing ", parts.category, " in ", parts.division, ", county by county."];
+  }
+
+  /* A blank was changed: set the matching filter, which redraws the map,
+     table and key (the explorer listens for its change). */
+  function setFilter(key, value) {
+    if (syncing) return;
+    const filter = document.getElementById(`drought-filter-${key}`);
+    if (!filter || filter.value === value) return;
+    filter.value = value;
+    filter.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  /* Set a blank to its filter's value (after the filter or "Clear
+     filters" changed it). The change event lets the blank fit its width. */
+  function syncBlank(key) {
+    const blank = blanks.get(key);
+    const filter = document.getElementById(`drought-filter-${key}`);
+    if (!blank || !filter || blank.value === filter.value) return;
+    syncing = true;
+    blank.value = filter.value;
+    blank.dispatchEvent(new Event("change"));
+    syncing = false;
+  }
+
+  /* Once the filters have their choices, give each blank the same
+     choices in words, and keep the two in step. */
+  function fillBlanks(container) {
+    for (const b of BLANKS) {
+      const blank = blanks.get(b.key);
+      const filter = document.getElementById(`drought-filter-${b.key}`);
+      if (!blank || !filter) continue;
+      blank.replaceChildren(...[...filter.options].map((o) => {
+        const option = document.createElement("option");
+        option.value = o.value;
+        option.textContent = o.value === "" ? b.allLabel : b.words(o.value);
+        return option;
+      }));
+      blank.disabled = filter.disabled;
+      syncing = true;
+      blank.value = filter.value;
+      blank.dispatchEvent(new Event("change"));
+      syncing = false;
+    }
+    if (container.dataset.droughtSync) return;
+    container.dataset.droughtSync = "on";
+    // A filter changed (by the visitor, or by a blank): the blank follows.
+    container.addEventListener("change", (event) => {
+      const m = event.target && event.target.id ? event.target.id.match(/^drought-filter-(\w+)$/) : null;
+      if (m) syncBlank(m[1]);
+    });
+    // "Clear filters" resets the drop-downs without a change event, so the
+    // blanks are set again after its own click handler has run.
+    container.addEventListener("click", (event) => {
+      if (event.target && event.target.closest && event.target.closest(".hub-clear")) for (const b of BLANKS) syncBlank(b.key);
+    });
+  }
+
+  // ---- Captions and the foot ------------------------------------------------------------
+
+  /* Figure 6.1's caption, with the map date once it is known. */
+  function mapCaption(date) {
+    const who = countyTotal ? `Each of Missouri's ${totalText(countyTotal)}` : "Each Missouri county";
+    const when = ui.isMissing(date) ? "" : ` on the map of ${atlas.longDate(date)}`;
+    return `${who}, shaded by its main U.S. Drought Monitor category${when}. The hatching gets denser as drought gets worse, ` +
+      "so the map also reads without color. Hover a county for its name; clicking chooses it and never moves the map. " +
+      `Drought: U.S. Drought Monitor (${PUBLISHER}). County lines: U.S. Census Bureau.`;
+  }
+
+  const TABLE_CAPTION = "The same counties as the map, one row each, worst first: most area in D1 to D4, then the worse main " +
+    `category. The drought index is the ${INDEX_NAME} (0 to 500, higher is worse). Choose a row to mark it on the map and ` +
+    "see its details; \"Download table (CSV)\" saves the rows shown.";
+
+  /* The plate's foot: its sources and date at the left, when the map is made at the right. */
+  function fillFoot(container, date) {
+    const parts = container.querySelectorAll(".at-foot > p");
+    if (parts.length < 2) return;
+    const when = ui.isMissing(date) ? `Drought Monitor map date ${ui.NA}.` : `Drought Monitor map of ${ui.dateText(date)}.`;
+    parts[0].textContent = `${when} Source: U.S. Drought Monitor; county lines, U.S. Census Bureau.`;
+    parts[1].textContent = "Published each Thursday for conditions as of the Tuesday before.";
+  }
+
+  // ---- Figure 6.2: two years of statewide drought ---------------------------------------
+
+  /* The statewide chart, under the map: Missouri's area in each
+     category, week by week, for the last two years. */
   function drawStateChart(stateFile) {
-    const box = document.createElement("section");
-    box.className = "panel hub-trendbox";
-    box.setAttribute("aria-labelledby", "drought-trend-title");
-    box.innerHTML = `<h3 class="hub-panel-title" id="drought-trend-title">Missouri's area in drought, past two years</h3>
-      ${ui.legend("Chart legend: drought categories", scale.categories.filter((c) => c.cls >= 0).map((c) => ({ symbol: ui.swatch(c.color), text: scale.label(c.cls) })))}
-      <div class="hub-chart-slot"></div>`;
-    explorer.extraEl.appendChild(box);
-    const slot = box.querySelector(".hub-chart-slot");
     const state = ui.droughtStatewide(stateFile);
-    if (!state.weeks.length) {
+    const weeks = state.weeks;
+    const section = document.createElement("section");
+    section.className = "at-section drought-trend";
+    section.setAttribute("aria-labelledby", "drought-trend-title");
+    section.innerHTML = `<h3 class="at-section__title" id="drought-trend-title">Missouri's area in drought, week by week</h3>`;
+    const bands = scale.categories.filter((c) => c.cls >= 0);
+    const body = document.createElement("div");
+    // The legend is drawn only with the chart it explains.
+    const legend = weeks.length ? ui.legend("Chart legend: drought categories", bands.map((c) => ({ symbol: ui.swatch(c.color), text: scale.label(c.cls) }))) : "";
+    body.innerHTML = `${legend}<div class="hub-chart-slot"></div>`;
+    const first = weeks.length ? weeks[0].map_date : null;
+    const last = weeks.length ? weeks[weeks.length - 1].map_date : null;
+    const caption = weeks.length
+      ? `Each week's U.S. Drought Monitor map from ${ui.dateText(first)} to ${ui.dateText(last)}, ${weeks.length.toLocaleString("en-US")} weeks. ` +
+        "Each band is drawn on top of the worse ones, so the top edge of the yellow band is the share of Missouri in D0 or worse. " +
+        `Source: U.S. Drought Monitor statewide statistics (${PUBLISHER}).`
+      : `Weekly statewide shares: ${ui.NA}.`;
+    const fig = atlas.figure({ plate: atlas.plateNo("drought") || 6, title: "Percent of Missouri's area in each drought category.", caption, body });
+    section.appendChild(fig);
+    explorer.belowMapEl.appendChild(section);
+    const slot = body.querySelector(".hub-chart-slot");
+    if (!weeks.length) {
+      slot.classList.add("is-empty");
       slot.innerHTML = ui.emptyHtml("The statewide drought history is not available yet.",
-        "This chart needs the weekly statewide file (drought_state.json), which is not published yet. The county map and table above are current.");
+        "This chart needs the weekly statewide file (drought_state.json), which is not published yet. The county map and table are current.");
       return;
     }
     ui.bandChart(slot, {
       title: "Percent of Missouri's area in each drought category, weekly",
       yLabel: "Percent of Missouri's area",
-      rows: state.weeks.map((w) => ({ date: w.map_date, values: w })),
-      bands: scale.categories.filter((c) => c.cls >= 0).map((c) => ({ key: c.key, label: c.code, color: c.color })),
+      rows: weeks.map((w) => ({ date: w.map_date, values: w })),
+      bands: bands.map((c) => ({ key: c.key, label: c.code, color: c.color })),
       totalFrom: 1,
       totalLabel: "D1 to D4",
       step: "week",
-      note: `Each band is drawn on top of the worse ones, so the top edge of the yellow band is the share of Missouri in D0 or worse. ${ui.fileDate(stateFile) ? `Data as of ${ui.dateText(ui.fileDate(stateFile))}.` : ""}`,
     });
   }
 
+  // ---- Hover names on the map -----------------------------------------------------------
+  /*
+    The county layer (HubUI.areaLayer) labels only the chosen county, so
+    the plate adds its own hover name: one tooltip that follows the
+    pointer over a county ("Taney County: D4 Exceptional drought") and
+    closes when it leaves. It is separate from the chosen county's label,
+    never takes a click, and never moves the map.
+  */
+  function addHoverNames(map, records) {
+    const byId = new Map(records.map((r) => [String(r.id), r]));
+    const tip = L.tooltip({ direction: "top", offset: [0, -12], className: "hub-map-label drought-hover", opacity: 1, interactive: false });
+    map.eachLayer((shape) => {
+      const f = shape.feature;
+      if (!f || !f.properties || !f.properties.geoid || typeof shape.getLatLngs !== "function") return;
+      const r = byId.get(String(f.properties.geoid)) || {};
+      const text = `${r.name || f.properties.name || f.properties.geoid}: ${scale.label(r.dm_class)}`;
+      shape.on("mouseover mousemove", (event) => {
+        tip.setContent(esc(text));
+        tip.setLatLng(event.latlng);
+        if (!map.hasLayer(tip)) map.openTooltip(tip);
+      });
+      shape.on("mouseout", () => map.closeTooltip(tip));
+    });
+  }
+
+  // ---- Loading ------------------------------------------------------------------------------
+
   /* Load the county outlines and the drought files, then fill the map, table and key (or say what
      is missing). */
-  async function loadData() {
+  async function loadData(container) {
     const [shapes, countyFile, stateFile] = await Promise.all([
       ui.load("missouri_counties.geojson"), ui.load("drought_by_county.json"), ui.load("drought_state.json"),
     ]);
     if (!shapes || !Array.isArray(shapes.features) || !countyFile || !countyFile.data) {
       explorer.fail(ui.emptyHtml("County drought data are not available right now.",
-        "The county outlines or the county drought file could not be loaded. Other tabs still work; try this one again later."));
+        "The county outlines or the county drought file could not be loaded. Other plates still work; try this one again later."));
+      fillFoot(container, null);
       drawStateChart(stateFile);
       return;
     }
@@ -237,14 +432,20 @@
     countyTotal = records.length;
     mapDate = ui.droughtCounties(countyFile).mapDate;
     config.columns = columnsFor(mapDate);
-    explorer.setData(records, summaryParts(countyFile, stateFile), { dataDate: mapDate });
+    // The chart goes under the map first, so it is Figure 6.2 and the
+    // table (made by the explorer) Figure 6.3, in reading order.
     drawStateChart(stateFile);
+    explorer.setData(records, summaryParts(countyFile, stateFile), { dataDate: mapDate });
+    fillBlanks(container);
+    fillFoot(container, mapDate);
   }
 
   const config = {
     id: "drought",
-    title: "Drought",
-    subtitle: "The main U.S. Drought Monitor category in each Missouri county, and how it changed; map of",
+    title: PLATE_TITLE,
+    sentence: null, // made in mount(): the blanks are elements
+    dateLabel: "Map of",
+    meta: "Source: U.S. Drought Monitor.",
     noun: { one: "county", many: "counties" },
     totalText,
     loadingText: "Loading the Drought Monitor",
@@ -253,10 +454,19 @@
     summaryItems: ui.summaryItems.drought(),
     help: HELP,
     mapLabel: "Map of Missouri counties colored and hatched by their main U.S. Drought Monitor category. Every county is also in the table below.",
+    mapCaption,
+    tableCaption: TABLE_CAPTION,
+    askNext: [
+      { question: "Which rivers are lowest for the date?", plate: 4 },
+      { question: "Are groundwater levels rising or falling?", plate: 5 },
+      { question: "How full are the lakes?", plate: 2 },
+      { question: "How dry is the county around one site?", plate: 7 },
+    ],
+    foot: ["", ""],
     // The hatching patterns the map, its key, the table and the details use.
     defsHtml: scale.patternDefs(),
     key: {
-      title: "Map key: main drought category",
+      title: "Key: main drought category",
       caption: "Missouri's counties and the City of St. Louis by main drought category",
       classes: KEY_CLASSES,
       classOf: (r) => (scale.of(r.dm_class) ? String(r.dm_class) : "na"),
@@ -264,10 +474,10 @@
       countLabel: "Counties",
       // The total includes the City of St. Louis, so the row says so.
       totalLabel: (filtered) => (filtered ? "Shown" : totalText(countyTotal)),
-      note: (date) => `Main category: ${MAIN_NOTE.charAt(0).toLowerCase()}${MAIN_NOTE.slice(1)} Drought Monitor map of ${ui.dateText(date)}; source: National Drought Mitigation Center, USDA and NOAA.`,
+      note: (date) => `Main category: ${MAIN_NOTE.charAt(0).toLowerCase()}${MAIN_NOTE.slice(1)} Drought Monitor map of ${ui.dateText(date)}; source: ${PUBLISHER}.`,
     },
     caption: "Counties, share of area in each drought category",
-    tableTitle: "Counties: drought categories and change",
+    tableTitle: "Every county: drought categories and change",
     emptyDetails: ui.emptyHtml("No county selected.", "Choose a county on the map or in the table to see how much of it is in each drought category and how that changed."),
     filters: [
       { key: "division", label: "Climate division", allLabel: "All of Missouri", value: (r) => r.climate_division, missingLabel: "Division not available", order: divisionNumber },
@@ -320,6 +530,7 @@
         onSelect,
       });
     },
+    afterLayer: (map, layer, records) => addHoverNames(map, records),
   };
 
   window.Hub = window.Hub || {};
@@ -328,9 +539,10 @@
     id: "drought",
     label: "Drought",
     mount(container, params) {
+      config.sentence = makeSentence();
       explorer = ui.explorer(container, config);
       explorer.params(params);
-      loadData();
+      loadData(container);
     },
     update(params) {
       if (explorer) explorer.params(params);

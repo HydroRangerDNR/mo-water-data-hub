@@ -1,75 +1,102 @@
 /*
   Turning a report (from the Python analysis) into HTML.
 
-  Shared by the Site survey tab and the printable report (report.html), so
-  both always show the same thing. Every result is a real HTML table with a
-  caption and column headers, which screen readers can navigate.
+  Shared by Plate 7, the Site survey (js/survey.js), and its printable
+  report (report.html, js/report.js), so both always show the same thing.
+  Every result is a real HTML table with a caption and column headers,
+  which screen readers can navigate.
 
   The report is arranged by the questions a reviewer asks of a scenario
-  (REPORT_GROUPS below): scenario and border, river and flow, groundwater
-  and wells, drawdown screening (only when it was turned on), drought,
-  existing uses, the evidence board, everything found, and the sources and
-  data dates. Each group holds the engine's sections for that question,
-  with their graphics (drawn by js/graphics.js, each with its own table),
-  tables, notes and sources. The words describe; nothing rates the
-  scenario or decides anything about a permit.
+  (REPORT_GROUPS below), numbered as sections of the plate: 7.1 scenario
+  and border, 7.2 river and flow, 7.3 groundwater and wells, 7.4 drawdown
+  (the drawdown engine shared with Plate 8), 7.5 drought, 7.6 existing
+  uses, 7.7 the evidence board, 7.8 everything found and 7.9 the sources
+  and data dates. Each group holds the engine's sections for that
+  question, with their graphics (drawn by js/graphics.js, each with its
+  own table), tables, notes and sources. The words describe; nothing rates
+  the scenario or decides anything about a permit.
+
+  Section 7.4 is not drawn from the Python result. The Python drawdown
+  screening (analysis/drawdown.py) is no longer asked for (DEC-86); this
+  file draws the section's head (its number, title, Draft stamp and the
+  drawdown draft sentence, HubDraft.DRAWDOWN) and leaves an empty box,
+  which js/survey-drawdown.js (window.HubSurveyDrawdown) fills with the
+  shared engine's results: mountSurveyDrawdown below hands it over.
 
   The survey map's key (surveyKeyHtml) is drawn in the same ruled form as
   the data tabs' map keys (.hub-keytable in css/views.css): each symbol,
   what it is, and how many of each the map shows. Its symbols come from
   LEGEND_ITEMS and COLORS in mapview.js, which also draws the map, so the
   key and the map can never differ.
+
+  Shared helpers for the survey and its parts (used by js/survey.js,
+  js/report.js and the section 7.4 and review packet scripts):
+    drawdownSettings(scenario)  the scenario's section 7.4 settings,
+                                { enabled, depth_ft, days, days_basis }
+    surveyOf(report)            { scenario, result, address }, the survey
+                                handed to section 7.4 and the review packet
+    reportSections(report)      the numbered sections, with a short line
+                                for each, for "The report" list on Plate 7
+    mountSurveyDrawdown(root, survey, { paper })
+                                hands section 7.4's box to HubSurveyDrawdown
+    numberFigures(root)         "Figure 7.N." on every figure, in reading order
 */
 "use strict";
 
 // The public text of the statute, which every quotation links to.
 const STATUTE_URL = "https://revisor.mo.gov/main/OneSection.aspx?section=640.406";
 
+// The plate these sections belong to: section 7.4 is "Plate 7, section 7.4".
+const SURVEY_PLATE = 7;
+
 /*
-  The report's groups, in reading order. For each group: its id, title, a
-  line saying what it answers, the engine sections it holds (by section
-  id, in order), and which graphic goes with which section. Tables listed
-  in SCREEN_SKIP are drawn by a graphic with the same rows, so on screen
-  and paper they appear once (the CSV keeps every table).
+  The report's groups, in reading order. For each group: its section
+  number on Plate 7, id, title, a line saying what it answers, the engine
+  sections it holds (by section id, in order), and which graphic goes with
+  which section. Tables listed in SCREEN_SKIP are drawn by a graphic with
+  the same rows, so on screen and paper they appear once (the CSV keeps
+  every table). The drawdown group (7.4) holds no Python section: it is
+  drawn by the shared drawdown engine (drawdownGroupNode).
 */
 const REPORT_GROUPS = [
-  { id: "border", title: "Scenario and border",
+  { no: "7.1", id: "border", title: "Scenario and border",
     what: "Each point of the scenario, its distance from Missouri's state line and its county",
     sections: ["scenario", "location"] },
-  { id: "river", title: "River and flow",
+  { no: "7.2", id: "river", title: "River and flow",
     what: "The traced river by river mile, today's flows and the long-term record",
     sections: ["surface", "river", "flow"] },
-  { id: "groundwater", title: "Groundwater and wells",
+  { no: "7.3", id: "groundwater", title: "Groundwater and wells",
     what: "Observation wells, well records by distance and the private well estimate",
     sections: ["groundwater", "wells"], borrow: [["uses", "private"]] },
-  { id: "drawdown", title: "Drawdown screening",
-    what: "Rings of equal estimated drop, a cross-section and every nearby well record, for the main withdrawal point",
-    sections: ["drawdown"], optional: true },
-  { id: "drought", title: "Drought",
+  { no: "7.4", id: "drawdown", title: "Drawdown screening", draft: true,
+    what: "How far water could drop in wells around the main withdrawal point, from the same drawdown engine as Plate 8",
+    sections: [] },
+  { no: "7.5", id: "drought", title: "Drought",
     what: "The weekly Drought Monitor map and the governor's drought orders, as separate facts",
     sections: ["drought", "declarations"] },
-  { id: "uses", title: "Existing uses",
+  { no: "7.6", id: "uses", title: "Existing uses",
     what: "Power plants, public water systems and people near the site",
     sections: ["uses"] },
-  { id: "evidence", title: "Evidence board",
+  { no: "7.7", id: "evidence", title: "Evidence board",
     what: "The facts above, filed under the parts of § 640.406 RSMo they bear on; none is rated",
     sections: ["evidence"] },
-  { id: "found", title: "Everything found",
+  { no: "7.8", id: "found", title: "Everything found",
     what: "Every record the survey found in the radius and along the river",
     sections: ["search"] },
 ];
+// The last section, written by sourcesGroupNode.
+const SOURCES_GROUP = { no: "7.9", id: "sources", title: "Sources and data dates" };
 // Graphic(s) drawn at the top of a section, by section id: [HubGraphics function, graphics key].
 const SECTION_GRAPHICS = {
   scenario: [["borderRuler", "border"]],
   river: [["riverProfile", "profile"]],
   flow: [["flowContext", "flow"]],
   wells: [["wellsByBand", "wells_bands"]],
-  drawdown: [["drawdownPlan", "drawdown"], ["drawdownSection", "drawdown"], ["drawdownTable", "drawdown"]],
   evidence: [["evidenceBoard", "evidence"]],
 };
 // Tables a graphic already shows in full (with its own table), left out on screen and paper.
 const SCREEN_SKIP = new Set(["scenario/border_points", "river/profile", "wells/wells_bands", "wells/wells_public",
-  "drawdown/drawdown_wells", "drawdown/drawdown_rings", "evidence/evidence"]);
+  "evidence/evidence"]);
 
 /* A table wider than this many columns, with no more than TURN_MAX_ROWS
    rows, is printed turned on its side (see turnedTableHtml), so it fits
@@ -82,6 +109,13 @@ function printsTurned(columnCount, rowCount) {
   return columnCount >= TURN_MIN_COLUMNS && rowCount > 0 && rowCount <= TURN_MAX_ROWS;
 }
 
+/* Survey columns that hold short codes and dates ("EO 25-34", "2025-11-26")
+   besides the ones format.js isNoWrapColumn knows. Kept on one line, so
+   they never break at the hyphen; the long words beside them take the rest
+   of the width. */
+const SURVEY_NOWRAP_COLUMNS = new Set(["order", "signed", "ends"]);
+const keepsOneLine = (key) => isNoWrapColumn(key) || SURVEY_NOWRAP_COLUMNS.has(key);
+
 /* One results table. idPrefix keeps ids unique when a table appears twice on a page. */
 function tableHtml(table, idPrefix = "table-") {
   if (!table.rows.length) {
@@ -91,7 +125,7 @@ function tableHtml(table, idPrefix = "table-") {
   // Each cell's words and its classes (right-aligned number, kept on one line, "not available").
   const cellOf = (c, row) => {
     const text = formatCell(c.key, row[c.key]);
-    const cls = [numeric.has(c.key) ? "num" : "", isNoWrapColumn(c.key) ? "nowrap" : "",
+    const cls = [numeric.has(c.key) ? "num" : "", keepsOneLine(c.key) ? "nowrap" : "",
       text === NOT_AVAILABLE ? "na" : ""].filter(Boolean).join(" ");
     return { text, cls };
   };
@@ -206,6 +240,31 @@ function surveyKeyHtml(report) {
     </div>`;
 }
 
+/* The survey map's caption (Figure 7.1 on the plate and on the printed
+   report), worded from what the map actually shows: a river is described
+   only when its trace is drawn. */
+function surveyMapCaption(report) {
+  const mapData = report.map;
+  const drawn = (line) => Array.isArray(line) && line.length > 1;
+  const up = drawn(mapData.up_line), down = drawn(mapData.down_line);
+  const points = (report.scenario && report.scenario.points) || [];
+  const others = points.filter((p) => p.role === "withdrawal" && !p.main).length;
+  const endUse = points.some((p) => p.role === "end_use");
+  const shown = ["the main withdrawal point (red ring)", `the ${mapData.radius_mi}-mile search radius`];
+  if (others) shown.push(`${others} other withdrawal point${others === 1 ? "" : "s"} (numbered red squares)`);
+  if (endUse) shown.push("the end use as entered (dashed red ring), with a dotted straight line to it");
+  shown.push("the area within 30 miles of Missouri's state line, on both sides (pale tint)");
+  if (up && down) shown.push("the traced river (solid blue upstream, dashed navy downstream)");
+  else if (up) shown.push("the traced river upstream (solid blue)");
+  else if (down) shown.push("the traced river downstream (dashed navy)");
+  const parts = [`Map of ${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}.`];
+  if (!up && !down) parts.push("No river is drawn because the river trace was not available for this survey.");
+  parts.push(mapData.points.length ? "Every feature on the map is also listed in the tables of this report."
+    : "No streamgage, dam, power plant or observation well is drawn.");
+  parts.push("River trace: U.S. Geological Survey. County and state lines: U.S. Census Bureau.");
+  return parts.join(" ");
+}
+
 /* A section note that quotes the statute ("§ 640.406.2(1): “...”") is set
    as a quotation with its citation and a link to the public text; other
    notes stay a plain list item. The quoted words are kept exactly as the
@@ -250,9 +309,13 @@ function nodeFromHtml(markup) {
               laid out for paper (see PAPER below), with an appendix at the
               end holding everything found, the flows for every month and
               the sources and data dates
+    toc       true (default) to open with a short list of the sections, as
+              links; Plate 7 lists them in its own column instead (false)
+  Section 7.4 is drawn with an empty box for the drawdown engine; call
+  mountSurveyDrawdown once the report is on the page.
   Returns a <div class="survey-groups">.
 */
-function surveyReportNode(report, { level = 3, idPrefix = "", compare = null, paper = false } = {}) {
+function surveyReportNode(report, { level = 3, idPrefix = "", compare = null, paper = false, toc = true } = {}) {
   const h = (n) => `h${Math.min(6, n)}`;
   const byId = new Map(report.sections.map((s) => [s.id, s]));
   const graphics = report.graphics || {};
@@ -271,19 +334,24 @@ function surveyReportNode(report, { level = 3, idPrefix = "", compare = null, pa
     root.append(box);
   }
 
-  // The groups this report has (drawdown only when it was turned on). On
-  // paper, "Everything found" goes in the appendix instead.
-  const groups = REPORT_GROUPS.filter((g) => (!g.optional || g.sections.some((id) => byId.has(id))) && !(paper && g.id === "found"));
+  // The groups this report has: every group with a section in the result,
+  // and 7.4 always (so the numbers never shift). On paper, "Everything
+  // found" goes in the appendix instead.
+  const groups = REPORT_GROUPS.filter((g) => (g.id === "drawdown" || g.sections.some((id) => byId.has(id))) && !(paper && g.id === "found"));
   // A short list of the groups, as links, so the reader can jump to one.
-  const tail = paper ? [["appendix", "Appendix: everything found, every month, sources"]] : [["sources", "Sources and data dates"]];
-  const toc = nodeFromHtml(`<nav class="report-toc" aria-label="Report sections"><ol>${groups.map((g) =>
-    `<li><a href="#${idPrefix}group-${g.id}">${escapeHtml(g.title)}</a></li>`).join("")}${tail.map(([id, title]) =>
-    `<li><a href="#${idPrefix}group-${id}">${escapeHtml(title)}</a></li>`).join("")}</ol></nav>`);
-  root.append(toc);
+  if (toc) {
+    const tail = paper ? [["appendix", "", "Appendix: everything found, every month, sources"]] : [["sources", SOURCES_GROUP.no, SOURCES_GROUP.title]];
+    root.append(nodeFromHtml(`<nav class="report-toc" aria-label="Report sections"><ol>${groups.map((g) =>
+      `<li><a href="#${idPrefix}group-${g.id}"><span class="report-no">${g.no}</span> ${escapeHtml(g.title)}</a></li>`).join("")}${tail.map(([id, no, title]) =>
+      `<li><a href="#${idPrefix}group-${id}">${no ? `<span class="report-no">${no}</span> ` : ""}${escapeHtml(title)}</a></li>`).join("")}</ol></nav>`));
+  }
 
-  for (const group of groups) root.append(groupNode(group, report, graphics, level, idPrefix, ctx));
+  for (const group of groups) {
+    root.append(group.id === "drawdown" ? drawdownGroupNode(group, report, level, idPrefix) : groupNode(group, report, graphics, level, idPrefix, ctx));
+  }
   if (!paper) {
     root.append(sourcesGroupNode(report, level, idPrefix));
+    markFigures(root);
     return root;
   }
 
@@ -308,7 +376,218 @@ function surveyReportNode(report, { level = 3, idPrefix = "", compare = null, pa
   }
   appendix.append(sourcesGroupNode(report, level + 1, idPrefix, true));
   root.append(appendix);
+  markFigures(root);
   return root;
+}
+
+/* A group's heading: its section number ("7.4"), its title and, for a
+   draft section, the red Draft stamp. */
+function groupTitleHtml(group) {
+  const stamp = group.draft ? ' <span class="at-draft">Draft</span>' : "";
+  return `<span class="report-no">${escapeHtml(group.no)}</span> ${escapeHtml(group.title)}${stamp}`;
+}
+
+/*
+  Section 7.4, drawdown: the head (number, title, Draft stamp, what it
+  shows), the drawdown draft sentence in its red notice, and an empty box
+  for the shared drawdown engine (class report-drawdown, filled by
+  HubSurveyDrawdown through mountSurveyDrawdown). Until the engine draws,
+  the box says what it is waiting for, or that the visitor left the
+  section out of this survey.
+*/
+function drawdownGroupNode(group, report, level, idPrefix) {
+  const h = `h${Math.min(6, level)}`;
+  const dd = drawdownSettings(report.entered || report.request);
+  const box = nodeFromHtml(`<section class="report-group report-group--drawdown" id="${idPrefix}group-drawdown" aria-labelledby="${idPrefix}group-drawdown-h">
+      <div class="report-group__head">
+        <${h} id="${idPrefix}group-drawdown-h" class="report-group__title" tabindex="-1">${groupTitleHtml(group)}</${h}>
+        <p class="report-group__what">${escapeHtml(group.what)}${dd.enabled ? `, after ${escapeHtml(dd.days.toLocaleString("en-US"))} days of pumping` : ""}.</p>
+      </div></section>`);
+  box.append(drawdownNotice());
+  const holder = nodeFromHtml(`<div class="report-drawdown" data-survey-drawdown></div>`);
+  holder.append(nodeFromHtml(dd.enabled
+    ? `<p class="report-drawdown__wait" data-placeholder>Working out the drawdown at the main withdrawal point with the drawdown engine.</p>`
+    : `<p class="report-drawdown__off" data-placeholder>Not included in this survey. To include it, tick "Include section 7.4, drawdown" in the scenario and run the survey again.</p>`));
+  box.append(holder);
+  return box;
+}
+
+/* The drawdown draft sentence (HubDraft.DRAWDOWN, never retyped) in the
+   atlas's red notice, its first word set as the stamp. The words read as
+   the whole sentence, word for word. */
+function drawdownNotice(sentence = (window.HubDraft && window.HubDraft.DRAWDOWN) || "") {
+  const cut = sentence.indexOf(" ");
+  const notice = document.createElement("p");
+  notice.className = "at-notice report-drawdown__draft";
+  notice.setAttribute("role", "note");
+  const stamp = document.createElement("span");
+  stamp.className = "at-draft";
+  stamp.textContent = cut > 0 ? sentence.slice(0, cut) : sentence;
+  notice.append(stamp, cut > 0 ? sentence.slice(cut) : "");
+  return notice;
+}
+
+/*
+  Hand section 7.4's box to the drawdown engine's part of the survey
+  (js/survey-drawdown.js): HubSurveyDrawdown.mount(box, survey) on Plate 7,
+  HubSurveyDrawdown.print(box, survey) on the printable report (paper).
+  survey: { scenario, result, address } (surveyOf). It is called whether
+  or not the visitor included section 7.4 (survey.scenario.drawdown.enabled);
+  the box already holds a line saying which (marked data-placeholder), and
+  the drawdown part replaces the box's contents when it draws. If it draws
+  nothing (an older copy of that file), the waiting line says the results
+  are not available, so the section never claims to be working forever.
+*/
+function mountSurveyDrawdown(root, survey, { paper = false } = {}) {
+  const box = root && root.querySelector("[data-survey-drawdown]");
+  if (!box) return null;
+  const part = window.HubSurveyDrawdown;
+  const call = part && typeof part[paper ? "print" : "mount"] === "function" ? part[paper ? "print" : "mount"] : null;
+  const stillWaiting = () => box.querySelector(".report-drawdown__wait[data-placeholder]");
+  const giveUp = (why) => {
+    const line = stillWaiting();
+    if (line) line.textContent = why || "The drawdown results are not available on this page.";
+  };
+  if (!call) { giveUp(); return null; }
+  let out = null;
+  try {
+    out = call.call(part, box, survey);
+  } catch (error) {
+    console.warn("Section 7.4 could not be drawn:", error);
+    giveUp("The drawdown could not be worked out here. Open the point in Plate 8, Drawdown, instead.");
+    return null;
+  }
+  if (out && typeof out.then === "function") {
+    out.then(() => giveUp(), (error) => {
+      console.warn("Section 7.4 could not be drawn:", error);
+      giveUp("The drawdown could not be worked out here. Open the point in Plate 8, Drawdown, instead.");
+    });
+  } else {
+    giveUp();
+  }
+  return out;
+}
+
+/*
+  The scenario's section 7.4 settings, the same however the scenario was
+  saved (true or false in older saved surveys; an object now):
+    enabled     the visitor included section 7.4
+    depth_ft    the well depth they gave, or null to let the drawdown
+                engine choose the depth a large well there would use
+    days        days of pumping: the number they gave; else the months of
+                use at 30.4 days a month (when fewer than all 12 are
+                chosen); else 180 days
+    days_basis  "entered", "months" or "default": where days came from
+                (the form leaves the field blank unless it was entered)
+*/
+const DRAWDOWN_DEFAULT_DAYS = 180;
+const DAYS_PER_MONTH = 30.4;
+function drawdownSettings(scenario) {
+  const s = scenario || {};
+  const raw = s.drawdown;
+  const given = raw && typeof raw === "object" ? raw : { enabled: raw === true };
+  const positive = (v) => (v === null || v === undefined || v === "" || !(Number(v) > 0) ? null : Number(v));
+  const depth = positive(given.depth_ft);
+  const months = Array.isArray(s.months) ? s.months.filter((m) => Number(m) >= 1 && Number(m) <= 12) : [];
+  // Days the visitor typed (a scenario from elsewhere that gives days
+  // without saying where they came from counts as typed).
+  const typed = given.days_basis === undefined || given.days_basis === "entered";
+  let days = typed ? positive(given.days) : null;
+  if (days !== null) days = Math.round(days);
+  let basis = "entered";
+  if (days === null && months.length && months.length < 12) { days = Math.round(months.length * DAYS_PER_MONTH); basis = "months"; }
+  if (days === null) { days = DRAWDOWN_DEFAULT_DAYS; basis = "default"; }
+  return { enabled: Boolean(given.enabled), depth_ft: depth, days, days_basis: basis };
+}
+
+/* Section 7.4's settings in words: "a well 1,050 ft deep (as entered),
+   pumping 180 days (the usual screening time)". */
+function drawdownSettingsText(dd) {
+  const depth = dd.depth_ft === null ? "a well at the depth the drawdown engine suggests"
+    : `a well ${dd.depth_ft.toLocaleString("en-US")} ft deep`;
+  const why = { entered: "as entered", months: `the months of use at ${DAYS_PER_MONTH} days a month`, default: "the usual time when all 12 months are chosen" }[dd.days_basis] || "as entered";
+  return `${depth}, pumping ${dd.days.toLocaleString("en-US")} days (${why})`;
+}
+
+/*
+  The survey as the other parts of Plate 7 take it (section 7.4,
+  js/survey-drawdown.js, and the review packet, js/survey-packet.js):
+    scenario  the scenario as entered, with drawdown set to
+              drawdownSettings(...) (lat, lon, gpd is the amount to compare
+              in gallons a day, months, radius_mi, trace_mi and the rest)
+    result    the finished survey (the Python analysis's report, with its
+              saved-survey package in result.package)
+    address   the survey's own address ("#/survey?lat=..&lon=..&section=7.4"),
+              for the trip back from Plate 8: it reopens Plate 7 at section 7.4
+*/
+function surveyOf(report) {
+  if (!report) return null;
+  const entered = report.entered || report.request || {};
+  const scenario = { ...entered, drawdown: drawdownSettings(entered) };
+  return { scenario, result: report, address: surveyAddress(scenario) };
+}
+
+/* Plate 7's address for a scenario's main point, opened at section 7.4. */
+function surveyAddress(scenario) {
+  const q = new URLSearchParams();
+  const lat = Number(scenario && scenario.lat), lon = Number(scenario && scenario.lon);
+  if (Number.isFinite(lat) && Number.isFinite(lon)) { q.set("lat", lat.toFixed(5)); q.set("lon", lon.toFixed(5)); }
+  q.set("section", "7.4");
+  return `#/survey?${q.toString()}`;
+}
+
+/*
+  The numbered sections of a finished report, for "The report" list on
+  Plate 7: [{ no, id, title, line, draft }], line a short fact for the
+  section where one can be said in a few words (null otherwise).
+*/
+function reportSections(report) {
+  const byId = new Set(report.sections.map((s) => s.id));
+  const groups = REPORT_GROUPS.filter((g) => g.id === "drawdown" || g.sections.some((id) => byId.has(id)));
+  const lines = shortLines(report);
+  return [...groups, SOURCES_GROUP].map((g) => ({ no: g.no, id: g.id, title: g.title, draft: Boolean(g.draft), line: lines[g.id] || null }));
+}
+
+/* A few words for some sections, from the report's own numbers. */
+function shortLines(report) {
+  const g = report.graphics || {};
+  const lines = {};
+  const main = ((report.border && report.border.points) || []).find((p) => p.main);
+  if (main && main.county && Number.isFinite(Number(main.miles_to_line))) {
+    lines.border = `${main.county}, ${Number(main.miles_to_line).toFixed(1)} miles from the state line`;
+  }
+  const flow = g.flow || {};
+  if (flow.gage_label && flow.today_cfs !== null && flow.today_cfs !== undefined) {
+    lines.river = `${flow.gage_label}: ${Number(flow.today_cfs).toLocaleString("en-US")} cfs on ${dayText(flow.today_date)}`;
+  } else if (g.profile && g.profile.river_name) {
+    lines.river = g.profile.river_name;
+  }
+  const bands = (g.wells_bands && g.wells_bands.bands) || [];
+  if (bands.length) {
+    const total = bands.reduce((sum, b) => sum + (Number(b.total) || 0), 0);
+    const reach = Math.max(...bands.map((b) => Number(b.to_mi) || 0));
+    lines.groundwater = `${total.toLocaleString("en-US")} well record${total === 1 ? "" : "s"} within ${reach} miles`;
+  }
+  lines.drawdown = drawdownSettings(report.entered || report.request).enabled ? "From the drawdown engine shared with Plate 8" : "Not included in this survey";
+  const drought = (report.headline || []).map((line) => /^Drought category at the site on the U\.S\. Drought Monitor map of (.+?): (.+?)\.?$/.exec(line)).find(Boolean);
+  if (drought) lines.drought = `${drought[2]}, map of ${drought[1]}`;
+  return lines;
+}
+
+/* Mark the report's graphics as the plate's numbered figures (the atlas's
+   "Figure 7.N.", js/atlas.js), so they share one count with Plate 7's map
+   and the figures of section 7.4. */
+function markFigures(root) {
+  for (const fig of root.querySelectorAll(".hg-figure")) {
+    fig.classList.add("at-figure");
+    fig.dataset.plate = String(SURVEY_PLATE);
+  }
+}
+
+/* Write "Figure 7.N." on every numbered figure of the page, in reading
+   order (HubAtlas.renumber when the atlas helpers are on the page). */
+function numberFigures(root = document) {
+  if (window.HubAtlas && typeof window.HubAtlas.renumber === "function") window.HubAtlas.renumber(root);
 }
 
 /* True when the scenario covers every month (or names none, which means all). */
@@ -330,12 +609,9 @@ function groupNode(group, report, graphics, level, idPrefix, ctx, sub = false) {
   const date = groupDate(sections);
   const box = nodeFromHtml(`<section class="report-group report-group--${group.id}${sub ? " report-group--sub" : ""}" id="${idPrefix}group-${group.id}" aria-labelledby="${idPrefix}group-${group.id}-h">
       <div class="report-group__head">
-        <${h(level)} id="${idPrefix}group-${group.id}-h" class="report-group__title" tabindex="-1">${escapeHtml(group.title)}</${h(level)}>
+        <${h(level)} id="${idPrefix}group-${group.id}-h" class="report-group__title" tabindex="-1">${groupTitleHtml(group)}</${h(level)}>
         <p class="report-group__what">${escapeHtml(group.what)}${date ? `; data of <time datetime="${date}">${escapeHtml(dayText(date))}</time>` : ""}</p>
       </div></section>`);
-  if (group.id === "drawdown") {
-    box.append(nodeFromHtml(`<p class="report-screening"><strong>Screening estimate with assumed aquifer values; not a finding.</strong> Turned on in the scenario. The aquifer values are assumed, not measured at the site; an aquifer test would replace them.</p>`));
-  }
   for (const section of sections) box.append(sectionNode(section, report, graphics, level + 1, idPrefix, group, ctx));
   // Tables borrowed from another section (the private well estimate sits with the wells).
   for (const [sectionId, tableId] of group.borrow || []) {
@@ -428,14 +704,13 @@ function diffItemText(item) {
    paper some tables move to the appendix (see PAPER above). */
 function sectionNode(section, report, graphics, level, idPrefix, group, ctx = { paper: false, appendix: [] }) {
   const h = `h${Math.min(6, level)}`;
-  // A section with the same title as its group (Scenario and border,
-  // Drawdown screening) needs no second heading: the group's names it.
+  // A section with the same title as its group (Scenario and border)
+  // needs no second heading: the group's names it.
   const sameTitle = group && section.title === group.title;
   const labelId = sameTitle ? `${idPrefix}group-${group.id}-h` : `${idPrefix}heading-${escapeHtml(section.id)}`;
   const box = nodeFromHtml(`<section class="report-section${sameTitle ? " report-section--lead" : ""}" id="${idPrefix}section-${escapeHtml(section.id)}" aria-labelledby="${labelId}">
       ${sameTitle ? "" : `<${h} id="${labelId}">${escapeHtml(section.title)}</${h}>`}</section>`);
   for (const line of section.summary || []) {
-    if (section.id === "drawdown" && /^Screening estimate/.test(line)) continue; // said once, at the group's head
     box.append(nodeFromHtml(`<p class="section-summary">${escapeHtml(line)}</p>`));
   }
   const G = window.HubGraphics;
@@ -514,7 +789,7 @@ function sourcesGroupNode(report, level, idPrefix, sub = false) {
   const dateHead = `<th scope="col">File</th><th scope="col">Date</th>`.repeat(sub ? 2 : 1);
   return nodeFromHtml(`<section class="report-group report-group--sources${sub ? " report-group--sub" : ""}" id="${idPrefix}group-sources" aria-labelledby="${idPrefix}group-sources-h">
       <div class="report-group__head">
-        <${h(level)} id="${idPrefix}group-sources-h" class="report-group__title" tabindex="-1">Sources and data dates</${h(level)}>
+        <${h(level)} id="${idPrefix}group-sources-h" class="report-group__title" tabindex="-1">${groupTitleHtml(SOURCES_GROUP)}</${h(level)}>
         <p class="report-group__what">Public data only; each source with the date of its data and the day it was downloaded</p>
       </div>
       <div class="table-wrap" role="region" aria-labelledby="${idPrefix}sources-cap" tabindex="0"><table class="sources-table">
@@ -543,7 +818,13 @@ function reportCsv(report) {
     return `"${text.replace(/"/g, '""')}"`;
   };
   const lines = [quote("MoDNR Water Resources Center public-data pilot: site survey"),
+    quote((window.HubDraft && window.HubDraft.SITE) || "DRAFT."),
     quote(`Withdrawal 1 ${report.request.lat}, ${report.request.lon}; radius ${report.request.radius_mi} mi; trace ${report.request.trace_mi} mi`)];
+  // Section 7.4's settings. Its results come from the drawdown engine on
+  // the page (js/survey-drawdown.js), not from these tables.
+  const dd = drawdownSettings(report.entered || report.request);
+  lines.push(quote(`Section 7.4, drawdown: ${dd.enabled ? drawdownSettingsText(dd) : "not included"}`));
+  if (dd.enabled && window.HubDraft) lines.push(quote(window.HubDraft.DRAWDOWN));
   for (const section of report.sections) {
     for (const table of section.tables) {
       lines.push("", quote(`${section.title}: ${table.caption}`));

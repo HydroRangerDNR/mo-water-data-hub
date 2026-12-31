@@ -1,0 +1,61 @@
+<!doctype html>
+<!--
+  Plate 8 of the Missouri Water Data Hub: the drawdown tool, its own page and module, printed in D1's inks on D1's paper.
+  Top to bottom (css/shell.css): the atlas spine (the hub's binding narrowed to one line, with "Return to Plate 7"),
+  the plate's masthead, the DRAFT band (filled in by js/main.js from js/lib/draft.js), the strip that shows what
+  Plate 7 carried over (only after "Open in Drawdown"), then the screen the address asks for (js/main.js).
+  The security policy allows only this site's own files: no inline scripts, so js/early.js does the early loading.
+  The page stays out of search engines (noindex) while the tool is a draft.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>Plate 8. Drawdown (draft) | Missouri Water Data Hub</title>
+<meta name="description" content="Plate 8 of the Missouri Water Data Hub, a draft: how far one pumping well could lower the water in the wells around it, from public data.">
+<meta name="theme-color" content="#1E3A62">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%231E3A62'/%3E%3Cg transform='translate(0.5 2)'%3E%3Cpath fill='%23F2A900' d='M1.0 1.2 19.2 1.0 20.1 2.2 20.6 2.3 20.2 3.8 20.8 6.1 23.7 8.8 24.0 10.7 24.4 11.0 25.0 10.4 26.5 11.1 26.0 11.9 26.1 12.5 25.3 14.1 25.4 14.7 26.4 15.8 27.3 16.2 27.1 16.4 27.2 16.6 27.7 16.5 29.1 17.7 29.3 18.3 29.1 18.6 29.6 19.5 29.1 20.1 29.7 21.4 30.2 21.8 30.1 21.3 30.3 21.3 30.6 21.8 31.0 21.9 30.6 22.7 30.9 23.1 30.5 23.2 30.7 23.6 30.4 24.2 29.8 23.8 29.4 24.8 29.3 24.2 28.9 24.2 29.2 25.3 28.7 25.6 29.0 26.0 28.3 26.0 28.8 26.6 28.3 27.4 25.3 27.4 26.7 25.7 26.7 25.2 26.3 25.1 26.2 24.6 6.2 24.6 6.3 9.4 5.2 9.0 4.9 8.4 5.0 8.0 4.0 7.1 4.6 6.0 5.1 6.0 4.8 5.8 5.0 5.6 4.8 5.1 3.9 5.2 2.7 4.3 2.7 3.8 2.3 3.1 1.5 2.7 1.7 2.5 1.3 1.6 1.5 1.4 1.1 1.5Z'/%3E%3Cpath fill='none' stroke='%231E3A62' stroke-width='1.8' stroke-linecap='round' d='M4.6 8.6 C8.6 9.2 11.4 13.6 15.6 12.7 S21.9 11.0 25.6 12.2'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preload" href="fonts/commissioner.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/shell.css">
+<link rel="stylesheet" href="../css/agreement.css">
+<script src="js/early.js"></script>
+</head>
+<body>
+<noscript><p class="agree-noscript">DRAFT. This site is a draft built from public data. It is not to be used for any purpose yet.</p></noscript>
+<a class="skip" href="#stage">Skip to the page</a>
+<div class="bind" role="region" aria-label="Missouri Water Data Hub, the atlas">
+  <div class="brand">
+    <a class="mark" href="../index.html#/overview" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 32 29" width="28" height="25" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1.0 1.2 19.2 1.0 20.1 2.2 20.6 2.3 20.2 3.8 20.8 6.1 23.7 8.8 24.0 10.7 24.4 11.0 25.0 10.4 26.5 11.1 26.0 11.9 26.1 12.5 25.3 14.1 25.4 14.7 26.4 15.8 27.3 16.2 27.1 16.4 27.2 16.6 27.7 16.5 29.1 17.7 29.3 18.3 29.1 18.6 29.6 19.5 29.1 20.1 29.7 21.4 30.2 21.8 30.1 21.3 30.3 21.3 30.6 21.8 31.0 21.9 30.6 22.7 30.9 23.1 30.5 23.2 30.7 23.6 30.4 24.2 29.8 23.8 29.4 24.8 29.3 24.2 28.9 24.2 29.2 25.3 28.7 25.6 29.0 26.0 28.3 26.0 28.8 26.6 28.3 27.4 25.3 27.4 26.7 25.7 26.7 25.2 26.3 25.1 26.2 24.6 6.2 24.6 6.3 9.4 5.2 9.0 4.9 8.4 5.0 8.0 4.0 7.1 4.6 6.0 5.1 6.0 4.8 5.8 5.0 5.6 4.8 5.1 3.9 5.2 2.7 4.3 2.7 3.8 2.3 3.1 1.5 2.7 1.7 2.5 1.3 1.6 1.5 1.4 1.1 1.5Z"/><path fill="none" stroke="#1E3A62" stroke-width="1.7" stroke-linecap="round" d="M4.6 8.6 C8.6 9.2 11.4 13.6 15.6 12.7 S21.9 11.0 25.6 12.2"/></svg></a>
+    <a class="wm" href="../index.html#/overview">Missouri Water Data Hub</a>
+    <p class="fresh" id="data-date">Data date loading</p>
+  </div>
+  <nav class="plates" aria-label="Plates of the atlas"><a href="../index.html#/overview"><span class="no">1</span> Overview</a><a href="../index.html#/lakes"><span class="no">2</span> Lakes</a><a href="../index.html#/groups"><span class="no">3</span> Lake groups</a><a href="../index.html#/streamflow"><span class="no">4</span> Streamflow</a><a href="../index.html#/groundwater"><span class="no">5</span> Groundwater</a><a href="../index.html#/drought"><span class="no">6</span> Drought</a><a href="../index.html#/survey"><span class="no">7</span> Site survey</a><a href="#/" data-go="home" aria-current="page"><span class="no">8</span> Drawdown <span class="dtag">Draft</span></a><a href="../index.html#/about">About</a></nav>
+  <a class="ret" id="return" data-return href="../index.html#/survey"><svg width="13" height="11" viewBox="0 0 14 12" aria-hidden="true"><path d="M13 6H3" stroke="currentColor" stroke-width="1.6"/><path d="M6.4 1.8L1.4 6L6.4 10.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Return to Plate 7<small>Site survey, section 7.4</small></span></a>
+</div>
+<header class="mast">
+  <p class="name"><span class="p8"><span class="hide">Plate </span>8</span><a href="#/" data-go="home"><b>Water Data Hub, Drawdown (draft)</b></a></p>
+  <div class="find" role="search">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M11 11l4 4M7 12.5A5.5 5.5 0 1 0 7 1.5a5.5 5.5 0 0 0 0 11z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+    <input id="find" type="text" placeholder="Town or coordinates" aria-label="Find a place" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="found" autocomplete="off" spellcheck="false">
+    <ul id="found" role="listbox" aria-label="Places" hidden></ul>
+  </div>
+  <nav class="screens" aria-label="Screens of Plate 8"><a href="#/" data-go="home">Statewide</a><a href="#/site" data-go="site" hidden>This site</a><a href="#/report" data-go="report" hidden>Report</a><a href="#/notes" data-go="notes">How this was made</a></nav>
+</header>
+<!-- The DRAFT band, with the exact sentence of js/lib/draft.js written here too, so it shows even when the scripts do not
+     run. js/main.js writes it again from js/lib/draft.js and says so in the console if the two ever differ. -->
+<p class="draft" id="draft" role="region" aria-label="Draft notice"><span class="stamp">DRAFT.</span> This drawdown tool is still being built and checked. Its results are not to be used for any purpose yet.</p>
+<!-- What came over from Plate 7, the site survey (address from=survey). Drawn by js/main.js. -->
+<div class="arrive" id="arrive" role="region" aria-label="Carried over from Plate 7" hidden></div>
+<main id="stage" tabindex="-1">
+<noscript><p class="no-js">This page needs JavaScript to run the groundwater calculations.</p></noscript>
+<!-- What stands here until the app starts: the shape of the state for the opening screen, plain words for the others. js/main.js takes it away. -->
+<div class="home" id="opening"><div class="stand"><svg class="outline" viewBox="0 0 1000 775" aria-hidden="true"><defs><path id="mo" d="M194 7L606 1L612 5L612 8L622 10L622 14L629 19L636 20L636 26L645 30L652 30L646 34L641 42L638 61L641 71L652 85L648 90L649 94L660 101L659 108L687 124L692 130L699 131L709 142L723 147L755 165L762 184L757 189L765 204L771 209L780 211L788 207L793 201L798 200L826 205L847 214L846 219L832 229L836 236L836 242L825 251L820 263L808 275L810 288L830 302L844 307L847 311L855 312L864 318L875 318L867 322L871 328L878 329L887 325L894 328L895 331L902 332L913 337L914 343L921 343L926 347L936 350L936 356L942 361L935 363L936 368L950 385L948 390L940 392L935 397L940 401L944 402L945 409L956 420L955 425L971 432L974 428L967 425L967 422L975 422L983 428L985 433L994 432L998 435L992 448L986 450L987 454L994 455L995 457L983 460L983 463L989 469L980 479L973 480L965 473L958 474L950 488L943 493L939 491L943 485L941 480L930 479L928 482L935 491L931 496L937 503L933 507L922 506L920 508L932 514L933 516L908 517L924 529L923 532L911 536L907 545L807 546L816 535L828 529L831 524L845 519L846 515L854 511L851 509L854 501L843 498L844 493L840 492L842 491L840 490L841 488L175 488L176 182L179 178L169 177L166 174L156 175L150 171L143 170L143 165L132 158L131 154L136 151L135 149L126 149L101 131L102 127L110 125L110 121L114 116L122 113L123 107L133 109L138 107L137 103L131 105L128 103L136 98L127 93L128 89L116 88L112 92L99 91L96 87L88 87L87 83L80 82L71 74L57 71L55 68L59 61L46 53L47 47L35 44L34 40L20 38L25 34L13 15L19 13L20 10L17 8L12 13L5 12L2 7L4 5L194 7Z"/></defs><g fill="#E6DFD0"><use href="#mo" y="225"/><use href="#mo" y="210"/><use href="#mo" y="195"/><use href="#mo" y="180"/><use href="#mo" y="165"/><use href="#mo" y="150"/><use href="#mo" y="135"/><use href="#mo" y="120"/><use href="#mo" y="105"/><use href="#mo" y="90"/><use href="#mo" y="75"/><use href="#mo" y="60"/><use href="#mo" y="45"/><use href="#mo" y="30"/><use href="#mo" y="15"/></g><use href="#mo" fill="#FAF7F0" stroke="#1D1A15" stroke-width="1.6" stroke-linejoin="round"/></svg></div><section class="asked"><h1>What rock is 600 feet down?</h1><p class="answer">Loading the rock layers.</p></section><p class="opening-word" role="status">Opening this page.</p></div>
+</main>
+<script src="../js/draft.js"></script>
+<script src="../js/agreement.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

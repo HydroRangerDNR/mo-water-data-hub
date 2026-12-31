@@ -1,8 +1,23 @@
 # Settings for the link check (lychee) in the Checks workflow.
 #
-# The link check opens every link in README.md, docs/*.md and site/*.html.
+# The link check opens every link in README.md, docs/*.md and every
+# published web page in site/ (site/**/*.html: the hub and its report,
+# Plate 8 at site/drawdown/index.html, the methods page
+# site/drawdown/methods.html and the review packet site/packet/packet.html).
 # Links to files in this repository are checked on disk; links to other
 # websites are checked over the internet. See .github/scripts/check_links.sh.
+# scripts/check_all.sh runs it too, when lychee is installed.
+
+# Folders under site/ whose pages are not checked (each line is a pattern):
+# third-party code, and the drawdown tool's developer tools and engine
+# tests, which the publish step (pages.yml) leaves out of the site.
+exclude_path = [
+  '(^|/)site/vendor/',
+  '(^|/)site/drawdown/vendor/',
+  '(^|/)site/drawdown/tools/',
+  '(^|/)site/drawdown/engine/tests/',
+  '(^|/)node_modules/',
+]
 
 # Do not show a moving progress bar (the output goes to a log).
 no_progress = true
@@ -40,6 +55,15 @@ exclude = [
   '^file://[^#]*\.html#/',
   # This computer, by name (also covered by the setting above).
   '^https?://localhost([:/]|$)',
+  # Large files that only the published site has. The publish step
+  # (pages.yml) adds them: the background map (site/basemap/missouri.pmtiles,
+  # about 180 MB, built monthly), the Python analysis code (copied from
+  # analysis/ into site/py/analysis/) and the chart histories
+  # (site/data/history/, from the nightly refresh). They are not in the
+  # repository, so a link to them cannot be checked here.
+  '^file://.*/site/basemap/missouri\.pmtiles([?#]|$)',
+  '^file://.*/site/py/analysis/',
+  '^file://.*/site/data/history/',
   # GitHub pages that work only for a signed-in person with access to the
   # repository (settings, editing, new issues and pull requests).
   '^https://github\.com/[^/]+/[^/]+/(settings|edit|new|compare|pulls/new|issues/new)([/?#]|$)',

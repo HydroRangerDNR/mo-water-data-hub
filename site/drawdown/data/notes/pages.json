@@ -1,0 +1,564 @@
+{
+ "intro": "Every number on these screens started as a line in a public record. This drawing follows one answer from the records to the result. Each step opens a note that says how it was made, how it was tested and where not to lean on it.",
+ "steps": [
+  {
+   "id": "records",
+   "title": "Read the records",
+   "say": "Drillers and geologists wrote down each layer as they passed through it."
+  },
+  {
+   "id": "rock",
+   "title": "Work out the rock",
+   "say": "The logs, joined, give the layers between them."
+  },
+  {
+   "id": "values",
+   "title": "Give the rock its values",
+   "say": "Tested wells say how easily water moves and how much is stored."
+  },
+  {
+   "id": "drop",
+   "title": "Work out the drop",
+   "say": "Published equations turn pumping into feet of drop."
+  },
+  {
+   "id": "answer",
+   "title": "Check the answer",
+   "say": "Set beside the USGS model, the DNR county workbook and real pumping."
+  }
+ ],
+ "methods": {
+  "intro": "The codes are from the Methods sheet of the DNR county workbook, reviewed by Missouri Geological Survey staff on December 30, 2026. B is bedrock, A is alluvium, D is glacial drift. The tool picks one from the rock at the bottom of the well and the place.",
+  "rows": [
+   {
+    "code": "B1",
+    "name": "Ozark aquifer under shale",
+    "units": [
+     "OCU",
+     "OZL"
+    ],
+    "when": "West and southwest Missouri, where shale and the Springfield Plateau aquifer sit above the Ozark.",
+    "tool": "Hantush-Jacob, changing with time. Storage grows with the days pumped and blends across the edge of the shale. Leakage only where the shale is mapped. The no-leakage answer is shown beside it.",
+    "leaves": "Shallow wells above the shale. Water stored in the shale.",
+    "workbook": "Theis with no leakage as the upper bound, then Hantush-Jacob with leakage through the shale."
+   },
+   {
+    "code": "B2",
+    "name": "Ozark aquifer at the surface, karst",
+    "units": [
+     "OZM",
+     "OZL"
+    ],
+    "when": "The Salem Plateau, where no shale covers the Ozark.",
+    "tool": "Theis, with storage that grows with the days pumped. The quick answer and the long-draining answer are shown beside it. Where the wells and the USGS model disagree, both answers are shown.",
+    "leaves": "Caves, conduits, losing streams and large springs. A test with observation wells shows those.",
+    "workbook": "Theis twice: storage of 0.0002 for the quick, deep response, and up to 0.02 for long draining."
+   },
+   {
+    "code": "B3",
+    "name": "St. Francois aquifer",
+    "units": [
+     "SCU",
+     "STF"
+    ],
+    "when": "The St. Francois Mountains and the mining areas.",
+    "tool": "Theis or Hantush-Jacob with St. Francois values and almost no leakage near the mines. A mine can be entered as a second pumping well.",
+    "leaves": "Direction. The drop follows fractures and can be much larger one way.",
+    "workbook": "Theis to screen, or a straight-line reading of a site test."
+   },
+   {
+    "code": "B4",
+    "name": "Cambrian-Ordovician aquifer",
+    "units": [
+     "OCU",
+     "OZU"
+    ],
+    "when": "North of the Missouri River, south of the salty water.",
+    "tool": "Leaky where shale and a leakage value are mapped, and Theis elsewhere. The Cap au Gres fault is a wall within 10 miles. Any other mapped fault within 5 miles gets a second look as a wall.",
+    "leaves": "Salty water drawn toward the well. Other large wells, beyond the one you can add.",
+    "workbook": "Theis as the bound, plus Hantush-Jacob. Add all irrigation and city wells. The Cap au Gres fault is a barrier."
+   },
+   {
+    "code": "B5",
+    "name": "Shallow, low-yield bedrock",
+    "units": [
+     "PEN",
+     "MIS"
+    ],
+    "when": "Mississippian limestone and Pennsylvanian rock, mostly north and west.",
+    "tool": "Theis for a rough drop, with the water each neighbor has shown beside it. Shale storage comes from the one Missouri test site found, in Bates County.",
+    "leaves": "A test at the neighbor's own well, which would measure the drop it can take.",
+    "workbook": "Theis only to screen. Rely on a test at the neighbor's own well."
+   },
+   {
+    "code": "B6",
+    "name": "Deep Bootheel sands",
+    "units": [
+     "WLX",
+     "MCN"
+    ],
+    "when": "The McNairy and Wilcox sands under the Southeast Lowlands.",
+    "tool": "Theis with the values of the sand the well is open to. A second pumping well can be added.",
+    "leaves": "Leakage through the clay, and water entering where the Wilcox meets the shallow sand.",
+    "workbook": "Theis. Add Hantush-Jacob where the clay is thin. Add city wells together."
+   },
+   {
+    "code": "A1",
+    "name": "Big-river sand and gravel",
+    "units": [
+     "ALV"
+    ],
+    "when": "Missouri and Mississippi floodplains outside the Bootheel.",
+    "tool": "The river and the bluffs, with mirror wells repeated until they stop mattering. Three riverbeds, open to silted. Small storage in the first days, full draining from day 30. The answer without the river is shown beside it.",
+    "leaves": "A drought river stage.",
+    "workbook": "Theis with one image well for the river and one for the bluff. Report results with and without the river."
+   },
+   {
+    "code": "A2",
+    "name": "Bootheel sand and gravel",
+    "units": [
+     "SEL"
+    ],
+    "when": "The Southeast Lowlands.",
+    "tool": "Theis, with small storage in the first days and full draining from day 30. A second pumping well can be added. A large river counts within 5 miles.",
+    "leaves": "The rest of the irrigation wells around you, and water from ditches.",
+    "workbook": "Theis, adding every irrigation well for a 60 to 120 day season."
+   },
+   {
+    "code": "A3",
+    "name": "Stream-valley sand and gravel",
+    "units": [
+     "ALV"
+    ],
+    "when": "All other stream valleys.",
+    "tool": "Both walls and the stream, the thinning correction every time, small storage in the first days, and the share taken from the stream.",
+    "leaves": "Bends in the valley. A stream is not counted when its August flow is below the pumping.",
+    "workbook": "Theis with two valley walls and the stream. Check how much comes from the stream. Correct for thinning."
+   },
+   {
+    "code": "D1",
+    "name": "Buried valley",
+    "units": [
+     "DRF",
+     "BVD"
+    ],
+    "when": "Old river channels under the drift, north of the Missouri River and along its south side.",
+    "tool": "Theis with a wall on each side, at the edge of the mapped channel. The answer for a channel 1 mile wide is shown beside it.",
+    "leaves": "Channels that bend, end, or are narrower than the one-mile map shows.",
+    "workbook": "Theis or Hantush-Jacob with a wall on both sides of the channel."
+   },
+   {
+    "code": "D2",
+    "name": "Upland drift, wide wells",
+    "units": [
+     "DRF"
+    ],
+    "when": "Northern uplands.",
+    "tool": "Papadopulos-Cooper inside the well, and Theis at a distance.",
+    "leaves": "Dry-season water levels, which usually matter more than a neighbor's pumping.",
+    "workbook": "Papadopulos-Cooper, which counts the water stored in a wide well, or a direct test."
+   }
+  ],
+  "after": "The workbook's codes G1 to G4 are a yield-to-value conversion, a site test, reading an observation well, and a full computer model. The tool uses the first one, on 2,601 tested wells. The other three need field work or a full computer model. The Methods sheet asks for a site test (G2) where the evidence rating is 4 or 5 and the withdrawal is large. The review left a “large” withdrawal undefined, so the tool flags a site test by rule I: a rating of 4 or 5, or a high case that affects a well. Size alone never does."
+ },
+ "workbook": {
+  "title": "The DNR county workbook",
+  "lede": "Well drawdown methods and values for Missouri, by county. It sets out which method fits which county and gives each county and aquifer a low, central and high value, an evidence rating and the reports behind it. Missouri Geological Survey staff reviewed it on December 30, 2026. Its county values now set the tool's big number: the central value and its range, with the worst case, the evidence rating and the site-test check. The statewide map runs as the second answer.",
+  "review_lead": "The review and the updates made the same day changed five things. Pump tests from Wright County were also added that day. Each change below is stated as the workbook states it, with what it did to the county values.",
+  "review": [
+   {
+    "title": "Straight-line fits start at 15 minutes",
+    "say": "Cooper-Jacob straight-line fits made for the workbook start at 15 minutes of pumping. Five bedrock rows were fit again: Jasper, Lawrence, St. Charles, Taney and Warren Counties. Warren's central value moved most, from 747 to 975 square feet a day. The other four central values moved 7 percent or less.",
+    "where": "What Changed sheet, rows 122 to 126"
+   },
+   {
+    "title": "Floors for four aquifers only",
+    "say": "A yield-and-drawdown record with less than 5 feet of drawdown or less than 50 gallons a minute is not used for an Ozark, Cambrian-Ordovician, St. Francois or Wilcox value. The floors do not apply to glacial drift or alluvium.",
+    "where": "Start Here sheet"
+   },
+   {
+    "title": "A “large” withdrawal is undefined",
+    "say": "No size of withdrawal calls for a site test by itself. The evidence rating and the high case decide, by rule I.",
+    "where": "Start Here sheet, step 5"
+   },
+   {
+    "title": "SPADE well 1 and Eureka well 9 removed",
+    "say": "Neither test showed a drawdown curve to fit, so each value came from yield and drawdown alone and was probably high. Montgomery County's bedrock central value went from 10,300 to 2,230 square feet a day, and St. Louis County's from 13,400 to 4,100.",
+    "where": "What Changed sheet, rows 120 and 121"
+   },
+   {
+    "title": "St. Clair County test listed, not used",
+    "say": "The one pump test found in St. Clair County, from 1980, had 1.25 feet of drawdown. That is too little to read a value from, so the test is listed and not used. The county's bedrock value still comes from the USGS Ozark model.",
+    "where": "Start Here sheet, Biggest gaps"
+   }
+  ],
+  "rules_lead": "The workbook's rules, as the values pipeline runs them. Each rule is a small function in pipeline/drawdown_values/rules.py with its own test. Rules F, G and I also run in the browser for every result (engine/rules.js).",
+  "rules": [
+   {
+    "rule": "A",
+    "name": "Which tests count",
+    "say": "Tests marked questionable or bad and tests with no measurable drawdown are listed but not used, as are yield-and-drawdown records under 5 feet of drawdown or 50 gallons a minute in the Ozark, Cambrian-Ordovician, St. Francois and Wilcox aquifers, and a usable pump test replaces the public-well record of the same well.",
+    "code": "a1_flagged, a2_no_measurable_drawdown, a3_below_floor, a4_test_beats_record"
+   },
+   {
+    "rule": "B",
+    "name": "Reading transmissivity from a test",
+    "say": "A Cooper-Jacob straight line is fit from 15 minutes on, the last line is used when there are several, and with no line the value comes from yield and drawdown by Theis at 1 day.",
+    "code": "b1_cooper_jacob, b2_theis_from_yield, b3_late_line"
+   },
+   {
+    "rule": "C",
+    "name": "Evidence rating",
+    "say": "Each county row is rated from 1, an aquifer test in the county, to 5, a regional or borrowed value.",
+    "code": "c_rating"
+   },
+   {
+    "rule": "D",
+    "name": "Central value",
+    "say": "A published test in the county comes first, then the median of three or more wells, the geometric mean of two, one well's geometric mean with the model or regional value, and with no well the geometric mean of the model median and 984 square feet a day, or a value read from USGS maps.",
+    "code": "d_central"
+   },
+   {
+    "rule": "E",
+    "name": "Low and high",
+    "say": "With five or more wells low and high are the 10th and 90th percentiles, with fewer they are the full spread, and with one or two wells they are widened to take in the model's range.",
+    "code": "e_low_high"
+   },
+   {
+    "rule": "F",
+    "name": "Storage",
+    "say": "Storage comes from USGS reports and must lie between 0.00001 and 0.3, and in karst it is run twice, low at 0.0002 and high up to 0.02.",
+    "code": "f_storage, f_plausible, f_karst_runs"
+   },
+   {
+    "rule": "G",
+    "name": "Disagreement",
+    "say": "Where local tests and the USGS model differ by more than 3 times, the row says DISAGREEMENT and both are run.",
+    "code": "g_disagreement"
+   },
+   {
+    "rule": "H",
+    "name": "River-pooled alluvium",
+    "say": "Transmissivity is 267 square feet a day for each gallon a minute per foot of specific capacity, with a range from half to 1.5 times.",
+    "code": "h_pooled_alluvium"
+   },
+   {
+    "rule": "I",
+    "name": "Site test",
+    "say": "A site test is needed when the rating is 4 or 5 or the high case affects a well, never by size alone.",
+    "code": "i_site_test"
+   }
+  ],
+  "reproduce_lead": "The values pipeline runs rules A to I on the workbook's own records and compares its low, central and high values and ratings with the workbook's, row by row. This page reads that result from the values files each time it opens.",
+  "sources_lead": "The tool has two sources of aquifer values. They answer the same question from different evidence, so the tool runs both and says which one each number used.",
+  "sources_rows": [
+   [
+    "Worst case (low transmissivity)",
+    "The county workbook row for the county and aquifer the well draws from"
+   ],
+   [
+    "Central value and its range",
+    "The county workbook row"
+   ],
+   [
+    "Evidence rating, 1 to 5",
+    "The county workbook row"
+   ],
+   [
+    "Site test needed or not (rule I)",
+    "The county workbook row's rating, and the high case at each neighbor well"
+   ],
+   [
+    "Second answer",
+    "The statewide grid at the exact point: the tool's own maps of rock and values, with 400 draws for its range"
+   ],
+   [
+    "No county row for that aquifer",
+    "The statewide grid alone, and the result says so"
+   ]
+  ],
+  "sources_after": "Where the two differ by more than 3 times, rule G flags DISAGREEMENT and both runs are shown side by side. Every result, report and run receipt names the source it used, the county and aquifer row, and the values version.",
+  "adopted": [
+   [
+    "Its county values",
+    "Low, central and high values for the county and aquifer the well draws from set the worst case, the central value and its range."
+   ],
+   [
+    "Its method codes",
+    "A1 to B6, D1 and D2 choose the equation for every answer."
+   ],
+   [
+    "Its evidence ratings",
+    "1 to 5, where 1 is strongest. A rating of 4 or 5 calls for a site test."
+   ],
+   [
+    "Its rules A to I",
+    "Written again as code, each with a test, and checked against the workbook's own answers."
+   ],
+   [
+    "Its advice to run it both ways",
+    "With and without the river, with and without leakage, and with both value sources where they disagree."
+   ]
+  ],
+  "adds": [
+   [
+    "A second answer for the spot",
+    "The statewide grid, from 2,601 tested wells, gives a value for the exact place."
+   ],
+   [
+    "Ranges that were tested",
+    "Wells were hidden, then counted in or out."
+   ],
+   [
+    "The neighbors",
+    "Every public well nearby, matched to its rock."
+   ],
+   [
+    "Both valley walls and the river together",
+    "With mirror wells repeated until they stop mattering."
+   ],
+   [
+    "Leakage that changes with time",
+    "The answer on day 30 is not the answer on day 365."
+   ],
+   [
+    "Thinning, stream share and recovery",
+    "What happens to shallow sand, to the stream, and after the pump stops."
+   ]
+  ],
+  "compare_lead": "For each bedrock county with an Ozark, Cambrian-Ordovician or St. Francois value (methods B1 to B4), the workbook's reviewed values are set beside the middle of the statewide grid inside the county line. Both draw on some of the same USGS reports, so this is a comparison and not an independent test.",
+  "limits": [
+   "A county value and a map value answer different questions. The workbook's is for the county, the map's is for one spot.",
+   "In the south-central karst (Oregon, Ozark, Howell, Carter and Ripley Counties) the workbook flags DISAGREEMENT between local tests and the USGS model, the same split the statewide grid shows.",
+   "These are screening values. They do not replace a site aquifer test."
+  ],
+  "draft_link": "Before the review, the draft of December 29, 2026 was checked sheet by sheet. That check is kept as it was made. Many county values have changed since.",
+  "draft": {
+   "intro": "The DNR county workbook as first drafted on December 29, 2026, before the review by Missouri Geological Survey staff, sheet by sheet. The file was read, never changed. Many county values have changed since: the workbook page shows the reviewed ones.",
+   "held": [
+    {
+     "what": "Calculator formulas, run against a separate program",
+     "got": "7,296 input sets, largest difference 0.0005 percent"
+    },
+    {
+     "what": "County and aquifer lookups, recalculated",
+     "got": "57 picks and 2,280 values, all right"
+    },
+    {
+     "what": "Public well tests turned into values",
+     "got": "all 116 match within 1.4 percent"
+    },
+    {
+     "what": "USGS model values by county, rebuilt from the model files",
+     "got": "match for all 64 counties, nearly all within 5 percent"
+    },
+    {
+     "what": "Advice to use the smaller of the two rows for a leaky aquifer",
+     "got": "never too low in 1,841 cases, and typically 0.8 percent high"
+    },
+    {
+     "what": "Published values, looked up in the cited reports",
+     "got": "all 67 found; 51 as the draft has them, 16 with a correction"
+    },
+    {
+     "what": "Unit conversions on that sheet",
+     "got": "every one right"
+    }
+   ],
+   "look": [
+    {
+     "cell": "Drawdown Calculator, wall input (B11)",
+     "say": "Methods D1 and A3 call for a wall on both sides, and the calculator takes one. In a buried valley 1 mile wide at 200 gallons a minute, one wall gives 9.6 feet and both give 62.7.",
+     "tool": "Uses both walls and repeats the mirror wells."
+    },
+    {
+     "cell": "Aquifer Values, storage in the 14 St. Francois rows",
+     "say": "The central value, 0.0043, comes from mine dewatering. The workbook's own model sheet gives 0.00014 to 0.00043 for these counties.",
+     "tool": "Uses 0.001 under the confining rock and 0.0043 where the aquifer is at the surface."
+    },
+    {
+     "cell": "Calculator leakage row in Webster, Polk, Hickory, Stone, Christian and Barry",
+     "say": "The shale covers only 39 to 74 percent of these counties, so the leakage row fits part of each county.",
+     "tool": "Adds leakage only where the shale is mapped at the site."
+    },
+    {
+     "cell": "Calculator row 28, highest drawdown",
+     "say": "It tries three transmissivities, and the peak can fall between them. The row is more than 10 percent short in 58 of 358 rows.",
+     "tool": "Draws 400 sets of values across the range."
+    },
+    {
+     "cell": "Aquifer Values, storage in Ripley, Carter and Oregon (J290, J66, J240)",
+     "say": "The note says model median, and the cells hold 0.015. The medians are 0.044, 0.022 and 0.019.",
+     "tool": "Reads storage from the model at the site, and lets it grow with the days pumped."
+    }
+   ],
+   "logs": "The draft used 116 public wells. DNR's well logs hold 2,793 distinct wells, in rock and in sand, with a yield and a drawdown. By the draft's own rule (at least 50 gallons a minute and 5 feet of drop), 59 of 72 main bedrock counties have three or more. In 31 of those 59 the logs landed within 2 times of the draft's central value. In 28 they did not, some higher and some lower. Two records of the same or a neighboring well typically differ by 1.9 times, so a gap under about 2 means little.",
+   "audit": "The full audit covered every sheet with numbers in it: the calculator, all 358 value rows, the County Guide, the public well tests, the USGS model values and the 67 published values.",
+   "covered": [
+    {
+     "sheet": "Drawdown Calculator",
+     "checked": "Every formula, run on 7,296 sets of inputs in a separate program, and 57 county and aquifer picks recalculated.",
+     "found": "All right."
+    },
+    {
+     "sheet": "Aquifer Values",
+     "checked": "All 358 rows for gaps and order. The 59 Ozark counties against the rules on Start Here.",
+     "found": "No gaps, and low, central and high in order on every row. 58 of the 59 follow the rules, and Greene uses its 64-day test, as the text says."
+    },
+    {
+     "sheet": "County Guide",
+     "checked": "115 counties, against Aquifer Values and DNR's well counts.",
+     "found": "Methods and aquifers match everywhere. Well counts are within 3 percent in at least 113 counties."
+    },
+    {
+     "sheet": "Public Well Tests",
+     "checked": "All 116 wells, turned into values again.",
+     "found": "All match within 1.4 percent."
+    },
+    {
+     "sheet": "Ozark Model by County",
+     "checked": "Rebuilt from the USGS model files for all 64 counties.",
+     "found": "All match, nearly all within 5 percent."
+    },
+    {
+     "sheet": "Published Values",
+     "checked": "All 67 rows, looked up in the reports it cites.",
+     "found": "All 67 found. 51 are as the draft has them, and 16 have a correction, some to a label and some to a value."
+    },
+    {
+     "sheet": "Methods",
+     "checked": "The method and limits for each code, against their sources.",
+     "found": "The sources we opened support the equations. A few of the limits have no source given. Papers sold by journals were not opened."
+    }
+   ],
+   "not_covered": "Not covered: values read from the maps in USGS Professional Paper 1305, and the casing diameters the draft used."
+  }
+ },
+ "better": {
+  "intro": "These are the places where public records and reports stop. The ranges are wider because of them. Nothing here is needed to use the tool.",
+  "rows": [
+   {
+    "title": "Which value fits the south-central karst",
+    "say": "In Oregon, Ozark, Howell, Carter and Ripley Counties the USGS regional model runs 6 to 18 times higher than the wells suggest. The wells may miss the conduits that feed the big springs. The tool shows both answers. A site test there would show which is closer.",
+    "gain": "every drop in those five counties"
+   },
+   {
+    "title": "How silted the riverbeds are",
+    "say": "One published case was found, the Missouri River at Kansas City. Everywhere else the tool draws the same three riverbeds, and the silted one is an assumption.",
+    "gain": "how much a big river holds up the water in nearby wells"
+   },
+   {
+    "title": "Pump tests at the Missouri Geological Survey",
+    "say": "The Missouri Geological Survey receives pump tests for community water wells (PUB3025). Those files were not used here. Each one would replace an estimate with a test.",
+    "gain": "how tight the range is near community wells"
+   },
+   {
+    "title": "Storage and leakage at any one place",
+    "say": "Well records do not measure either. A test of 24 hours or longer with an observation well does. The tool takes measured values in place of its own.",
+    "gain": "how far and how fast a drop spreads"
+   },
+   {
+    "title": "What six Survey reports hold",
+    "say": "Water Resources Reports 30, 34, 36, 41, 43 and 46 could not be opened from here. Report 43 holds the original Fulbright test, 34 the Springfield tests, and 46 storage by aquifer and county.",
+    "gain": "whether the USGS summaries match the originals"
+   },
+   {
+    "title": "The Wilcox, and the upper Mississippi sand",
+    "say": "No aquifer test was found for the Wilcox in Missouri, or on the Missouri side of the upper Mississippi River sand.",
+    "gain": "the value and the range used for both sands"
+   },
+   {
+    "title": "Small valleys in the Ozarks",
+    "say": "Almost no wells in these valleys have a recorded test. Some valleys hold gravel and some hold silt, and the records do not show which.",
+    "gain": "the value used for stream-valley wells"
+   },
+   {
+    "title": "Where 29,000 wells are",
+    "say": "About 29,000 wells are recorded only to a one-mile survey section and are drawn at its center.",
+    "gain": "distances to the nearest neighbors"
+   }
+  ]
+ },
+ "review": {
+  "front": "A separate science check, run with its own program and its own reading of the reports, found 15 issues in the first version. Each one led to a change. River wells had been placed in the wrong rock, wells already pumping an amount were told they could not, and one Oklahoma test had been counted twice. Some things stay open. Springfield's measured cones ran 1.6 to 2.2 times deeper than the best estimate. Caves and faults can carry or block a drop in ways a map does not show. Storage and leakage are rarely measured. This was not a peer review by outside geologists.",
+  "intro": "The check redid the arithmetic at 25 places, where its own numbers matched the tool's best estimate within 4 percent, and compared the tool with 17 published cases of real pumping. Then it listed what was wrong, largest effect first.",
+  "rows": [
+   [
+    "River-sand wells were placed in rock.",
+    "126 of DNR's 296 public river wells landed in the wrong aquifer. The bottom of the sand was refitted, and 275 now land in sand.",
+    "Changed"
+   ],
+   [
+    "\"One well cannot\" was said of wells that already do.",
+    "Every listed yield within 5 miles now counts. 98 percent of public sand wells are told they can or may make their own yield.",
+    "Changed"
+   ],
+   [
+    "Leakage into the St. Francois aquifer was far too high near Viburnum.",
+    "Reset from rock cores.",
+    "Changed"
+   ],
+   [
+    "In the south-central Ozarks, two sources differ by up to 18 times.",
+    "Both answers are shown, and the range covers both.",
+    "Open"
+   ],
+   [
+    "Storage under shale was too low for months of pumping.",
+    "It now grows with the days pumped.",
+    "Changed; rarely measured"
+   ],
+   [
+    "A drop jumped at the edge of the shale.",
+    "Storage now blends across the edge, and drained rock is treated as drained.",
+    "Changed"
+   ],
+   [
+    "The leakage range was too narrow.",
+    "30 times either way in the southwest, 10 elsewhere.",
+    "Changed; rarely measured"
+   ],
+   [
+    "Values at Springfield were too high.",
+    "Lowered. The measured cones still ran deeper than the best estimate.",
+    "Open"
+   ],
+   [
+    "One Oklahoma test was counted twice.",
+    "It counts once, with the later USGS reading.",
+    "Changed"
+   ],
+   [
+    "Shale storage did not match the one Missouri test site.",
+    "It now comes from that site, in Bates County.",
+    "Changed"
+   ],
+   [
+    "Only one fault was used.",
+    "Any mapped fault within 5 miles gets a caution and a second look. Unmapped faults are not covered.",
+    "Open"
+   ],
+   [
+    "Wells in another aquifer showed no drop.",
+    "They now read \"not estimated\", with the reason.",
+    "Changed"
+   ],
+   [
+    "Drops in the first days in sand were far too small.",
+    "Storage is small in the first days and grows to full draining by day 30.",
+    "Changed"
+   ],
+   [
+    "The rule for how much water a rock well can use was generous.",
+    "\"Can\" now means half of the water standing in the well, and \"may\" means two thirds.",
+    "Changed"
+   ],
+   [
+    "The likely range was described as more certain than it is.",
+    "It is now described by what it held: 14 of 17 real cases.",
+    "Changed"
+   ]
+  ]
+ },
+ "credit": "County values from the DNR county workbook, reviewed by Missouri Geological Survey staff on December 30, 2026."
+}

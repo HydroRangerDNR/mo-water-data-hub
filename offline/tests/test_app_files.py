@@ -5,7 +5,9 @@ the app manifest (site/manifest.webmanifest), its icons, the service worker
 
 These catch the mistakes that are easy to make and hard to notice:
   - a new script, style or font added to a page but not to the service
-    worker's list, so that part would be missing offline;
+    worker's list, so that part would be missing offline (including a
+    stylesheet loaded through another one's @import, and the review
+    packet's page, styles and modules);
   - a data file used by a data tab but not saved for offline use;
   - the Pyodide version in sw.js left behind after an upgrade;
   - a manifest that is not valid JSON, or an icon of the wrong size.
@@ -15,13 +17,21 @@ Run from the top folder of the repository:
 """
 
 import json
+import posixpath
 import re
 import struct
 import unittest
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parents[2] / "site"
+# The two pages that are the installable app (manifest, security policy).
 PAGES = ["index.html", "report.html"]
+# Every page of the hub that must open offline: the two above and the
+# printable review packet (opened as packet/packet.html#r=...).
+HUB_PAGES = [*PAGES, "packet/packet.html"]
+# The hub's own folders of styles and of the review packet. Plate 8
+# (drawdown/) has its own styles and is never saved for offline use.
+HUB_STYLE_FOLDERS = ["css", "packet"]
 
 
 def service_worker():
@@ -32,6 +42,73 @@ def listed(name):
     """The strings in one of sw.js's lists, such as APP_FILES."""
     block = re.search(rf"const {name} = \[(.*?)\];", service_worker(), re.S)
     return re.findall(r'"([^"]+)"', block.group(1))
+
+
+def in_site(base, address):
+    """An address written in the file `base` (a path inside site/, such as
+    "packet/packet.html"), as a path inside site/: "../css/agreement.css"
+    in packet/packet.html is "css/agreement.css"."""
+    address = address.split("#", 1)[0].split("?", 1)[0]
+    return posixpath.normpath(posixpath.join(posixpath.dirname(base), address))
+
+
+def local(address):
+    """True for an address of a file on this site (not another website, an
+    inline "data:" picture, a page part "#..." or a site-absolute path)."""
+    return bool(address) and not address.startswith(("http:", "https:", "data:", "#", "/", "mailto:"))
+
+
+def without_comments(css):
+    """A stylesheet without its /* comments */ (they may mention @import)."""
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+def stylesheets_linked(page):
+    """The stylesheets a page links with <link rel="stylesheet" href="...">,
+    as paths inside site/."""
+    html = (SITE / page).read_text(encoding="utf-8")
+    found = []
+    for tag in re.findall(r"<link\b[^>]*>", html, re.I):
+        rel = re.search(r'\brel="([^"]*)"', tag, re.I)
+        href = re.search(r'\bhref="([^"]*)"', tag, re.I)
+        if rel and href and "stylesheet" in rel.group(1).lower().split() and local(href.group(1)):
+            found.append(in_site(page, href.group(1)))
+    return found
+
+
+def css_imports(sheet):
+    """The stylesheets one stylesheet loads with @import, as paths inside site/."""
+    css = without_comments((SITE / sheet).read_text(encoding="utf-8"))
+    addresses = re.findall(r"""@import\s+(?:url\(\s*)?["']?([^"')\s;]+)""", css)
+    return [in_site(sheet, address) for address in addresses if local(address)]
+
+
+def css_urls(sheet):
+    """Every file one stylesheet loads with url(...) (fonts, pictures), as
+    paths inside site/. Includes the @import url(...) form."""
+    css = without_comments((SITE / sheet).read_text(encoding="utf-8"))
+    addresses = re.findall(r"""url\(\s*["']?([^"')]+?)["']?\s*\)""", css)
+    return [in_site(sheet, address) for address in addresses if local(address)]
+
+
+def stylesheets_loaded(page):
+    """Every stylesheet a page needs: the ones it links, and every one they
+    load through @import, and so on."""
+    seen, waiting = [], list(stylesheets_linked(page))
+    while waiting:
+        sheet = waiting.pop(0)
+        if sheet in seen:
+            continue
+        seen.append(sheet)
+        if (SITE / sheet).is_file():
+            waiting.extend(css_imports(sheet))
+    return seen
+
+
+def hub_stylesheets():
+    """Every stylesheet in the hub's own folders (css/ and packet/)."""
+    return sorted(path.relative_to(SITE).as_posix()
+                  for folder in HUB_STYLE_FOLDERS for path in (SITE / folder).rglob("*.css"))
 
 
 def png_size(path):
@@ -95,20 +172,73 @@ class ServiceWorkerTests(unittest.TestCase):
             if name != "./":
                 self.assertTrue((SITE / name).is_file(), f"sw.js lists {name}, which is not in site/")
 
+    def test_every_hub_page_is_saved(self):
+        app_files = set(listed("APP_FILES"))
+        for page in HUB_PAGES:
+            self.assertIn(page, app_files, f"add {page} to APP_FILES in sw.js")
+
     def test_every_file_the_pages_load_is_saved(self):
         app_files = set(listed("APP_FILES"))
-        for page in PAGES:
+        for page in HUB_PAGES:
             html = (SITE / page).read_text(encoding="utf-8")
             for address in re.findall(r'(?:src|href)="([^"#:]+)"', html):
-                if address.startswith(("http", "data:", "/")):
+                if not local(address):
                     continue
-                self.assertIn(address, app_files, f"{page} loads {address}; add it to APP_FILES in sw.js")
-        # Every script in site/js/ and every font the styles use.
+                file = in_site(page, address)
+                # Plate 8, Drawdown, is a separate module that is never saved
+                # for offline use (ARCHITECTURE.md); the hub only links to it.
+                if file.startswith("drawdown/"):
+                    continue
+                self.assertIn(file, app_files, f"{page} loads {address}; add {file} to APP_FILES in sw.js")
+        # Every script in site/js/.
         for script in (SITE / "js").rglob("*.js"):
             self.assertIn(script.relative_to(SITE).as_posix(), app_files)
-        styles = "".join(path.read_text(encoding="utf-8") for path in (SITE / "css").glob("*.css"))
-        for font in re.findall(r'url\("\.\./(fonts/[^"]+)"\)', styles):
-            self.assertIn(font, app_files)
+
+    def test_every_stylesheet_the_pages_link_is_saved(self):
+        # Each hub page's stylesheets, followed through @import (css/style.css
+        # loads css/atlas/tokens.css that way), must be saved, or the page
+        # would lose its look offline.
+        app_files = set(listed("APP_FILES"))
+        for page in HUB_PAGES:
+            sheets = stylesheets_loaded(page)
+            self.assertTrue(sheets, f"no stylesheets found in {page}")
+            for sheet in sheets:
+                self.assertTrue((SITE / sheet).is_file(), f"{page} loads {sheet}, which is not in site/")
+                self.assertIn(sheet, app_files, f"{page} loads {sheet}; add it to APP_FILES in sw.js")
+
+    def test_every_hub_stylesheet_is_saved(self):
+        # Every stylesheet in css/ (with css/atlas/ and css/plates/) and in
+        # packet/, linked or not yet, so a new one is never forgotten.
+        app_files = set(listed("APP_FILES"))
+        sheets = hub_stylesheets()
+        self.assertTrue(any(sheet.startswith("css/atlas/") for sheet in sheets))
+        self.assertTrue(any(sheet.startswith("css/plates/") for sheet in sheets))
+        for sheet in sheets:
+            self.assertIn(sheet, app_files, f"add {sheet} to APP_FILES in sw.js")
+
+    def test_every_file_the_stylesheets_load_is_saved(self):
+        # Fonts (and any picture) a hub stylesheet loads with url(...),
+        # read relative to that stylesheet, as the browser reads them.
+        app_files = set(listed("APP_FILES"))
+        loaded = {(sheet, file) for sheet in hub_stylesheets() for file in css_urls(sheet)}
+        self.assertTrue(any(file.startswith("fonts/") for _, file in loaded), "no fonts found in the styles")
+        for sheet, file in sorted(loaded):
+            self.assertTrue((SITE / file).is_file(), f"{sheet} loads {file}, which is not in site/")
+            self.assertIn(file, app_files, f"{sheet} loads {file}; add it to APP_FILES in sw.js")
+
+    def test_every_packet_file_and_module_is_saved(self):
+        # The review packet opens offline: its page, styles and every
+        # module it imports (packet.js imports receipt.js and recheck.js).
+        app_files = set(listed("APP_FILES"))
+        for path in sorted((SITE / "packet").rglob("*")):
+            if path.is_file() and path.suffix in {".html", ".css", ".js"}:
+                self.assertIn(path.relative_to(SITE).as_posix(), app_files)
+        for module in sorted((SITE / "packet").rglob("*.js")):
+            name = module.relative_to(SITE).as_posix()
+            code = module.read_text(encoding="utf-8")
+            for address in re.findall(r"""(?:\bfrom|\bimport)\s*\(?\s*["'](\.{1,2}/[^"']+)["']""", code):
+                file = in_site(name, address)
+                self.assertIn(file, app_files, f"{name} imports {address}; add {file} to APP_FILES in sw.js")
 
     def test_every_data_tab_file_is_saved(self):
         data_files = set(listed("DATA_FILES"))

@@ -1,3 +1,8 @@
-# The pipeline uses only Python's built-in standard library so far.
+# The nightly data pipeline uses only Python's built-in standard library.
+# The drawdown values pipeline (pipeline/drawdown_values/) also needs openpyxl
+# to read the DNR county workbook, and openpyxl's one helper, et-xmlfile (pinned
+# too, so every install gets the version that was tested).
 # Any package added here must be pinned to an exact version, like:
 #   requests==2.32.3
+openpyxl==3.1.5
+et-xmlfile==2.0.0

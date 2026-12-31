@@ -45,9 +45,20 @@
        Site survey asks) is left alone: online it works as usual, offline
        it fails and the survey says "not available" for that part.
 
+    6. Plate 8, Drawdown (everything under drawdown/: the drawdown tool,
+       its engine and its data). Never saved and never listed below:
+       Plate 8 and section 7.4 of the Site survey need an internet
+       connection. Its scripts, styles and data are left to the browser
+       exactly as if this script did not exist. Opening one of its pages
+       is passed straight to the internet; only when the internet cannot
+       be reached is the answer a short notice made on the spot
+       (drawdownNotice below) instead of the browser's own error page.
+       Nothing is saved for either.
+       (offline/tests/test_drawdown_excluded.py checks all of this.)
+
   The offline download package (offline/ in the repository) does not
   include this file: that copy runs from a small server on the visitor's
-  own computer and needs no service worker.
+  own computer and needs no service worker. It leaves out drawdown/ too.
 */
 "use strict";
 
@@ -78,7 +89,10 @@ const OFFLINE_HEADER = "X-Hub-Offline-Copy";
 // ---- The files saved at install --------------------------------------------------------
 // Addresses are relative to this file, which sits in the site's top folder.
 // An automated test (offline/tests/test_app_files.py) checks that every page,
-// style, script and font the two pages use is in this list.
+// style, script and font the hub's pages (index.html, report.html and
+// packet/packet.html) use is in this list, including the stylesheets they
+// load through @import. Nothing under drawdown/ is ever listed here
+// (offline/tests/test_drawdown_excluded.py).
 const APP_FILES = [
   "./",
   "index.html",
@@ -109,6 +123,27 @@ const APP_FILES = [
   "js/survey.js",
   "js/report.js",
   "js/installable.js",
+  "css/atlas/tokens.css",
+  "css/atlas/binding.css",
+  "css/atlas/plate.css",
+  "css/plates/lakes.css",
+  "css/plates/groups.css",
+  "css/plates/streamflow.css",
+  "css/plates/groundwater.css",
+  "css/plates/drought.css",
+  "css/plates/about.css",
+  "css/survey.css",
+  "css/agreement.css",
+  "js/draft.js",
+  "js/atlas.js",
+  "js/survey-drawdown.js",
+  "js/survey-packet.js",
+  "js/agreement.js",
+  "packet/packet.html",
+  "packet/packet.css",
+  "packet/packet.js",
+  "packet/receipt.js",
+  "packet/recheck.js",
   "vendor/leaflet/leaflet.js",
   "vendor/leaflet/leaflet.css",
   "vendor/protomaps-leaflet/protomaps-leaflet.js",
@@ -162,6 +197,17 @@ const MAP_FILE = "basemap/missouri.pmtiles";
 // tens of MB, and usually much less.
 const MAP_PIECES_KEPT = 1500;
 
+// ---- Plate 8, Drawdown ---------------------------------------------------------------
+// Plate 8's folder. Everything in it needs the internet (see 6 above).
+const DRAWDOWN_FOLDER = "drawdown";
+// The two sentences of the offline notice. DRAWDOWN_DRAFT is the drawdown
+// tool's draft sentence, word for word; a test checks that it equals
+// HubDraft.DRAWDOWN in js/draft.js (a service worker cannot read that file,
+// which is written for pages). DRAWDOWN_OFFLINE is the same sentence the
+// Site survey's section 7.4 shows offline (ARCHITECTURE.md, section 7.1).
+const DRAWDOWN_DRAFT = "DRAFT. This drawdown tool is still being built and checked. Its results are not to be used for any purpose yet.";
+const DRAWDOWN_OFFLINE = "Drawdown needs an internet connection; not available offline.";
+
 // The site's top folder as an address path, such as "/mo-water-data-hub/".
 const SITE_PATH = new URL("./", self.location).pathname;
 
@@ -207,6 +253,15 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(SITE_PATH)) return;
   const path = url.pathname.slice(SITE_PATH.length); // such as "data/lakes.geojson"
+  // Plate 8, Drawdown, is its own module with about 170 MB of data. It is
+  // never saved for offline use: its scripts and data always come from the
+  // internet, untouched by this script (no respondWith, so the browser
+  // fetches them itself). Only opening one of its pages is answered here,
+  // and only so that, with no connection, the visitor gets a notice.
+  if (inDrawdown(path)) {
+    if (request.mode === "navigate") event.respondWith(drawdownPage(event));
+    return;
+  }
 
   if (path === MAP_FILE) {
     event.respondWith(mapPiece(event));
@@ -269,6 +324,80 @@ async function page(event) {
     if (main) return main;
     throw error;
   }
+}
+
+// ---- Plate 8, Drawdown: only a notice when offline -------------------------------------
+
+/* True for an address in Plate 8's folder: "drawdown", "drawdown/" and
+   everything under it. */
+function inDrawdown(path) {
+  return path === DRAWDOWN_FOLDER || path.startsWith(`${DRAWDOWN_FOLDER}/`);
+}
+
+/* Opening a drawdown page: the internet, exactly as the browser would ask
+   it. Only if the internet cannot be reached, the offline notice. Nothing
+   is saved, so the next visit online gets the newest page. */
+async function drawdownPage(event) {
+  try {
+    return await fetch(event.request);
+  } catch (error) {
+    return drawdownNotice();
+  }
+}
+
+/* The short page shown when a drawdown page is opened with no connection:
+   what is missing and why, the draft sentence, and a link back to the
+   hub's main page (saved, so it opens offline). Made here each time and
+   never saved. Status 503 ("Service Unavailable"): the page exists, but
+   cannot be reached now. Its own security policy lets it use only its
+   inline style and the hub's saved font. */
+function drawdownNotice() {
+  const hub = escapeHtml(`${SITE_PATH}index.html`);
+  const font = escapeHtml(`${SITE_PATH}fonts/archivo-latin.woff2`);
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plate 8. Drawdown (draft) | Missouri Water Data Hub</title>
+<style>
+@font-face { font-family: "Archivo"; src: url("${font}") format("woff2"); font-weight: 100 900; }
+body { margin: 0; background: #EEF1F4; color: #1A2B42; font: 16px/1.5 "Archivo", system-ui, sans-serif; }
+main { max-width: 36rem; margin: 48px auto; padding: 24px 32px 32px; background: #FFFFFF; border-top: 4px solid #F2A900; }
+.kicker { margin: 0; color: #4A5869; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+h1 { margin: 8px 0 16px; color: #1E3A62; font-size: 28px; line-height: 1.2; }
+.lead { font-size: 18px; font-weight: 600; }
+.draft { padding: 12px 16px; background: #F5E4DC; color: #7A1D14; font-weight: 600; }
+a { color: #005A92; }
+a:focus-visible { outline: 3px solid #005A92; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+<p class="kicker">Missouri Water Data Hub</p>
+<h1>Plate 8. Drawdown</h1>
+<p class="lead">${DRAWDOWN_OFFLINE}</p>
+<p>The hub keeps an offline copy of every plate except this one: the drawdown tool and its data are not saved on this computer. Plate 8 and section 7.4 of the Site survey work only with an internet connection.</p>
+<p class="draft">${DRAWDOWN_DRAFT}</p>
+<p><a href="${hub}">Back to the Water Data Hub</a></p>
+</main>
+</body>
+</html>
+`;
+  return new Response(html, {
+    status: 503,
+    statusText: "Service Unavailable",
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'",
+    },
+  });
+}
+
+/* Text made safe to place inside HTML. */
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
 // ---- 4. The background map, piece by piece -------------------------------------------------

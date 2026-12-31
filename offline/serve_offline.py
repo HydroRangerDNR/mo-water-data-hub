@@ -19,6 +19,12 @@ The background map file is large (about 180 MB), so the map asks for it in
 small pieces ("range requests", HTTP status 206). Python's simplest built-in
 server cannot answer those; this one can.
 
+Plate 8, Drawdown, is not in the offline copy (it needs an internet
+connection). Any address under /drawdown/ for a file that is not in the
+site folder gets a short page that says so (DRAWDOWN_NOTICE), instead of a
+bare "404 File not found". In the repository, where site/drawdown/ is
+present, its files are handed out as usual.
+
 How to start it:
   Windows:      double-click "Start Water Data Hub.bat"
   Mac or Linux: run start.sh
@@ -34,9 +40,12 @@ the background map: python offline/serve_offline.py --open
 import argparse
 import email.utils
 import http.server
+import io
 import os
+import posixpath
 import re
 import sys
+import urllib.parse
 import webbrowser
 from pathlib import Path
 
@@ -80,6 +89,61 @@ RANGE_PATTERN = re.compile(r"^bytes=(\d*)-(\d*)$")
 # The header that tells the page its data are an offline copy, so its
 # header line reads "Offline: data as of <date>" (see site/js/shell.js).
 OFFLINE_HEADER = "X-Hub-Offline-Copy"
+
+# ---- Plate 8, Drawdown: not in the offline copy ---------------------------------------
+# Its folder in the site (offline/build_offline_zip.py leaves it out).
+DRAWDOWN_FOLDER = "drawdown"
+# The drawdown tool's draft sentence, word for word. A test checks that it
+# equals HubDraft.DRAWDOWN in site/js/draft.js (offline/tests/test_drawdown_excluded.py).
+DRAWDOWN_DRAFT = ("DRAFT. This drawdown tool is still being built and checked. "
+                  "Its results are not to be used for any purpose yet.")
+# The same sentence the Site survey's section 7.4 shows offline.
+DRAWDOWN_OFFLINE = "Drawdown needs an internet connection; not available offline."
+# The page given for Plate 8's addresses. serve_offline.ps1 holds the same
+# page word for word (the same test compares them). It uses only its own
+# inline style and the hub's font, and links back to the hub's main page.
+DRAWDOWN_NOTICE = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plate 8. Drawdown (draft) | Missouri Water Data Hub</title>
+<style>
+@font-face {{ font-family: "Archivo"; src: url("/fonts/archivo-latin.woff2") format("woff2"); font-weight: 100 900; }}
+body {{ margin: 0; background: #EEF1F4; color: #1A2B42; font: 16px/1.5 "Archivo", system-ui, sans-serif; }}
+main {{ max-width: 36rem; margin: 48px auto; padding: 24px 32px 32px; background: #FFFFFF; border-top: 4px solid #F2A900; }}
+.kicker {{ margin: 0; color: #4A5869; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }}
+h1 {{ margin: 8px 0 16px; color: #1E3A62; font-size: 28px; line-height: 1.2; }}
+.lead {{ font-size: 18px; font-weight: 600; }}
+.draft {{ padding: 12px 16px; background: #F5E4DC; color: #7A1D14; font-weight: 600; }}
+a {{ color: #005A92; }}
+a:focus-visible {{ outline: 3px solid #005A92; outline-offset: 2px; }}
+</style>
+</head>
+<body>
+<main>
+<p class="kicker">Missouri Water Data Hub</p>
+<h1>Plate 8. Drawdown</h1>
+<p class="lead">{DRAWDOWN_OFFLINE}</p>
+<p>This offline copy of the hub has every plate except this one: the drawdown tool and its data are not in it. Plate 8 and section 7.4 of the Site survey work only on the website, with an internet connection.</p>
+<p class="draft">{DRAWDOWN_DRAFT}</p>
+<p><a href="/index.html">Back to the Water Data Hub</a></p>
+</main>
+</body>
+</html>
+"""
+# The notice's own security policy: its inline style and this site's font only.
+DRAWDOWN_NOTICE_POLICY = "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'"
+
+
+def in_drawdown(address):
+    """True for a web address (such as "/drawdown/index.html?x=1") in Plate
+    8's folder: "/drawdown", "/drawdown/" and everything under it. The
+    address is decoded and tidied first ("%2F", "/./", "/x/../"), the way
+    the file is looked up; any capitalization counts, as on Windows."""
+    path = urllib.parse.unquote(urllib.parse.urlsplit(address).path)
+    parts = [part for part in posixpath.normpath("/" + path).split("/") if part]
+    return bool(parts) and parts[0].lower() == DRAWDOWN_FOLDER
 
 
 def byte_range(header, size):
@@ -161,6 +225,9 @@ class OfflineHandler(http.server.SimpleHTTPRequestHandler):
         """Send the status and headers for a file, and return the open file
         (positioned at the first byte to send), or None if nothing follows."""
         path = self.translate_path(self.path)
+        if not os.path.exists(path) and in_drawdown(self.path):
+            # Plate 8 is not in this copy: say so, instead of a bare 404.
+            return self.send_drawdown_notice()
         if not os.path.isfile(path):
             # Folders (their index.html page) and missing files: the
             # standard answers (the page, or "404 File not found").
@@ -189,6 +256,20 @@ class OfflineHandler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.end_headers()
         return source
+
+    def send_drawdown_notice(self):
+        """The status and headers of the Plate 8 notice (DRAWDOWN_NOTICE),
+        and the page itself as a file to send. Status 404: the files are
+        not in this copy, so a script or data request for one fails
+        plainly too, while a visitor who opens Plate 8 reads why."""
+        body = DRAWDOWN_NOTICE.encode("utf-8")
+        self.bytes_left = None
+        self.send_response(404, "Not in the offline copy")
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Security-Policy", DRAWDOWN_NOTICE_POLICY)
+        self.end_headers()
+        return io.BytesIO(body)
 
     def copyfile(self, source, outputfile):
         """Send only the bytes asked for, in 64 KB steps."""

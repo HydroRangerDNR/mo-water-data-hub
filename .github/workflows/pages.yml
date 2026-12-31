@@ -7,11 +7,24 @@
 # Once a month it also rebuilds the background map file, which is too
 # large to keep in the repository (see the "Background map" steps below).
 #
-# Two jobs, one after the other:
-#   deploy            builds the site and publishes it to GitHub Pages;
+# The site is published only after every project check passes on the exact
+# commit being published, for all three ways this starts. Five jobs, in order:
+#   choose            notes the newest commit on main: the one to check and publish;
+#   checks            runs scripts/check_all.sh on that commit (the check-all
+#                     job of checks.yml, the same run as the pre-push hook);
+#   deploy            only if the checks passed: builds the site from that
+#                     same commit and publishes it to GitHub Pages;
 #   offline-package   zips the same published site, with launchers, into
 #                     the offline download package and puts it on the
-#                     repository's "offline-latest" release (offline/).
+#                     repository's "offline-latest" release (offline/);
+#   not-published     only if the checks did not pass: says plainly that
+#                     nothing was published and why. The live site keeps
+#                     the last version that passed.
+#
+# The nightly refresh (refresh.yml) saves its data with the Actions token,
+# which does not start other workflows, so checks.yml does not run on a data
+# commit by itself. The checks job here is what checks it before publishing.
+# .github/scripts/test_workflows.py checks this file.
 
 name: Publish website
 
@@ -39,9 +52,57 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  # ---- 1. The commit to publish ------------------------------------------
+  # Read once, here, so the checks and the publish use exactly the same
+  # commit even if main moves on while they run. After a nightly refresh it
+  # is the refresh's new data commit (or, on a night with no new data, the
+  # commit main already had).
+  choose:
+    name: Choose the commit to publish
     # After a nightly refresh, publish only if the refresh succeeded.
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.commit.outputs.id }}
+    steps:
+      - name: Get the latest files on the main branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Note which commit will be checked and published
+        id: commit
+        run: |
+          id="$(git rev-parse HEAD)"
+          echo "The commit to check and publish: $id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  # ---- 2. Every project check, on that commit ------------------------------
+  # The check-all job of checks.yml (only that job: only_check_all). It runs
+  # scripts/check_all.sh on the chosen commit and fails if any check fails.
+  checks:
+    name: Checks before publishing
+    needs: choose
+    uses: ./.github/workflows/checks.yml
+    with:
+      ref: ${{ needs.choose.outputs.commit }}
+      only_check_all: true
+      # After a nightly refresh the data was just downloaded, so the
+      # data-date tests must pass. On a push or a run by hand, a commit whose
+      # data is a few days old is not held back for that alone; refresh.yml
+      # runs those tests on every fresh download.
+      check_data_age: ${{ github.event_name == 'workflow_run' }}
+    secrets:
+      INTERNAL_TERMS: ${{ secrets.INTERNAL_TERMS }}
+    permissions:
+      contents: read
+
+  # ---- 3. Publish ------------------------------------------------------------
+  # Runs only when the checks passed: a job whose "needs" did not all succeed
+  # does not run.
+  deploy:
+    needs: [choose, checks]
     runs-on: ubuntu-latest
     permissions:
       contents: read  # read the repository's files
@@ -54,14 +115,34 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
     steps:
-      - name: Get the latest files on the main branch
+      # The checks report the commit they passed. Publish only that commit.
+      - name: Make sure the checks passed on the commit to publish
+        env:
+          CHOSEN: ${{ needs.choose.outputs.commit }}
+          CHECKED: ${{ needs.checks.outputs.commit }}
+        run: |
+          if [ -z "$CHOSEN" ] || [ "$CHOSEN" != "$CHECKED" ]; then
+            echo "::error title=Not published::The checks passed on commit '${CHECKED}', which is not the commit to publish ('${CHOSEN}'). Nothing was published."
+            exit 1
+          fi
+          echo "The checks passed on $CHOSEN. Publishing it."
+
+      - name: Get the files of the commit that passed the checks
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ needs.choose.outputs.commit }}
 
       - name: Note which commit is being published
         id: commit
-        run: echo "id=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        env:
+          CHOSEN: ${{ needs.choose.outputs.commit }}
+        run: |
+          id="$(git rev-parse HEAD)"
+          if [ "$id" != "$CHOSEN" ]; then
+            echo "::error title=Not published::Got the files of $id, not of $CHOSEN, which passed the checks. Nothing was published."
+            exit 1
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
 
       - name: Set up GitHub Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
@@ -115,14 +196,20 @@ jobs:
         if: steps.basemap-build.outcome == 'failure'
         run: echo "::warning title=Basemap not rebuilt::The monthly background map build failed. The site was published with the previous map, or without one. It will try again on the next publish."
 
-      # The newest chart histories from the nightly refresh (see refresh.yml).
-      # If none are found, the site still publishes and the charts say
-      # "not available" until the next refresh.
-      - name: Get the newest chart histories
+      # The chart histories from the nightly refresh (see refresh.yml). It
+      # names them after a fingerprint of the data files they were made with;
+      # the checks job restored the same ones. If none match this commit's
+      # data, the newest are used. If none are found at all, the site still
+      # publishes and the charts say "not available" until the next refresh.
+      - name: Name the chart histories made with this commit's data
+        id: history-name
+        run: echo "key=chart-history-data-${{ hashFiles('site/data/**', '!site/data/history/**') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Get the chart histories
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: site/data/history
-          key: chart-history-latest
+          key: ${{ steps.history-name.outputs.key }}
           restore-keys: chart-history-
 
       # The Python analysis code is kept once, in analysis/, and shared by
@@ -135,6 +222,30 @@ jobs:
       # is the first 12 characters of the commit id.
       - name: Stamp the version into the service worker
         run: bash .github/scripts/stamp_service_worker.sh site "$(git rev-parse --short=12 HEAD)"
+
+      # The drawdown tool's developer tools (site/drawdown/tools/: the sweep,
+      # the hindcast, the data generators) and its engine tests
+      # (site/drawdown/engine/tests/) are for maintainers and the checks, not
+      # for visitors, so they are left out of the published site. A private/
+      # folder or a spreadsheet workbook must never be published: the
+      # file-size check already keeps them out of the repository, and if one
+      # is found here anyway, nothing is published.
+      - name: Leave out the developer tools, the tests and anything private
+        run: |
+          rm -rf site/drawdown/tools site/drawdown/engine/tests
+          for gone in site/drawdown/tools site/drawdown/engine/tests; do
+            if [ -e "$gone" ]; then
+              echo "::error title=Not published::$gone could not be removed. Nothing was published."
+              exit 1
+            fi
+          done
+          found="$(find site \( -type d -name private -o -type f \( -iname '*.xlsx' -o -iname '*.xlsm' -o -iname '*.xls' \) \) -print)"
+          if [ -n "$found" ]; then
+            echo "::error title=Not published::The site folder holds a private/ folder or a spreadsheet workbook, which are never published. Nothing was published. Found:"
+            echo "$found"
+            exit 1
+          fi
+          echo "Left out site/drawdown/tools/ and site/drawdown/engine/tests/. No private/ folder or workbook in the site."
 
       - name: Package the site folder
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
@@ -212,3 +323,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COMMIT: ${{ needs.deploy.outputs.commit }}
         run: bash .github/scripts/publish_offline_release.sh "$RUNNER_TEMP/Missouri-Water-Data-Hub-offline.zip" "$COMMIT"
+
+  # ---- When the checks did not pass --------------------------------------------
+  # Nothing is published (deploy needs the checks to succeed). This job says
+  # so in plain words, on the run's Summary page and as a red message, and
+  # fails, so the run shows red on the Actions tab. The live site keeps the
+  # last version that passed.
+  not-published:
+    name: Not published (the checks did not pass)
+    needs: [choose, checks]
+    if: always() && needs.choose.result == 'success' && needs.checks.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Say why nothing was published
+        env:
+          COMMIT: ${{ needs.choose.outputs.commit }}
+          RESULT: ${{ needs.checks.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          message="The site was not published. The checks on commit $COMMIT did not pass (result: $RESULT), so the live site keeps the last version that passed. Open the 'Checks before publishing' job of this run for the failed checks; on a computer, run: bash scripts/check_all.sh"
+          echo "::error title=Site not published::$message"
+          {
+            echo "## Site not published"
+            echo
+            echo "$message"
+            echo
+            echo "Run: $RUN_URL"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1

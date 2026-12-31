@@ -1,0 +1,166 @@
+/*
+  State water atlas: the design tokens, the one place every color, space,
+  type size and rule weight of the hub is written down. Every other style
+  sheet uses these names (var(--navy) and so on); none adds a color or a
+  size of its own. DESIGN.md explains each one in words.
+
+  Loaded first by css/style.css (its @import), so every page that uses the
+  hub's styles (index.html, report.html) has them.
+
+  Owner: hub-plates. See ARCHITECTURE.md section 4 and DESIGN.md.
+
+  What is here, in order:
+    1. Colors: the WDH anchors (navy and gold), text, grounds and rules,
+       water and land, meaning, and the atlas's own few (the draft stamp,
+       the symbol outline)
+    2. Type: the two families kept in site/fonts and the type sizes
+    3. Space: the one spacing scale
+    4. Rules: the line weights of the atlas's linework
+    5. Layout, shape, depth and motion
+*/
+
+:root {
+  /* ---- 1. Colors ---------------------------------------------------------------
+     The hub is set on WDH stock: endpaper #EEF1F4, navy #1E3A62 and gold
+     #F2A900 (DESIGN.md). The drawdown tool's warm paper is used only on
+     Plate 8 (site/drawdown/), never here. */
+
+  /* Brand anchors */
+  --navy: #1E3A62;          /* the binding, plate titles, rules, map linework */
+  --navy-deep: #172F51;     /* the darker cloth (the Overview's band) */
+  --navy-2: #2B4A75;        /* hover on navy */
+  --navy-line: #3A5680;     /* hairlines drawn on navy (decoration only, never text) */
+  --gold: #F2A900;          /* foil: the open plate's rule, the one main action, a chosen record */
+  --gold-2: #FFBE2E;        /* hover on gold */
+  --gold-soft: #FFF4D6;     /* a chosen row or item, on white */
+  --gold-ink: #7A4F00;      /* gold-family text on white or gold-soft (6.5 to 1) */
+  --selection: #FFE3A0;     /* selected text, a gold tint */
+
+  /* Text */
+  --ink: #1A2B42;           /* body text (14.3 to 1 on white) */
+  --ink-soft: #4A5869;      /* secondary text (7.3 to 1 on white, 6.4 on the endpaper) */
+  --on-navy: #FFFFFF;
+  --on-navy-soft: #C9D6E8;  /* secondary text on navy (7.8 to 1) */
+
+  /* Grounds and lines */
+  --ground: #EEF1F4;        /* the endpaper: the page behind the plates */
+  --panel: #FFFFFF;         /* paper: map plates, panels, tables */
+  --tint: #E4EAF1;          /* the plate index's band, table header rows, quiet fills */
+  --tint-2: #F4F6F9;        /* row hover */
+  --rule: #C6CFD9;          /* soft rules between rows, panel borders */
+  --rule-soft: #DDE3EA;     /* the faintest rules, inside a panel */
+  --field: #6B7787;         /* form field borders (4.5 to 1 on white) */
+
+  /* Water and land, for maps and their keys */
+  --water: #2F7FC1;         /* river lines */
+  --water-deep: #1D5A8E;    /* river and lake names (6.3 to 1 on the land color) */
+  --water-fill: #B9D7EE;    /* lakes and wide rivers */
+  --land: #F0EFE9;          /* land inside Missouri */
+  --land-forest: #E2E9DA;   /* forest, where the basemap marks it */
+  --land-outside: #E4E8EC;  /* the states around Missouri, faded */
+
+  /* Meaning */
+  --blue: #005A92;          /* links and the focus ring (7.3 to 1 on white) */
+  --red: #A91E23;           /* errors, the survey's site marker */
+
+  /* The atlas's own: the red "Draft" stamp and the drawdown notice
+     (6.1 to 1 on the plate index's band, 7.3 to 1 on white), and the dark
+     outline every map symbol carries so it reads on any fill. */
+  --at-stamp: #A3271B;
+  --at-stamp-deep: #7A1D14;     /* the notice's text on its tint (8.4 to 1) */
+  --at-stamp-tint: #F5E4DC;     /* the drawdown notice's ground */
+  --at-stamp-on-navy: #F6D2CA;  /* the stamp drawn on navy (8.2 to 1) */
+  --at-symbol-ink: #1F2F45;
+
+  /* ---- 2. Type ---------------------------------------------------------------------
+     Archivo (site/fonts) for every control, label, number and table.
+     The atlas serif is the atlas's voice, set upright as the approved V2
+     plates set it: the masthead's name, the plate numeral, plate titles and
+     their sentences, figure captions, the rail's headings and answers,
+     plate-list names, Ask next and the colophon. It is the Century
+     Schoolbook stack Plate 8 uses (drawdown/css/tokens.css --serif), so the
+     hub and Plate 8 speak in one voice; it is not downloaded (Georgia where
+     none of the Schoolbook cuts is installed).
+     Source Serif 4 Italic (site/fonts) is kept for water names only (rivers
+     and lakes, on the maps and in the tables), the way printed maps set
+     water. No other font is downloaded. */
+  --font-ui: "Archivo", "Archivo Fallback", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-plate: "Century Schoolbook", "C059", "New Century Schoolbook", "TeX Gyre Schola", Georgia, serif;
+  --font-water: "Source Serif 4", "Source Serif Fallback", Georgia, "Times New Roman", serif;
+
+  /* Sizes. Nothing on screen is set under 11 px (the measured check);
+     12 px is for map furniture only. */
+  --text-map: 0.75rem;      /* 12 px: degree figures, scale bar, credits, wheel hint */
+  --text-xs: 0.8125rem;     /* 13 px: notes under numbers, ranges, table headers */
+  --text-sm: 0.875rem;      /* 14 px: help, figure captions, the plate's right-hand note */
+  --text-table: 0.9375rem;  /* 15 px: table cells, facts */
+  --text-base: 1rem;        /* 16 px: body */
+  --text-md: 1.125rem;      /* 18 px: the plate's sentence, rail headings */
+  --text-lg: 1.25rem;       /* 20 px: section headings under a plate */
+  --text-answer: 1.3125rem; /* 21 px: the rail's answer line */
+  --text-xl: 1.5rem;        /* 24 px: a sub-plate's heading */
+  --text-title: 2.125rem;   /* 34 px: a plate's title (32 px below 1360 px, see the end) */
+  --text-plate-no: 2.375rem;/* 38 px: the figure in the plate number block */
+  --text-display: clamp(1.75rem, 1rem + 1.6vw, 2.5rem); /* the Overview's old title (overview.css) */
+  --text-stamp: 0.6875rem;  /* 11 px: the "Draft" stamp, set in heavy spaced capitals */
+  --leading: 1.5;
+  --leading-tight: 1.2;
+
+  /* ---- 3. Space: one scale -------------------------------------------------------------
+     4, 8, 12, 16, 24, 32 and 48 px. Every margin, padding and gap in the
+     hub is one of these seven. --space-5 and --space-10 are older names
+     kept for the files that still use them; they now sit on the scale. */
+  --space-1: 0.25rem;   /*  4 px */
+  --space-2: 0.5rem;    /*  8 px */
+  --space-3: 0.75rem;   /* 12 px */
+  --space-4: 1rem;      /* 16 px */
+  --space-6: 1.5rem;    /* 24 px */
+  --space-8: 2rem;      /* 32 px */
+  --space-12: 3rem;     /* 48 px */
+  --space-5: var(--space-6);
+  --space-10: var(--space-12);
+
+  /* ---- 4. Rules: the atlas's line weights ----------------------------------------------
+     Navy linework, as an engraved plate: a hairline inside the neat line,
+     plain rules between sections, the heavier neat line round a map, and
+     the 3 px double rule under a plate's head and over the colophon. */
+  --rule-hair: 0.6px;   /* the inner rule of a map's frame */
+  --rule-line: 1px;     /* rules between rows and sections, box edges */
+  --rule-neat: 1.6px;   /* a map's neat line */
+  --rule-mark: 3px;     /* the gold rule under the open plate, and the double rules */
+  --map-band: 26px;     /* the band outside a map's neat line that carries the degree figures */
+  --map-tick: 7px;      /* the length of a degree tick, inward from the neat line */
+  --map-cross: 10px;    /* the engraved cross at each whole degree, inside the map */
+
+  /* ---- 5. Layout, shape, depth and motion ------------------------------------------------ */
+  --page-width: 100rem;
+  --gutter: var(--space-6);        /* old name for the page's side margin */
+  --edge: var(--space-8);          /* the plate's side margin: 32 px, 24 px below 1360 px */
+  --rail: 23.5rem;                 /* the column beside a map: 376 px, 344 px below 1360 px */
+  --binding-height: 6.75rem;       /* masthead (58 px) and plate index (50 px) */
+
+  --radius: 2px;
+  --shadow-plate: 0 1px 2px rgba(10, 22, 40, 0.20), 0 18px 40px -18px rgba(10, 22, 40, 0.55);
+  --shadow-float: 0 2px 4px rgba(10, 22, 40, 0.16), 0 8px 20px -8px rgba(10, 22, 40, 0.35);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --fast: 150ms;
+}
+
+/* The two desktop targets: 1440 by 900 uses the sizes above; at 1360 px and
+   narrower (1280 by 800) the margins, the rail and the plate title step
+   down one size, as in the approved mockup. */
+@media (max-width: 1360px) {
+  :root {
+    --edge: var(--space-6);
+    --rail: 21.5rem;
+    --text-title: 2rem;
+  }
+}
+@media (max-width: 720px) {
+  :root {
+    --edge: var(--space-3);
+    --gutter: var(--space-3);
+    --text-title: 1.5rem;
+    --text-plate-no: 1.75rem;
+  }
+}

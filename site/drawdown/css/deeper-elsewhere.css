@@ -1,0 +1,65 @@
+/* "Would another spot pull less from the neighbors?" The answer in words on the left, the honeycomb of spots on the map at the
+   right as one numbered figure, then the tables and the rules of the comparison. */
+.els { display: grid; grid-template-columns: minmax(300px, 390px) minmax(0, 1fr); gap: var(--s5) var(--s6); align-items: start; }
+.els-lead { max-width: 44ch; text-wrap: pretty; }
+.els h3 { margin-bottom: var(--s2); }
+
+/* The question's own controls */
+.els-ask { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3) var(--s5); margin-top: var(--s4); }
+.els-ask fieldset { border: 0; padding: 0; } .els-ask legend { padding: 0; font-size: var(--t-small); font-weight: 600; margin-bottom: var(--s1); }
+.els-ask fieldset div { display: flex; align-items: center; } .els-ask label { position: relative; }
+.els-ask input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.els-ask label span { display: block; min-width: 44px; text-align: center; padding: 7px 8px 8px; border: 1px solid var(--ink); margin-right: -1px; font-weight: 650; background: var(--dp-panel); line-height: 1.2; }
+.els-ask input:checked + span { background: var(--ink); color: var(--dp-panel); } .els-ask input:focus-visible + span { outline: 3px solid var(--water); outline-offset: 2px; position: relative; z-index: 1; }
+.els-ask em { font-style: normal; margin-left: var(--s2); }
+.els-stale { margin-top: var(--s3); border-left: 3px solid var(--ink); padding: 2px 0 3px var(--s3); font-size: var(--t-small); max-width: 46ch; }
+.els-going { margin-top: var(--s4); font-size: var(--t-small); } .els-going progress { appearance: none; display: block; width: 100%; height: 8px; border: 0; background: var(--air-2); border-radius: 4px; overflow: hidden; margin-bottom: var(--s2); }
+.els-going progress::-webkit-progress-bar { background: var(--air-2); } .els-going progress::-webkit-progress-value { background: var(--ink); } .els-going progress::-moz-progress-bar { background: var(--ink); }
+
+/* The answer */
+.els-answer { margin-top: var(--s4); } .els-answer > p:first-child { font: 400 1.25rem/1.45 var(--dp-serif); text-wrap: pretty; } .els-answer b { font-weight: 700; }
+.els-rest { margin-top: var(--s3); font-size: var(--t-small); } .els-answer ul { padding-left: 1.1em; font-size: var(--t-small); margin-top: var(--s1); } .els-answer li { margin-top: var(--s1); }
+
+/* One spot */
+.els-spot { margin-top: var(--s4); border-top: 1px solid var(--ink); padding-top: var(--s3); }
+.els-spot dl > div { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: var(--s3); padding: 7px 0 8px; border-bottom: 1px solid var(--dp-hair); } .els-spot dt { font-size: var(--t-small); font-weight: 600; line-height: 1.35; padding-top: 1px; }
+.els-spot dd { margin: 0; line-height: 1.35; } .els-spot small, .els-table small { display: block; font-size: var(--t-label); line-height: 1.4; color: var(--ink-2); font-weight: 400; }
+.els-big { font: 700 1.625rem/1.1 var(--dp-serif); color: var(--water); } .els .over { color: var(--over); font-weight: 700; }
+.els-spot .solid { margin-top: var(--s3); } .els-now { margin-top: var(--s3); font-size: var(--t-small); }
+
+/* The map */
+.els-right { min-width: 0; margin: 0; } .els-map { position: relative; overflow: hidden; background: #E4EDD8; border: 1px solid var(--ink); } .els-right figcaption { margin-top: var(--s3); }
+.els-ground, .els-cells, .els-discs { position: absolute; inset: 0; } .els-ground { overflow: hidden; } .els-cells { width: 100%; height: 100%; }
+.els-map .sheet-map-in { position: absolute; } .els-map canvas { display: block; } .els-map .maplibregl-canvas-container, .els-map .maplibregl-canvas { position: absolute; left: 0; top: 0; } .els-map .maplibregl-control-container { display: none; }
+.els-cells { mix-blend-mode: multiply; } .els-cells polygon { fill-opacity: .55; stroke: var(--ink); stroke-opacity: .28; stroke-width: 1; }
+.els-cells .wait { fill: none; stroke-opacity: .4; stroke-dasharray: 3 3; } .els-cells .off { fill: var(--rest); fill-opacity: .28; } .els-cells line { stroke: var(--ink); stroke-width: 2.4; }
+.els-credit { position: absolute; right: 0; bottom: 0; background: rgba(241, 246, 234, .9); font-size: .6875rem; line-height: 1.3; padding: 2px 6px 3px; } .els-credit a { color: inherit; }
+
+/* The disc in each cell. Gold is the water taken; the ring says whether one well can make the amount; red counts neighbors past the reader's number. */
+.els-disc { position: relative; display: inline-grid; place-items: center; width: var(--disc, 26px); height: var(--disc, 26px); border-radius: 50%; background: var(--white); border: 2px solid var(--ink); color: var(--ink); font-size: .875rem; font-weight: 700; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
+.els-discs .els-disc { position: absolute; transform: translate(-50%, -50%); padding: 0; } .els-discs .els-disc.wait { opacity: 0; } .els-discs .els-disc:disabled { cursor: default; }
+.els-disc.g0 { background: #FEF3D9; } .els-disc.g1 { background: #FDE4AC; } .els-disc.g2 { background: #FBD26F; } .els-disc.g3 { background: #F5B21C; } .els-disc.g4 { background: #DB9000; }
+.els-disc.can-stretch { border-style: dashed; } .els-disc.can-no { background: var(--white); border: 1.5px dotted var(--ink); } .els-disc.long { font-size: .75rem; letter-spacing: -.02em; } .els-disc.bare { border-width: 1px; font-weight: 600; font-size: .75rem; }
+.els-disc i, .els-count { position: absolute; right: -7px; top: -6px; min-width: 18px; height: 18px; border-radius: 9px; padding: 0 4px; display: grid; place-items: center; background: var(--over); color: var(--white); font: 700 .6875rem/1 var(--font); box-shadow: 0 0 0 1.5px var(--white); } .els-count { position: static; }
+.els-disc.lowest { box-shadow: 0 0 0 2.5px var(--white), 0 0 0 5px var(--ink); } .els-disc.picked { outline: 3px solid var(--water); outline-offset: 3px; z-index: 3; } .els-disc.lowest.picked { outline-offset: 6px; } .els-discs .els-disc:hover { z-index: 4; } .els-discs .els-disc:focus-visible { outline: 4px solid var(--water); z-index: 4; }
+.els-star polygon { fill: var(--pump); stroke: var(--ink); stroke-width: 1.6; } .els-disc .els-star { position: absolute; left: 50%; bottom: -13px; margin-left: -10px; } .els-disc.own { z-index: 2; }
+.els-map.small .els-disc { font-size: .75rem; border-width: 1.5px; } .els-map.small .els-disc.long { font-size: .6875rem; } .els-map.small .els-disc i { min-width: 15px; height: 15px; right: -5px; top: -5px; padding: 0 3px; font-size: .6875rem; box-shadow: 0 0 0 1px var(--white); } .els-map.small .els-disc.lowest { box-shadow: 0 0 0 1.5px var(--white), 0 0 0 3.5px var(--ink); } .els-map.small .els-disc.picked { outline-offset: 1px; } .els-map.small .els-disc.lowest.picked { outline-offset: 4px; }
+
+/* The key */
+.els-key { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin-top: var(--s3); font-size: var(--t-label); line-height: 1.35; } .els-key li { display: flex; align-items: center; gap: 8px; } .els-key .els-disc { flex: none; --disc: 22px; }
+.els-key .els-disc.long { --disc: 28px; font-size: .6875rem; } .els-key .lowest { --disc: 14px; margin: 0 var(--s1); } .els-golds { display: inline-flex; gap: 2px; } .els-key .swatch, .els-key .els-star { flex: none; } .els-key .swatch { border: 1px solid var(--ink); }
+
+/* Under the map: other aquifers, all spots, and the rules */
+.els-below { grid-column: 1 / -1; } .els-table { border-collapse: collapse; table-layout: fixed; width: 100%; max-width: 1040px; font-size: var(--t-small); line-height: 1.35; } .els-table th, .els-table td { text-align: left; vertical-align: top; padding: 8px 20px 9px 0; border-bottom: 1px solid var(--dp-hair); font-weight: 400; }
+.els-table thead th:first-child { width: 31%; } .els-table thead th:nth-child(2) { width: 22%; } .els-table thead th:nth-child(3) { width: 12%; } .els-table thead th:nth-child(5) { width: 142px; } .els-table thead th { font-size: var(--t-label); font-weight: 600; border-bottom: 1px solid var(--ink); vertical-align: bottom; } .els-table b { font-weight: 680; } .els-table tbody td:last-child { text-align: right; padding-right: 0; white-space: nowrap; }
+.els-below > h3 { margin-bottom: var(--s2); } .els-below details { margin-top: var(--s4); } .els-below summary { font-weight: 600; cursor: pointer; padding: 6px 0; width: fit-content; color: var(--water); } .els-below details .els-table { margin-top: var(--s2); }
+.els-rules { display: grid; grid-template-columns: repeat(2, minmax(0, 60ch)); gap: var(--s4) var(--s6); margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--dp-hair); font-size: var(--t-small); line-height: 1.5; } .els-rules p + p { margin-top: var(--s2); } .els-rules ul { padding-left: 1.1em; } .els-rules li + li { margin-top: 4px; }
+.els-size { margin-top: var(--s4); font-size: var(--t-label); color: var(--ink-2); }
+
+@media (max-width: 1023px) { .els { grid-template-columns: minmax(0, 1fr); gap: var(--s5); } .els-side { display: contents; } .els-lead { max-width: 60ch; } .els-ask { margin-top: 0; } .els-stale, .els-going, .els-answer, .els-spot { margin-top: 0; } .els-lead, .els-ask, .els-stale, .els-going, .els-answer { order: 1; } .els-answer { max-width: 68ch; } .els-right { order: 2; } .els-spot { order: 3; } .els-below { order: 4; } }
+@media (max-width: 700px) {
+  .els-answer > p:first-child { font-size: 1.125rem; } .els-rules { grid-template-columns: minmax(0, 1fr); } .els-key { gap: var(--s2) var(--s4); }
+  .els-table thead { display: none; } .els-table, .els-table tbody { display: block; } .els-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1) var(--s3); padding: var(--s2) 0 var(--s3); border-bottom: 1px solid var(--dp-hair); } .els-table th, .els-table td { border: 0; padding: 0; }
+  .els-table tr { grid-template-columns: minmax(0, 1fr) auto; } .els-table tbody th { grid-column: 1; } .els-table tbody td:last-child { grid-column: 2; grid-row: 1; align-self: center; } .els-table td[data-name]:not(:empty)::before { content: attr(data-name); display: block; font-size: var(--t-label); font-weight: 600; } .els-table td:nth-of-type(3) { grid-column: 1 / -1; }
+  .els-table td:nth-of-type(3)::before { display: none !important; }
+}

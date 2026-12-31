@@ -1,0 +1,238 @@
+/*
+  The first-visit agreement box (js/agreement.js) and the <noscript> draft
+  notice. Owner: survey-packet.
+
+  The same file serves four pages with different looks: the hub (WDH navy
+  and gold), the report, the packet, and the drawdown tool on its own warm
+  paper. So it is self-contained on purpose:
+  - every class starts with "agree-", so these rules cannot touch the
+    pages' own styles;
+  - it reads none of the pages' CSS variables and sets every property the
+    pages' base styles might change (fonts, margins, button resets);
+  - it brings its own font face (the hub's Archivo file, under its own name)
+    with plain system fonts behind it.
+  The box sits in the browser's top layer (a modal <dialog>), so no page
+  z-index can cover it.
+
+  Colors, with contrast on white (WCAG): ink #1A2B42 14.3:1, navy #1E3A62
+  11.4:1, second voice #44546A 7.7:1, gold ink #7A4F00 7.1:1. White on the
+  navy button 11.4:1 (13.4:1 on hover). The notice: ink on #FFF4D6 13.0:1.
+  The gold #F2A900 is only a rule, never text. Smallest text: 13 px.
+*/
+
+@font-face {
+  font-family: "Agree Sans";
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url("../fonts/archivo-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2122, U+2212;
+}
+
+/* ---- The box ---- */
+
+.agree-dialog {
+  box-sizing: border-box;
+  /* The browser centers a modal dialog with margin: auto; keep that. */
+  margin: auto;
+  padding: 0;
+  width: min(34rem, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #1E3A62;
+  border-top: 6px solid #F2A900;
+  border-radius: 2px;
+  background: #FFFFFF;
+  color: #1A2B42;
+  box-shadow: 0 18px 48px rgba(12, 24, 44, 0.35);
+  font-family: "Agree Sans", Arial, "Helvetica Neue", Helvetica, "Liberation Sans", sans-serif;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 400;
+  font-stretch: normal;
+  font-variation-settings: normal;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* The page behind, dimmed in WDH navy. */
+.agree-dialog::backdrop {
+  background: rgba(23, 47, 81, 0.64);
+}
+
+/* An inner neat line, as on an atlas plate. */
+.agree-dialog .agree-frame {
+  box-sizing: border-box;
+  margin: 6px;
+  padding: 24px 28px 24px;
+  border: 1px solid #C6CFD9;
+}
+
+.agree-dialog .agree-kicker {
+  margin: 0 0 6px;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7A4F00;
+}
+
+.agree-dialog .agree-title {
+  margin: 0 0 14px;
+  padding: 0;
+  font-family: inherit;
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  text-transform: none;
+  color: #1E3A62;
+  text-wrap: balance;
+}
+
+.agree-dialog .agree-text {
+  margin: 0;
+  padding: 0;
+}
+
+.agree-dialog .agree-line,
+.agree-dialog .agree-note {
+  margin: 0 0 12px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 400;
+  color: #1A2B42;
+  text-wrap: pretty;
+}
+
+.agree-dialog .agree-note {
+  margin: 16px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #44546A;
+}
+
+.agree-dialog .agree-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin: 20px 0 0;
+  padding: 18px 0 0;
+  border-top: 1px solid #C6CFD9;
+}
+
+.agree-dialog .agree-button {
+  box-sizing: border-box;
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-block;
+  min-width: 8.5rem;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 22px;
+  border: 2px solid #1E3A62;
+  border-radius: 3px;
+  background: #1E3A62;
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.agree-dialog .agree-button:hover {
+  background: #172F51;
+  border-color: #172F51;
+}
+
+/* A clear ring for keyboard users: navy on white, offset from the button. */
+.agree-dialog .agree-button:focus-visible {
+  outline: 3px solid #1E3A62;
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+/* Browsers without showModal (js/agreement.js marks the box): place it over
+   the page by hand and dim the page with a shadow. */
+.agree-dialog.agree-dialog--plain {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  height: fit-content;
+  box-shadow: 0 0 0 100vmax rgba(23, 47, 81, 0.64), 0 18px 48px rgba(12, 24, 44, 0.35);
+}
+
+/* Narrow windows (phones): less padding, a full-width button. */
+@media (max-width: 520px) {
+  .agree-dialog .agree-frame {
+    margin: 4px;
+    padding: 18px 18px 18px;
+  }
+  .agree-dialog .agree-title {
+    font-size: 21px;
+  }
+  .agree-dialog .agree-button {
+    width: 100%;
+  }
+}
+
+/* Windows high contrast and similar: keep the edges visible. */
+@media (forced-colors: active) {
+  .agree-dialog {
+    border: 2px solid CanvasText;
+  }
+  .agree-dialog .agree-button {
+    border: 2px solid ButtonText;
+  }
+}
+
+/* ---- The <noscript> notice (each page places it at the top of <body>) ---- */
+
+.agree-noscript {
+  position: relative;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  display: block;
+  margin: 0;
+  padding: 12px 20px;
+  border-bottom: 3px solid #F2A900;
+  background: #FFF4D6;
+  color: #1A2B42;
+  font-family: "Agree Sans", Arial, "Helvetica Neue", Helvetica, "Liberation Sans", sans-serif;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: normal;
+  text-align: center;
+  text-transform: none;
+}
+
+/* ---- Paper ---- */
+
+@media print {
+  /* The box is for the screen; the notice prints, as plain text. */
+  .agree-dialog {
+    display: none !important;
+  }
+  .agree-noscript {
+    border-bottom: 1px solid #000000;
+    background: none;
+    color: #000000;
+  }
+}

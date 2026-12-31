@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:8d9ad145-e4f3-4bd2-8fbc-05df1ad5d5c7",
+  "serialNumber": "urn:uuid:f34fdcd4-10c3-4cb0-bf70-2cd0d67d8b39",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-21T22:07:27Z",
+    "timestamp": "2026-12-31T10:23:48Z",
     "tools": {
       "components": [
         {
@@ -23,6 +23,31 @@
     }
   },
   "components": [
+    {
+      "bom-ref": "65a7e9e035b5fc6f",
+      "type": "library",
+      "name": "./.github/workflows/checks.yml",
+      "version": "UNKNOWN",
+      "cpe": "cpe:2.3:a:.\\/.github\\/workflows\\/checks.yml:.\\/.github\\/workflows\\/checks.yml:*:*:*:*:*:*:*:*",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "github-action-workflow-usage-cataloger"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "github-action-workflow"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "github-actions-use-statement"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/.github/workflows/pages.yml"
+        }
+      ]
+    },
     {
       "bom-ref": "pkg:npm/%40axe-core/playwright@4.14.1?package-id=4ef63fe613ccee10",
       "type": "library",
@@ -77,6 +102,32 @@
         {
           "name": "syft:location:0:path",
           "value": "/.github/a11y/package-lock.json"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:github/actions/cache@v6.1.0?package-id=a7d8e15456356849#restore",
+      "type": "library",
+      "name": "actions/cache/restore",
+      "version": "v6.1.0",
+      "cpe": "cpe:2.3:a:actions\\/cache\\/restore:actions\\/cache\\/restore:v6.1.0:*:*:*:*:*:*:*",
+      "purl": "pkg:github/actions/cache@v6.1.0#restore",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "github-actions-usage-cataloger"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "github-action"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "github-actions-use-statement"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/.github/workflows/checks.yml"
         }
       ]
     },
@@ -658,6 +709,160 @@
       ]
     },
     {
+      "bom-ref": "pkg:pypi/et-xmlfile@2.0.0?package-id=9a7e4bc395f49e52",
+      "type": "library",
+      "name": "et-xmlfile",
+      "version": "2.0.0",
+      "cpe": "cpe:2.3:a:python-et-xmlfile:python-et-xmlfile:2.0.0:*:*:*:*:*:*:*",
+      "purl": "pkg:pypi/et-xmlfile@2.0.0",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "python-package-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "python"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "python"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "python-pip-requirements-entry"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-et-xmlfile:python_et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_et_xmlfile:python-et-xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_et_xmlfile:python_et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:et-xmlfile:python-et-xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:et-xmlfile:python_et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:et_xmlfile:python-et-xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:et_xmlfile:python_et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-et-xmlfile:et-xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-et-xmlfile:et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_et_xmlfile:et-xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_et_xmlfile:et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-et:python-et-xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-et:python_et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_et:python-et-xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_et:python_et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python:python-et-xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python:python_et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:et-xmlfile:et-xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:et-xmlfile:et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:et_xmlfile:et-xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:et_xmlfile:et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:et:python-et-xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:et:python_et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-et:et-xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python-et:et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_et:et-xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python_et:et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python:et-xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:python:et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:et:et-xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:et:et_xmlfile:2.0.0:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/pipeline/requirements.txt"
+        }
+      ]
+    },
+    {
       "bom-ref": "pkg:npm/mo-water-data-hub-accessibility-check@1.0.0?package-id=5584e050044c00ad",
       "type": "library",
       "name": "mo-water-data-hub-accessibility-check",
@@ -768,6 +973,36 @@
         {
           "name": "syft:location:0:path",
           "value": "/.github/a11y/package-lock.json"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/openpyxl@3.1.5?package-id=0ada5a2c21309e54",
+      "type": "library",
+      "name": "openpyxl",
+      "version": "3.1.5",
+      "cpe": "cpe:2.3:a:python:openpyxl:3.1.5:*:*:*:*:*:*:*",
+      "purl": "pkg:pypi/openpyxl@3.1.5",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "python-package-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "python"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "python"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "python-pip-requirements-entry"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/pipeline/requirements.txt"
         }
       ]
     },
@@ -887,11 +1122,11 @@
       "hashes": [
         {
           "alg": "SHA-1",
-          "content": "ea102e08b0b2df3afdb43da586abfd832c09021d"
+          "content": "9c9cde2edd7739594c477f5a9686ecf65f9ced4b"
         },
         {
           "alg": "SHA-256",
-          "content": "d8ad5016f3db2ca988abf6c4ecc4c97ebf41f5f979def1bd258d07ac8d05ce2b"
+          "content": "3d182c3d330204f54f2d9700962e8d3af230ae7611ffaee757a041e96d37ec7f"
         }
       ]
     },
@@ -902,11 +1137,11 @@
       "hashes": [
         {
           "alg": "SHA-1",
-          "content": "8ee664ee997947d413d254c9498b4a4b8cd3927a"
+          "content": "2cd479071fbe89f6d3a9888b8a8a2978df6edd52"
         },
         {
           "alg": "SHA-256",
-          "content": "da4fdb65cf3747addd20d6bcee6eb87b7688f80066847cbb979c42feafd68c35"
+          "content": "fd9a1f8cbfcb028707df0650caffdf47c891501e71428884fc14e9872f5b45df"
         }
       ]
     },
@@ -917,11 +1152,26 @@
       "hashes": [
         {
           "alg": "SHA-1",
-          "content": "61fac614f52ab53c44225381f7462de808fce172"
+          "content": "c181496b565ae0407a87aa50d1d6f750ecb2e9b6"
         },
         {
           "alg": "SHA-256",
-          "content": "576ab08f2df203ea17d3d15d61dda1ca14e4a333c65d014f12fecb295652d02f"
+          "content": "29059dee95fdfedaae301b1551d9f3f7798819c0a0abfc3c8141355db224034e"
+        }
+      ]
+    },
+    {
+      "bom-ref": "3929d0dd43160e8a",
+      "type": "file",
+      "name": "/pipeline/requirements.txt",
+      "hashes": [
+        {
+          "alg": "SHA-1",
+          "content": "b1a309198bbee88680c7bba4af203cfe0c0345f2"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "9231d068eb89dda0d6faa086911588469545e5fddb33aeaee8a62d68c3af05b6"
         }
       ]
     },

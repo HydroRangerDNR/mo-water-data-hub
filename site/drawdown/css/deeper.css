@@ -1,0 +1,36 @@
+/* The longer questions under the site screen, in the survey-atlas look of the rest of the tool: an ink rule over each question,
+   the question and the answers in the serif of the plate, figures with numbered captions ("Figure 8.8." follows the site screen's
+   own figures; js/site/deeper.js writes the numbers), and data, tables and controls in the app's own face. Sizes come from the
+   one spacing scale in tokens.css. Each question has its own file for what stands inside. */
+.deeper {
+  /* The serif and the two papers of the atlas look. The second value is used only where tokens.css has no such token. */
+  --dp-serif: var(--serif, "Century Schoolbook", "C059", "New Century Schoolbook", Georgia, serif);
+  --dp-hair: var(--rule-soft, var(--rule));
+  --dp-panel: var(--paper-hi, var(--white));
+  padding: 0 var(--edge) var(--s6);
+}
+.deep { position: relative; border-top: 1px solid var(--ink); padding: var(--s5) 0 var(--s6); outline: none; scroll-margin-top: calc(var(--stick, 0px) + var(--s3)); }   /* lands under the bar that stays at the top */
+.deep:last-child { padding-bottom: var(--s5); }
+.deep > header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2) var(--s5); margin-bottom: var(--s4); }
+.deep h2 { font: 400 2rem/1.2 var(--dp-serif); letter-spacing: -.01em; text-wrap: balance; }
+.deep h3 { font: 700 1.125rem/1.3 var(--dp-serif); }
+.deep .up { flex: none; } .deep .up svg { margin-left: var(--s1); }
+.deep:focus-visible > header h2 { outline: 3px solid var(--water); outline-offset: 4px; border-radius: 2px; }
+
+/* Figures and captions, the same in every question */
+.deep figure { margin: 0; min-width: 0; }
+.deep figcaption { font: 400 .875rem/1.45 var(--dp-serif); color: var(--ink-2); max-width: 86ch; margin-top: var(--s2); text-wrap: pretty; }
+.deep figcaption .fig-no { color: var(--ink); font-weight: 700; }
+
+/* The plain sentence where the records do not reach this place */
+.deep-none { font-size: var(--t-body); line-height: 1.45; max-width: 66ch; padding: var(--s2) 0 var(--s2) var(--s3); border-left: 3px solid var(--ink); }
+.deep-none b { font-weight: 700; }
+
+/* Room is kept while an answer loads, so the page does not jump under the reader. */
+.deep-body.is-coming { min-height: 420px; } .deep .coming { color: var(--ink-2); }
+@media (prefers-reduced-motion: no-preference) { .deep .up svg { transition: transform .25s var(--ease); } .deep .up:hover svg { transform: translateY(-3px); } }
+@media (max-width: 700px) { .deep { padding: var(--s4) 0 var(--s5); } .deep > header { display: block; margin-bottom: var(--s3); } .deep h2 { font-size: 1.5rem; } .deep .up { padding: var(--s2) 0; } }
+/* On arrival the rule above the question is drawn once more, thicker, so the eye finds which question was asked for. */
+.deep::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 3px; background: var(--ink); transform: scaleX(0); transform-origin: left; pointer-events: none; }
+.deep.arrived::before { animation: arrived 1.5s var(--ease); } @keyframes arrived { 60% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+@media print { .deep { break-inside: avoid-page; } .deep .up { display: none; } }

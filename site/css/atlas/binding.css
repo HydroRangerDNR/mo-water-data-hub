@@ -1,0 +1,162 @@
+/*
+  State water atlas: the binding. The navy cloth masthead (the Missouri
+  mark, the atlas's name with its Draft stamp, and the data refresh line),
+  the numbered plate index under it (1 Overview to 8 Drawdown, and About,
+  with the "Install app" button at its right end), and the colophon that
+  closes every page. The skip link is in style.css.
+
+  Markup: site/index.html. Behavior: site/js/shell.js marks the open plate
+  (aria-current="page") and writes the refresh line and the colophon's
+  draft sentence. Plate 8 (Drawdown) is its own page (drawdown/index.html),
+  so its index entry is an ordinary link, never marked open here.
+
+  Owner: hub-plates. See ARCHITECTURE.md section 4 and DESIGN.md.
+*/
+
+/* ---- The cloth: masthead ------------------------------------------------------------------
+   58 px of navy cloth. A faint weave (two repeating hairline patterns, a
+   few percent of white and black) gives it the feel of book cloth. Its
+   height never changes, so filling in the refresh line moves nothing. */
+.at-cloth {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-6);
+  height: 3.625rem; padding: 0 var(--edge);
+  color: var(--on-navy); background-color: var(--navy);
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.028) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 1px, transparent 1px 3px);
+}
+.at-mark { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+/* The gold outline of Missouri crossed by its river (decoration). */
+.at-mark__glyph { flex: none; width: 2.25rem; height: auto; color: var(--gold); }
+.at-mark__words { min-width: 0; }
+.at-mark__line { display: flex; align-items: center; gap: var(--space-2); }
+/* The atlas's name: the serif of its plates, as stamped on a cover. */
+.at-mark__name {
+  margin: 0; color: var(--on-navy); white-space: nowrap;
+  font: 700 var(--text-answer)/1.3 var(--font-plate); letter-spacing: 0.01em;
+}
+.at-mark__sub { margin: 0; font-size: var(--text-xs); line-height: 1.25; color: var(--on-navy-soft); white-space: nowrap; }
+
+/* The refresh line: "Data refreshed Dec 30, 9:25 AM Central", or
+   "Offline: data as of ..." when the data come from a saved copy. It sits
+   at the right end of the cloth, so a longer or shorter line moves nothing. */
+.at-fresh {
+  margin: 0; flex: none; font-size: var(--text-xs); line-height: 1.5; color: var(--on-navy-soft);
+  white-space: nowrap; text-align: right;
+}
+.at-fresh time { color: var(--on-navy); font-weight: 650; }
+
+/* ---- The Draft stamp -----------------------------------------------------------------------
+   A small red stamp, set a hair off level the way a rubber stamp lands.
+   Used beside the atlas's name, on Plate 8's index entry and wherever a
+   plate marks a draft part (section 7.4). Words, never color alone. */
+.at-draft {
+  display: inline-block; flex: none; padding: 1px var(--space-1);
+  border: 1.5px solid var(--at-stamp); color: var(--at-stamp); background: transparent;
+  font: 800 var(--text-stamp)/1.25 var(--font-ui); letter-spacing: 0.07em; white-space: nowrap;
+  transform: rotate(-1.5deg);
+}
+.at-cloth .at-draft { border-color: var(--at-stamp-on-navy); color: var(--at-stamp-on-navy); }
+
+/* ---- The plate index: thumb tabs on the page's edge ----------------------------------------
+   Each plate is a tab with its number in a small box. The open plate is
+   cut from the endpaper (the band's rule runs under the others), its
+   number box filled navy, with the gold foil rule under its name. About
+   sits at the far right; the "Install app" button, when the browser
+   offers one, after it. */
+.at-index {
+  display: flex; align-items: flex-end; gap: var(--space-2);
+  padding: var(--space-2) var(--edge) 0; background: var(--tint); border-bottom: var(--rule-line) solid var(--navy);
+}
+.at-index__nav { flex: 1 1 auto; min-width: 0; }
+.at-index__list { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.at-index__end { margin-left: auto; }
+.at-index__link {
+  position: relative; display: flex; align-items: center; gap: var(--space-2);
+  height: 2.625rem; margin-bottom: -1px; padding: 0 var(--space-3) 3px;
+  border: var(--rule-line) solid transparent; border-bottom: 0;
+  color: var(--navy); text-decoration: none; white-space: nowrap;
+  font: 600 var(--text-table)/1 var(--font-ui);
+  transition: background-color var(--fast) ease-out;
+}
+.at-index__link:hover { color: var(--navy); background: var(--tint-2); text-decoration: none; }
+.at-index__no {
+  display: inline-grid; place-items: center; width: 1.375rem; height: 1.375rem; flex: none;
+  border: var(--rule-line) solid var(--navy); font: 500 var(--text-sm)/1 var(--font-ui);
+}
+.at-index__link[aria-current="page"] { background: var(--ground); border-color: var(--navy); }
+.at-index__link[aria-current="page"] .at-index__no { background: var(--navy); color: var(--on-navy); }
+.at-index__link[aria-current="page"]::after {
+  content: ""; position: absolute; left: var(--space-3); right: var(--space-3); bottom: var(--space-1);
+  height: var(--rule-mark); background: var(--gold);
+}
+.at-index__link:focus-visible { outline-offset: -3px; }
+
+/* "Install app": quiet and outlined (navy on the band), never gold, since
+   it is not the page's main action. Shown only when the browser offers to
+   install the hub (js/installable.js). */
+.install-app {
+  flex: none; align-self: center; display: inline-flex; align-items: center; gap: var(--space-2);
+  min-height: 2rem; margin-bottom: 2px; padding: var(--space-1) var(--space-3);
+  font: 600 var(--text-sm)/1.2 var(--font-ui); white-space: nowrap;
+  color: var(--navy); background: transparent; border: var(--rule-line) solid var(--navy); border-radius: var(--radius);
+  cursor: pointer; transition: background-color var(--fast) ease-out;
+}
+.install-app:hover { background: var(--panel); }
+.install-app[hidden] { display: none; }
+.install-app svg { flex: none; }
+
+/* ---- The colophon: the back of every page ----------------------------------------------------
+   Under a double navy rule: the sitewide draft sentence (HubDraft.SITE,
+   written by js/shell.js), "About this atlas" (what the hub is, the
+   missing-value rule and its neutrality) and the About link. */
+.at-colophon {
+  max-width: var(--page-width); margin: 0 auto; padding: var(--space-6) var(--edge) var(--space-8);
+  border-top: var(--rule-mark) double var(--navy);
+  font: 400 var(--text-sm)/1.5 var(--font-plate); color: var(--ink-soft);
+}
+.at-colophon p { margin: 0 0 var(--space-2); max-width: 80ch; }
+.at-colophon p:last-child { margin-bottom: 0; }
+.at-colophon b { font-weight: 700; color: var(--ink); }
+.at-colophon__draft { font-family: var(--font-ui); font-style: normal; font-weight: 650; color: var(--at-stamp-deep); }
+.at-colophon__draft:empty { display: none; }
+.at-colophon a { font-family: var(--font-ui); font-style: normal; font-weight: 600; }
+
+/* ---- Narrower windows --------------------------------------------------------------------------
+   At 1360 px and below (1280 by 800) the tabs close up a little, as in the
+   approved mockup, so every plate, About and the install button keep one
+   row. Below 900 px the install button is left to the browser's own offer. */
+@media (max-width: 1360px) {
+  .at-index__link { padding-left: var(--space-2); padding-right: var(--space-2); font-size: var(--text-sm); }
+  .at-index__link[aria-current="page"]::after { left: var(--space-2); right: var(--space-2); }
+}
+@media (max-width: 900px) {
+  .install-app { display: none; }
+  .at-mark__sub { white-space: normal; }
+}
+/* Phones: the refresh line goes under the name, and the index wraps into
+   rows of equal tabs, so every plate stays in view. */
+@media (max-width: 720px) {
+  .at-cloth { height: auto; flex-wrap: wrap; gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--edge); }
+  .at-mark__name { font-size: var(--text-md); white-space: normal; }
+  .at-fresh { text-align: left; white-space: normal; }
+  .at-index { padding: var(--space-2) var(--edge); }
+  .at-index__list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
+  .at-index__end { margin-left: 0; }
+  .at-index__link { flex-wrap: wrap; gap: var(--space-1) var(--space-2); height: auto; min-height: 2.75rem; margin: 0; padding: var(--space-1) var(--space-2) var(--space-2); border: var(--rule-line) solid var(--rule); white-space: normal; line-height: 1.2; }
+  .at-index__link[aria-current="page"]::after { left: var(--space-2); right: var(--space-2); bottom: 2px; }
+}
+@media (max-width: 480px) {
+  .at-index__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---- Paper ---------------------------------------------------------------------------------------
+   A printed plate keeps the name and the refresh line in navy on white;
+   the plate index and the install button are left off. */
+@media print {
+  .at-index, .install-app { display: none !important; }
+  .at-cloth { height: auto; padding: 0 0 var(--space-2); background: none; color: var(--navy); border-bottom: var(--rule-mark) solid var(--navy); }
+  .at-mark__name, .at-mark__sub, .at-fresh, .at-fresh time { color: var(--navy); }
+  .at-mark__glyph { color: var(--navy); }
+  .at-colophon { padding: var(--space-2) 0 0; }
+}

@@ -1,28 +1,31 @@
 /*
-  Styles for the Hub's reference pages: the data tabs (Lakes, Lake groups,
-  Streamflow, Groundwater, Drought), their shared pieces (site/js/components.js,
-  also used by the Overview's list), and the parts of the Site survey, About
+  Styles for the hub's data plates (Lakes, Lake groups, Streamflow,
+  Groundwater, Drought), their shared pieces (site/js/components.js, also
+  used by the Overview's list), and the parts of the Site survey, About
   and the printable report (report.html) that are drawn the same way.
 
-  These pages are the atlas's reference pages behind the Overview's plate
-  (DESIGN.md): the same navy, type and symbols, set for work. Each tab opens
-  with the same head (title, a dated serif subtitle, a navy rule); maps sit
-  in the plate frame (two navy lines with the degrees between them) with the
-  map key that counts beside them; tables, keys and facts are ruled rows.
+  The plates are set in the State water atlas's form (DESIGN.md,
+  css/atlas/plate.css): the plate head, the map as Figure N.1 in its plate
+  frame (neat line, degree ticks and figures, engraved crosses) with the
+  rail of answers, filters, the ruled key and details beside it, then the
+  table of the same records as a numbered figure, the notes and the
+  plate's foot. This file holds the parts that the data plates build with
+  components.js: the Leaflet map's frame, the names set on a map, the map
+  key, the filters, details, tables and charts.
 
-  Every color, size and space comes from the tokens in style.css (such as
-  var(--navy)); this file adds none. The data colors live in components.js
-  next to their keys. Classes start with "hub-", so nothing here changes the
-  Overview's own look (overview.css) by accident; rules for the Site survey
-  and About tabs are scoped to .view--survey and .view--about.
+  Every color, size and space comes from the tokens (css/atlas/
+  tokens.css); this file adds none. The data colors live in components.js
+  next to their keys. Classes start with "hub-" (the pieces) or "at-" (the
+  atlas's names set on a map), so nothing here changes the Overview's own
+  look (overview.css) by accident; rules for the Site survey and About are
+  scoped to .view--survey and .view--about.
 
-  Spacing follows the site's 8 px rhythm (4 px half steps): 16 px between
-  panels, 16 px inside them, more space above a heading than below it.
+  Spacing follows the one scale (4, 8, 12, 16, 24, 32, 48 px).
 
   What is in this file, in order:
-    1. A tab's head
-    2. The data tab's layout
-    3. The map plate: frame, degree ticks, chosen symbol, label, popup
+    1. Heads (none here: every plate and the report use the atlas's head)
+    2. The data plate's layout
+    3. The map plate: frame, linework, chosen symbol, names on the map, popup
     4. The map key that counts
     5. Summary, filters, details, status words
     6. Loading and empty states
@@ -33,45 +36,62 @@
    11. Narrower screens and print
 */
 
-/* ---- 1. A tab's head ------------------------------------------------------------------
-   The title, then a serif italic subtitle that says what the tab shows and
-   the date of its data (the date in navy), closed by a 2 px navy rule: the
-   same head as the Overview's plate, on the page's ground. */
-.hub-head {
-  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
-  gap: var(--space-3) var(--space-8); padding-bottom: var(--space-3); border-bottom: 2px solid var(--navy);
-}
-.hub-head__titles { flex: 1 1 36rem; min-width: 0; }
-.hub-head h2 { margin: 0; font-size: var(--text-xl); line-height: 1.25; letter-spacing: -0.005em; }
-/* The shell moves focus to the title when the tab opens, so screen readers
-   start here. It is not a control, so it shows no focus ring. */
-.hub-head h2:focus, .hub-head h2:focus-visible { outline: none; }
-.hub-subtitle {
-  margin: var(--space-1) 0 0; max-width: 62rem;
-  font-family: var(--font-plate); font-style: italic; font-weight: 400; font-size: var(--text-md); line-height: 1.35;
-  color: var(--ink-soft);
-}
-/* The date is never split across lines. */
-.hub-subtitle time { font-weight: 600; color: var(--navy); white-space: nowrap; }
-/* A short note at the right of the head (Site survey), like the line beside
-   the Overview's call to action. */
-.hub-head__aside { flex: 0 1 26rem; margin: 0; font-size: var(--text-sm); line-height: 1.45; color: var(--ink-soft); }
+/* ---- 1. Heads ---------------------------------------------------------------------------
+   Every plate and the printable report open with the atlas's plate head
+   (HubAtlas.plateHead, css/atlas/plate.css), so this file has no head
+   rules of its own. */
 
-/* ---- 2. The data tab's layout -----------------------------------------------------------
-   Map first, like the Overview. Under the head, the hero row: the framed
-   map takes about 70% of the width and fills the window below the head,
-   so all of Missouri is in the first screen (1280 by 800 and up); beside
-   it, a column holding the headline, the filters, the map key and the
-   chosen record's details, which scrolls on its own when it is longer
-   than the map. Under the hero row: the full row of numbers, the table,
-   and the notes and sources. */
+/* ---- 2. The data plate's layout -----------------------------------------------------------
+   Map first. Under the plate head, the plate's body (.at-body, plate.css):
+   Figure N.1, the framed map, as tall as the window below the head, so
+   all of Missouri is in the first screen at 1440 by 900 and 1280 by 800;
+   its caption under it; beside it the rail. Under the body: the full row
+   of numbers, the table figure, and the notes and sources. */
 .hub-view {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4);
-  /* The hero row's height: the window less the masthead, the tab bar, the
-     page's top margin and the tab's head (about 14.75rem in all), with a
-     16 px margin under it; never shorter than 26rem or taller than 60rem. */
+  /* The hero row's height, for a plate without the atlas body (below). */
   --hub-hero-height: clamp(26rem, calc(100vh - 14.875rem), 60rem);
 }
+/* A data plate's map: the window less the binding (6.75rem), the page's
+   top margin, the plate head (about 7rem) and the gap under it, with a
+   little room so the frame ends just above the fold; never shorter than
+   26rem or taller than 60rem. */
+.hub-view.at-plate { display: block; --hub-hero-height: clamp(26rem, calc(100vh - 17rem), 60rem); }
+.hub-hero.at-body { height: auto; gap: 0 var(--space-8); }
+.at-body .hub-mapcol { min-width: 0; }
+.at-body .hub-mapbox { display: block; }
+.at-body .hub-mapframe { flex: none; height: var(--hub-hero-height); }
+/* The rail flows with the page beside the map (it is not a scroll box). */
+.at-body .hub-side { display: block; overflow: visible; overscroll-behavior: auto; scrollbar-gutter: auto; }
+.at-body .hub-rail-more:empty, .at-body .hub-below-map:empty { display: none; }
+.at-body .hub-below-map { margin-top: var(--space-6); }
+/* The part under the map (the table on Plates 2, 4 and 5, the chart on
+   Plate 6) comes after the rail in the page, so Tab and screen readers
+   reach the rail's search, filters and date ruler before the rows they
+   control, and the figures read in their numbered order. The grid sets it
+   under the map, in the map's column: the first row is as tall as the map,
+   the second takes the rest of the rail's height. */
+.hub-hero.at-body { grid-template-rows: auto 1fr; }
+.hub-hero.at-body > .hub-mapcol { grid-column: 1; grid-row: 1; }
+.hub-hero.at-body > .hub-side { grid-column: 2; grid-row: 1 / span 2; }
+.hub-hero.at-body > .hub-below-map { grid-column: 1; grid-row: 2; }
+@media (max-width: 1100px) {
+  .hub-hero.at-body { grid-template-rows: none; }
+  .hub-hero.at-body > :is(.hub-mapcol, .hub-side, .hub-below-map) { grid-column: auto; grid-row: auto; }
+}
+/* The answer at the top of the rail: the plate's finding in the serif. */
+.at-rail .hub-headline .hub-lead { margin: 0 0 var(--space-3); font: 400 var(--text-answer)/1.38 var(--font-plate); color: var(--ink); max-width: none; }
+.at-rail .hub-headline .hub-lead--loading { color: var(--ink-soft); }
+.at-rail .hub-panel-title { margin-bottom: var(--space-2); }
+/* The filters sit in the rail like its other parts: no box of their own,
+   and the rail's 16 px under its rule (so their title is as far from the
+   rule above it as every other rail heading). */
+.at-rail .hub-filters { padding-left: 0; padding-right: 0; padding-bottom: 0; }
+/* Parts under the body (the drought chart) follow as sections, not boxes. */
+.at-plate .hub-extra:empty { display: none; }
+.at-plate .hub-extra > .panel { margin-top: var(--space-8); padding: var(--space-4) 0 0; background: none; border: 0; border-top: var(--rule-line) solid var(--navy); border-radius: 0; }
+.at-plate .hub-extra > .panel > .hub-panel-title { font: 700 var(--text-lg)/1.25 var(--font-plate); color: var(--navy); margin-bottom: var(--space-3); }
+.at-plate .at-section .hub-asof { margin-top: 0; }
 .hub-view > * { min-width: 0; }
 .hub-hero {
   display: grid; gap: var(--space-4); align-items: stretch;
@@ -111,30 +131,25 @@
 .hub-details .hub-lead + .hub-minor-title { margin-top: var(--space-4); }
 
 /* ---- 3. The map plate ---------------------------------------------------------------------
-   The map lies in a white frame of two navy lines, with the degrees of
-   latitude and longitude printed in the 22 px band between them, as on
-   the Overview. The frame fills its column's height, so the map, its key
-   and the details panel end on one line. */
+   The map lies on white paper inside the atlas's frame: a band round it
+   (--map-band) carrying the degree figures, the neat line at the map's
+   edge with a hairline just inside it, a tick at each degree, and an
+   engraved cross at each whole degree inside the map, under the data.
+   components.js (frameTicks) draws the linework with js/atlas.js; the
+   classes it uses (at-neat, at-gr, at-crosses) are styled in
+   css/atlas/plate.css. The frame keeps its own stacking order, so the
+   linework sits over the map's layers and under its zoom buttons. */
 .hub-mapbox { display: flex; flex-direction: column; }
 .hub-mapframe {
-  position: relative; flex: 1 1 auto; display: flex; min-height: 0;
-  padding: 1.375rem; border: 1px solid var(--navy); background: var(--panel);
+  position: relative; isolation: isolate; flex: 1 1 auto; display: flex; min-height: 0;
+  padding: var(--map-band); background: var(--panel); border: 0;
 }
-.hub-map { flex: 1 1 auto; min-height: 0; border: 1px solid var(--navy); background: var(--land-outside); }
+.hub-map { flex: 1 1 auto; min-height: 0; border: 0; background: var(--land-outside); }
 .hub-map:focus-visible { outline-offset: 3px; }
-.hub-ticks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.hub-tick {
-  position: absolute; font-size: var(--text-map); line-height: 1; font-weight: 600; font-stretch: 85%;
-  color: var(--navy); white-space: nowrap;
-}
-.hub-tick--lat { transform: translate(calc(-100% - 4px), -50%); }
-.hub-tick--lat.hub-tick--end { transform: translate(4px, -50%); }
-.hub-tick--lon { transform: translate(-50%, calc(-100% - 5px)); }
-.hub-tick--lon.hub-tick--end { transform: translate(-50%, 5px); }
-/* Decimal degrees (a map zoomed in on a site) are too long for the side
-   band, so they run along it, the way printed maps set them. */
-.hub-tick--lat.hub-tick--long { transform: translate(-50%, -50%) translateX(-11px) rotate(-90deg); }
-.hub-tick--lat.hub-tick--long.hub-tick--end { transform: translate(-50%, -50%) translateX(11px) rotate(90deg); }
+.hub-ticks { position: absolute; inset: 0; z-index: 640; pointer-events: none; overflow: visible; }
+.hub-ticks .at-lines { position: absolute; left: 0; top: 0; display: block; overflow: visible; }
+/* The engraved crosses' layer inside the map (a Leaflet pane). */
+.at-crosslayer { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 
 /* The drought map's hatching patterns live in a zero-size SVG. */
 .hub-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
@@ -152,6 +167,36 @@
   background: var(--panel); border: 1px solid var(--navy); border-radius: var(--radius);
   box-shadow: var(--shadow-float); white-space: nowrap;
 }
+/* Names and readings set on a map (HubUI.mapLabel): water names in the
+   serif italic, other names in Archivo, a reading under a name, the
+   chosen record's name in bold ink, and a ruled callout with a leader to
+   its point. Each has a paper halo so it reads over lines and fills: a
+   2 px stroke of paper round every letter, painted under the letter
+   (paint-order), so a state line or a river passing under a name is
+   masked at the letters instead of striking them through; browsers that
+   do not paint it keep the eight offset shadows and the soft glow beyond.
+   They never take the pointer. */
+.at-maplabel-anchor { background: none; border: 0; overflow: visible; }
+.at-maplabel { position: absolute; display: block; white-space: nowrap; pointer-events: none; line-height: 1.2; }
+.at-maplabel__name, .at-maplabel__sub {
+  display: block;
+  text-shadow:
+    1px 0 0 var(--panel), -1px 0 0 var(--panel), 0 1px 0 var(--panel), 0 -1px 0 var(--panel),
+    1px 1px 0 var(--panel), -1px -1px 0 var(--panel), 1px -1px 0 var(--panel), -1px 1px 0 var(--panel),
+    0 0 3px var(--panel), 0 0 6px var(--panel);
+  -webkit-text-stroke: 4px var(--panel); paint-order: stroke fill;
+}
+.at-maplabel__name { font: 500 var(--text-sm)/1.2 var(--font-ui); color: var(--ink); }
+.at-maplabel__sub { font: 600 var(--text-xs)/1.25 var(--font-ui); color: var(--ink); font-variant-numeric: tabular-nums; }
+.at-maplabel--water .at-maplabel__name { font: italic 400 var(--text-table)/1.2 var(--font-water); color: var(--water-deep); letter-spacing: 0.03em; }
+.at-maplabel--chosen .at-maplabel__name { font: 700 var(--text-table)/1.2 var(--font-plate); color: var(--ink); }
+.at-maplabel--callout { padding: var(--space-1) var(--space-2); background: var(--panel); border: var(--rule-line) solid var(--navy); }
+.at-maplabel--callout .at-maplabel__name, .at-maplabel--callout .at-maplabel__sub { text-shadow: none; -webkit-text-stroke: 0; }
+.at-maplabel--callout .at-maplabel__name { font-weight: 650; }
+.at-maplabel--callout .at-maplabel__sub { font-weight: 400; color: var(--ink-soft); font-size: var(--text-sm); }
+.at-maplabel__lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.at-maplabel__leader { fill: none; stroke: var(--ink); stroke-width: 0.9; }
+.at-maplabel__ring { fill: none; stroke: var(--navy); stroke-width: 1.3; }
 /* The card that opens on a map for a record (the Overview's .ov-pop form). */
 .hub-pop p { margin: 0; }
 .hub-pop__name { font-size: var(--text-table); font-weight: 700; line-height: 1.3; color: var(--navy); padding-right: var(--space-4); }
@@ -162,29 +207,32 @@
 .hub-pop__facts dt { color: var(--ink-soft); }
 
 /* ---- 4. The map key that counts -------------------------------------------------------------
-   The same measures as the Overview's key (.ov-keytable): ruled rows 2.75rem
-   tall, each a symbol, the class with its range beneath, and the count in
-   bold navy figures; a navy rule over the total. */
+   The same measures as the atlas's ruled key (.at-key, css/atlas/plate.css),
+   so every plate's key lines up the same way: a header 2rem tall over a navy
+   rule, ruled rows 2.75rem tall under soft rules, a 2rem symbol column (the
+   class's words start at the same place on every plate), the class with
+   its range beneath, and the count in bold navy figures; a navy rule over
+   the total. */
 .hub-keytable { width: 100%; border-collapse: collapse; background: none; font-size: var(--text-sm); }
 .hub-keytable th, .hub-keytable td { border: 0; padding: var(--space-1) 0; vertical-align: middle; background: none; }
 .hub-keytable thead th, .hub-keytable thead td {
-  height: 2.25rem; padding: 0 0 var(--space-1); vertical-align: bottom; border-bottom: 1px solid var(--navy);
-  font-size: var(--text-xs); font-weight: 650; line-height: 1.25; color: var(--ink-soft);
+  height: 2rem; padding: 0 0 var(--space-1); vertical-align: bottom; border-bottom: var(--rule-line) solid var(--navy);
+  font-size: var(--text-xs); font-weight: 600; line-height: 1.25; color: var(--ink-soft);
 }
-.hub-keytable tbody tr > * { height: 2.75rem; border-bottom: 1px solid var(--rule-soft); }
+.hub-keytable tbody tr > * { height: 2.75rem; border-bottom: var(--rule-line) solid var(--rule); }
 .hub-keytable tbody th, .hub-keytable tfoot th { font-weight: 400; text-align: left; }
-.hub-keytable__symbol { width: 2.25rem; }
+.hub-keytable__symbol { width: 2rem; }
 .hub-keytable__symbol svg { display: block; }
 .hub-keytable__name { display: block; font-weight: 600; line-height: 1.25; color: var(--ink); }
 .hub-keytable__range { display: block; font-size: var(--text-xs); line-height: 1.3; color: var(--ink-soft); }
 .hub-keytable .num { padding-left: var(--space-3); text-align: right; white-space: nowrap; }
 .hub-keytable tbody .num, .hub-keytable tfoot .num { font-size: var(--text-base); font-weight: 700; color: var(--navy); }
 .hub-keytable tfoot tr > * { height: 2.75rem; }
-.hub-keytable tfoot tr:first-child > * { border-top: 1px solid var(--navy); }
+.hub-keytable tfoot tr:first-child > * { border-top: var(--rule-line) solid var(--navy); }
 .hub-keytable tfoot th { font-weight: 650; line-height: 1.25; color: var(--ink); }
 /* "Also on the map, in other states": records the headline does not
    count, so the row is quieter than the total above it. */
-.hub-keytable tfoot .hub-keytable__outside > * { height: 2.25rem; border-top: 1px solid var(--rule-soft); }
+.hub-keytable tfoot .hub-keytable__outside > * { height: 2.25rem; border-top: var(--rule-line) solid var(--rule); }
 .hub-keytable tfoot .hub-keytable__outside th { font-weight: 400; color: var(--ink-soft); }
 .hub-keytable tfoot .hub-keytable__outside .num { font-weight: 600; color: var(--ink-soft); }
 .hub-keytable .na { font-size: var(--text-xs); font-weight: 400; }
@@ -283,41 +331,53 @@
 #view-streamflow .hub-chart-slot { min-height: 29rem; } /* adds the log scale button */
 #view-groundwater .hub-chart-slot { min-height: 27.25rem; } /* a longer note under the chart */
 .hub-chart-slot.is-empty, #view-streamflow .hub-chart-slot.is-empty, #view-groundwater .hub-chart-slot.is-empty { min-height: 0; }
-.hub-group-list.is-loading { min-height: 46rem; }
 /* Empty or missing: a navy title saying what is missing, then what to do. */
 .hub-empty { color: var(--ink); }
 .hub-empty p { margin: 0 0 var(--space-1); max-width: 60ch; }
 .hub-empty__title { font-weight: 650; color: var(--navy); }
 
 /* ---- 7. Tables ----------------------------------------------------------------------------------
-   A bordered paper box, a tinted header with a field-gray rule under it, a
-   rule under each row and faint column lines. Every row, and the header,
-   is exactly 2.25rem tall, and numbers are right-aligned in tabular
-   figures. The chosen row is in Gold Wash. */
-.hub-table-wrap { overflow: auto; max-height: 34rem; margin: 0; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); position: relative; scrollbar-color: var(--field) var(--tint); }
+   Ruled, like the atlas's tables: a navy rule under the header, a soft
+   rule under each row, no box and no column lines, numbers right-aligned
+   in tabular figures. Every row, and the header, is exactly 2.25rem tall.
+   The chosen row is in Gold Wash. The header stays in view while the
+   table scrolls (on the endpaper, so rows pass under it cleanly). */
+/* A table with more columns than its column has room for scrolls
+   sideways inside its box (the page itself never scrolls sideways). A soft
+   shadow at the box's right edge says more columns are there; it fades out
+   when the table is scrolled to its last column, because the paper-colored
+   cover at the table's own right end (attached to the content, "local")
+   then lies over it. Pure CSS: two backgrounds, no script. */
+.hub-table-wrap {
+  overflow: auto; max-height: 34rem; margin: 0; border: 0; border-bottom: var(--rule-line) solid var(--navy);
+  position: relative; scrollbar-color: var(--field) var(--tint);
+  background:
+    linear-gradient(to left, var(--ground) 40%, transparent) right center / var(--space-8) 100% no-repeat local,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--ink) 32%, transparent), transparent) right center / var(--space-4) 100% no-repeat scroll;
+}
 .hub-table-wrap--short { max-height: 18rem; }
 /* Above each data table: how to use it, and the CSV download. */
 .hub-table-tools { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-3); }
 .hub-table-help { margin: 0; font-size: var(--text-sm); color: var(--ink-soft); max-width: 80ch; }
 .hub-download { flex: none; }
 .hub-download:disabled { color: var(--ink-soft); border-color: var(--field); cursor: not-allowed; }
-.hub-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--text-table); background: var(--panel); }
-.hub-table caption { padding: var(--space-2) var(--space-3); background: var(--panel); text-align: left; }
+.hub-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--text-table); background: none; }
+.hub-table caption { padding: var(--space-2) var(--space-3); background: none; text-align: left; }
 .hub-caption-count { font-weight: 400; color: var(--ink-soft); }
 /* The data tables' captions are for screen readers only (the panel heading
    is the visible title); no padding, so the hidden box is truly 1px. */
 .hub-table caption.visually-hidden { padding: 0; }
-.hub-table th, .hub-table td { border: 0; border-bottom: 1px solid var(--rule); border-right: 1px solid var(--tint); padding: var(--space-1) var(--space-2); vertical-align: middle; }
+.hub-table th, .hub-table td { border: 0; border-bottom: var(--rule-line) solid var(--rule); padding: var(--space-1) var(--space-2); vertical-align: middle; }
 .hub-table tr > :last-child { border-right: 0; }
 /* When the table scrolls to a chosen row, the rows above it are then
    either fully under the header or fully out of view, never half hidden. */
 .hub-table tbody th, .hub-table tbody td, .hub-table thead th { height: 2.25rem; }
-.hub-table thead th { position: sticky; top: 0; z-index: 2; background: var(--tint); padding: 0; border-bottom: 1px solid var(--field); white-space: nowrap; font-weight: 650; }
+.hub-table thead th { position: sticky; top: 0; z-index: 2; background: var(--ground); padding: 0; border-bottom: var(--rule-line) solid var(--navy); white-space: nowrap; font-weight: 600; }
 .hub-table thead th:first-child { left: 0; z-index: 3; }
 /* The first column (the record's name) stays in view while the table
    scrolls sideways, and does not wrap, so every row has the same height. */
-.hub-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--panel); font-weight: 400; white-space: nowrap; }
-.hub-table tbody tr:hover > * { background: var(--tint-2); }
+.hub-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--ground); font-weight: 400; white-space: nowrap; }
+.hub-table tbody tr:hover > * { background: var(--panel); }
 .hub-table tbody tr.is-selected > * { background: var(--gold-soft); }
 .hub-table tbody tr.is-selected .hub-row-button { font-weight: 700; color: var(--navy); }
 .hub-table tbody tr { cursor: pointer; }
@@ -328,13 +388,14 @@
 /* Header buttons: the whole header is the sort control. */
 .hub-sort {
   display: flex; align-items: center; gap: var(--space-1); width: 100%; min-height: calc(2.25rem - 1px);
-  padding: var(--space-1) var(--space-2); font: inherit; font-weight: 650; color: var(--ink);
+  padding: var(--space-1) var(--space-2); font: inherit; font-size: var(--text-xs); font-weight: 600; color: var(--ink-soft);
   background: none; border: 0; text-align: left; cursor: pointer;
   transition: background-color var(--fast) ease-out;
 }
 .num .hub-sort { justify-content: flex-end; text-align: right; }
-.hub-sort:hover { background: var(--rule-soft); }
+.hub-sort:hover { background: var(--tint); color: var(--ink); }
 .hub-sort__icon { flex: none; color: var(--ink-soft); }
+.hub-sort.is-sorted { color: var(--ink); }
 .hub-sort.is-sorted .hub-sort__icon { color: var(--navy); }
 .hub-sort:focus-visible { outline-offset: -3px; }
 
@@ -406,84 +467,28 @@
 .hub-bar-track { position: relative; height: 0.875rem; background: var(--tint); border-radius: var(--radius); }
 .hub-bar-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--water-deep); border-radius: var(--radius); }
 .hub-bar-fill--outlined { box-shadow: inset 0 0 0 1px var(--ink); border-radius: 0; }
-.hub-bar-tick { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px solid var(--ink); }
 
-/* ---- 9. Lake groups and drought ----------------------------------------------------------------- */
-.hub-groups-grid { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1.4fr) minmax(20rem, 1fr); align-items: start; }
-.hub-groups-grid > * { min-width: 0; }
-.hub-groups-filter { max-width: 20rem; margin-bottom: var(--space-3); }
-.hub-groups-filter .field { margin: 0; }
-/* Each group of bars opens with a ruled header, like the map key's. */
-.hub-group-list h4 {
-  margin: var(--space-5) 0 var(--space-2); padding-bottom: var(--space-1); border-bottom: 1px solid var(--navy);
-  font-size: var(--text-xs); line-height: 1.25; font-weight: 650; color: var(--ink-soft);
-}
-.hub-group-list h4:first-child { margin-top: 0; }
-/* Lake group bars are buttons, so a group can be chosen from the chart.
-   Every bar is drawn on one scale: the label and value columns have fixed
-   widths, so every track is the same width whatever its text. Every row is
-   3rem tall, with a one-line or a two-line name. */
-.hub-bar-button {
-  display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(4rem, 1fr) 7.5rem; align-items: center; gap: var(--space-3);
-  width: 100%; min-height: 3rem; padding: var(--space-1) var(--space-3); font: inherit; font-size: var(--text-table); color: var(--ink);
-  background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); text-align: left; cursor: pointer;
-  transition: background-color var(--fast) ease-out, border-color var(--fast) ease-out;
-}
-.hub-bar-button:hover { background: var(--tint-2); border-color: var(--field); }
-.hub-bar-button[aria-pressed="true"] { background: var(--gold-soft); border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
-.hub-bar-button .hub-bar-row__label { font-weight: 600; line-height: 1.25; }
-.hub-bar-button .hub-bar-row__value { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.3; }
-.hub-bar-button .hub-bar-row__value strong { color: var(--navy); font-weight: 700; }
-.hub-bar-button .hub-stat__note { display: inline; font-size: var(--text-xs); }
-.hub-bar-key { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin: 0 0 var(--space-4); padding: 0; list-style: none; font-size: var(--text-sm); color: var(--ink-soft); }
-.hub-bar-key li { display: inline-flex; align-items: center; gap: var(--space-2); }
-.hub-bar-key__fill { display: inline-block; width: 1.5rem; height: 0.5rem; background: var(--water-deep); border-radius: var(--radius); }
-.hub-bar-key__tick { display: inline-block; width: 0; height: 1rem; border-left: 2px solid var(--ink); }
-
-.hub-trendbox .hub-legend { border-top: 0; padding: 0 0 var(--space-2); }
+/* ---- 9. Lake groups and drought -----------------------------------------------------------------
+   Plate 3's bars are its own (css/plates/groups.css); what is shared here
+   is the drought details' legend. */
 .hub-legend li { color: var(--ink); }
 .hub-legend svg { width: auto; height: auto; flex: none; }
-.hub-trendbox .hub-chart { margin-top: 0; max-width: 60rem; }
 
 /* ---- 10. Site survey, About and the printable report --------------------------------------------
-   The same head, frame, key, buttons and ruled tables as the data tabs. */
-.view--survey .hub-head, .view--about .hub-head { margin-bottom: var(--space-4); }
-/* The Site survey's hero row: the form, findings and map key in the
-   column at the left (the form comes first, before the map, for keyboard
-   users), the framed map at the right, the same size as the data tabs'. */
-.view--survey { --hub-hero-height: clamp(26rem, calc(100vh - 14.875rem), 60rem); }
-.view--survey .hub-hero { grid-template-columns: minmax(21rem, 3fr) minmax(0, 7fr); }
-/* Unlike the data tabs, the column has no scroll box of its own: the page
-   scrolls as one, and the map (one window tall) stays in view beside the
-   column while it scrolls past. The map still never takes the page's
-   scrolling (mapview.js). */
-@media (min-width: 901px) {
-  .view--survey .hub-hero { height: auto; align-items: start; }
-  .view--survey .hub-side { overflow: visible; overscroll-behavior: auto; scrollbar-gutter: auto; }
-  .view--survey .hub-mapbox { position: sticky; top: var(--space-4); height: var(--hub-hero-height); }
-}
-/* "Open a saved survey" at the top of the scenario panel, ruled off from what follows. */
-.view--survey .open-saved .field { margin: 0 0 var(--space-3); padding-bottom: var(--space-3); border-bottom: 1px solid var(--rule-soft); }
-.view--survey .open-saved .help { margin-bottom: 0; }
-/* The scenario folded after a survey: label and value rows, then the Edit button. */
-.scenario-summary__list { margin: 0 0 var(--space-3); border-top: 1px solid var(--navy); }
-.scenario-summary__list > div { display: grid; grid-template-columns: minmax(7.5rem, 2fr) minmax(0, 3fr); gap: var(--space-2); padding: var(--space-1) 0; border-bottom: 1px solid var(--rule-soft); font-size: var(--text-sm); }
-.scenario-summary__list dt { font-weight: 650; color: var(--ink); }
-.scenario-summary__list dd { margin: 0; overflow-wrap: anywhere; }
-.view--survey .scenario-summary .button { margin-bottom: var(--space-3); }
-.view--survey .hub-mapframe .map { height: auto; min-height: 0; }
-.view--survey .hub-side .panel h3 { margin-top: 0; }
+   The parts of Plate 7's form, its report on screen and the printable
+   report (report.html) that are drawn like the data plates: form groups,
+   the map key's two tables, the report's groups and sections, statute
+   quotations and the report's tables. Plate 7's own layout (the scenario
+   sentence, its map and the report list) is css/survey.css, which loads
+   after this file. */
 /* A compact form: latitude and longitude side by side, the two map
    buttons side by side. */
 .view--survey .field-pair--coords { margin-bottom: var(--space-1); }
 .view--survey .button-row--pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .view--survey .button-row--pair .button { padding-left: var(--space-2); padding-right: var(--space-2); font-size: var(--text-table); }
-.view--survey .survey-report { margin-top: var(--space-4); }
 /* The survey's key: what is drawn for the survey beside the features it
    counts, two ruled tables side by side (one under the other on phones). */
 .hub-keypair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-6); align-items: start; }
-/* In the survey's narrow column the two tables stack, so every row stays one line of name. */
-.hub-side .hub-keypair { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .hub-keytable tbody td.hub-keytable__none { font-size: var(--text-xs); font-weight: 400; color: var(--ink-soft); }
 .view--survey .headline { padding-left: 0; list-style: none; }
 .view--survey .headline li { padding: var(--space-2) 0; margin: 0; border-top: 1px solid var(--rule-soft); }
@@ -492,9 +497,7 @@
 /* "Describe the scenario": the form in groups (fieldsets). Each group opens
    under a soft rule with its name in navy (the panel-title size), so the
    long form reads in parts; the browser's own fieldset box is removed. */
-.view--survey .form-intro { margin-bottom: var(--space-3); }
 .view--survey .form-group { margin: 0; padding: var(--space-4) 0 var(--space-1); border: 0; border-top: 1px solid var(--rule-soft); min-width: 0; }
-.view--survey .form-group:first-of-type { padding-top: 0; border-top: 0; }
 .view--survey .form-group > legend { float: left; width: 100%; padding: 0; margin: 0 0 var(--space-3); font-size: var(--text-base); font-weight: 700; color: var(--navy); line-height: 1.3; }
 .view--survey .form-group > legend + * { clear: both; }
 .view--survey .form-group > legend .unit { font-size: var(--text-sm); color: var(--ink-soft); font-weight: 400; }
@@ -521,15 +524,17 @@
 .month-check { display: flex; align-items: center; gap: var(--space-2); min-height: 2.5rem; padding: 0 var(--space-2); border: 1px solid var(--rule); border-radius: var(--radius); background: #fff; }
 .month-check:has(input:checked) { border-color: var(--navy); background: var(--tint-2); }
 .month-check label { flex: 1; font-weight: 600; font-size: var(--text-table); cursor: pointer; padding: var(--space-2) 0; }
-/* The opt-in: the box beside its label, the help under both. */
-.opt-in { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-3); align-items: start; margin: var(--space-2) 0 var(--space-3); padding: var(--space-3); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--tint-2); }
-.opt-in input[type="checkbox"] { margin-top: 0.15rem; }
-.opt-in label { line-height: 1.4; cursor: pointer; }
-.opt-in .help { grid-column: 2; margin: 0; }
 
 /* Saved surveys (js/reviews.js draws the panel): the actions and the file
-   field at the left, the recent list at the right; one column on phones. */
-.view--survey .survey-saved { max-width: none; margin-top: var(--space-4); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-8); align-items: start; padding: var(--space-5) var(--space-6); }
+   field at the left, the recent list at the right; one column on phones.
+   Set as a part of the plate, not a box: under a navy rule, its two
+   headings in the serif of the rail's headings, as every other part of
+   Plate 7 is set (css/survey.css). */
+.view--survey .survey-saved {
+  max-width: none; margin-top: var(--space-8); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-8); align-items: start;
+  padding: var(--space-4) 0 0; background: none; border: 0; border-top: var(--rule-line) solid var(--navy); border-radius: 0;
+}
+.view--survey .survey-saved > :is(.hg-reviews__title, .hg-reviews__subtitle) { margin: 0 0 var(--space-2); font: 700 var(--text-md)/1.25 var(--font-plate); color: var(--navy); }
 .view--survey .survey-saved > * { grid-column: 1; min-width: 0; }
 .view--survey .survey-saved > .hg-reviews__subtitle, .view--survey .survey-saved > .hg-recent,
 .view--survey .survey-saved > .hg-recent__empty, .view--survey .survey-saved > .hg-recent__clear { grid-column: 2; }
@@ -541,7 +546,6 @@
    its title (the section-title size), a serif italic line saying what it
    holds and the date of its data, and a navy rule. Each engine section
    inside is set under a soft rule with a panel-sized title. */
-.survey-report .report__lede, .print-page .report__lede { max-width: 72ch; margin: var(--space-2) 0 var(--space-4); color: var(--ink-soft); font-size: var(--text-sm); }
 .report-toc { margin: 0 0 var(--space-6); padding: var(--space-3) 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
 .report-toc ol { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin: 0; padding: 0; list-style: none; counter-reset: toc; }
 .report-toc li { counter-increment: toc; font-size: var(--text-table); }
@@ -550,37 +554,26 @@
 .report-group:first-child, .report-toc + .report-group { margin-top: 0; }
 .report-group__head { padding-bottom: var(--space-2); margin-bottom: var(--space-4); border-bottom: 2px solid var(--navy); }
 .report-group__title { margin: 0; font-size: var(--text-lg); line-height: 1.3; color: var(--navy); }
-.report-group__what { margin: var(--space-1) 0 0; max-width: 72ch; font-family: var(--font-plate); font-style: italic; font-size: var(--text-base); line-height: 1.4; color: var(--ink-soft); }
+.report-group__what { margin: var(--space-1) 0 0; max-width: 72ch; font-family: var(--font-plate); font-style: normal; font-size: var(--text-base); line-height: 1.4; color: var(--ink-soft); }
 .report-group__what time { font-weight: 600; color: var(--navy); white-space: nowrap; }
 .report-group .report-section { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--rule-soft); }
-.report-group__head + .report-section, .report-group__head + .report-screening + .report-section { margin-top: 0; padding-top: 0; border-top: 0; }
+.report-group__head + .report-section { margin-top: 0; padding-top: 0; border-top: 0; }
 .report-group .report-section > :is(h3, h4, h5, h6):first-child { margin: 0 0 var(--space-2); font-size: var(--text-base); font-weight: 700; color: var(--ink); line-height: 1.3; }
 .report-group--compare { padding: var(--space-4) var(--space-5); border: 1px solid var(--navy); border-radius: var(--radius); margin-bottom: var(--space-8); }
 .report-group--compare .report-group__title { font-size: var(--text-base); }
 .report-group--compare .report-group__what { font-family: var(--font-ui); font-style: normal; font-size: var(--text-sm); margin-bottom: var(--space-3); }
-/* The drawdown group's label: a plain ruled box (no side bar). */
-.report-screening { margin: 0 0 var(--space-4); padding: var(--space-3); max-width: 72ch; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--tint-2); font-size: var(--text-sm); }
 /* Statute quotations: the exact words in a ruled box, the citation and link under them. */
 .statute-quote { margin: 0 0 var(--space-3); padding: var(--space-3) var(--space-4); max-width: 72ch; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); }
 .statute-quote p { margin: 0; }
 .statute-quote .statute-quote__cite { margin-top: var(--space-1); font-size: var(--text-sm); color: var(--ink-soft); }
 .report-borrowed { margin-top: var(--space-4); }
 .table-wrap--pair { max-width: 48rem; }
-/* On the Site survey tab the report is wider than the printed page, so a
-   graphic and its table may use more of it (wide tables need fewer line breaks). */
-.survey-report .hg-block { max-width: 72rem; }
 .report-group .report-section--lead { margin-top: 0; padding-top: 0; border-top: 0; }
 .report-engine { font-size: var(--text-sm); color: var(--ink-soft); max-width: 80ch; }
 .dates-table code { font-size: var(--text-sm); }
 
-/* About: each section opens under a rule, so the long page reads in parts. */
-.view--about .prose > h3 { margin-top: var(--space-10); padding-top: var(--space-6); border-top: 1px solid var(--rule-soft); }
-.view--about .prose > h3:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
-.view--about .prose .lead { font-size: var(--text-md); line-height: 1.45; max-width: 68ch; }
-
-/* Tables of the Site survey, About and the report: numbers in tabular
-   figures, dates kept on one line. (Their box is .table-wrap in style.css.) */
-.table-wrap .num { font-variant-numeric: tabular-nums; }
+/* Tables of the Site survey and the report (their box is .table-wrap in
+   style.css; numbers already set in tabular figures there). */
 .table-wrap caption { font-weight: 650; color: var(--navy); }
 .table-wrap thead th { font-weight: 650; vertical-align: bottom; }
 .notes li { margin-bottom: var(--space-1); }
@@ -609,12 +602,10 @@
 .print-page .report-figure figcaption { margin-top: var(--space-2); font-size: var(--text-sm); color: var(--ink-soft); max-width: 80ch; }
 .print-page .report-section > h2 { font-size: var(--text-lg); margin-top: var(--space-8); padding-top: var(--space-6); }
 .print-page .report-section { margin-top: var(--space-8); }
-.print-page .site-header__inner { max-width: 60rem; }
+.print-page .site-header__inner { max-width: 60rem; } /* the graphics test page (.github/a11y/fixtures) */
 /* The report's cover: the head, the scenario's settings in two columns of
    label and value, the map plate, the facts at a glance and a short box
    saying what the report is. */
-.print-page .report-cover .hub-head { margin-bottom: var(--space-4); }
-.print-page .report-title { font-size: var(--text-xl); margin: 0; }
 .cover-settings__title { margin: 0 0 var(--space-1); font-size: var(--text-base); color: var(--navy); }
 .cover-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-6); margin: 0; border-top: 1px solid var(--navy); }
 .cover-settings > div { display: grid; grid-template-columns: minmax(9rem, 2fr) minmax(0, 3fr); gap: var(--space-2); padding: var(--space-1) 0; border-bottom: 1px solid var(--rule-soft); font-size: var(--text-sm); }
@@ -635,25 +626,15 @@
 .method-list dd { margin: 0; max-width: 72ch; font-size: var(--text-sm); }
 
 /* ---- 11. Narrower screens ----
-   At 1100px and below the lake groups' list goes under its bars. At 900px
-   and below the hero row stacks: the map at the width of the page, then
-   its column, which no longer scrolls on its own; when a chosen record's
-   details grow, the explorer scrolls the page by as much, so the chosen
-   table row stays where it was. */
-@media (max-width: 1100px) {
-  .hub-groups-grid { grid-template-columns: minmax(0, 1fr); }
-}
+   At 900px and below the hero row stacks: the map at the width of the
+   page, then its column, which no longer scrolls on its own; when a chosen
+   record's details grow, the explorer scrolls the page by as much, so the
+   chosen table row stays where it was. */
 @media (max-width: 900px) {
-  .hub-hero, .view--survey .hub-hero { grid-template-columns: minmax(0, 1fr); height: auto; }
-  .hub-mapframe { flex: none; aspect-ratio: 1.25; }
+  .hub-hero { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .hub-mapframe, .at-body .hub-mapframe { flex: none; height: auto; aspect-ratio: 1.25; }
   .hub-side { overflow: visible; scrollbar-gutter: auto; }
-  /* The Site survey on narrow screens: the form, then the map, then the
-     findings and the key (the column's panels join the row's order). */
-  .view--survey .hub-side { display: contents; }
-  .view--survey .panel--form { order: 1; }
-  .view--survey .hub-mapbox { order: 2; }
-  .view--survey .panel--findings { order: 3; }
-  .view--survey .hub-side .hub-keybox { order: 4; }
+  /* Saved surveys (Plate 7): one column. */
   .view--survey .survey-saved { grid-template-columns: minmax(0, 1fr); }
   .view--survey .survey-saved > * { grid-column: 1 !important; grid-row: auto !important; }
 }
@@ -661,11 +642,8 @@
    width of the screen (no degree band: the map takes the room), then its
    key; numbers sit in a two-column ruled grid. */
 @media (max-width: 720px) {
-  .hub-head { padding-bottom: var(--space-3); }
-  .hub-subtitle { font-size: var(--text-base); }
-  .hub-head__aside { flex-basis: 100%; }
   .hub-lead { font-size: var(--text-base); }
-  .hub-mapframe { aspect-ratio: 1.08; padding: 0; border: 0; }
+  .hub-mapframe, .at-body .hub-mapframe { aspect-ratio: 1.08; padding: 0; border: 0; }
   .hub-ticks { display: none; }
   .hub-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-4); }
   .hub-filter-fields { grid-template-columns: minmax(0, 1fr); margin-top: var(--space-2); }
@@ -686,32 +664,22 @@
   .hub-bar-row > .hub-bar-row__label { grid-area: label; }
   .hub-bar-row > .hub-bar-row__value { grid-area: value; }
   .hub-bar-row > .hub-bar-track { grid-area: track; }
-  /* A lake group's bar button: name and bar, then the values. */
-  .hub-bar-button { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .hub-bar-button .hub-bar-row__value { grid-column: 1 / -1; text-align: left; }
-  /* About's wide tables scroll sideways with readable columns. */
-  .view--about .table-wrap table { min-width: 40rem; }
-  .view--about .definitions .table-wrap table { min-width: 0; }
-  /* Every bar is 5rem tall: a name of one or two lines, the bar, the values. */
-  .hub-bar-button { min-height: 5rem; }
   /* The headline sentence's height on a phone, kept while it loads
      (measured with today's data: three lines, two on Groundwater). */
   #view-streamflow .hub-lead--loading, #view-drought .hub-lead--loading { min-height: calc(3 * 1.4em); }
   #view-groundwater .hub-lead--loading { min-height: calc(2 * 1.4em); }
-  .hub-bar-button .hub-bar-row__value { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); }
   .hub-loading--table { min-height: 38rem; }
   .hub-loading--groups-table { min-height: 37rem; }
   .hub-chart-slot { min-height: 27.25rem; }
   #view-streamflow .hub-chart-slot { min-height: 30.25rem; }
   #view-groundwater .hub-chart-slot { min-height: 28.5rem; }
-  .hub-group-list.is-loading { min-height: 67.5rem; }
   .hub-facts { grid-template-columns: minmax(7rem, 45%) minmax(0, 1fr); }
   .print-page .print-main { margin: 0; border: 0; }
   .print-page .report-figure { grid-template-columns: minmax(0, 1fr); }
   .cover-settings { grid-template-columns: minmax(0, 1fr); }
   .method-list > div { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
   .month-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .view--survey .survey-saved { padding: var(--space-4); }
+  .view--survey .survey-saved { padding: var(--space-4) 0 0; }
   .report-group { margin-top: var(--space-8); }
 }
 
@@ -720,7 +688,6 @@
   .hub-map, .hub-mapbox, .hub-filters, .hub-chart__plot, .hub-chart__hint { display: none !important; }
   .hub-table-wrap { max-height: none; overflow: visible; }
   .hub-table thead th, .hub-table tbody th { position: static; }
-  .hub-head { border-bottom-width: 1.5pt; }
   /* The printed report: the map plate and its key stay together, rules
      print as hairlines, and every "Sources and dates" list is open. */
   .print-page .print-main { margin: 0; border: 0; }
@@ -736,8 +703,7 @@
      - a new page only before the river, the drawdown screening, the
        evidence board and the appendix; the other groups follow on;
      - each statute quoted once, in the evidence board; the sources of
-       every section in one table in the appendix; one screening label
-       for the drawdown group;
+       every section in one table in the appendix;
      - the list of sections (links) is left off. */
   .print-page { font-size: 9pt; line-height: 1.35; }
   .print-page .report-toc { display: none; }
@@ -767,13 +733,9 @@
   .print-page details.sources { display: none; }
   .print-page .report-section .statute-quote { display: none; }
   .print-page .report-group--drawdown .hg-screening { display: none; }
-  /* The assumed aquifer values are in the engine's table "Inputs to the
-     screening" (every value printed), so the same list in words is left off. */
-  .print-page .hg-assumptions, .print-page .hg-assumptions__title { display: none; }
   .print-page .dates-table code { font-size: 8pt; }
-  .print-page .report-screening { margin-bottom: 8pt; padding: 4pt 6pt; max-width: none; }
   .report-group__head, .report-section > :is(h2, h3, h4, h5, h6) { break-after: avoid; }
-  .statute-quote, .report-screening, .report-about, .method-list > div { break-inside: avoid; }
+  .statute-quote, .report-about, .method-list > div { break-inside: avoid; }
   .cover-settings > div { break-inside: avoid; }
   .print-page .method-list > div { grid-template-columns: 1.2in minmax(0, 1fr); padding: 2pt 0; gap: 8pt; font-size: 8pt; line-height: 1.3; }
   .print-page .method-list dd { font-size: 8pt; max-width: none; }
@@ -789,10 +751,6 @@
      its key as two compact ruled lists (each feature's setting on the same
      line as its name), the facts at a glance and the short "What this
      report is" box. */
-  .print-page .report-cover .hub-head { margin-bottom: 8pt; padding-bottom: 6pt; }
-  .print-page .report-title { font-size: 18pt; }
-  .print-page .report-cover .hub-subtitle { max-width: none; font-size: 10.5pt; margin-top: 2pt; }
-  .print-page .report-cover .hub-head__aside { flex: 1 1 100%; max-width: none; font-size: 8pt; margin-top: 2pt; }
   .print-page .cover-settings__title { font-size: 11pt; }
   .print-page .cover-settings > div { grid-template-columns: 1.35in minmax(0, 1fr); gap: 4pt; padding: 1pt 0; font-size: 8pt; line-height: 1.25; }
   .print-page .report-figure { margin: 10pt 0 6pt; }

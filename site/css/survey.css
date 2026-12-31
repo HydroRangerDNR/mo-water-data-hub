@@ -1,0 +1,330 @@
+/*
+  Plate 7, Site survey, in the atlas design (V2, "State water atlas"):
+  rules for the survey plate, its section 7.4 (drawdown) and the printable
+  report's own parts. Scoped to .view--survey on the plate and
+  .print-page on report.html. Loaded after views.css and the atlas's
+  plate.css, so these rules win where both set the same thing (views.css
+  section 10 still holds the form's fieldsets, month boxes, point rows and
+  saved-survey grid, which this plate keeps).
+
+  Every value comes from css/atlas/tokens.css: the one spacing scale
+  (4, 8, 12, 16, 24, 32, 48 px), the type sizes and the rule weights.
+
+  What is in this file, in order:
+    1. The plate's body: the scenario column and the main column
+    2. The scenario sentence and its blanks
+    3. Section 7.4's line in the form, Change more, Open a saved survey
+    4. Facts at a glance and "The report" (sections 7.1 to 7.9)
+    5. Figure 7.1, the map, and its key
+    6. The report on the plate: numbered sections
+    7. Section 7.4, drawdown (js/survey-drawdown.js), on screen and paper
+    8. The printable report (report.html), on screen and on paper
+    9. Narrower windows
+
+  Owner: survey-packet.
+*/
+
+/* ---- 1. The plate's body --------------------------------------------------------------------
+   The scenario column at the left (the rail's width: 376 px, 344 px at
+   1280 by 800) in a white box edged in navy, the map and the report at
+   the right. Both start on one line under the head. */
+.view--survey #survey-title { font-size: var(--text-title); line-height: 1.12; }
+.view--survey .sv-body {
+  display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); column-gap: var(--space-8);
+  align-items: start; margin-top: var(--space-6);
+}
+.view--survey .sv-body > * { min-width: 0; }
+.view--survey .sv-scn {
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  background: var(--panel); border: var(--rule-line) solid var(--navy);
+}
+/* The column's parts follow one another under navy rules, not in boxes. */
+.view--survey .sv-part + .sv-part { margin-top: var(--space-6); padding-top: var(--space-4); border-top: var(--rule-line) solid var(--navy); }
+.view--survey .sv-part[hidden] { display: none; }
+/* The column's headings and the report's: the plate's upright serif (DESIGN.md, the Caption Rule). */
+.view--survey .sv-rh {
+  margin: 0 0 var(--space-3); color: var(--navy); letter-spacing: 0;
+  font: 650 var(--text-lg)/1.25 var(--font-plate);
+}
+/* The main column's parts, 32 px apart (a gap skips the hidden ones). */
+.view--survey .sv-main { display: flex; flex-direction: column; gap: var(--space-8); }
+
+/* ---- 2. The scenario sentence and its blanks ------------------------------------------------
+   The sentence is set in the plate's serif; each underlined word in it is
+   a real field (a text box, a button or a drop-down) set as navy Archivo
+   words over a 2 px navy rule, the same as the atlas's blanks (plate.css). */
+.view--survey .sv-sentence {
+  margin: 0 0 var(--space-2); color: var(--ink);
+  font: 400 var(--text-md)/2 var(--font-plate);
+}
+.view--survey input.sv-blank,
+.view--survey button.sv-blank,
+.view--survey .sv-sentence select.at-blank {
+  appearance: none; -webkit-appearance: none; field-sizing: content;
+  display: inline-block; vertical-align: baseline; width: auto; max-width: 100%; min-width: 0;
+  min-height: 1.5rem; margin: 0; padding: 0 2px 1px; border: 0; border-bottom: 2px solid var(--navy); border-radius: 0;
+  background-color: transparent; color: var(--navy); cursor: text;
+  font: normal 650 0.9em/1.3 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: 0;
+}
+/* A blank that opens a choice carries the atlas's small chevron. */
+.view--survey button.sv-blank,
+.view--survey .sv-sentence select.at-blank {
+  padding-right: 1rem; cursor: pointer; text-align: left;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 7'%3E%3Cpath d='M1 1.2L5 5.4L9 1.2' fill='none' stroke='%231E3A62' stroke-width='1.7'/%3E%3C/svg%3E") right 2px center / 10px 7px no-repeat;
+}
+.view--survey input.sv-blank::placeholder { color: var(--ink-soft); font-weight: 500; opacity: 1; }
+.view--survey :is(input.sv-blank, button.sv-blank, .sv-sentence select.at-blank):hover { background-color: var(--gold-soft); border-color: var(--navy); }
+.view--survey :is(input.sv-blank, button.sv-blank, .sv-sentence select.at-blank):focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.view--survey input.sv-blank[aria-invalid="true"] { border: 0; border-bottom: 3px solid var(--red); }
+/* Browsers that cannot size a field to its words use these widths. */
+@supports not (field-sizing: content) {
+  .view--survey .sv-blank--amount { width: 6.5em; }
+  .view--survey .sv-blank--coord { width: 5.6em; }
+  .view--survey .sv-blank--short { width: 5.2em; }
+}
+.view--survey #scenario-where { white-space: nowrap; }
+
+/* ---- 3. Section 7.4's line, Change more, Open a saved survey -------------------------------- */
+/* The check box at the left of its sentence; the help under the sentence. */
+.view--survey .sv-dd-field {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-3); align-items: start;
+  margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: var(--rule-line) solid var(--rule-soft);
+}
+.view--survey .sv-dd-field > input[type="checkbox"] { margin-top: 0.6rem; }
+.view--survey .sv-dd-field label { font: inherit; color: var(--ink); cursor: pointer; }
+.view--survey .sv-check__draft { color: var(--at-stamp-deep); }
+.view--survey .sv-dd-field .help { grid-column: 2; margin: 0 0 var(--space-2); }
+.view--survey .sv-more-summary { margin: calc(-1 * var(--space-1)) 0 var(--space-3); }
+.view--survey .sv-more-summary[hidden] { display: none; }
+.view--survey .sv-tip { margin: var(--space-3) 0 var(--space-2); }
+.view--survey .sv-acts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-6); margin: 0 0 var(--space-3); }
+.view--survey .sv-toggle { font-size: var(--text-table); font-weight: 600; }
+/* An open part shows its state in words for screen readers (aria-expanded)
+   and with a small turned chevron for everyone else. */
+.view--survey .sv-toggle::after {
+  content: ""; display: inline-block; width: 0.45em; height: 0.45em; margin-left: 0.4em; vertical-align: 0.15em;
+  border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg);
+}
+.view--survey .sv-toggle[aria-expanded="true"]::after { transform: rotate(-135deg); vertical-align: -0.05em; }
+.view--survey .sv-more { margin: 0 0 var(--space-4); padding: var(--space-3) 0 0; border-top: var(--rule-line) solid var(--rule-soft); }
+.view--survey .sv-more[hidden] { display: none; }
+.view--survey .sv-more .form-group:first-of-type { padding-top: 0; border-top: 0; }
+.view--survey .open-saved.sv-more .field { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.view--survey #run { margin-top: 0; }
+
+/* ---- 4. Facts at a glance and "The report" ---------------------------------------------------- */
+.view--survey .panel--findings .findings-title { font-size: var(--text-base); }
+.view--survey .panel--findings .table-wrap { max-width: 100%; }
+/* The sections of the report: number, title and a short fact, one ruled row each. */
+.view--survey .sv-toc__list { margin: 0; padding: 0; list-style: none; border-top: var(--rule-line) solid var(--navy); }
+.view--survey .sv-toc__item {
+  display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); gap: var(--space-2);
+  padding: var(--space-2) 0; border-bottom: var(--rule-line) solid var(--rule-soft);
+}
+.view--survey .sv-toc__no { color: var(--ink-soft); font: 600 var(--text-sm)/1.5 var(--font-ui); font-variant-numeric: tabular-nums; }
+.view--survey .sv-toc__words { min-width: 0; font-size: var(--text-table); line-height: 1.4; }
+.view--survey .sv-toc__words a { font-weight: 650; }
+.view--survey .sv-toc__words .at-draft { margin-left: var(--space-1); vertical-align: 1px; }
+.view--survey .sv-toc__words small { display: block; margin-top: 2px; font-size: var(--text-xs); line-height: 1.35; color: var(--ink-soft); }
+
+/* ---- 5. Figure 7.1, the map, and its key ----------------------------------------------------------
+   The map in the plate frame (the band round it carries the degree
+   figures), about two thirds of the window tall, then its key as two ruled
+   tables side by side, then the numbered caption. */
+/* A set height, so the shape views.css gives narrower maps (aspect-ratio)
+   does not widen this one past its column. */
+.view--survey .sv-mapfig .hub-mapframe { height: clamp(26rem, calc(100vh - 21rem), 40rem); aspect-ratio: auto; }
+.view--survey .sv-mapfig .map { height: auto; min-height: 0; }
+.view--survey .sv-mapkey { margin-top: var(--space-4); }
+.view--survey .sv-mapkey__title { margin: 0 0 var(--space-2); font: 650 var(--text-md)/1.25 var(--font-plate); color: var(--navy); }
+.view--survey .sv-mapfig .at-caption { margin-top: var(--space-3); }
+.view--survey .sv-run:empty, .view--survey .sv-run[hidden] { display: none; }
+
+/* ---- 6. The report on the plate --------------------------------------------------------------------
+   Each section opens like V2's: its number and title in the plate's serif,
+   a serif line saying what it holds, and a navy rule. */
+.view--survey .sv-report { padding: var(--space-6); background: var(--panel); border: var(--rule-line) solid var(--rule); }
+.view--survey .sv-report[hidden] { display: none; }
+.view--survey .sv-report .report__head .sv-rh { margin: 0; }
+.view--survey .sv-report__tools { align-items: center; }
+.sv-packet-tools { display: contents; }
+.view--survey .report-group__title,
+.print-page .report-group__title { font: 650 var(--text-xl)/1.25 var(--font-plate); color: var(--navy); }
+.report-no { margin-right: var(--space-2); font: normal 650 0.8em/1 var(--font-ui); color: var(--navy); font-variant-numeric: tabular-nums; }
+.report-group__title .at-draft { margin-left: var(--space-2); vertical-align: 0.25em; }
+.report-toc .report-no { margin-right: var(--space-1); color: var(--ink-soft); font-size: 1em; }
+.report-toc li::before { content: none; }
+/* ---- 7. Section 7.4, drawdown --------------------------------------------------------------------
+   Drawn by js/survey-drawdown.js into the box js/render.js leaves under the
+   section's head and its red drawdown notice (V2's section 7.4). On screen:
+   the figures at the left (the ring map and the drop profile, each 440 px,
+   so their text keeps its size) and the words at the right (the handoff to
+   Plate 8, the answer, the ruled facts, the table, the notes). Classes
+   start with "sd-". */
+.report-group--drawdown .report-drawdown__draft { margin: 0 0 var(--space-4); max-width: 72rem; }
+.report-drawdown { min-width: 0; }
+.report-drawdown > [data-placeholder],
+.report-drawdown > .report-drawdown__off { margin: 0; max-width: 72ch; color: var(--ink-soft); font-size: var(--text-table); }
+.report-drawdown .sd-draft { margin: 0 0 var(--space-4); }
+.report-drawdown .sd-offline { margin: 0; max-width: 72ch; padding: var(--space-2) var(--space-3); border: var(--rule-line) solid var(--rule); background: var(--tint-2); color: var(--ink); font-size: var(--text-table); font-weight: 600; }
+.report-drawdown .sd-line { margin: var(--space-3) 0 0; max-width: 72ch; font-size: var(--text-table); line-height: 1.45; color: var(--ink); }
+.report-drawdown > .sd-line:first-child, .report-drawdown > .sd-draft + .sd-line { margin-top: 0; }
+.report-drawdown .sd-line--note { margin: 0 0 var(--space-4); color: var(--ink-soft); font-size: var(--text-sm); }
+
+/* The two columns: figures (440 px) and words. */
+.report-drawdown .sd-grid { display: grid; grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.report-drawdown .sd-figures { min-width: 0; }
+.report-drawdown .sd-figure + .sd-figure { margin-top: var(--space-6); padding-top: var(--space-3); border-top: var(--rule-line) solid var(--navy); }
+.report-drawdown .sd-figure .at-caption { margin-top: var(--space-2); }
+.report-drawdown .sd-map, .report-drawdown .sd-profile { display: block; width: 100%; max-width: 27.5rem; height: auto; }
+
+/* Figure: the ring map, in the hub's inks. */
+.sd-map__ground { fill: var(--panel); }
+.sd-map__river { fill: none; stroke: var(--water); stroke-width: 1.2; stroke-linejoin: round; stroke-linecap: round; }
+.sd-map__river--big { stroke-width: 2.2; }
+.sd-map__read { fill: var(--gold-soft); }
+.sd-map__ring { fill: none; stroke: var(--navy); stroke-width: 1.1; }
+.sd-map__ring.is-read { stroke-width: 1.8; }
+.sd-map__well path { fill: var(--panel); stroke: var(--at-symbol-ink); stroke-width: 1.7; }
+.sd-map__well.is-same path { fill: var(--water-deep); }
+.sd-map__site { fill: var(--panel); stroke: var(--red); stroke-width: 3; }
+.sd-map__tick { fill: var(--navy); }
+.sd-map__label { fill: var(--panel); stroke: var(--navy); stroke-width: 1; }
+.sd-map__label.is-read { fill: var(--gold); }
+.sd-map__labeltext { font: 650 13.5px var(--font-ui); fill: var(--ink); font-variant-numeric: tabular-nums; }
+.sd-map__labeltext.is-read { font-weight: 760; fill: var(--navy); }
+.sd-map__scale rect { fill: var(--panel); stroke: var(--navy); stroke-width: 0.8; }
+.sd-map__scale rect.is-dark { fill: var(--navy); }
+.sd-map__north path { fill: var(--navy); }
+/* Town names (Plate 8's towns overlay) and the hardest-hit well's callout, each with a halo in the map's paper color. */
+.sd-map__town { fill: var(--ink); }
+.sd-map__townname, .sd-map__callout1, .sd-map__callout2 { font: 500 13.5px var(--font-ui); fill: var(--ink); paint-order: stroke; stroke: var(--panel); stroke-width: 3.6px; stroke-linejoin: round; }
+.sd-map__callout1 { font-weight: 650; }
+.sd-map__callout2 { font-weight: 400; fill: var(--ink-soft); font-variant-numeric: tabular-nums; }
+/* The map's key: the well marks as on the map. */
+.report-drawdown .sd-key { margin-top: var(--space-3); }
+.sd-key__mark { fill: var(--panel); stroke: var(--at-symbol-ink); stroke-width: 1.4; }
+.sd-key__mark.is-same { fill: var(--water-deep); }
+
+/* Figure: the drop profile. */
+.sd-profile__ground { fill: var(--panel); }
+.sd-profile__grid { stroke: var(--navy); stroke-width: 0.5; opacity: 0.35; }
+.sd-profile__grid.is-zero { stroke-width: 1; opacity: 1; }
+.sd-profile__tick { stroke: var(--navy); stroke-width: 0.9; }
+.sd-profile__band { fill: var(--gold-soft); }
+.sd-profile__hatch { stroke: var(--gold-ink); stroke-width: 0.7; opacity: 0.45; }
+.sd-profile__central { fill: none; stroke: var(--navy); stroke-width: 2.2; stroke-linejoin: round; }
+.sd-profile__worst { fill: none; stroke: var(--at-stamp); stroke-width: 1.8; stroke-dasharray: 6 4; stroke-linejoin: round; }
+.sd-profile__dot { fill: var(--navy); stroke: var(--navy); stroke-width: 1.6; }
+.sd-profile__dot.is-read { fill: var(--gold); }
+.sd-profile__dot.is-worst { fill: var(--panel); stroke: var(--at-stamp); stroke-width: 2; }
+.sd-profile__axis { font-weight: 600; }
+.report-drawdown .sd-linekey { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-6); margin: var(--space-2) 0 0; padding: 0; list-style: none; font-size: var(--text-sm); color: var(--ink); }
+.report-drawdown .sd-linekey li { display: inline-flex; align-items: center; gap: var(--space-2); padding: 0; }
+.report-drawdown .sd-linekey li::before { content: none; }
+.report-drawdown .sd-linekey__sym svg { display: block; }
+
+/* The words: the handoff to Plate 8 first, in a navy-edged box. */
+.report-drawdown .sd-words { min-width: 0; }
+.report-drawdown .sd-handoff { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-4); padding: var(--space-3); border: var(--rule-line) solid var(--navy); background: var(--panel); }
+/* V2's card: the small picture of Plate 8's cutaway beside the title; the slip and the link run the full width under them. */
+.report-drawdown .sd-handoff__thumb { display: block; width: 132px; height: auto; border: var(--rule-line) solid #2A2620; }
+.report-drawdown .sd-handoff__head { min-width: 0; }
+.report-drawdown .sd-handoff > .sd-slip, .report-drawdown .sd-handoff > .sd-handoff__row { grid-column: 1 / -1; }
+.report-drawdown .sd-handoff__title { margin: 0; font: 700 var(--text-md)/1.25 var(--font-plate); color: var(--ink); }
+.report-drawdown .sd-handoff__what { margin: var(--space-1) 0 0; font-size: var(--text-sm); line-height: 1.4; color: var(--ink-soft); }
+.report-drawdown .sd-slip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; border-top: var(--rule-line) solid var(--navy); }
+.report-drawdown .sd-slip > div { min-width: 0; padding: var(--space-1) 0; border-bottom: var(--rule-line) solid var(--rule-soft); }
+.report-drawdown .sd-slip > div:nth-child(odd) { padding-right: var(--space-3); }
+.report-drawdown .sd-slip dt { margin: 0; font-size: var(--text-xs); color: var(--ink-soft); }
+.report-drawdown .sd-slip dd { margin: 0; font: 650 var(--text-sm)/1.3 var(--font-ui); color: var(--ink); font-variant-numeric: tabular-nums; }
+.report-drawdown .sd-handoff__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-top: var(--space-1); }
+.report-drawdown .sd-handoff__note { font-size: var(--text-xs); color: var(--ink-soft); }
+.report-drawdown .sd-handoff__go { white-space: nowrap; }
+
+/* The answer, in the plate's serif; then the ruled facts. */
+.report-drawdown .sd-lede { margin: 0; font: 400 var(--text-md)/1.45 var(--font-plate); color: var(--ink); text-wrap: pretty; }
+.report-drawdown .sd-lede b { font-weight: 700; }
+.report-drawdown .sd-facts { margin: var(--space-3) 0 0; border-top: var(--rule-line) solid var(--navy); }
+.report-drawdown .sd-facts > div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--space-3); padding: var(--space-2) 0; border-bottom: var(--rule-line) solid var(--rule-soft); }
+.report-drawdown .sd-facts dt { margin: 0; font-size: var(--text-sm); font-weight: 650; color: var(--ink); }
+.report-drawdown .sd-facts dd { margin: 0; min-width: 0; font-size: var(--text-sm); line-height: 1.45; color: var(--ink); }
+.report-drawdown .sd-facts dd b { font-weight: 700; color: var(--navy); }
+.report-drawdown .sd-facts__more { display: block; margin-top: 2px; font-size: var(--text-xs); line-height: 1.4; color: var(--ink-soft); }
+/* Rule G and rule F: both runs, in a box ruled with the stamp's red. */
+.report-drawdown .sd-split { margin: var(--space-3) 0 0; padding: var(--space-2) var(--space-3); border-left: var(--rule-mark) solid var(--at-stamp); background: var(--tint-2); }
+.report-drawdown .sd-split p { margin: 0; font-size: var(--text-sm); line-height: 1.45; color: var(--ink); }
+.report-drawdown .sd-split p + p { margin-top: var(--space-2); }
+.report-drawdown .sd-flag { font: 800 var(--text-stamp)/1 var(--font-ui); letter-spacing: 0.07em; color: var(--at-stamp-deep); }
+/* The drop at each distance; the reading distance's row in gold. */
+.report-drawdown .sd-table-wrap { margin-top: var(--space-4); max-width: 100%; overflow-x: auto; }
+.report-drawdown .sd-table { width: 100%; border-collapse: collapse; font-size: var(--text-table); background: none; }
+.report-drawdown .sd-table th, .report-drawdown .sd-table td { padding: var(--space-1) var(--space-2); border: 0; border-bottom: var(--rule-line) solid var(--rule-soft); background: none; text-align: right; font-variant-numeric: tabular-nums; }
+.report-drawdown .sd-table thead th { vertical-align: bottom; font-size: var(--text-xs); font-weight: 600; line-height: 1.3; color: var(--ink-soft); border-bottom-color: var(--navy); }
+.report-drawdown .sd-table :is(th, td):first-child { padding-left: 0; text-align: left; }
+.report-drawdown .sd-table tbody th { font-weight: 400; }
+.report-drawdown .sd-table tr.is-read > * { background: var(--gold-soft); font-weight: 700; }
+.report-drawdown .sd-src { margin: var(--space-3) 0 0; font-size: var(--text-xs); line-height: 1.45; color: var(--ink-soft); }
+
+/* A narrow box (a narrow window): the words go under the figures. */
+@media (max-width: 860px) {
+  .report-drawdown .sd-grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* Paper: the figures and words side by side at about half the sheet each;
+   the map's text keeps 9 px or more. The section starts a new page (views.css). */
+@media print {
+  .report-drawdown .sd-grid { grid-template-columns: minmax(0, 3.7in) minmax(0, 1fr); gap: 12pt; }
+  .report-drawdown .sd-figure, .report-drawdown .sd-table-wrap, .report-drawdown .sd-split, .report-drawdown .sd-facts > div { break-inside: avoid; }
+  .report-drawdown .sd-figure + .sd-figure { margin-top: 8pt; padding-top: 4pt; }
+  .report-drawdown .sd-lede { font-size: 11pt; }
+  .report-drawdown .sd-facts dt, .report-drawdown .sd-facts dd, .report-drawdown .sd-split p, .report-drawdown .sd-line { font-size: 9pt; }
+  .report-drawdown .sd-facts > div { grid-template-columns: 1.1in minmax(0, 1fr); gap: 6pt; padding: 2pt 0; }
+  .report-drawdown .sd-facts__more, .report-drawdown .sd-src, .report-drawdown .sd-table thead th { font-size: 8pt; }
+  .report-drawdown .sd-table { font-size: 9pt; }
+  .report-drawdown .sd-table tr.is-read > * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .report-drawdown .sd-figure .at-caption { font-size: 8pt; line-height: 1.3; margin-top: 3pt; }
+  .report-drawdown .sd-key { margin-top: 4pt; }
+  .report-drawdown .sd-key .at-key { font-size: 8pt; }
+  .report-drawdown .sd-key .at-key tbody tr > *, .report-drawdown .sd-key .at-key tfoot tr > * { height: 18pt; }
+  .report-drawdown .sd-key .at-key tbody .at-key__n, .report-drawdown .sd-key .at-key tfoot .at-key__n { font-size: 9pt; }
+  .report-drawdown .sd-key .at-key__detail, .report-drawdown .sd-key .at-key__note, .report-drawdown .sd-linekey { font-size: 8pt; }
+  .print-page .report-group--drawdown .report-drawdown__draft { margin-bottom: 6pt; padding: 3pt 6pt; font-size: 9pt; }
+  .print-page .report-drawdown > [data-placeholder], .print-page .report-drawdown > .report-drawdown__off { font-size: 9pt; }
+}
+
+/* ---- 8. The printable report (report.html) -------------------------------------------------------- */
+/* The sitewide draft sentence under the masthead. */
+.rp-site-draft { margin: 0 0 var(--space-3); font-weight: 650; color: var(--at-stamp-deep); }
+.rp-site-draft:empty { display: none; }
+.print-page .rp-binding { position: static; }
+.print-page .rp-tools { align-items: center; }
+.print-page .rp-head { margin-bottom: var(--space-4); }
+.print-page .rp-head .at-head__title { font-size: var(--text-xl); }
+.print-page .rp-colophon { max-width: 60rem; padding-left: 0; padding-right: 0; }
+.print-page .report-figure .at-caption { grid-column: 1 / -1; max-width: none; }
+.print-page .report-methods-link { margin: var(--space-2) 0 0; font-size: var(--text-sm); }
+@media print {
+  .print-page .rp-tools { display: none !important; }
+  .print-page .rp-site-draft { margin: 0 0 6pt; font-size: 9pt; color: #000; }
+  .print-page .rp-head { margin-bottom: 6pt; padding: 0 0 4pt; }
+  .print-page .rp-head .at-pno { width: 3rem; height: 3rem; }
+  .print-page .rp-head .at-pno b { font-size: 1.5rem; }
+  .print-page .rp-head .at-head__title { font-size: 16pt; }
+  .print-page .rp-head .at-sentence { font-size: 10.5pt; }
+  .print-page .rp-head .at-head__meta { font-size: 8pt; max-width: 2.6in; }
+  .print-page .report-group__title { font-size: 15pt; }
+  .print-page .report-figure .at-caption { font-size: 7.5pt; line-height: 1.3; margin-top: 2pt; }
+  .print-page .rp-colophon { font-size: 8pt; }
+}
+
+/* ---- 9. Narrower windows ----------------------------------------------------------------------------
+   Below 1100 px the scenario column goes over the map and report. */
+@media (max-width: 1100px) {
+  .view--survey .sv-body { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-6); }
+}
+@media (max-width: 720px) {
+  .view--survey #survey-title { font-size: var(--text-xl); }
+  .view--survey .sv-scn { padding: var(--space-3) var(--space-4) var(--space-4); }
+  .view--survey .sv-report { padding: var(--space-4); }
+  .view--survey .sv-mapfig .hub-mapframe { height: auto; aspect-ratio: 1.08; }
+}

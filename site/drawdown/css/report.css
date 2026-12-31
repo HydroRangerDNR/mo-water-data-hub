@@ -1,0 +1,177 @@
+/* The report, in the look of the approved D1 mockup. On screen: a rail of choices at the left and the printed sheets at their real
+   size at the right, on the darker table color, like sheets laid on a desk. On paper: the same sheets, one to a letter page.
+   Sheet text is 9 px or more; screen text 11 px or more. One spacing scale: 4, 8, 12, 16, 24, 32, 48. */
+:root {
+  /* The D1 inks and papers from css/tokens.css, with D1's own values as the fallback, so the report never loses its look. */
+  --r-table: var(--table, #DCD3C0); --r-sheet: #FBF8F1; --r-ink: var(--ink, #1D1A15); --r-ink-2: var(--ink-2, #4F483D); --r-rule: var(--rule, #2A2620); --r-rule-soft: var(--rule-soft, #B5AB98);
+  --r-red: var(--red, #A3271B); --r-red-deep: var(--red-deep, #7A1D14); --r-red-tint: var(--red-tint, #F5E4DC); --r-link: var(--link, #1D4F7A);
+  --r-serif: var(--serif, "Century Schoolbook", "C059", "New Century Schoolbook", Georgia, serif);
+  --r-sans: var(--sans, "Commissioner", "Commissioner Fallback", Arial, sans-serif);
+  --r-top: calc(var(--stick, 0px) + 24px);   /* below the spine, which stays at the top of the window */
+}
+
+/* ---------------- Screen: the rail and the sheets ---------------- */
+.report { container-type: inline-size; background: var(--r-table); border-top: 1px solid var(--r-rule-soft); color: var(--r-ink); min-height: calc(100vh - var(--head, 0px)); }
+.report .wait { padding: var(--s7, 48px) var(--edge, 32px); }
+.report .stop { max-width: 640px; padding: var(--s7, 48px) var(--edge, 32px); } .report .stop h1 { font: 700 1.75rem/1.25 var(--r-serif); margin-bottom: 12px; } .report .stop .solid { margin-top: 24px; }
+.report .desk { display: grid; grid-template-columns: 248px 816px; justify-content: center; column-gap: 48px; align-items: start; padding: 24px 24px 48px; }
+.report .rail { position: sticky; top: var(--r-top); max-height: calc(100vh - var(--r-top) - 16px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; font-size: 15px; line-height: 1.45; }
+.report .kinds { border: 0; padding: 0; margin: 0; min-width: 0; }
+.report .kinds legend { font: 700 18px/1.3 var(--r-serif); margin-bottom: 8px; padding: 0; }
+.report .kinds label { display: flex; gap: 8px; align-items: center; padding: 5px 0; font-size: 15px; cursor: pointer; }
+.report .kinds input { accent-color: var(--r-ink); width: 16px; height: 16px; margin: 0; flex: none; }
+.report .do { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-top: 16px; }
+.report .do .solid, .report .do .line { text-align: center; white-space: normal; border-radius: 0; }
+.report .rnote, .report .busy, .report .notice { margin-top: 16px; font-size: 13.5px; color: var(--r-ink-2); }
+.report .busy { margin-top: 8px; font-weight: 600; color: var(--r-ink); } .report .busy:empty, .report .notice:empty { display: none; }
+.report .contents { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--r-rule-soft); }
+.report .contents .nh { font: 700 15px/1.3 var(--r-serif); margin-bottom: 4px; }
+.report .contents ol { list-style: none; padding: 0; margin: 0; } .report .contents li { margin: 0; }
+/* Each line of the list is a target at least 24 px tall (WCAG 2.5.8; axe measured 22 px). The sheet number hangs in the margin,
+   out of the flow, so the link's underline runs under the words only (an underline cannot be taken off a part inside it). */
+.report .contents button { display: block; position: relative; width: 100%; min-height: 24px; padding: 3px 0 3px 1.6em; font-size: 13.5px; line-height: 1.35; text-align: left; color: var(--r-link); text-decoration: underline; text-underline-offset: 3px; }
+.report .contents .no { position: absolute; left: 0; top: 3px; color: var(--r-ink-2); font-variant-numeric: tabular-nums; }
+.report .contents button:hover { color: var(--r-ink); }
+.report .rail .math { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--r-rule-soft); font-size: 13.5px; color: var(--r-ink-2); }
+.report .rail .math a { display: block; font: 700 15px/1.3 var(--r-serif); color: var(--r-link); margin-bottom: 2px; }
+.report .sheets { position: relative; width: 816px; max-width: 100%; }
+/* A new set of sheets is laid out here, unseen, and then takes the old set's place. */
+.report .sheets .setting { position: absolute; left: 0; top: 0; width: 816px; visibility: hidden; pointer-events: none; }
+.report .sheets #paper .sheet { scroll-margin-top: 16px; box-shadow: 0 1px 2px rgba(29, 26, 21, .2), 0 14px 34px rgba(29, 26, 21, .18); margin-bottom: 24px; }
+.report .sheets #paper .sheet:last-child { margin-bottom: 0; }
+/* Narrower windows: the rail goes above the sheets; a sheet wider than the window scrolls sideways inside its own box. */
+@container (max-width: 1159px) {
+  .report .desk { grid-template-columns: minmax(0, 816px); row-gap: 24px; }
+  .report .rail { position: static; max-height: none; overflow: visible; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; align-items: start; }
+  .report .rail > * { margin-top: 0; } .report .rail .contents, .report .rail .math { padding-top: 0; border-top: 0; }
+  .report .sheets { overflow-x: auto; }
+}
+@container (max-width: 760px) { .report .desk { padding: 16px 8px 32px; } .report .rail { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------------- The sheets, on screen and on paper ---------------- */
+#paper { width: 816px; color: var(--r-ink); --ink-2: var(--r-ink-2); font: 400 13.6px/1.46 var(--r-sans); }
+#paper .sheet { position: relative; width: 816px; height: 1055px; background: var(--r-sheet); overflow: hidden; }
+#paper svg { font-family: var(--r-sans); } #paper svg text { font-variant-numeric: lining-nums tabular-nums; }
+#paper .mark { vertical-align: -2px; } #paper .na { color: var(--r-ink-2); font-size: .86em; } #paper abbr { text-decoration: none; }
+#paper a { color: var(--r-ink); text-decoration-thickness: .8px; text-underline-offset: 2px; } #paper .url { font-size: 11px; }
+#paper h1, #paper h2, #paper h3, #paper h4 { font-family: var(--r-serif); font-variation-settings: normal; color: var(--r-ink); text-wrap: balance; }
+/* The running head and the draft line stand at the top of every sheet. */
+#paper .rh { position: absolute; left: 76px; width: 684px; top: 26px; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin: 0; padding-bottom: 5px; border-bottom: 3px double var(--r-rule); font: 400 11px/1.2 var(--r-sans); color: var(--r-ink-2); }
+#paper .rh p { margin: 0; } #paper .rh .pub { font: 700 13px/1 var(--r-serif); color: var(--r-ink); letter-spacing: .02em; margin-right: 8px; }
+#paper .sdraft { position: absolute; left: 76px; width: 684px; top: 54px; margin: 0; padding: 4px 10px; border: 1px solid var(--r-red); background: var(--r-red-tint); color: var(--r-red-deep); font: 500 11px/1.35 var(--r-sans); }
+#paper .stamp { display: inline-block; padding: 0 4px; margin-right: 2px; border: 1.2px solid var(--r-red); color: var(--r-red); font-weight: 800; letter-spacing: .06em; }
+#paper .sheet > .strip { position: absolute; left: 0; top: 0; }
+#paper .sheet > .body { position: absolute; left: 76px; top: 92px; width: 684px; height: 897px; }
+#paper .sfoot { position: absolute; left: 76px; width: 684px; bottom: 26px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-top: 6px; border-top: 1px solid var(--r-rule); font-size: 10px; line-height: 1.35; color: var(--r-ink-2); }
+#paper .sfoot p { margin: 0; } #paper .sfoot b { color: var(--r-ink); font-weight: 700; } #paper .sfoot .count { font: 400 10px/1.35 var(--r-serif); color: var(--r-ink); white-space: nowrap; }
+
+/* The first sheet */
+#paper h1 { font-size: 27px; line-height: 1.3; font-weight: 400; letter-spacing: -.01em; text-wrap: pretty; } #paper h1 b { font-weight: 700; }
+#paper .one-line { white-space: nowrap; } #paper .ranges { font-size: 16px; margin-top: 10px; }
+#paper .hard { font-size: 14.5px; margin-top: 7px; font-weight: 640; }
+#paper .facts { padding-left: 1.1em; margin: 12px 0 10px; } #paper .first > .hard:last-of-type { margin-bottom: 14px; }
+/* On the first sheet the Methods and math line stands under the map's key, and the map credit at the foot of that column. */
+#paper .mapline .aside { display: flex; flex-direction: column; } #paper .mapline .aside .math { margin: 12px 0 0; padding-bottom: 0; border-bottom: 0; } #paper .mapline .aside .credit { position: static; margin-top: auto; padding-top: 8px; } #paper .facts li { margin-bottom: 3px; }
+#paper .math { margin: 0 0 14px; padding: 5px 0 6px; border-top: 1px solid var(--r-rule-soft); border-bottom: 1px solid var(--r-rule-soft); font-size: 11.6px; line-height: 1.35; } #paper .math a { overflow-wrap: anywhere; }
+#paper .mapline { display: flex; gap: 18px; } #paper .mapline .aside { flex: 1; font-size: 11.6px; line-height: 1.35; position: relative; } #paper .mapline h2 { font-size: 15px; }
+#paper .legend { width: 100%; } #paper .legend td, #paper .legend th { padding: 3px 0; border-bottom: 1px solid #999; font-size: 11.6px; } #paper .legend td.n, #paper .legend th.n { padding-left: 8px; }
+#paper .keys { list-style: none; padding: 0; margin-top: 12px; font-size: 11.6px; line-height: 1.4; } #paper .keys li { margin-bottom: 5px; } #paper .credit { position: absolute; bottom: 0; font-size: 9.5px; }
+#paper .themap { position: relative; overflow: hidden; border: 1.5px solid var(--r-ink); background: #F4F2E9; box-sizing: border-box; } #paper .themap img, #paper .themap .over { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } #paper .themap .names { pointer-events: none; }
+
+/* The parts after the first sheet */
+#paper h2 { font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -.005em; margin-bottom: 7px; } #paper h3 { font-size: 15px; line-height: 1.3; font-weight: 700; margin-bottom: 7px; } #paper h4 { font-size: 13.6px; font-weight: 700; margin-bottom: 2px; }
+#paper .block { padding-bottom: 16px; } #paper .block.start:not(:first-child) { padding-top: 16px; border-top: 1px solid var(--r-rule); } #paper .block p { margin-bottom: 8px; } #paper .strong { font-weight: 680; }
+#paper figure { margin: 8px 0 4px; } #paper figure svg { display: block; } #paper figcaption, #paper .fine { font-size: 11.8px; line-height: 1.4; margin-top: 6px; color: var(--r-ink-2); }
+#paper .cutaway { position: relative; width: 684px; margin: 4px 0 2px; } #paper .cutaway img, #paper .cutaway .over { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#paper table { width: 100%; border-collapse: collapse; } #paper th { text-align: left; font-weight: 660; vertical-align: bottom; } #paper .n { text-align: right; font-variant-numeric: lining-nums tabular-nums; } #paper .mid { text-align: center; }
+#paper td, #paper th { padding: 4px 8px 4px 0; border-bottom: .8px solid #999; font-size: 11.6px; line-height: 1.32; } #paper td.n:last-child, #paper th.n:last-child { padding-right: 0; }
+#paper table.wells { table-layout: fixed; } #paper .wells .k { width: 22px; overflow: visible; } #paper .wells td, #paper .wells th { font-size: 10.6px; padding: 2.6px 6px 2.6px 0; vertical-align: top; } #paper .wells thead th { vertical-align: bottom; border-bottom: 1.4px solid var(--r-ink); }
+#paper .wells .id { overflow-wrap: anywhere; } #paper .wells .why { padding-left: 14px; } #paper .wells .group th { padding-top: 9px; font-size: 11.6px; } #paper .wells .best { font-weight: 700; } #paper .wells .over .best { color: var(--r-red); } #paper .wells .span { white-space: nowrap; }
+#paper table.inputs { table-layout: fixed; } #paper .inputs td:nth-child(5), #paper .inputs th:nth-child(5) { padding-left: 12px; } #paper .inputs small { font-size: 10.6px; white-space: nowrap; } #paper td .src { white-space: nowrap; }
+#paper table.book + p { margin-top: 9px; } #paper .formula { font-size: 14.5px; font-weight: 640; }
+#paper .ladder { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); align-items: end; margin-top: 14px; } #paper .ladder b { display: block; border: 1.5px solid var(--r-ink); margin-left: -1.5px; height: calc(24px + var(--up) * 9px); padding: 3px 8px; font-size: 14px; background: rgba(255, 255, 255, .55); } #paper .ladder .on b { background: var(--r-ink); color: #fff; } #paper .ladder span { display: block; font-size: 11.4px; line-height: 1.3; min-height: 4em; padding: 5px 8px 0 0; } #paper .ladder .on span { font-weight: 680; }
+#paper .dots { padding-left: 1.1em; margin: 0; } #paper .dots li { margin-bottom: 5px; } #paper .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; } #paper .pair p { font-size: 12.6px; margin: 2px 0 0; } #paper .pair h3 { font-size: 1em; line-height: inherit; margin: 0; }          /* an h3 under the block's h2, set as the h4 it was */
+#paper .sources { margin: 0; } #paper .sources li { margin-bottom: 0; font-size: 12px; } #paper .b-sources { padding-bottom: 4px; } #paper .b-notes { padding-bottom: 12px; } #paper .b-next { padding-bottom: 14px; } #paper .block.used { padding-bottom: 10px; }
+#paper .two-up { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 34px; align-items: start; }
+#paper .ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 30px; align-items: start; } #paper .ask.one { grid-template-columns: minmax(0, 1fr); } #paper .ask figure { margin: 4px 0 0; }
+/* Methods and sources: small numbers in the text, what was used in a table, then each source by number, with its series, page and link */
+#paper .cite { font-size: max(9.2px, .7em); line-height: 0; font-weight: 680; margin-left: 2px; white-space: nowrap; vertical-align: .42em; }
+#paper .used td, #paper .used th { vertical-align: top; } #paper .used .from { display: block; padding-left: 1.5em; text-indent: -1.5em; } #paper .used .from b { display: inline-block; width: 1.5em; text-indent: 0; font-variant-numeric: tabular-nums; }
+#paper .refs { list-style: none; padding: 0; margin: 0; } #paper .refs li { display: grid; grid-template-columns: 2em minmax(0, 1fr); overflow-wrap: anywhere; font-size: 11.4px; line-height: 1.36; } #paper .refs .no { font-weight: 700; font-variant-numeric: tabular-nums; } #paper .refs .url { font-size: 10.6px; } #paper .refs q { font-style: italic; }
+/* A little closer, used only when it saves a sheet */
+#paper.tight .block { padding-bottom: 9px; } #paper.tight .block.start:not(:first-child) { padding-top: 10px; } #paper.tight .pair p, #paper.tight .sources li { font-size: 11.6px; line-height: 1.36; } #paper.tight .b-sources { padding-bottom: 3px; } #paper.tight .dots li { margin-bottom: 3px; } #paper.tight .block h2 { font-size: 19px; } #paper.tight .block p { margin-bottom: 6px; }
+#paper.tight td, #paper.tight th { padding-top: 3px; padding-bottom: 3px; } #paper.tight .wells td { padding-top: 2.2px; padding-bottom: 2.2px; } #paper.tight .refs li { font-size: 10.8px; line-height: 1.3; }
+
+/* The county method's four numbers (results.js methodStrip): worst case, central value with its range, evidence rating and site
+   test, in one ruled band under the answer, on the first sheet and on the brief. Red is kept for a site test that is needed. */
+#paper .mres { margin: 12px 0 2px; padding: 6px 0 8px; border-top: 1.4px solid var(--r-ink); border-bottom: 1px solid var(--r-rule-soft); }
+#paper .mr-head { margin: 0 0 6px; font-size: 11.6px; line-height: 1.35; color: var(--r-ink-2); } #paper .mr-head b { color: var(--r-ink); }
+#paper .mr-cells { display: grid; grid-template-columns: 1fr 1fr 1fr 1.45fr; margin: 0; }
+#paper .mr-cell { min-width: 0; padding: 0 10px; border-left: 1px solid var(--r-rule-soft); } #paper .mr-cell:first-child { padding-left: 0; border-left: 0; } #paper .mr-cell:last-child { padding-right: 0; }
+#paper .mr-cell dt { font-size: 10.6px; line-height: 1.3; font-weight: 650; color: var(--r-ink-2); }
+#paper .mr-cell dd { margin: 0; } #paper .mr-cell dd b { display: block; font: 700 19px/1.25 var(--r-serif); color: var(--r-ink); white-space: nowrap; } #paper .mr-cell dd span { display: block; font-size: 10.6px; line-height: 1.3; }
+#paper .mr-test.needed dd b { color: var(--r-red); }
+#paper .mr-split { margin: 6px 0 0; font-size: 11px; line-height: 1.35; } #paper .mr-split b { font-weight: 700; }
+/* The method-results sheet: the cases ring by ring, rating and site test side by side, the runs, nearby pumping, the drought
+   table, the values used and the method notes. Tables use the sheet's table rules; the long ones are set like the wells table. */
+#paper .mr-cases th[scope=row], #paper .mr-runs th[scope=row], #paper .mr-used th[scope=row] { font-weight: 600; vertical-align: top; }
+#paper .mr-cases td.at { font-weight: 720; } #paper .mr-cases thead th, #paper .mr-runs thead th { border-bottom: 1.4px solid var(--r-ink); } #paper .mr-runs .best { font-weight: 720; }
+#paper .b-method table + p, #paper .b-method table + .fine { margin-top: 6px; } #paper .b-method h2 + p, #paper .b-method h3 + p { margin-top: 0; }
+#paper .mr-need h3 { color: var(--r-red); } #paper .mr-two .dots { margin-bottom: 6px; }
+#paper table.mr-drought, #paper table.mr-pump { table-layout: fixed; } #paper .mr-drought td, #paper .mr-drought th, #paper .mr-pump td, #paper .mr-pump th { font-size: 10.6px; padding: 2.6px 6px 2.6px 0; vertical-align: top; overflow-wrap: anywhere; } #paper .mr-drought td { font-size: 10.2px; }
+#paper .mr-drought thead th, #paper .mr-pump thead th { vertical-align: bottom; border-bottom: 1.4px solid var(--r-ink); } #paper .mr-drought td.n:last-child, #paper .mr-drought th.n:last-child, #paper .mr-pump td:last-child { padding-right: 0; }
+#paper .mr-drought .best { font-weight: 700; } #paper .mr-drought .over .best, #paper .mr-drought .over .hit { color: var(--r-red); font-weight: 700; }
+#paper .block.mr-drought h3, #paper .block.mr-pump h3 { font-size: 13px; margin-bottom: 4px; }
+#paper .block.b-method:has(> .mr-notes) { padding-bottom: 3px; } #paper .block.b-method > .math { margin: 6px 0 0; }
+#paper .mr-used td { overflow-wrap: anywhere; } #paper .mr-notes li { font-size: 11.6px; line-height: 1.38; margin-bottom: 3px; }
+#paper.tight .mr-notes li { font-size: 11px; margin-bottom: 2px; } #paper.tight .mr-drought td, #paper.tight .mr-pump td { padding-top: 2.2px; padding-bottom: 2.2px; }
+
+/* ---------------- The one-page brief ---------------- */
+#paper .brief { font-size: 11px; line-height: 1.38; }
+#paper .brief .rh, #paper .brief .sdraft { left: 24px; right: 34px; width: auto; }
+#paper .brief .core { position: absolute; left: 24px; top: 92px; } #paper .brief .down { display: block; }
+#paper .brief .page { position: absolute; left: 136px; right: 34px; top: 92px; bottom: 24px; display: flex; flex-direction: column; }
+#paper .brief .lead.with-index { display: grid; grid-template-columns: minmax(0, 1fr) 96px; column-gap: 14px; align-items: start; }
+#paper .brief .sidx { margin: 0; text-align: center; } #paper .brief .imap { display: block; } #paper .brief .sidx figcaption { font: 400 10px/1.2 var(--r-serif); margin-top: 2px; color: var(--r-ink-2); }
+#paper .brief .place { font-size: 11px; color: var(--r-ink-2); margin-bottom: 8px; } #paper .brief .place b { color: var(--r-ink); }
+#paper .brief .question { font: 400 15px/1.35 var(--r-serif); max-width: 600px; text-wrap: balance; }
+#paper .brief h1 { font-size: 30px; line-height: 1.15; font-weight: 400; letter-spacing: -.01em; margin: 6px 0 5px; } #paper .brief h1 b { font-weight: 700; white-space: nowrap; } #paper .brief h1.long { font-size: 24px; line-height: 1.2; } #paper .brief h1 span { font-weight: 700; }
+#paper .brief .spread { font-size: 12px; line-height: 1.38; max-width: 640px; }
+#paper .brief .middle { flex: 1; min-height: 0; display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 18px; margin: 14px 0 10px; align-items: start; }
+#paper .brief .side svg, #paper .brief .tell svg:not(.mark) { display: block; }
+#paper .brief .cap { font-size: 10px; line-height: 1.35; margin-top: 5px; color: var(--r-ink-2); } #paper .brief .cap b { color: var(--r-ink); }
+#paper .brief .far { margin-top: 6px; table-layout: fixed; } #paper .brief .far th, #paper .brief .far td { font-size: 10.8px; padding: 3px 0; text-align: center; } #paper .brief .far th:first-child { text-align: left; width: 62px; font-weight: 400; } #paper .brief .far thead th { font-weight: 400; border-top: 1.4px solid var(--r-ink); } #paper .brief .far .best td { font-weight: 720; font-size: 12.4px; }
+#paper .brief .far.lead th:first-child { width: 92px; }
+#paper .brief .key { font-size: 10px; line-height: 1.6; margin-top: 6px; color: var(--r-ink-2); } #paper .brief .key span { white-space: nowrap; margin-right: 8px; }
+#paper .brief .tell { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+#paper .brief .tell h2 { font-size: 13.5px; line-height: 1.25; margin-bottom: 4px; padding-top: 6px; border-top: 1px solid var(--r-rule); } #paper .brief .tell section:first-child h2 { padding-top: 0; border-top: 0; }
+#paper .brief .tell p + p { margin-top: 4px; } #paper .brief .tell table + p { margin-top: 4px; font-size: 10px; color: var(--r-ink-2); } #paper .brief .tell svg + p { margin-top: 6px; }
+#paper .brief .tell table { margin-top: 6px; table-layout: auto; } #paper .brief .tell td, #paper .brief .tell th { font-size: 10.5px; line-height: 1.25; padding: 2.6px 0 2.6px 8px; vertical-align: top; border-bottom: 1px solid var(--r-rule-soft); }
+#paper .brief .tell th:first-child, #paper .brief .tell td:first-child, #paper .brief .tell td:nth-child(2) { padding-left: 0; } #paper .brief .tell .k { width: 16px; } #paper .brief .tell td:last-child, #paper .brief .tell th:last-child { padding-right: 0; }
+#paper .brief .tell .n { white-space: nowrap; } #paper .brief .tell thead th { border-bottom: 1px solid var(--r-rule); font-weight: 650; } #paper .brief .tell .best { font-weight: 720; } #paper .brief .over .best { color: var(--r-red); }
+#paper .brief .beside-leaves { padding-top: 0; } #paper .brief .beside-leaves ul { padding-left: 12px; margin: 0; } #paper .brief .beside-leaves li { font-size: 10.3px; line-height: 1.3; margin-bottom: 2px; }
+#paper .brief .leaves { border-top: 1px solid var(--r-rule); padding-top: 6px; } #paper .brief .leaves h2 { font-size: 13.5px; margin-bottom: 4px; } #paper .brief .leaves ul { columns: 2; column-gap: 24px; padding-left: 12px; margin: 0; } #paper .brief .leaves li { break-inside: avoid; margin-bottom: 2px; font-size: 10.3px; line-height: 1.3; }
+#paper .brief .sfoot { position: relative; left: auto; bottom: auto; width: auto; display: block; margin-top: 8px; padding-right: 0; }
+#paper .brief .sfoot p + p { margin-top: 2px; } #paper .brief .sfoot .math { margin: 2px 0 0; padding: 0 76px 0 0; border: 0; font-size: 10px; } #paper .brief .sfoot .count { position: absolute; right: 0; bottom: 0; }
+#paper .brief.close .middle { margin: 10px 0 8px; } #paper .brief.close .tell { gap: 8px; } #paper .brief.close .leaves li, #paper .brief.close .beside-leaves li { margin-bottom: 1px; font-size: 10px; } #paper .brief.close .tell p { font-size: 10.6px; line-height: 1.32; }
+
+/* The four county numbers on the brief, a size smaller, still 9 px or more: under the answer (short), or two by two at the top of
+   the right column (side) when the page has no room under the answer. */
+#paper .brief .mres { margin: 10px 0 0; padding: 5px 0 6px; } #paper .brief .mr-head { margin-bottom: 4px; font-size: 10px; line-height: 1.3; }
+#paper .brief .mr-cell dt { font-size: 9.6px; line-height: 1.25; } #paper .brief .mr-cell dd b { font-size: 15px; line-height: 1.25; } #paper .brief .mr-cell dd span { font-size: 9.6px; line-height: 1.28; }
+#paper .brief .mr-split { margin-top: 4px; font-size: 10px; line-height: 1.3; } #paper .brief.close .mres.short { margin-top: 8px; }
+#paper .brief .tell .mres.side { margin: 0; padding: 0; border: 0; } #paper .brief .mres.side .mr-cells { grid-template-columns: 1fr 1fr; row-gap: 6px; margin-top: 2px; }
+#paper .brief .mres.side .mr-cell:nth-child(3) { padding-left: 0; border-left: 0; } #paper .brief .mres.side .mr-cell:nth-child(2) { padding-right: 0; }
+#paper .brief .mr-by { margin-top: 4px; font-size: 9.6px; line-height: 1.28; color: var(--r-ink-2); }
+
+/* ---------------- Paper ---------------- */
+@page { size: letter; margin: 0; }
+/* D1's closing lines under the sheets (js/lib/colophon.js); not printed, as the sheets carry their own sources. */
+.report .colophon { max-width: 900px; padding: 24px var(--edge, 32px) 32px; border-top: 1px solid var(--r-rule-soft); font: 400 16px/1.55 var(--r-serif); color: var(--r-ink); } .report .colophon:empty { display: none; } .report .colophon b { font-weight: 700; }
+@media print {
+  html.on-paper, html.on-paper body { background: #fff !important; margin: 0 !important; padding: 0 !important; min-width: 0 !important; }
+  html.on-paper body > *:not(#paper) { display: none !important; }
+  html.on-paper #paper { position: static; }
+  #paper .sheet { box-shadow: none !important; margin: 0 !important; break-after: page; break-inside: avoid; }
+  #paper .sheet:last-child { break-after: auto; }
+}

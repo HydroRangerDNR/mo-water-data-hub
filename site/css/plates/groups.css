@@ -1,0 +1,113 @@
+/*
+  Plate 3, Lake groups: rules for this plate only, scoped to its view (.view--groups).
+  Owner: hub-plates (the task for this plate). Shared rules go in css/atlas/.
+
+  The plate is set like the other atlas plates (css/atlas/plate.css: the
+  plate head, the body with its rail, figures, ruled keys, Ask next, the
+  foot). The look-back ruler, the chosen record's card and the answer's
+  second line are drawn the same way as on Plate 2, so their rules are in
+  css/plates/lakes.css, which names both plates. This file holds:
+    1. Figure 3.1's legend and scale
+    2. The bars: each group a ruled row, a gauge laid on its side
+    3. The rail: the member lakes
+  Every color, size and space is a token (css/atlas/tokens.css); the only
+  colors written in the bars are the lake classes' (components.js).
+*/
+
+/* The bars' three columns: the name, the bar, the numbers. Every bar has
+   the same width, so bars compare by length. */
+.view--groups { --lg-cols: minmax(10rem, 15rem) minmax(8rem, 1fr) 8.5rem; }
+
+/* ---- 1. Figure 3.1's legend and scale ----------------------------------------------------- */
+.view--groups .lg-legend {
+  display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-6); margin: 0 0 var(--space-3); padding: 0;
+  list-style: none; font-size: var(--text-sm); color: var(--ink-soft);
+}
+.view--groups .lg-legend li { display: inline-flex; align-items: center; gap: var(--space-2); }
+.view--groups .lg-legend__bar {
+  display: inline-block; width: 1.5rem; height: 10px; box-sizing: border-box;
+  background: var(--water-fill); border: 1.3px solid var(--at-symbol-ink);
+}
+.view--groups .lg-legend__dot,
+.view--groups .lg-bar__then {
+  display: inline-block; width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%;
+  background: var(--panel); border: 1.4px solid var(--ink);
+}
+/* The scale over the bars: 0, 25, 50, 75 and 100 percent, set over the bars' own column. */
+.view--groups .lg-axis { display: grid; grid-template-columns: var(--lg-cols); column-gap: var(--space-3); padding: 0 var(--space-3); height: 1.5rem; }
+.view--groups .lg-axis__scale { position: relative; }
+.view--groups .lg-axis__scale i {
+  position: absolute; bottom: var(--space-1); transform: translateX(-50%);
+  font: 600 var(--text-map)/1 var(--font-ui); color: var(--navy); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.view--groups .lg-axis__scale i:first-child { transform: none; }
+.view--groups .lg-axis__scale i:last-child { transform: translateX(-100%); }
+
+/* ---- 2. The bars -------------------------------------------------------------------------------
+   Each kind of group under a ruled heading in small capitals; each group a
+   ruled row that is a button (it chooses the group). The bar is a gauge on
+   its side: a white track with a hairline edge and hairlines at 25, 50 and
+   75 percent, the water in its class color with fine water lines and an
+   inked edge, and a hollow dot at the earlier reading. */
+/* While the data load, the parts that wait for them hold their finished
+   heights (measured with today's data), so nothing below them moves. */
+.view--groups .lg-bars.is-loading { min-height: 44rem; }
+.view--groups .lg-legend:empty { min-height: 1.25rem; }
+.view--groups .hub-loading--groups-table { min-height: 34rem; }
+.view--groups .hub-view[aria-busy="true"] .lg-answer { min-height: 8.25rem; }
+@media (max-width: 1360px) {
+  .view--groups .hub-view[aria-busy="true"] .lg-answer { min-height: 9.5rem; }
+}
+.view--groups .lg-kind {
+  margin: var(--space-4) 0 0; padding-bottom: var(--space-1); border-bottom: var(--rule-line) solid var(--navy);
+  font: 650 var(--text-xs)/1.25 var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft);
+}
+.view--groups .lg-axis + .lg-kind { margin-top: var(--space-2); }
+.view--groups .lg-bars__list { margin: 0; padding: 0; list-style: none; }
+.view--groups .lg-bar {
+  display: grid; grid-template-columns: var(--lg-cols); column-gap: var(--space-3); align-items: center;
+  width: 100%; min-height: 3rem; padding: var(--space-1) var(--space-3);
+  font: inherit; font-size: var(--text-table); color: var(--ink); text-align: left;
+  background: none; border: 0; border-bottom: var(--rule-line) solid var(--rule); border-radius: 0; cursor: pointer;
+  transition: background-color var(--fast) ease-out;
+}
+.view--groups .lg-bar:hover { background: var(--panel); }
+.view--groups .lg-bar:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px; }
+.view--groups .lg-bar[aria-pressed="true"] { background: var(--gold-soft); box-shadow: inset var(--rule-mark) 0 0 var(--navy); }
+.view--groups .lg-bar[aria-pressed="true"] .lg-bar__name { font-weight: 700; }
+.view--groups .lg-bar__name { font-weight: 600; line-height: 1.25; }
+.view--groups .lg-bar__track { position: relative; height: 14px; background: var(--panel); box-shadow: inset 0 0 0 var(--rule-hair) var(--navy); }
+.view--groups .lg-bar__tick { position: absolute; top: 0; bottom: 0; border-left: var(--rule-hair) solid var(--navy); opacity: 0.35; }
+.view--groups .lg-bar__fill {
+  position: absolute; left: 0; top: 0; bottom: 0; box-sizing: border-box;
+  border: 1.3px solid var(--at-symbol-ink);
+  /* Fine water lines, as in the lake gauges: a 1 px line every 3 px. */
+  background-image: repeating-linear-gradient(to bottom, transparent 0 2px, color-mix(in srgb, var(--at-symbol-ink) 22%, transparent) 2px 3px);
+}
+.view--groups .lg-bar__then { position: absolute; top: 50%; margin: -4.5px 0 0 -4.5px; }
+.view--groups .lg-bar__value { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.3; white-space: nowrap; }
+.view--groups .lg-bar__value strong { font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
+.view--groups .lg-bar__then-words { font-size: var(--text-xs); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.view--groups .lg-barsfig > .at-caption { margin-top: var(--space-3); }
+
+/* ---- 3. The rail: the member lakes ------------------------------------------------------------ */
+.view--groups .lg-answer .hub-lead { margin: 0 0 var(--space-3); font: 400 var(--text-answer)/1.38 var(--font-plate); color: var(--ink); max-width: none; }
+.view--groups .lg-answer .hub-lead--loading { color: var(--ink-soft); }
+.view--groups .lg-members__title { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-sm); line-height: 1.3; font-weight: 650; color: var(--navy); }
+.view--groups .lg-members .hub-table--plain tbody th { min-width: 0; white-space: normal; }
+.view--groups .lg-members tbody :is(th, td) { padding-top: var(--space-1); padding-bottom: var(--space-1); }
+.view--groups .lg-members__cap { display: block; font-size: var(--text-xs); line-height: 1.3; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+/* The key's caption reads as the small line under its heading, as on Plate 2. */
+.view--groups .lg-key .at-key__title { padding: 0 0 var(--space-2); font: 400 var(--text-xs)/1.45 var(--font-ui); color: var(--ink-soft); text-align: left; }
+.view--groups .lg-members tbody a { font-family: var(--font-water); font-style: italic; color: var(--water-deep); }
+.view--groups .lg-members tbody a:hover { color: var(--navy); }
+/* The table under the body shows every group at once (no scroll box of its own). */
+.view--groups .hub-tablebox .hub-table-wrap { max-height: none; }
+
+/* ---- Narrower windows ------------------------------------------------------------------------- */
+@media (max-width: 720px) {
+  .view--groups { --lg-cols: minmax(0, 1fr) 6.5rem; }
+  .view--groups .lg-axis { display: none; }
+  .view--groups .lg-bar { row-gap: var(--space-1); }
+  .view--groups .lg-bar__track { grid-column: 1 / -1; grid-row: 2; }
+}

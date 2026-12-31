@@ -1,54 +1,74 @@
 /*
-  Overview tab (#/overview, the first tab): Missouri's water today, as a map.
+  Plate 1, Overview (#/overview, the first plate): statewide water
+  conditions, set as the opening plate of the State water atlas (the
+  approved V2 design, B/ref/mockups/V2).
 
   What the visitor sees, from the top:
-    - The title "Missouri water today", with a dated subtitle that names
-      what the map shows, and the "Run a site survey" button.
-    - A large map of Missouri (the "plate"): the state line, the major
-      rivers (thicker for bigger rivers, the largest named along the line),
-      and one of four layers of today's readings:
+    - The plate head (HubAtlas.plateHead): the plate number block, the
+      title "Plate 1. Statewide water conditions, <data date>", the
+      editable sentence "Showing [streamflow, from Plate 4] at each
+      streamgage against the same day in past years, on <date>." and, at
+      the right, the gold "Run a site survey" button. The blank in the
+      sentence is a real drop-down that switches the map's layer. The date
+      in the title is the shown layer's data date from data/manifest.json.
+    - At the left, Figure 1.1: a large map of Missouri in the atlas's
+      frame (neat line, degree ticks and figures, engraved crosses), with
+      the major rivers (thicker for bigger rivers, the largest named along
+      the line) and one of four layers of today's readings:
         Streamflow   each Missouri streamgage, by how today's flow compares
-                     with normal for the date (the default layer);
-        Drought      each county, by its main U.S. Drought Monitor category;
+                     with normal for the date (the default layer), with
+                     three big-river gages called out with their readings;
         Lakes        each Missouri lake, by how full its conservation pool is;
-        Groundwater  each observation well, by its 30-day water level trend.
-    - Beside the map (below it on a phone), the map key: four buttons that
-      switch the layer, each with that topic's headline number and date and
-      a link to its tab; then the key for the layer shown, with how many
-      records fall in each class, the source and the date.
-    - Under the map, a credit line (who publishes each map layer) and a
-      short "What is this?".
-    - Below the map's sheet, the same records as a sortable list. Choosing a record
-      in the list (mouse or keyboard) finds it on the map and opens its
-      details there, with a link to its tab (for example
-      #/streamflow?id=USGS-06934500). Clicking it on the map does the same
-      and marks its row in the list.
+        Groundwater  each observation well, by its 30-day water level trend;
+        Drought      each county, by its main U.S. Drought Monitor category.
+      Under it, "Which rivers are lowest for the date?": Figure 1.2, the
+      streamgages at the 0th percentile, counted from the data.
+    - At the right, the rail: the answer (the shown layer's finding in a
+      sentence or two), "Plates in this atlas" (Plates 2 to 8, each with
+      its headline and date, "Show on map" for the plates whose readings
+      the map can show, and "Open Plate N"), the ruled key for the layer
+      shown (a symbol, words, a share bar and a count per class), and
+      "Ask next".
+    - Under the plate's body, Figure 1.3: the map's records as a sortable
+      list. Choosing a record in the list (mouse or keyboard) marks it on
+      the map and opens its details there, with a link to its own plate
+      (for example #/streamflow?id=USGS-06934500). Clicking it on the map
+      does the same and marks its row in the list.
+    - The plate's foot.
 
-  Rules this tab follows (see PRODUCT.md):
+  Rules this plate follows (see PRODUCT.md and ARCHITECTURE.md section 1):
     - Statewide counts use only records inside Missouri (in_missouri true
       in the data files). Until a file has that field, its records are all
       used and the words say "in and near Missouri" instead.
-    - Every number shows the date it describes; a missing value reads
-      "not available", never 0.
-    - The map never takes over the page's scrolling: the mouse wheel zooms
-      it only after a click on it (mapview.js).
+    - Every number comes from site/data and shows the date it describes;
+      a missing value reads "not available", never 0.
+    - Clicking never moves or zooms the map: popups open in place. Hover
+      shows a record's name. The mouse wheel zooms only after a click on
+      the map (mapview.js). Only a choice made in the list may bring a
+      record into view, and only when it is outside the map's view.
     - Each layer loads on its own, so one missing file affects only its
       own layer, which then says "not available".
     - The address remembers the layer shown (#/overview?layer=drought), so
       it can be bookmarked; Back is not filled with layer changes.
+    - Neutral about every water use: the plate describes water.
 
   Data: streamgages.geojson, drought_by_county.json, missouri_counties.geojson,
-  lakes.geojson, lake_groups.json, obs_wells.geojson, rivers.geojson and
-  missouri_outline.geojson (docs/DATA_CONTRACT.md). The colors and shapes
-  of each class come from components.js (HubUI), the same ones the other
-  tabs use, so a symbol means the same thing everywhere.
+  lakes.geojson, lake_groups.json, obs_wells.geojson, rivers.geojson,
+  missouri_outline.geojson and manifest.json (docs/DATA_CONTRACT.md). The
+  colors and shapes of each class come from components.js (HubUI), the
+  same ones the other plates use, so a symbol means the same thing
+  everywhere. The atlas parts (plate head, figures, ruled key, Ask next,
+  map frame and labels) come from js/atlas.js and components.js. This
+  plate's own styles are css/overview.css (classes start with "ov-").
 */
 "use strict";
 
 (function () {
   const ui = window.HubUI;
+  const atlas = window.HubAtlas;
   const NA = ui.NA;
   const esc = (text) => escapeHtml(text);
+  const PLATE = 1;
   const DEFAULT_LAYER = "streamflow";
   // Missouri's box, [[south, west], [north, east]] (the same as HubUI.MISSOURI).
   const MISSOURI = ui.MISSOURI;
@@ -58,19 +78,24 @@
     (Kansas City, St. Louis) stay readable; 15 once the visitor zooms in
     (zoom 7.75 or more); 11 on a phone's small map, where the whole state
     is about 330 pixels wide. The shapes stay distinct at every size.
+    The map's width is kept in state (set when the map is made and on each
+    of its resize events), not read from the page: this is asked once per
+    symbol while hundreds are added, and reading the page's layout between
+    additions made the browser lay the page out again every time.
   */
   function symbolSize() {
     if (!state.map) return 12;
-    if (state.map.getContainer().clientWidth < 560) return 11;
+    if (state.mapWidth < 560) return 11;
     return state.map.getZoom() < 7.75 ? 12 : 15;
   }
 
   // ---- Small helpers ---------------------------------------------------------------
 
-  /* "December 21, 2026" for subtitles; "Dec 21, 2026" elsewhere. */
+  /* "December 21, 2026" for sentences; "Dec 21, 2026" elsewhere. */
   const longDate = (iso) => ui.dateText(iso, { month: "long", day: "numeric", year: "numeric" });
   const shortDate = (iso) => ui.dateText(iso);
   const dateHtml = (iso, text) => (ui.isMissing(iso) ? `<span class="na">date ${NA}</span>` : `<time datetime="${esc(String(iso).slice(0, 10))}">${esc(text || shortDate(iso))}</time>`);
+  const count = (n) => n.toLocaleString("en-US");
 
   /*
     Keep only the records inside Missouri. The data files mark each record
@@ -83,6 +108,7 @@
     return { features: flagged ? features.filter((f) => f.properties.in_missouri === true) : features, flagged };
   }
   const where = (flagged) => (flagged ? "Missouri" : "in and near Missouri");
+  const totalWords = (flagged) => (flagged ? "Total in Missouri" : "Total in and near Missouri");
 
   /* A point feature as a plain record with lat and lon. */
   function pointRecord(f) {
@@ -97,68 +123,100 @@
     return counts;
   }
 
-  // The drought hatching patterns. components.js draws them with ids
-  // "hub-dm-0" to "hub-dm-4" for the Drought tab. This tab keeps its own
-  // copy with its own ids ("ov-dm-..."): a pattern inside a hidden tab
-  // cannot be drawn, so two tabs must not share one.
-  const droughtPatterns = () => ui.droughtScale.patternDefs().replace(/hub-dm-/g, "ov-dm-");
-  const droughtFill = (cls) => ui.droughtScale.fill(cls).replace("hub-dm-", "ov-dm-");
-  const droughtSwatch = (cls) => ui.droughtScale.swatch(cls).replace("hub-dm-", "ov-dm-");
+  /* A place name without the state ("Taney County, MO" -> "Taney County"). */
+  const withoutState = (text) => String(text || "").replace(/,\s*(MO|Mo\.|Missouri)$/, "").trim();
 
-  /* A link to a record on its own tab: "Open in Streamflow". */
+  // ---- The plates of the atlas, from the plate index -----------------------------------
+  /*
+    The plate index in the binding (index.html) is the one list of plates.
+    These read a plate's number and address from it, so "Open Plate 4" and
+    "from Plate 4" always agree with the index. The numbers after "||" are
+    only used if the index is missing (a page without the binding).
+  */
+  const FALLBACK_NO = { overview: 1, lakes: 2, groups: 3, streamflow: 4, groundwater: 5, drought: 6, survey: 7 };
+  const FALLBACK_HREF = { 1: "#/overview", 2: "#/lakes", 3: "#/groups", 4: "#/streamflow", 5: "#/groundwater", 6: "#/drought", 7: "#/survey", 8: "drawdown/index.html" };
+  const plateOf = (viewId) => atlas.plateNo(viewId) || FALLBACK_NO[viewId] || null;
+  function plateHref(no) {
+    const link = document.querySelector(`nav[aria-label="Hub sections"] a[data-plate="${no}"]`);
+    return (link && link.getAttribute("href")) || FALLBACK_HREF[no] || "#/overview";
+  }
+
+  /* A link to a record on its own plate: "Open in Streamflow". */
   function openLink(tab, tabName, id, name) {
     return `<a class="ov-open-link" href="#/${tab}?id=${encodeURIComponent(id)}">Open in ${esc(tabName)}<span class="visually-hidden">: ${esc(name)}</span></a>`;
   }
 
-  // Small drawn icons for the four layer buttons (one stroke weight; they
-  // are not data symbols, so they never use a shape the map uses).
-  const ICONS = {
-    streamflow: '<path d="M2 7.5c2.7-2.4 5.3-2.4 8 0s5.3 2.4 8 0M2 12.5c2.7-2.4 5.3-2.4 8 0s5.3 2.4 8 0"/>',
-    drought: '<circle cx="10" cy="10" r="3.6"/><path d="M10 1.8v2.4M10 15.8v2.4M1.8 10h2.4M15.8 10h2.4M4.2 4.2l1.7 1.7M14.1 14.1l1.7 1.7M15.8 4.2l-1.7 1.7M5.9 14.1l-1.7 1.7"/>',
-    lakes: '<path d="M2.5 8.5h15M4 8.5c.4 4.6 2.9 7.5 6 7.5s5.6-2.9 6-7.5M7 12h6"/><path d="M5 5.5l2-2 2 2 2-2 2 2 2-2"/>',
-    groundwater: '<path d="M1.8 5h16.4M7.5 5v12M12.5 5v12M5 10.5h2.5M12.5 10.5H15M7.5 14c.8-.8 1.7-.8 2.5 0s1.7.8 2.5 0"/>',
-  };
-  const iconSvg = (id) => `<svg class="ov-icon" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>`;
+  // The drought hatching patterns. components.js draws them with ids
+  // "hub-dm-0" to "hub-dm-4" for the Drought plate. This plate keeps its
+  // own copy with its own ids ("ov-dm-..."): a pattern inside a hidden
+  // plate cannot be drawn, so two plates must not share one.
+  const droughtPatterns = () => ui.droughtScale.patternDefs().replace(/hub-dm-/g, "ov-dm-");
+  const droughtFill = (cls) => ui.droughtScale.fill(cls).replace("hub-dm-", "ov-dm-");
+  const droughtSwatch = (cls) => ui.droughtScale.swatch(cls).replace("hub-dm-", "ov-dm-");
+
+  /* A small right arrow drawn in one stroke (decoration), for the gold button. */
+  const ARROW = '<svg viewBox="0 0 14 12" width="14" height="12" aria-hidden="true" focusable="false"><path d="M1 6H11" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M7.6 1.8L12.6 6L7.6 10.2" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>';
 
   // ---- The four layers ---------------------------------------------------------------
   /*
-    Each layer says how to load its data, the one-line headline on its
-    button, its map key (classes with counts), how to draw it on the map,
-    the details shown when a record is chosen, and the list's columns.
+    Each layer says how to load its data, its words in the plate's
+    sentence, its answer for the rail, the headline for its line in
+    "Plates in this atlas", its ruled key (classes with counts), the map
+    figure's caption, how to draw it on the map, the details shown when a
+    record is chosen, and the list's columns. dataset is its file in
+    data/manifest.json (the plate title's date comes from there).
   */
 
   const FLOW_ORDER = ["Much below normal", "Below normal", "Normal", "Above normal", "Much above normal", "Not ranked"];
   const flowClass = (r) => ui.flowScale.of(r.percentile_class);
+  // The three big-river gages whose readings are set on the map (and in
+  // the rail's answer): the Missouri River at Kansas City and at Hermann,
+  // and the Mississippi River at St. Louis. A gage missing from the data
+  // file is simply left out.
+  const BIG_RIVER_GAGES = ["USGS-06893000", "USGS-06934500", "USGS-07010000"];
 
   const streamflow = {
-    id: "streamflow", name: "Streamflow", tab: "streamflow", noun: { one: "streamgage", many: "streamgages" },
-    title: "Streamflow compared with normal",
-    subtitle: "Flow at each streamgage compared with the same day in past years,",
+    id: "streamflow", name: "Streamflow", tab: "streamflow", dataset: "streamgages.geojson",
+    noun: { one: "streamgage", many: "streamgages" },
+    blankWords: "streamflow",
+    keyTitle: "Key: streamflow compared with normal",
+    keyCount: "Streamgages",
+    mapTitle: "streamflow compared with normal",
+    sentence: () => " at each streamgage against the same day in past years, on ",
     async load() {
       const file = await ui.load("streamgages.geojson");
       if (!file || !Array.isArray(file.features)) return null;
       const { features, flagged } = inMissouri(file.features);
-      // Only active gages, as on the Streamflow tab (flowCounts does the same).
+      // Only active gages, as on the Streamflow plate (flowCounts does the same).
       const active = features.filter((f) => f.properties && f.properties.active !== false);
       const counts = ui.flowCounts(active);
       return { flagged, date: ui.fileDate(file), source: ui.fileSource(file), counts, records: active.map(pointRecord) };
     },
+    below: (s) => s.counts.counts.get("Much below normal") + s.counts.counts.get("Below normal"),
     headline(s) {
       const c = s.counts;
       if (!c.ranked) return `No ${where(s.flagged)} gage has a ranked reading`;
-      const below = c.counts.get("Much below normal") + c.counts.get("Below normal");
-      return `${below.toLocaleString("en-US")} of ${ui.plural(c.ranked, "ranked gage", "ranked gages")} below normal`;
+      return `${count(this.below(s))} of ${ui.plural(c.ranked, "ranked gage", "ranked gages")} below normal`;
     },
-    keyRows(s) {
+    answer(s) {
+      const c = s.counts;
+      const lead = c.ranked
+        ? `<b>${count(this.below(s))} of ${count(c.ranked)}</b> ranked streamgages ${this.below(s) === 1 ? "is" : "are"} below normal for the date.`
+        : `No ${esc(where(s.flagged))} streamgage has a ranked reading for the date.`;
+      return { lead, more: esc(riverSentence(bigRiverReadings(s.records))) };
+    },
+    keyItems(s) {
       const by = countBy(s.records, (r) => flowClass(r).name);
-      // "Not ranked" gets a short range line here, so every row of the key
-      // stays one line of range text; the Streamflow tab gives the reasons.
+      // "Not ranked" gets a short detail line here, so every row of the key
+      // stays one line of detail; the Streamflow plate gives the reasons.
       return [...ui.flowScale.classes, ui.flowScale.unranked].map((c) => ({
-        symbol: ui.symbol(c.shape, c.color, { size: 18 }), name: c.name,
-        range: c === ui.flowScale.unranked ? "no percentile for today's reading" : c.range, count: by.get(c.name) || 0,
+        symbol: ui.symbol(c.shape, c.color, { size: 18 }), words: c.name,
+        detail: c === ui.flowScale.unranked ? "no percentile for today's reading" : c.range, count: by.get(c.name) || 0,
       }));
     },
     keyNote: (s) => `Daily mean flow for ${shortDate(s.date)} compared with flows on the same day in past years. Active ${where(s.flagged)} gages only. Source: ${s.source || "U.S. Geological Survey"}.`,
+    mapCaption: (s, date) => `Each active streamgage ${s && !s.flagged ? "in and near Missouri" : "in Missouri"}, drawn by how its daily mean flow on ${longDate(date)} compares with flows on the same day in past years. Down triangles are below normal and up triangles above; a doubled triangle is much below or much above, and a diamond has no percentile. Three big-river gages carry their readings.`,
+    hoverWord: "gage",
     id_: (r) => r.id,
     nameOf: (r) => r.name || r.id,
     point: {
@@ -183,15 +241,70 @@
       { key: "percentile", label: "Percentile", type: "number", text: (r) => (ui.isMissing(r.percentile) ? NA : String(Math.round(r.percentile))) },
       { key: "flow_date", label: "Flow date", type: "date" },
       { key: "county", label: "County", type: "text" },
-      { key: "open", label: "On its tab", type: "text", value: (r) => r.name, html: (r) => openLink("streamflow", "Streamflow", r.id, r.name || r.id) },
+      { key: "open", label: "On its plate", type: "text", value: (r) => r.name, html: (r) => openLink("streamflow", "Streamflow", r.id, r.name || r.id) },
     ],
     sort: { key: "condition", dir: "ascending" },
   };
 
+  /* The big-river gages found in the records, each with its river and place:
+     "Missouri River at Kansas City, MO" -> river "Missouri River", place "Kansas City". */
+  function bigRiverReadings(records) {
+    const out = [];
+    for (const id of BIG_RIVER_GAGES) {
+      const r = records.find((x) => x.id === id);
+      if (!r || !Number.isFinite(r.lat) || !Number.isFinite(r.lon)) continue;
+      const name = withoutState(r.name || r.id);
+      const at = name.indexOf(" at ");
+      out.push({ record: r, name, river: at > 0 ? name.slice(0, at) : name, place: at > 0 ? name.slice(at + 4) : null });
+    }
+    return out;
+  }
+
+  /* How a reading's class reads after a river's name ("runs normal"). */
+  function flowVerb(className) {
+    return className === "Not ranked" ? "has no ranked reading" : `runs ${className.toLowerCase()}`;
+  }
+
+  /* "a", "a and b", "a, b and c". */
+  function listWords(items) {
+    if (items.length < 2) return items.join("");
+    return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  }
+
+  /*
+    The big rivers in one or two sentences, from the data: "The Missouri
+    River runs normal at Kansas City and Hermann. The Mississippi River
+    runs above normal at St. Louis." Gages on one river with the same
+    class share a clause.
+  */
+  function riverSentence(readings) {
+    const rivers = new Map();
+    for (const g of readings) {
+      if (!rivers.has(g.river)) rivers.set(g.river, new Map());
+      const byClass = rivers.get(g.river);
+      const cls = flowClass(g.record).name;
+      if (!byClass.has(cls)) byClass.set(cls, []);
+      byClass.get(cls).push(g.place);
+    }
+    const sentences = [];
+    for (const [river, byClass] of rivers) {
+      const parts = [...byClass].map(([cls, places]) => {
+        const named = places.filter(Boolean);
+        return named.length ? `${flowVerb(cls)} at ${listWords(named)}` : flowVerb(cls);
+      });
+      sentences.push(`The ${river} ${listWords(parts)}.`);
+    }
+    return sentences.join(" ");
+  }
+
   const drought = {
-    id: "drought", name: "Drought", tab: "drought", noun: { one: "county", many: "counties" },
-    title: "Main drought category by county",
-    subtitle: "Main U.S. Drought Monitor category in each county, map of",
+    id: "drought", name: "Drought", tab: "drought", dataset: "drought_by_county.json",
+    noun: { one: "county", many: "counties" },
+    blankWords: "drought",
+    keyTitle: "Key: main drought category",
+    keyCount: "Counties",
+    mapTitle: "main drought category by county",
+    sentence: () => " by each county's main U.S. Drought Monitor category, on the map of ",
     async load() {
       const [countyFile, shapes] = await Promise.all([ui.load("drought_by_county.json"), shapeFile()]);
       if (!countyFile || !countyFile.data) return null;
@@ -203,18 +316,33 @@
       return { flagged: true, date: counties.mapDate, source: ui.fileSource(countyFile), counties, records, shapes };
     },
     headline: (s) => (s.counties.withDrought
-      ? `${s.counties.withDrought} counties in moderate drought or worse`
-      : "No county in moderate drought or worse"),
-    keyRows(s) {
+      ? `${ui.plural(s.counties.withDrought, "county", "counties")} with some area in moderate drought or worse`
+      : "No county with any area in moderate drought or worse"),
+    answer(s) {
+      const c = s.counties;
+      const all = ui.countiesText(c.total, c.hasCity);
+      const lead = c.withDrought
+        ? `<b>${count(c.withDrought)}</b> of Missouri's ${esc(all)} ${c.withDrought === 1 ? "has" : "have"} some area in moderate drought or worse.`
+        : `None of Missouri's ${esc(all)} has any area in moderate drought or worse.`;
+      // The map shades each county by its main category, so the second
+      // sentence says how many of them that puts in D1 to D4.
+      const mainly = s.records.filter((r) => !ui.isMissing(r.dm_class) && r.dm_class >= 1).length;
+      const more = `The map shades each county by the category covering most of it: ${count(mainly)} ${mainly === 1 ? "is" : "are"} mainly in moderate drought or worse.`;
+      return { lead, more: esc(more) };
+    },
+    keyItems(s) {
       const by = countBy(s.records, (r) => (ui.isMissing(r.dm_class) ? "na" : String(r.dm_class)));
       return [
-        ...ui.droughtScale.categories.map((c) => ({ symbol: droughtSwatch(c.cls), name: ui.droughtScale.label(c.cls), range: null, count: by.get(String(c.cls)) || 0 })),
-        { symbol: droughtSwatch(null), name: "Not available", range: null, count: by.get("na") || 0 },
+        ...ui.droughtScale.categories.map((c) => ({ symbol: droughtSwatch(c.cls), words: ui.droughtScale.label(c.cls), detail: null, count: by.get(String(c.cls)) || 0 })),
+        { symbol: droughtSwatch(null), words: "Not available", detail: null, count: by.get("na") || 0 },
       ];
     },
     keyNote: (s) => `Each county takes the category covering the most of its area (None when most of it has no drought). The hatching gets denser as drought gets worse. Source: ${s.source || "U.S. Drought Monitor"}, map of ${shortDate(s.date)}.`,
+    mapCaption: (s, date) => `Each county in Missouri, shaded by the U.S. Drought Monitor category covering most of it on the map of ${longDate(date)}. The hatching gets denser as drought gets worse.`,
+    hoverWord: "county",
     id_: (r) => r.id,
     nameOf: (r) => r.name,
+    totalText: (s) => ui.countiesText(s.counties.total, s.counties.hasCity),
     details(r) {
       return {
         status: `${droughtSwatch(r.dm_class)}<span>${esc(ui.droughtScale.label(r.dm_class))}</span>`,
@@ -235,15 +363,19 @@
       { key: "d1_d4", label: "Area in D1 to D4 (%)", type: "number", text: (r) => ui.number(r.d1_d4, 1) },
       { key: "dsci_change_4wk", label: "4-week change in the Drought Severity and Coverage Index", type: "number", text: (r) => (ui.isMissing(r.dsci_change_4wk) ? NA : ui.signed(r.dsci_change_4wk, 0)) },
       { key: "map_date", label: "Map date", type: "date" },
-      { key: "open", label: "On its tab", type: "text", value: (r) => r.name, html: (r) => openLink("drought", "Drought", r.id, r.name) },
+      { key: "open", label: "On its plate", type: "text", value: (r) => r.name, html: (r) => openLink("drought", "Drought", r.id, r.name) },
     ],
     sort: { key: "d1_d4", dir: "descending", then: [{ key: "dm_class", dir: "descending" }] },
   };
 
   const lakes = {
-    id: "lakes", name: "Lakes", tab: "lakes", noun: { one: "lake", many: "lakes" },
-    title: "How full the lakes are",
-    subtitle: "Percent of each lake's conservation pool that is full,",
+    id: "lakes", name: "Lakes", tab: "lakes", dataset: "lakes.geojson",
+    noun: { one: "lake", many: "lakes" },
+    blankWords: "lakes",
+    keyTitle: "Key: percent full",
+    keyCount: "Lakes",
+    mapTitle: "how full the lakes are",
+    sentence: () => " by how full each lake's conservation pool is, on ",
     async load() {
       const [file, groups] = await Promise.all([ui.load("lakes.geojson"), ui.load("lake_groups.json")]);
       if (!file || !Array.isArray(file.features)) return null;
@@ -252,8 +384,11 @@
       // "Lakes in Missouri" when the data have it; otherwise the statewide
       // group, under its own name (which says it includes nearby lakes).
       const group = all.find((g) => g && g.group_id === "missouri_only") || all.find((g) => g && g.group_type === "Statewide") || null;
+      // The statewide group of all Corps lakes in and near Missouri, for
+      // Plate 3's line in "Plates in this atlas".
+      const statewide = all.find((g) => g && g.group_id === "statewide") || null;
       return {
-        flagged, group, date: (group && group.as_of) || ui.fileDate(file), source: ui.fileSource(file),
+        flagged, group, statewide, date: (group && group.as_of) || ui.fileDate(file), source: ui.fileSource(file),
         records: features.map(pointRecord).map((r) => ({ ...r, id: r.lake_id, name: r.lake_name })),
       };
     },
@@ -261,13 +396,29 @@
       if (!s.group || ui.isMissing(s.group.pct_full)) return `Percent full ${NA}`;
       return `${s.group.group_name || "Lakes"}: ${ui.percent(s.group.pct_full)} full`;
     },
-    keyRows(s) {
+    answer(s) {
+      const g = s.group;
+      const lead = g && !ui.isMissing(g.pct_full)
+        ? `${esc(g.group_name || "Lakes in Missouri")} are <b>${esc(ui.percent(g.pct_full))} full</b>.`
+        : `How full the lakes are is ${NA} right now.`;
+      const parts = [];
+      if (g && !ui.isMissing(g.lakes_counted) && !ui.isMissing(g.lakes_total)) {
+        parts.push(`Storage summed over ${count(g.lakes_counted)} of ${ui.plural(g.lakes_total, "lake", "lakes")}.`);
+      }
+      // The lake with the lowest percent full (lakes without a reading are left out).
+      const known = s.records.filter((r) => !ui.isMissing(r.pct_full)).sort((a, b) => a.pct_full - b.pct_full);
+      if (known.length) parts.push(`The lowest is ${known[0].name}, ${ui.percent(known[0].pct_full)} full.`);
+      return { lead, more: esc(parts.join(" ")) };
+    },
+    keyItems(s) {
       const by = countBy(s.records, (r) => ui.lakeScale.label(r.pct_full));
       return [...ui.lakeScale.bins.map((b) => ({ value: b.sample, label: b.label })), { value: null, label: ui.lakeScale.missing.label }].map((b) => ({
-        symbol: ui.lakeGlyph(b.value, 16), name: b.label, range: null, count: by.get(b.label) || 0,
+        symbol: ui.lakeGlyph(b.value, 16), words: b.label, detail: null, count: by.get(b.label) || 0,
       }));
     },
     keyNote: (s) => `Each circle is filled to the lake's percent full. ${s.group && !ui.isMissing(s.group.lakes_counted) ? `The headline counts ${s.group.lakes_counted} of ${s.group.lakes_total} lakes, storage summed. ` : ""}Source: ${s.source || "U.S. Army Corps of Engineers"}, readings of ${shortDate(s.date)}.`,
+    mapCaption: (s, date) => `Each lake ${s && !s.flagged ? "in and near Missouri" : "in Missouri"}, drawn as a circle filled with water to its percent full on ${longDate(date)}. A dashed circle has no percent full.`,
+    hoverWord: "lake",
     id_: (r) => r.id,
     nameOf: (r) => r.name || r.id,
     point: {
@@ -291,7 +442,7 @@
       { key: "ft_above_cons_top", label: "Feet above conservation pool top", type: "number", text: (r) => (ui.isMissing(r.ft_above_cons_top) ? NA : ui.signed(r.ft_above_cons_top, 2)) },
       { key: "pct_date", label: "Reading date", type: "date", value: (r) => r.pct_date || r.obs_date },
       { key: "owner", label: "Operated by", type: "text" },
-      { key: "open", label: "On its tab", type: "text", value: (r) => r.name, html: (r) => openLink("lakes", "Lakes", r.id, r.name || r.id) },
+      { key: "open", label: "On its plate", type: "text", value: (r) => r.name, html: (r) => openLink("lakes", "Lakes", r.id, r.name || r.id) },
     ],
     sort: { key: "pct_full", dir: "ascending" },
   };
@@ -299,9 +450,13 @@
   const TREND_ORDER = ["Falling", "Steady", "Rising", "Not enough data"];
   const trendOf = (r) => ui.trendScale.of(r.trend);
   const groundwater = {
-    id: "groundwater", name: "Groundwater", tab: "groundwater", noun: { one: "well", many: "wells" },
-    title: "Groundwater level, 30-day trend",
-    subtitle: "Water level in each observation well, change over the 30 days to",
+    id: "groundwater", name: "Groundwater", tab: "groundwater", dataset: "obs_wells.geojson",
+    noun: { one: "well", many: "wells" },
+    blankWords: "groundwater",
+    keyTitle: "Key: 30-day water level trend",
+    keyCount: "Wells",
+    mapTitle: "groundwater level, 30-day trend",
+    sentence: () => " by each observation well's 30-day water level trend, to ",
     async load() {
       const file = await ui.load("obs_wells.geojson");
       if (!file || !Array.isArray(file.features)) return null;
@@ -312,15 +467,29 @@
     },
     headline(s) {
       if (!s.withTrend) return "No well has a 30-day trend yet";
-      return `${s.counts.counts.get("Rising").toLocaleString("en-US")} of ${ui.plural(s.withTrend, "well", "wells")} rising (30-day trend)`;
+      return `${count(s.counts.counts.get("Rising"))} of ${ui.plural(s.withTrend, "well", "wells")} rising (30-day trend)`;
     },
-    keyRows(s) {
+    answer(s) {
+      const c = s.counts.counts;
+      if (!s.withTrend) return { lead: `No observation well ${esc(where(s.flagged) === "Missouri" ? "in Missouri" : "in and near Missouri")} has a 30-day trend yet.`, more: "" };
+      const rising = c.get("Rising");
+      const lead = `<b>${count(rising)} of ${count(s.withTrend)}</b> observation wells with a 30-day trend ${rising === 1 ? "is" : "are"} rising.`;
+      const falling = c.get("Falling");
+      const steady = c.get("Steady");
+      const none = c.get("Not enough data");
+      const parts = [`${count(falling)} ${falling === 1 ? "is" : "are"} falling and ${count(steady)} ${steady === 1 ? "is" : "are"} steady.`];
+      if (none) parts.push(`Another ${ui.plural(none, "well has", "wells have")} no 30-day trend yet.`);
+      return { lead, more: esc(parts.join(" ")) };
+    },
+    keyItems(s) {
       return ui.trendScale.trends.map((t) => ({
-        symbol: ui.symbol(t.shape, t.color, { size: 18 }), name: t.name === "Not enough data" ? ui.NO_TREND_LABEL : t.name,
-        range: t.name === "Not enough data" ? null : t.meaning, count: s.counts.counts.get(t.name) || 0,
+        symbol: ui.symbol(t.shape, t.color, { size: 18 }), words: t.name === "Not enough data" ? ui.NO_TREND_LABEL : t.name,
+        detail: t.name === "Not enough data" ? null : t.meaning, count: s.counts.counts.get(t.name) || 0,
       }));
     },
     keyNote: (s) => `Observation wells ${where(s.flagged) === "Missouri" ? "in Missouri" : "in and near Missouri"}. Source: ${s.source || "U.S. Geological Survey"}, readings to ${shortDate(s.date)}.`,
+    mapCaption: (s, date) => `Each observation well ${s && !s.flagged ? "in and near Missouri" : "in Missouri"}, drawn by how its water level changed over the 30 days to ${longDate(date)}. Up arrows are rising, down arrows falling, a bar is steady, and a dot has no 30-day trend yet.`,
+    hoverWord: "well",
     id_: (r) => r.id,
     nameOf: (r) => r.name || r.id,
     point: {
@@ -346,13 +515,16 @@
       { key: "level_ft", label: "Depth to water (ft)", type: "number", text: (r) => ui.number(r.level_ft, 2) },
       { key: "level_date", label: "Reading date", type: "date" },
       { key: "county", label: "County", type: "text" },
-      { key: "open", label: "On its tab", type: "text", value: (r) => r.name, html: (r) => openLink("groundwater", "Groundwater", r.id, r.name || r.id) },
+      { key: "open", label: "On its plate", type: "text", value: (r) => r.name, html: (r) => openLink("groundwater", "Groundwater", r.id, r.name || r.id) },
     ],
     sort: { key: "trend", dir: "ascending" },
   };
 
-  const LAYERS = [streamflow, drought, lakes, groundwater];
+  // In plate order, as the sentence's choice lists them.
+  const LAYERS = [lakes, streamflow, groundwater, drought];
   const layerById = new Map(LAYERS.map((l) => [l.id, l]));
+  /* "all 229 streamgages" in words (drought names the City of St. Louis apart). */
+  const allText = (layer, data) => (layer.totalText ? layer.totalText(data) : ui.plural(data.records.length, layer.noun.one, layer.noun.many));
 
   // County shapes are used twice (faint county lines on every layer, and
   // the drought fill), so they are asked for once.
@@ -363,95 +535,180 @@
     return countyShapes;
   }
 
+  /*
+    "Plates in this atlas": Plates 2 to 8 in the rail. layer: the map
+    layer that shows this plate's readings here ("Show on map"); line(data)
+    the plate's headline from its layer's data. Plate 3 (lake groups) reads
+    the statewide group from the lakes layer's data. Plates 7 and 8 have
+    fixed lines (they are tools, not readings), and Plate 8 carries the
+    Draft stamp instead of a date.
+  */
+  const CONTENTS = [
+    { view: "lakes", name: "Lakes", layer: "lakes" },
+    { view: "groups", name: "Lake groups", from: "lakes",
+      line: (d) => (d.statewide && !ui.isMissing(d.statewide.pct_full) ? `${d.statewide.group_name}: ${ui.percent(d.statewide.pct_full)} full` : `Percent full ${NA}`),
+      date: (d) => (d.statewide && d.statewide.as_of) || d.date },
+    { view: "streamflow", name: "Streamflow", layer: "streamflow" },
+    { view: "groundwater", name: "Groundwater", layer: "groundwater" },
+    { view: "drought", name: "Drought", layer: "drought" },
+    { view: "survey", name: "Site survey", text: "A report on the water near any point in Missouri" },
+    { no: 8, name: "Drawdown", draft: true, text: "How far one pumping well could lower the water in wells nearby" },
+  ];
+
   // ---- What is on the page -----------------------------------------------------------
   const state = {
     container: null,
     map: null,
+    mapWidth: 0,            // the map's width in pixels (symbolSize; kept on resize)
+    ticks: null,            // the map frame's linework (HubUI.frameTicks)
+    head: null,             // the plate head (HubAtlas.plateHead)
+    blank: null,            // the sentence's layer choice
+    mapFigure: null,
     shown: null,            // id of the layer on the map
     data: new Map(),        // layer id -> loaded data (or null when not available)
+    dates: new Map(),       // layer id -> its data date (manifest.json first)
     loading: new Map(),     // layer id -> promise
-    drawn: new Map(),       // layer id -> { group, select(id), open(id), has(id) }
+    drawn: new Map(),       // layer id -> { group, select(id), open(id), has(id), arrange() }
     tables: new Map(),      // layer id -> HubUI table
     selected: null,         // { layer, id }
     countyLines: null,
     outlineRings: [],       // Missouri's outline, [[lat, lon], ...] rings (for river names)
     outlineReady: null,     // promise: the state line is drawn (or not available)
+    credit: "",             // who publishes the map's base layers, for Figure 1.1's caption
+    callouts: [],           // the big-river readings set on the map (Leaflet markers)
   };
   const $ = (id) => document.getElementById(id);
 
-  // ---- The page's frame ----------------------------------------------------------------
+  // ---- The plate's frame ----------------------------------------------------------------
 
-  /* Write the Overview's frame: the layer buttons, the map plate and its key, waiting for their
-     data. */
+  /* The rail's "Plates in this atlas" list, with gray bars where the
+     headlines and dates will be (so nothing moves when they arrive). */
+  function contentsHtml() {
+    return CONTENTS.map((item) => {
+      const no = item.no || plateOf(item.view);
+      const href = plateHref(no);
+      const id = item.view || `plate-${no}`;
+      const date = item.draft ? atlas.draftTag().outerHTML
+        : item.text ? ""
+          : `<span class="ov-plate__date" id="ov-date-${id}"><span class="at-skeleton" style="width:5.5em"></span></span>`;
+      const line = item.text ? esc(item.text) : '<span class="at-skeleton" style="width:12em"></span>';
+      const show = item.layer
+        ? `<button type="button" class="link-button ov-show" id="ov-show-${item.layer}" data-layer="${item.layer}" aria-pressed="false"><span class="ov-show__words">Show on map</span><span class="visually-hidden">: ${esc(item.name)}</span></button>`
+        : "";
+      return `<li class="ov-plate" data-plate="${no}"${item.layer ? ` data-layer="${item.layer}"` : ""}>
+          <span class="ov-plate__no"><span class="visually-hidden">Plate </span>${no}</span>
+          <div class="ov-plate__words"><span class="ov-plate__name">${esc(item.name)}</span> ${date}
+            <span class="ov-plate__line" id="ov-line-${id}">${line}</span></div>
+          <span class="ov-plate__go">${show}<a href="${esc(href)}">Open Plate ${no}<span class="visually-hidden">, ${esc(item.name)}</span></a></span>
+        </li>`;
+    }).join("");
+  }
+
+  /* Write the plate: its head, the map figure, the lowest-rivers figure,
+     the rail and the list, waiting for their data. */
   function frame(container, first) {
-    const toggles = LAYERS.map((l) => `
-      <li class="ov-layer">
-        <button type="button" class="ov-layer__toggle" id="ov-toggle-${l.id}" data-layer="${l.id}" aria-pressed="false">
-          <span class="ov-layer__icon">${iconSvg(l.id)}</span>
-          <span class="ov-layer__name">${esc(l.name)}</span>
-          <span class="ov-layer__date" id="ov-date-${l.id}"><span class="hub-skeleton hub-skeleton--inline" style="width:5.5rem"></span></span>
-          <span class="ov-layer__line" id="ov-line-${l.id}"><span class="hub-skeleton hub-skeleton--inline" style="width:14rem"></span></span>
-        </button>
-        <a class="ov-layer__open" href="#/${l.tab}">Open<span class="visually-hidden"> the ${esc(l.name)} tab</span>
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-      </li>`).join("");
-
+    const plates = { survey: plateOf("survey") };
     container.innerHTML = `
       ${droughtPatterns()}
-      <div class="ov">
-        <div class="ov-cloth">
-          <div class="ov-plate">
-            <div class="ov-plate__head">
-              <div class="ov-titles">
-                <h2 id="overview-title" tabindex="-1">Missouri water today</h2>
-                <p class="ov-subtitle" id="ov-subtitle">${esc(first.subtitle)} <span class="hub-skeleton hub-skeleton--inline" style="width:9rem"></span></p>
+      <div class="ov at-plate">
+        <div data-ov-slot="head"></div>
+        <div class="at-body ov-body">
+          <div class="ov-main">
+            <div data-ov-slot="map"></div>
+            <section class="at-section ov-lowest" aria-labelledby="ov-lowest-title">
+              <h3 class="at-section__title" id="ov-lowest-title">Which rivers are lowest for the date?</h3>
+              <div data-ov-slot="lowest"></div>
+              <p class="ov-more"><a href="#ov-list" id="ov-more-link">Show the map's records as a list</a></p>
+            </section>
+          </div>
+          <div class="at-rail ov-rail">
+            <section class="ov-answer" aria-labelledby="ov-answer-title">
+              <h3 class="visually-hidden" id="ov-answer-title">In short</h3>
+              <div id="ov-answer-body">
+                <p class="at-answer"><span class="at-skeleton" style="width:90%"></span><br><span class="at-skeleton" style="width:60%"></span></p>
+                <p><span class="at-skeleton" style="width:95%"></span><br><span class="at-skeleton" style="width:70%"></span></p>
               </div>
-              <div class="ov-cta">
-                <p>Get a report on the water near any point in Missouri: streamflow, wells, lakes, drought and existing uses.</p>
-                <a class="button button--action" href="#/survey">Run a site survey
-                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 8h9M8.5 4 12.5 8 8.5 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-              </div>
-            </div>
-            <div class="ov-plate__body">
-              <div class="ov-mapside">
-                <div class="ov-mapframe">
-                  <div class="ov-map" id="ov-map"></div>
-                  <div class="ov-ticks" id="ov-ticks" aria-hidden="true"></div>
-                </div>
-                <p class="ov-credit" id="ov-credit">Background map © OpenStreetMap contributors.</p>
-              </div>
-              <div class="ov-key">
-                <div class="ov-layers" role="group" aria-labelledby="ov-layers-title">
-                  <h3 class="ov-key__heading" id="ov-layers-title">Show on the map</h3>
-                  <ul class="ov-layer-list">${toggles}</ul>
-                </div>
-                <section class="ov-legend" id="ov-legend" aria-labelledby="ov-legend-title">
-                  <h3 class="ov-key__heading" id="ov-legend-title">Map key</h3>
-                  <div id="ov-legend-body">${ui.loadingHtml("Loading the map key", 5)}</div>
-                </section>
-              </div>
-              <section class="ov-about" aria-labelledby="ov-about-title">
-                <h3 class="ov-key__heading" id="ov-about-title">What is this?</h3>
-                <p>The Missouri Water Data Hub puts public data on lakes, rivers, groundwater and drought in one place, refreshed each night. It is a pilot of the Missouri Department of Natural Resources Water Resources Center.</p>
-                <p>It describes conditions; it does not rate or approve any water use. Missing values read "not available", never zero. <a href="#/about">About this site, its sources and methods</a>.</p>
-              </section>
-            </div>
+            </section>
+            <section class="ov-contents" aria-labelledby="ov-plates-title">
+              <h3 class="at-rh" id="ov-plates-title">Plates in this atlas</h3>
+              <ol class="ov-plates" aria-labelledby="ov-plates-title">${contentsHtml()}</ol>
+            </section>
+            <section class="ov-key" aria-labelledby="ov-key-title">
+              <h3 class="at-rh" id="ov-key-title">${esc(first.keyTitle)}</h3>
+              <div class="ov-key__body" id="ov-key-body"></div>
+            </section>
+            <section class="ov-next" aria-labelledby="ov-next-title">
+              <h3 class="at-rh" id="ov-next-title">Ask next</h3>
+              <div data-ov-slot="next"></div>
+            </section>
           </div>
         </div>
 
-        <section class="ov-records" id="ov-list" aria-labelledby="ov-list-title" tabindex="-1">
-          <div class="ov-records__head">
-            <h3 id="ov-list-title">The map's records, as a list</h3>
-            <p class="ov-records__intro">Every record on the map, with its numbers, its date and a link to its own tab.</p>
-          </div>
-          ${LAYERS.map((l) => `<div class="ov-records__table" id="ov-table-${l.id}" data-layer="${l.id}" hidden>${ui.loadingHtml(`Loading the ${l.noun.many}`, 4, "hub-loading--table")}</div>`).join("")}
+        <section class="at-section ov-records" id="ov-list" aria-labelledby="ov-list-title" tabindex="-1">
+          <h3 class="at-section__title" id="ov-list-title">The map's records, as a list</h3>
+          <p class="ov-records__intro">Every record on the map, with its numbers, its date and a link to its own plate.</p>
+          <div data-ov-slot="list"></div>
         </section>
 
+        <div class="at-foot">
+          <p>Public data only. Each value names its source and date. Missing values read "not available", never zero.</p>
+          <p>The hub describes water; it does not rate or approve any water use.</p>
+        </div>
       </div>`;
+    const slot = (name) => container.querySelector(`[data-ov-slot="${name}"]`);
 
-    for (const button of container.querySelectorAll(".ov-layer__toggle")) {
+    // The plate head: the title says what is shown, with the shown layer's
+    // data date; the sentence's blank chooses the layer.
+    state.blank = atlas.blank({
+      id: "ov-layer", label: "Layer shown on the map",
+      value: first.id,
+      options: LAYERS.map((l) => ({ value: l.id, label: `${l.blankWords}, from Plate ${plateOf(l.tab)}` })),
+      onChange: (value) => showLayer(value, { fromVisitor: true }),
+    });
+    const rest = atlas.el("span", { id: "ov-sentence-rest" }, first.sentence(), atlas.el("span", { class: "at-skeleton", style: "width:9.5em" }), ".");
+    const meta = atlas.el("div", { class: "ov-survey" });
+    meta.innerHTML = `<a class="button button--action ov-survey__go" href="${esc(plateHref(plates.survey))}">Run a site survey ${ARROW}</a>
+      <p class="ov-survey__note">A report on the water near any point in Missouri.</p>`;
+    state.head = atlas.plateHead({
+      no: PLATE, title: "Statewide water conditions", id: "overview",
+      sentence: ["Showing ", state.blank, rest], dataDate: undefined, dateLabel: false, meta,
+    });
+    slot("head").replaceWith(state.head);
+
+    // Figure 1.1: the map in the atlas's frame (the same frame the data
+    // plates use: views.css section 3).
+    const mapTitle = atlas.el("h3", { class: "visually-hidden", id: "ov-map-title" }, "Map of Missouri");
+    const mapFrame = atlas.el("div", { class: "hub-mapframe ov-mapframe" });
+    mapFrame.innerHTML = '<div class="hub-map ov-map" id="ov-map"></div><div class="hub-ticks" id="ov-ticks" aria-hidden="true"></div>';
+    state.mapFigure = atlas.figure({ plate: PLATE, caption: "Loading the map.", body: [mapTitle, mapFrame], id: "ov-map-figure" });
+    state.mapFigure.classList.add("ov-mapfig");
+    state.mapFigure.setAttribute("aria-labelledby", "ov-map-title");
+    slot("map").replaceWith(state.mapFigure);
+
+    // Figure 1.2: the streamgages at the 0th percentile (filled once the
+    // streamflow file arrives).
+    const lowestBody = atlas.el("div", { class: "ov-lowest__body", id: "ov-lowest-body" });
+    lowestBody.innerHTML = ui.loadingHtml("Loading the lowest streamgages", 4, "hub-loading--table");
+    slot("lowest").replaceWith(atlas.figure({ plate: PLATE, caption: "The Missouri streamgages at the 0th percentile for the date.", body: lowestBody, id: "ov-lowest-figure" }));
+
+    // Figure 1.3: the map's records as a list, one table per layer.
+    const tables = atlas.el("div", { class: "ov-records__tables" });
+    tables.innerHTML = LAYERS.map((l) => `<div class="ov-records__table" id="ov-table-${l.id}" data-layer="${l.id}" hidden>${ui.loadingHtml(`Loading the ${l.noun.many}`, 4, "hub-loading--table")}</div>`).join("");
+    slot("list").replaceWith(atlas.figure({ plate: PLATE, caption: "The same records as the map, one row each.", body: tables, id: "ov-list-figure" }));
+
+    // Ask next. Plate 8's address comes from the plate index (drawdown/index.html).
+    slot("next").replaceWith(atlas.askNext([
+      { question: "Which rivers are lowest for the date?", plate: plateOf("streamflow") },
+      { question: "Is the drought spreading or easing?", plate: plateOf("drought") },
+      { question: "How full are the lakes?", plate: plateOf("lakes") },
+      { question: "How far could one pumping well lower the water nearby?", plate: 8 },
+    ]));
+
+    for (const button of container.querySelectorAll(".ov-show")) {
       button.addEventListener("click", () => showLayer(button.dataset.layer, { fromVisitor: true }));
     }
+    // The key keeps the shape of its first layer while the counts load.
+    fillKey(first, undefined);
   }
 
   // ---- The map ---------------------------------------------------------------------------
@@ -459,13 +716,14 @@
   // Map "panes" decide what is drawn over what, from the bottom: county
   // fills, rivers, the pale veil over the neighboring states, Missouri's
   // line, the readings' symbols (Leaflet's own marker pane, 600), the town
-  // names (basemap.js, 620, so symbols never hide a city's name), and the
-  // river names on top, as on a printed map. Popups (700) stay above all.
-  // The town names sit above the veil on purpose: St. Louis and Kansas City
-  // are written partly over the neighboring states.
-  const PANES = { "ov-areas": 380, "ov-rivers": 390, "ov-mask": 395, "ov-outline": 398, "ov-river-names": 640 };
+  // names (basemap.js, 620, so symbols never hide a city's name), the
+  // river names, and the big-river readings on top, as on a printed map.
+  // Tooltips (650) and popups (700) stay above all. The town names sit
+  // above the veil on purpose: St. Louis and Kansas City are written
+  // partly over the neighboring states.
+  const PANES = { "ov-areas": 380, "ov-rivers": 390, "ov-mask": 395, "ov-outline": 398, "ov-river-names": 640, "at-labels": 645 };
 
-  /* Make the Overview map: its panes, its view of the whole state and its controls. */
+  /* Make the plate's map: its panes, its view of the whole state, its frame and its controls. */
   function buildMap() {
     const el = $("ov-map");
     // Quarter zoom steps, so the state can fill the frame at any screen size.
@@ -473,14 +731,21 @@
     // gages never hides "Kansas City" or "St. Louis".
     const map = Hub.makeMap(el, { zoomSnap: 0.25, zoomDelta: 0.5, minZoom: 5.5, maxZoom: 14, basemapLabelsAbove: true });
     state.map = map;
+    state.mapWidth = map.getSize().x;
+    map.on("resize", (event) => { state.mapWidth = event.newSize.x; });
     for (const [name, z] of Object.entries(PANES)) {
-      const pane = map.createPane(name);
+      // mapLabel (components.js) uses the "at-labels" pane when it exists;
+      // made here, it sits above the river names.
+      const pane = map.getPane(name) || map.createPane(name);
       pane.style.zIndex = String(z);
       if (name !== "ov-areas") pane.style.pointerEvents = "none";
     }
     el.setAttribute("role", "region");
     el.setAttribute("aria-roledescription", "map");
     fitMissouri();
+    // The atlas's linework round the map: neat line, degree ticks and
+    // figures, and engraved crosses under the data (HubUI.frameTicks).
+    state.ticks = ui.frameTicks(map, $("ov-ticks"));
 
     // Keep the map the size of its frame when the page layout changes.
     if (typeof ResizeObserver === "function") {
@@ -492,16 +757,18 @@
         last = size;
         map.invalidateSize({ animate: false });
         if (!first && !state.selected) fitMissouri();
+        state.ticks.draw();
+        placeCallouts();
       }).observe(el);
     }
-    map.on("move zoom resize", drawTicks);
     map.on("zoomend", restyleRivers);
     // Symbols change size with the zoom and are spread apart where they crowd.
     map.on("zoomend", () => { const d = state.drawn.get(state.shown); if (d && d.arrange) d.arrange(); });
     // River names are measured after the map has redrawn their paths for
     // the new zoom (on the next frame), not before.
     map.on("zoomend moveend resize", () => window.requestAnimationFrame(placeRiverNames));
-    map.whenReady(drawTicks);
+    // The callouts keep their distance from their gages at every zoom.
+    map.on("zoomend", placeCallouts);
 
     drawStateLine();
     drawRivers();
@@ -524,8 +791,8 @@
     return state.outlineReady;
   }
 
-  /* The credit line under the map: who publishes the rivers and the state
-     and county lines (from each file's metadata), and the background map. */
+  /* Who publishes the rivers and the state and county lines (from each
+     file's metadata), and the background map, for Figure 1.1's caption. */
   async function fillCredit() {
     const [rivers, outline, counties] = await Promise.all([ui.load("rivers.geojson"), ui.load("missouri_outline.geojson"), shapeFile()]);
     const parts = [];
@@ -533,7 +800,8 @@
     const lines = ui.fileSource(outline) || ui.fileSource(counties);
     if (lines) parts.push(`${outline ? "State and county" : "County"} lines: ${lines}`);
     parts.push("Background map: © OpenStreetMap contributors");
-    $("ov-credit").textContent = `${parts.join(". ")}.`;
+    state.credit = `${parts.join(". ")}.`;
+    fillMapCaption();
   }
   /* Draw the county lines and Missouri's outline on the map. */
   async function drawStateLineNow() {
@@ -543,7 +811,9 @@
       state.countyLines = L.geoJSON(shapes, {
         pane: "ov-areas", interactive: false,
         style: { color: "#AEB6AE", weight: 0.6, opacity: 0.9, fill: false },
-      }).addTo(map);
+      });
+      // The drought fill draws its own county lines.
+      if (state.shown !== "drought") state.countyLines.addTo(map);
     }
     if (!outline || !Array.isArray(outline.features) || !outline.features.length) return;
     // The fade: one shape covering the world, with Missouri cut out of it.
@@ -556,10 +826,10 @@
     if (!rings.length) return;
     state.outlineRings = rings;
     const world = [[-85, -180], [85, -180], [85, 180], [-85, 180]];
-    L.polygon([world, ...rings], { pane: "ov-mask", stroke: false, fillColor: "#E1E6EB", fillOpacity: 0.66, interactive: false }).addTo(map);
+    L.polygon([world, ...rings], { pane: "ov-mask", stroke: false, fillColor: ui.token("land-outside", "#E4E8EC"), fillOpacity: 0.66, interactive: false }).addTo(map);
     // The line itself: navy, on a white edge so it reads over any color.
     L.geoJSON(outline, { pane: "ov-outline", interactive: false, style: { color: "#FFFFFF", weight: 5, opacity: 0.9, fill: false } }).addTo(map);
-    L.geoJSON(outline, { pane: "ov-outline", interactive: false, style: { color: "#1E3A62", weight: 1.75, opacity: 1, fill: false } }).addTo(map);
+    L.geoJSON(outline, { pane: "ov-outline", interactive: false, style: { color: ui.token("navy"), weight: 1.75, opacity: 1, fill: false } }).addTo(map);
   }
 
   // ---- Rivers ----------------------------------------------------------------------------
@@ -600,7 +870,7 @@
     for (const order of [...byOrder.keys()].sort((a, b) => a - b)) {
       const layer = L.geoJSON({ type: "FeatureCollection", features: byOrder.get(order) }, {
         pane: "ov-rivers", interactive: false, smoothFactor: 1.2,
-        style: { color: "#2F7FC1", weight: riverWeight(order, zoom), opacity: order >= 7 ? 1 : 0.9, lineCap: "round", lineJoin: "round" },
+        style: { color: ui.token("water", "#2F7FC1"), weight: riverWeight(order, zoom), opacity: order >= 7 ? 1 : 0.9, lineCap: "round", lineJoin: "round" },
       }).addTo(map);
       riverLayers.push({ layer, order });
     }
@@ -616,7 +886,7 @@
   }
 
   /*
-    The page's one moving moment: the first time the map is drawn, the
+    The plate's one moving moment: the first time the map is drawn, the
     rivers draw themselves in, from their sources downstream, over about
     1.4 seconds, and then hold still. Skipped for visitors who ask their
     device for reduced motion.
@@ -643,7 +913,8 @@
     Missouri. The name sits on an invisible, smoothed copy of the line
     (SVG textPath), running west to east (or north to south) so it never
     reads upside down. Names are hidden when their river is too short on
-    screen to hold them, or when they would overlap a bigger river's name.
+    screen to hold them, or when they would overlap a bigger river's name
+    or a big-river reading.
   */
   function addRiverNames(features) {
     const byName = new Map();
@@ -707,10 +978,23 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeRiverNames);
   }
 
-  /* Show each name that fits its river and does not overlap a bigger river's name. */
+  /* The big-river readings' boxes on screen, so river names keep clear of them. */
+  function calloutBoxes() {
+    const boxes = [];
+    for (const marker of state.callouts) {
+      const label = marker.getElement() && marker.getElement().querySelector(".at-maplabel");
+      if (label) boxes.push(label.getBoundingClientRect());
+    }
+    return boxes;
+  }
+
+  /* Show each name that fits its river and does not overlap a bigger river's
+     name or a big-river reading. */
   function placeRiverNames() {
+    if (!state.map) return;
     const placed = [];
     const overlaps = (a, b) => a.x < b.x + b.width + 6 && b.x < a.x + a.width + 6 && a.y < b.y + b.height + 2 && b.y < a.y + a.height + 2;
+    const boxes = calloutBoxes();
     for (const item of riverNames) {
       item.text.style.display = "";
       const room = item.path.getTotalLength ? item.path.getTotalLength() : 0;
@@ -720,6 +1004,11 @@
       if (show) {
         const box = item.text.getBBox();
         show = !placed.some((other) => overlaps(box, other));
+        // The readings' boxes are measured on screen, so this name is too.
+        if (show && boxes.length) {
+          const onScreen = item.text.getBoundingClientRect();
+          show = !boxes.some((b) => onScreen.left < b.right + 4 && b.left < onScreen.right + 4 && onScreen.top < b.bottom + 2 && b.top < onScreen.bottom + 2);
+        }
         if (show) placed.push(box);
       }
       item.text.style.display = show ? "" : "none";
@@ -779,16 +1068,6 @@
     return inside;
   }
 
-  /* Keep about one point per "step" degrees, so the name's path is calm. */
-  function thin(line, step) {
-    const out = [line[0]];
-    for (const p of line) {
-      const q = out[out.length - 1];
-      if (Math.hypot(p[0] - q[0], (p[1] - q[1]) * 0.79) >= step) out.push(p);
-    }
-    if (out[out.length - 1] !== line[line.length - 1]) out.push(line[line.length - 1]);
-    return out;
-  }
   /*
     The stretch of a river where its name reads best: of all the stretches
     whose ends are "want" apart, the straightest one (its ends far apart
@@ -837,37 +1116,123 @@
     return pts;
   }
 
-  // ---- Latitude and longitude ticks on the frame ------------------------------------------
+  // ---- The big-river readings on the map -----------------------------------------------------
   /*
-    Like a printed map's frame: a short tick and the degree at each whole
-    degree of latitude (left and right edges) and longitude (top and
-    bottom). They follow the map when it moves. Decoration only (hidden
-    from screen readers).
+    On the streamflow layer, three big-river gages carry their readings in
+    ruled boxes, each with a hairline leader to a ring round its gage
+    (HubUI.mapLabel, kind "callout"). Where each box sits follows the
+    approved plate: Kansas City's above and to the left (over Kansas),
+    Hermann's above and to the right, St. Louis's below and to the right
+    (both over Illinois, where the map draws no Missouri gages). The
+    distances are the plate's, scaled to the map's size on screen (from
+    how far apart Kansas City and St. Louis are drawn), and each box is
+    kept inside the map and clear of its corner controls. They are set
+    again after a zoom or a resize. Phones (a map under 560 pixels wide)
+    get none: the boxes would cover the state.
   */
-  function drawTicks() {
+  const CALLOUT_PLACE = {
+    // Box corner from the gage, in pixels on the approved plate: x is the
+    // box's left edge (or, with fromRight, its right edge), y its top.
+    "USGS-06893000": { x: -66, y: -66, fromRight: true },
+    "USGS-06934500": { x: 165, y: -126 },
+    "USGS-07010000": { x: 62, y: 52 },
+  };
+  // Kansas City to St. Louis, in pixels across, on the approved plate.
+  const PLATE_SPAN = 358;
+  const CALLOUT_RING = 10;
+
+  /* Remove the readings from the map. */
+  function clearCallouts() {
+    for (const marker of state.callouts) marker.remove();
+    state.callouts = [];
+  }
+
+  /* A reading's two lines: "Missouri River at Kansas City" and "33,900 cfs, normal". */
+  function calloutText(g) {
+    const r = g.record;
+    const flow = ui.isMissing(r.flow_cfs) ? `flow ${NA}` : `${ui.number(r.flow_cfs)} cfs`;
+    const cls = flowClass(r).name;
+    return { text: g.name, sub: `${flow}, ${cls === "Not ranked" ? "not ranked" : cls.toLowerCase()}` };
+  }
+
+  /* The size a callout box will have on screen, measured from a hidden copy. */
+  function measureCallout(lines) {
+    const probe = document.createElement("span");
+    probe.className = "at-maplabel at-maplabel--callout";
+    probe.style.cssText = "left:0;top:0;visibility:hidden";
+    probe.innerHTML = `<span class="at-maplabel__name">${esc(lines.text)}</span><span class="at-maplabel__sub">${esc(lines.sub)}</span>`;
+    state.map.getContainer().appendChild(probe);
+    const box = probe.getBoundingClientRect();
+    probe.remove();
+    return { w: box.width, h: box.height };
+  }
+
+  let calloutToken = 0;
+  /* Set (or set again) the readings for the map's size and zoom. */
+  async function placeCallouts() {
+    const token = ++calloutToken;
+    clearCallouts();
     const map = state.map;
-    const box = $("ov-ticks");
-    if (!map || !box) return;
+    const data = state.data.get("streamflow");
+    if (!map || state.shown !== "streamflow" || !data) return;
     const el = map.getContainer();
-    const w = el.clientWidth;
-    const h = el.clientHeight;
-    const left = el.offsetLeft;
-    const top = el.offsetTop;
-    const b = map.getBounds();
-    const parts = [];
-    for (let lat = Math.ceil(b.getSouth()); lat <= Math.floor(b.getNorth()); lat++) {
-      const y = map.latLngToContainerPoint([lat, b.getWest()]).y;
-      if (y < 8 || y > h - 8) continue;
-      parts.push(`<span class="ov-tick ov-tick--lat" style="top:${(top + y).toFixed(1)}px;left:${left}px">${lat}°</span>`);
-      parts.push(`<span class="ov-tick ov-tick--lat ov-tick--end" style="top:${(top + y).toFixed(1)}px;left:${left + w}px">${lat}°</span>`);
+    const W = el.clientWidth;
+    const H = el.clientHeight;
+    if (W < 560 || !H) return;
+    // The boxes are measured in the plate's own font.
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    if (token !== calloutToken || state.shown !== "streamflow") return;
+    const readings = bigRiverReadings(data.records);
+    const at = (r) => map.latLngToContainerPoint([r.lat, r.lon]);
+    const kc = readings.find((g) => g.record.id === BIG_RIVER_GAGES[0]);
+    const stl = readings.find((g) => g.record.id === BIG_RIVER_GAGES[2]);
+    const scale = kc && stl ? Math.max(0.6, Math.min(1.6, Math.abs(at(stl.record).x - at(kc.record).x) / PLATE_SPAN)) : 1;
+    const margin = 12;
+    // Room kept clear: the zoom buttons at the top left (about 50 by 90
+    // pixels) and the scale, wheel hint and credit along the bottom.
+    const topLeft = { w: 56, h: 92 };
+    const bottom = 64;
+    // Every gage on the map, on screen, so that no box hides one, and the
+    // boxes already set, so that no two boxes touch.
+    const gages = data.records.filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lon)).map(at);
+    const half = symbolSize() / 2 + 3;
+    const placed = [];
+    const covers = (b) => gages.some((s) => s.x > b.x - half && s.x < b.x + b.w + half && s.y > b.y - half && s.y < b.y + b.h + half) ||
+      placed.some((o) => b.x < o.x + o.w + 8 && o.x < b.x + b.w + 8 && b.y < o.y + o.h + 8 && o.y < b.y + b.h + 8);
+    /* A box with its corner near (x, y), kept inside the map and off the controls. */
+    const fit = (x, y, size) => {
+      let bx = Math.max(margin, Math.min(W - margin - size.w, x));
+      let by = Math.max(margin, Math.min(H - bottom - size.h, y));
+      if (bx < topLeft.w && by < topLeft.h) by = topLeft.h;
+      return { x: bx, y: by, w: size.w, h: size.h };
+    };
+    for (const g of readings) {
+      const place = CALLOUT_PLACE[g.record.id];
+      const lines = calloutText(g);
+      const size = measureCallout(lines);
+      const p = at(g.record);
+      const x0 = p.x + place.x * scale - (place.fromRight ? size.w : 0);
+      const y0 = p.y + place.y * scale;
+      // The plate's place first; if that box would hide a gage or touch
+      // another box, the nearest free place a few steps (12 pixels each)
+      // farther from Missouri or up or down, the way a printed map nudges
+      // a callout clear of its neighbors.
+      const away = place.fromRight ? -1 : 1;
+      const tries = [];
+      for (let i = 0; i <= 4; i += 1) for (let j = -8; j <= 8; j += 1) tries.push([away * 12 * i, 12 * j]);
+      tries.sort((a, b) => Math.abs(a[0]) + Math.abs(a[1]) - (Math.abs(b[0]) + Math.abs(b[1])));
+      const box = tries.map(([dx, dy]) => fit(x0 + dx, y0 + dy, size)).find((b) => !covers(b)) || fit(x0, y0, size);
+      placed.push(box);
+      const { x, y } = box;
+      // mapLabel sets a box "right" of its point by 8 pixels plus dx,
+      // centered on dy; this turns the box's corner into those.
+      const marker = ui.mapLabel(map, [g.record.lat, g.record.lon], {
+        text: lines.text, sub: lines.sub, kind: "callout", side: "right",
+        dx: Math.round(x - p.x - 8), dy: Math.round(y - p.y + size.h / 2), ring: CALLOUT_RING,
+      });
+      state.callouts.push(marker);
     }
-    for (let lon = Math.ceil(b.getWest()); lon <= Math.floor(b.getEast()); lon++) {
-      const x = map.latLngToContainerPoint([b.getNorth(), lon]).x;
-      if (x < 16 || x > w - 16) continue;
-      parts.push(`<span class="ov-tick ov-tick--lon" style="left:${(left + x).toFixed(1)}px;top:${top}px">${Math.abs(lon)}°</span>`);
-      parts.push(`<span class="ov-tick ov-tick--lon ov-tick--end" style="left:${(left + x).toFixed(1)}px;top:${top + h}px">${Math.abs(lon)}°</span>`);
-    }
-    box.innerHTML = parts.join("");
+    window.requestAnimationFrame(placeRiverNames);
   }
 
   // ---- Drawing one layer's records ---------------------------------------------------------
@@ -883,6 +1248,12 @@
       <p class="ov-pop__link">${openLink(layer.tab, layer.name, layer.id_(r), layer.nameOf(r))}</p>
     </div>`;
   }
+
+  // Popups open where they are: the map never pans to show one (a click
+  // never moves the map).
+  const POPUP = { autoPan: false, maxWidth: 300, minWidth: 220 };
+  // The name shown while the pointer is over a record.
+  const HOVER = { direction: "top", className: "ov-hover", opacity: 1 };
 
   /*
     Points (gages, lakes, wells): one marker each, in the layer's shape.
@@ -904,16 +1275,18 @@
       const [dx, dy] = entry.offset;
       return L.divIcon({
         html: svg, className: `map-symbol hub-symbol ov-symbol${on ? " is-selected" : ""}`,
-        iconSize: [px, px], iconAnchor: [px / 2 - dx, px / 2 - dy], popupAnchor: [dx, dy - px / 2],
+        iconSize: [px, px], iconAnchor: [px / 2 - dx, px / 2 - dy], popupAnchor: [dx, dy - px / 2], tooltipAnchor: [dx, dy - px / 2],
       });
     };
+    const startSize = symbolSize();
     for (const r of data.records) {
       if (!Number.isFinite(r.lat) || !Number.isFinite(r.lon)) continue;
       const id = String(layer.id_(r));
-      const entry = { record: r, offset: [0, 0], size: symbolSize() };
-      entry.marker = L.marker([r.lat, r.lon], { icon: icon(entry, false), keyboard: false, title: layer.nameOf(r), riseOnHover: true });
+      const entry = { record: r, offset: [0, 0], size: startSize };
+      entry.marker = L.marker([r.lat, r.lon], { icon: icon(entry, false), keyboard: false, riseOnHover: true });
       entry.marker.setZIndexOffset(layer.point.zIndex(r));
-      entry.marker.bindPopup(() => popupHtml(layer, r), { autoPan: true, autoPanPadding: [24, 24], maxWidth: 300, minWidth: 220 });
+      entry.marker.bindTooltip(esc(layer.nameOf(r)), HOVER);
+      entry.marker.bindPopup(() => popupHtml(layer, r), POPUP);
       entry.marker.on("click", () => selectRecord(layer.id, id, "map"));
       entry.marker.addTo(group);
       markers.set(id, entry);
@@ -953,6 +1326,7 @@
       group,
       arrange,
       has: (id) => markers.has(String(id)),
+      latlng: (id) => { const m = markers.get(String(id)); return m ? m.marker.getLatLng() : null; },
       select(id) {
         if (current && markers.has(current)) {
           const m = markers.get(current);
@@ -976,7 +1350,7 @@
     const shapes = new Map();
     const style = (r, on) => ({
       fillColor: droughtFill(r ? r.dm_class : null), fillOpacity: 0.9,
-      color: on ? "#1E3A62" : "#7C8794", weight: on ? 3.5 : 0.7, opacity: 1,
+      color: on ? ui.token("navy") : "#7C8794", weight: on ? 3.5 : 0.7, opacity: 1,
     });
     const group = L.geoJSON((data.shapes && data.shapes.features) ? data.shapes : { type: "FeatureCollection", features: [] }, {
       pane: "ov-areas",
@@ -985,7 +1359,9 @@
         const id = String(f.properties.geoid);
         const r = byId.get(id) || { id, name: f.properties.name, dm_class: null };
         shapes.set(id, { shape, record: r });
-        shape.bindPopup(() => popupHtml(layer, r), { autoPan: true, autoPanPadding: [24, 24], maxWidth: 300, minWidth: 220 });
+        // The county's name follows the pointer while it is over the county.
+        shape.bindTooltip(esc(r.name || id), { ...HOVER, sticky: true, offset: [0, -10] });
+        shape.bindPopup(() => popupHtml(layer, r), POPUP);
         shape.on("click", () => selectRecord(layer.id, id, "map"));
       },
     });
@@ -993,6 +1369,7 @@
     return {
       group,
       has: (id) => shapes.has(String(id)),
+      latlng: (id) => { const s = shapes.get(String(id)); return s ? s.shape.getBounds().getCenter() : null; },
       select(id) {
         if (current && shapes.has(current)) shapes.get(current).shape.setStyle(style(shapes.get(current).record, false));
         current = id === null ? null : String(id);
@@ -1011,41 +1388,68 @@
 
   // ---- Loading, showing and switching layers ------------------------------------------------
 
-  /* Load one layer's data once (later calls share the same answer) and fill its button's date. */
+  /* Load one layer's data once (later calls share the same answer), find
+     its data date (manifest.json first, else the file's own), and fill its
+     line in "Plates in this atlas". */
   function loadLayer(layer) {
     if (!state.loading.has(layer.id)) {
       const promise = layer.load().catch((error) => { console.info(`Overview: ${layer.id} not available (${error.message})`); return null; })
-        .then((data) => { state.data.set(layer.id, data); fillToggle(layer, data); return data; });
+        .then(async (data) => {
+          const fromManifest = await atlas.dataDate(layer.dataset);
+          state.dates.set(layer.id, fromManifest || (data && data.date) || null);
+          state.data.set(layer.id, data);
+          fillContents(layer, data);
+          if (layer.id === "streamflow") fillLowest(data);
+          return data;
+        });
       state.loading.set(layer.id, promise);
     }
     return state.loading.get(layer.id);
   }
 
-  /* The layer's button: its headline and date (or "not available"). */
-  function fillToggle(layer, data) {
-    const line = $(`ov-line-${layer.id}`);
-    const date = $(`ov-date-${layer.id}`);
-    if (!line || !date) return;
-    if (!data) {
-      line.textContent = `${layer.name} readings not available right now`;
-      date.innerHTML = "";
-      return;
-    }
-    line.textContent = layer.headline(data);
-    date.innerHTML = dateHtml(data.date);
+  /* One plate's line in "Plates in this atlas": its date and headline (or "not available"). */
+  function fillLine(id, date, text) {
+    const line = $(`ov-line-${id}`);
+    const when = $(`ov-date-${id}`);
+    if (line) line.textContent = text;
+    if (when) when.innerHTML = ui.isMissing(date) ? `<span class="na">date ${NA}</span>` : dateHtml(date);
   }
 
-  /* Switch the map (and the key, subtitle and list) to one layer. */
+  /* The lines of the plates that read this layer's data. */
+  function fillContents(layer, data) {
+    const date = state.dates.get(layer.id);
+    for (const item of CONTENTS) {
+      if (item.layer === layer.id) fillLine(item.view, date, data ? layer.headline(data) : `${layer.name} readings ${NA} right now`);
+      if (item.from === layer.id) fillLine(item.view, data ? item.date(data) : null, data ? item.line(data) : `Lake group readings ${NA} right now`);
+    }
+  }
+
+  /* Mark the shown layer in the sentence's blank and in "Plates in this atlas". */
+  function markShown(layer) {
+    if (state.blank && state.blank.value !== layer.id) {
+      state.blank.value = layer.id;
+      // The blank sizes itself to its words when it changes; its own
+      // handler then finds the layer already shown and does nothing more.
+      state.blank.dispatchEvent(new Event("change"));
+    }
+    for (const item of state.container.querySelectorAll(".ov-plate[data-layer]")) {
+      const on = item.dataset.layer === layer.id;
+      item.classList.toggle("is-on", on);
+      const button = item.querySelector(".ov-show");
+      button.setAttribute("aria-pressed", String(on));
+      button.querySelector(".ov-show__words").textContent = on ? "On the map" : "Show on map";
+    }
+  }
+
+  /* Switch the map (and the head, answer, key and list) to one layer. */
   async function showLayer(id, { fromVisitor = false } = {}) {
     const layer = layerById.get(id) || layerById.get(DEFAULT_LAYER);
     // Already shown (or on its way): nothing to do.
     if (state.shown === layer.id) return;
     const previous = state.shown;
     state.shown = layer.id;
-
+    markShown(layer);
     for (const l of LAYERS) {
-      const button = $(`ov-toggle-${l.id}`);
-      if (button) button.setAttribute("aria-pressed", String(l.id === layer.id));
       const table = $(`ov-table-${l.id}`);
       if (table) table.hidden = l.id !== layer.id;
     }
@@ -1056,25 +1460,32 @@
       state.map.closePopup();
       state.map.removeLayer(state.drawn.get(previous).group);
     }
+    clearCallouts();
     if (state.countyLines) {
       // The drought fill draws its own county lines.
       if (layer.id === "drought") state.map.removeLayer(state.countyLines);
       else if (!state.map.hasLayer(state.countyLines)) state.countyLines.addTo(state.map);
     }
     state.selected = null;
+    // Gray bars stand in for the date and numbers until this layer's data arrive.
+    if (!state.loading.has(layer.id)) atlas.setDate(state.head, undefined);
+    $("ov-key-title").textContent = layer.keyTitle;
 
     const data = await loadLayer(layer);
     if (state.shown !== layer.id) return; // the visitor already moved on
+    const date = state.dates.get(layer.id);
 
+    atlas.setDate(state.head, date || null);
+    fillSentence(layer, date);
+    fillAnswer(layer, data);
     fillKey(layer, data);
-    $("ov-subtitle").innerHTML = data
-      ? `${esc(layer.subtitle)} ${dateHtml(data.date, longDate(data.date))}`
-      : `${esc(layer.title)}: not available right now`;
+    fillMapCaption();
     $("ov-list-title").textContent = data
-      ? `${layer.name}: the map's ${ui.plural(data.records.length, layer.noun.one, layer.noun.many)}, as a list`
-      : `${layer.name}: list not available`;
+      ? `${layer.name}: the map's ${allText(layer, data)}, as a list`
+      : `${layer.name}: list ${NA}`;
+    $("ov-more-link").textContent = data ? `Show all ${allText(layer, data)} as a list` : "Show the map's records as a list";
     state.map.getContainer().setAttribute("aria-label",
-      `Map of Missouri: ${layer.title.toLowerCase()}. The same ${layer.noun.many} are in the map key and in the list below the map.`);
+      `Map of Missouri: ${layer.mapTitle}. The same ${layer.noun.many} are in the key beside the map and in the list below it.`);
 
     if (data && !state.drawn.has(layer.id)) {
       state.drawn.set(layer.id, layer.point ? drawPoints(layer, data) : drawCounties(layer, data));
@@ -1082,43 +1493,126 @@
     const drawn = data ? state.drawn.get(layer.id) : null;
     if (drawn && !state.map.hasLayer(drawn.group)) drawn.group.addTo(state.map);
     if (drawn && drawn.arrange) drawn.arrange();
+    placeCallouts();
     fillTable(layer, data);
-    if (fromVisitor) Hub.announce(`The map shows ${layer.title.toLowerCase()}${data ? `: ${layer.headline(data)}, ${shortDate(data.date)}` : ", not available right now"}.`);
+    if (fromVisitor) Hub.announce(`The map shows ${layer.mapTitle}${data ? `: ${layer.headline(data)}, ${shortDate(date)}` : `, ${NA} right now`}.`);
   }
 
-  /* The map key for the layer shown: one ruled row per class, with its count. */
-  function fillKey(layer, data) {
-    const body = $("ov-legend-body");
-    $("ov-legend-title").textContent = `Map key: ${layer.title}`;
+  /* The sentence after the blank: what each symbol is and the date. */
+  function fillSentence(layer, date) {
+    const rest = $("ov-sentence-rest");
+    if (!rest) return;
+    const when = ui.isMissing(date)
+      ? atlas.el("span", { class: "at-na" }, `a date ${NA}`)
+      : atlas.el("time", { datetime: String(date).slice(0, 10) }, longDate(date));
+    rest.replaceChildren(layer.sentence(), when, ".");
+  }
+
+  /* The rail's answer: the shown layer's finding, in a sentence or two. */
+  function fillAnswer(layer, data) {
+    const body = $("ov-answer-body");
     if (!data) {
-      body.innerHTML = ui.emptyHtml(`${layer.name} readings are not available right now.`, "The data file could not be loaded or is not published yet. Try again after the nightly refresh; the other layers are unaffected.");
+      body.innerHTML = `<p class="at-answer">${esc(layer.name)} readings are ${NA} right now.</p><p>The data file could not be loaded or is not published yet. The other layers still work.</p>`;
       return;
     }
-    const total = data.records.length;
-    const rows = layer.keyRows(data).map((row) => `
-      <tr>
-        <td class="ov-keytable__symbol">${row.symbol}</td>
-        <th scope="row"><span class="ov-keytable__name">${esc(row.name)}</span>${row.range ? `<span class="ov-keytable__range">${esc(row.range)}</span>` : ""}</th>
-        <td class="num">${row.count.toLocaleString("en-US")}</td>
-      </tr>`).join("");
-    body.innerHTML = `
-      <table class="ov-keytable">
-        <caption class="visually-hidden">${esc(layer.title)}: ${esc(layer.noun.many)} in each class, ${esc(shortDate(data.date))}</caption>
-        <thead><tr><td></td><th scope="col">Class</th><th scope="col" class="num">${esc(layer.noun.many[0].toUpperCase() + layer.noun.many.slice(1))}</th></tr></thead>
-        <tbody>${rows}</tbody>
-        <tfoot><tr><td></td><th scope="row">Total ${data.flagged ? "in Missouri" : "in and near Missouri"}</th><td class="num">${total.toLocaleString("en-US")}</td></tr></tfoot>
-      </table>
-      <p class="ov-legend__note">${esc(layer.keyNote(data))}</p>
-      <p class="ov-legend__actions">
-        <a class="button button--secondary" href="#/${layer.tab}">Open ${esc(layer.name)}</a>
-        ${layer.id === "lakes" ? '<a href="#/groups">Compare lake groups</a>' : ""}
-        <a href="#ov-list">Show as a list</a>
-      </p>`;
+    const { lead, more } = layer.answer(data);
+    body.innerHTML = `<p class="at-answer">${lead}</p>${more ? `<p>${more}</p>` : ""}`;
   }
 
-  /* The list under the map (built once per layer, the first time it is shown). */
+  /* Figure 1.1's caption: what the shown layer draws, its date, how the map
+     behaves, and who publishes the base layers. */
+  function fillMapCaption() {
+    if (!state.mapFigure || !state.shown) return;
+    const layer = layerById.get(state.shown);
+    const data = state.data.get(layer.id);
+    const date = state.dates.get(layer.id);
+    const what = data === undefined ? "Loading the map." : data === null ? `${layer.name} readings are ${NA} right now.` : layer.mapCaption(data, date);
+    atlas.caption(state.mapFigure, `${what} Hover a ${layer.hoverWord} for its name; clicking opens its details and never moves the map. ${state.credit}`.trim());
+  }
+
+  /*
+    The ruled key for the layer shown (HubAtlas.ruledKey): one row per
+    class with its symbol, words, a share bar and its count; a total
+    under a navy rule; the source and date under it. data undefined draws
+    gray bars where the counts will be. Each bar is the class's share of
+    all the records, doubled when no class holds more than half (so the
+    bars are easier to compare); the caption says which.
+  */
+  function fillKey(layer, data) {
+    const body = $("ov-key-body");
+    if (data === null) {
+      body.innerHTML = ui.emptyHtml(`${layer.name} readings are ${NA} right now.`, "The data file could not be loaded or is not published yet. Try again after the nightly refresh; the other layers are unaffected.");
+      return;
+    }
+    if (data === undefined) {
+      const rows = (layer === drought ? 7 : 6);
+      body.replaceChildren(atlas.ruledKey(Array.from({ length: rows }, (_, i) => ({ id: i, symbol: "", words: atlas.el("span", { class: "at-skeleton", style: "width:8em" }), count: undefined })),
+        { title: "Loading the key", countLabel: layer.keyCount, total: { words: "Total", count: undefined }, bars: true }));
+      return;
+    }
+    const items = layer.keyItems(data);
+    const total = data.records.length;
+    const most = Math.max(0, ...items.map((i) => i.count)) / Math.max(total, 1);
+    const scale = most <= 0.5 ? 2 : 1;
+    const many = layer.noun.many.replace(/^./, (c) => c.toUpperCase());
+    const title = `${many} in each class, ${longDate(state.dates.get(layer.id) || data.date)}. Each bar is the share of all ${count(total)}; ${scale === 2 ? "a full bar would be half" : "a full bar would be all of them"}.`;
+    body.replaceChildren(atlas.ruledKey(items.map((item) => ({ ...item, share: total ? item.count / total : 0 })), {
+      title, countLabel: layer.keyCount, total: { words: totalWords(data.flagged), count: total }, note: layer.keyNote(data), bars: { scale },
+    }));
+  }
+
+  /*
+    Figure 1.2: the Missouri streamgages at the 0th percentile for the
+    date (the lowest rank), listed by name, counted from the data. It
+    stays on streamflow whichever layer the map shows (its heading asks
+    about rivers).
+  */
+  function fillLowest(data) {
+    const body = $("ov-lowest-body");
+    const fig = $("ov-lowest-figure");
+    if (!body || !fig) return;
+    const date = state.dates.get("streamflow");
+    if (!data) {
+      body.innerHTML = `<p class="ov-lowest__none">Streamflow readings are ${NA} right now.</p>`;
+      atlas.caption(fig, `The Missouri streamgages at the 0th percentile for the date: ${NA} right now.`);
+      return;
+    }
+    const lowest = data.records.filter((r) => r.percentile === 0).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    const gages = `${data.flagged ? "Missouri " : ""}${lowest.length === 1 ? "streamgage" : "streamgages"}`;
+    const inWords = data.flagged ? "" : " in and near Missouri";
+    const source = data.source || "U.S. Geological Survey";
+    if (!lowest.length) {
+      body.innerHTML = `<p class="ov-lowest__none">No ${data.flagged ? "Missouri " : ""}streamgage${inWords} is at the 0th percentile for ${esc(longDate(date))}.</p>`;
+      atlas.caption(fig, `Streamgages${inWords} at the 0th percentile for the date, the lowest rank: none. Daily mean flow for ${longDate(date)}. Source: ${source}.`);
+      return;
+    }
+    const rows = lowest.map((r) => {
+      const c = flowClass(r);
+      return `<tr>
+        <th scope="row">${esc(r.name || r.id)}</th>
+        <td><span class="hub-with-symbol">${ui.symbol(c.shape, c.color, { size: 16 })}${esc(c.name)}</span></td>
+        <td class="num">${esc(ui.number(r.flow_cfs))}</td>
+        <td>${esc(withoutState(r.county) || NA)}</td>
+      </tr>`;
+    }).join("");
+    body.innerHTML = `<table class="at-table ov-lowest__table">
+        <caption class="visually-hidden">${esc(`${count(lowest.length)} ${gages}${inWords} at the 0th percentile, ${shortDate(date)}`)}</caption>
+        <thead><tr><th scope="col">Streamgage</th><th scope="col">Compared with normal</th><th scope="col" class="num">Flow, cfs</th><th scope="col">County</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+    const the = lowest.length === 1 ? `The one ${gages}${inWords}` : `The ${count(lowest.length)} ${gages}${inWords}`;
+    atlas.caption(fig, `${the} at the 0th percentile for the date, the lowest rank, listed by name. Daily mean flow for ${longDate(date)}. Source: ${source}.`);
+  }
+
+  /* The list under the plate (built once per layer, the first time it is shown). */
   function fillTable(layer, data) {
     const box = $(`ov-table-${layer.id}`);
+    const fig = $("ov-list-figure");
+    if (fig) {
+      atlas.caption(fig, data
+        ? `Every ${layer.noun.one} on the map above, one row each, with its numbers, its date and a link to its own plate. Choose a row to mark it on the map and open its details.`
+        : `The ${layer.noun.many} on the map: ${NA} right now.`);
+    }
     if (!box || state.tables.has(layer.id)) return;
     if (!data) {
       box.innerHTML = ui.emptyHtml(`No ${layer.noun.many} to list.`, "The data file could not be loaded or is not published yet. The other layers still work.");
@@ -1134,6 +1628,7 @@
       sort: layer.sort,
       onSelect: (id) => selectRecord(layer.id, id, "list"),
       selectText: "to find it on the map with its details",
+      totalText: layer.totalText ? () => allText(layer, data) : undefined,
     });
     table.setRows(data.records);
     state.tables.set(layer.id, table);
@@ -1142,7 +1637,10 @@
   /*
     Choose a record, from the map ("map") or the list ("list"). Both mark
     it in both places; from the list, the map also opens its details and
-    a screen reader hears its summary, while keyboard focus stays in the list.
+    a screen reader hears its summary, while keyboard focus stays in the
+    list. A choice in the list brings the record into view only when the
+    visitor has zoomed in and it is outside the map's view (without
+    animation); a click on the map never moves it.
   */
   function selectRecord(layerId, id, from) {
     const layer = layerById.get(layerId);
@@ -1153,6 +1651,8 @@
     const table = state.tables.get(layerId);
     if (table) table.select(id, { scroll: from === "map" });
     if (from === "list") {
+      const ll = drawn.latlng(id);
+      if (ll && !state.map.getBounds().pad(-0.05).contains(ll)) state.map.panTo(ll, { animate: false });
       drawn.open(id);
       const data = state.data.get(layerId);
       const r = data && data.records.find((x) => String(layer.id_(x)) === String(id));
@@ -1177,8 +1677,8 @@
       state.container = container;
       frame(container, layerById.get(layerFromParams(params)));
       buildMap();
-      // Every layer's headline loads now (they are small files), so all
-      // four buttons fill in; only the shown layer is drawn.
+      // Every layer loads now (they are small files), so every line of
+      // "Plates in this atlas" fills in; only the shown layer is drawn.
       for (const layer of LAYERS) loadLayer(layer);
       return showLayer(layerFromParams(params));
     },
@@ -1187,7 +1687,8 @@
     },
     shown() {
       if (state.map) state.map.invalidateSize({ animate: false });
-      drawTicks();
+      if (state.ticks) state.ticks.draw();
+      placeCallouts();
     },
   };
 })();

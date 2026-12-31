@@ -2,14 +2,20 @@
   Automatic accessibility scan of the Missouri Water Data Hub website.
 
   What it does, in order:
-    1. Finds every web page (.html file) in the site/ folder, except the
-       third-party libraries kept in site/vendor/. The main page,
-       index.html, has tabs, each with its own address (index.html#/lakes
-       and so on); every tab listed in its tab bar is tested as a page of
-       its own.
+    1. Finds every published web page (.html file) in the site/ folder:
+       not the third-party libraries kept in site/vendor/, and not the
+       drawdown tool's developer tools (site/drawdown/tools/) and engine
+       tests (site/drawdown/engine/tests/), which the publish step leaves
+       out. The main page, index.html, has tabs, each with its own address
+       (index.html#/lakes and so on); every tab listed in its tab bar is
+       tested as a page of its own.
     2. Opens each page or tab in a real web browser (Chromium, with no
        window on screen) twice: at desktop width (1280 pixels) and at phone
-       width (390 pixels).
+       width (390 pixels). Every page shows a first-visit agreement box
+       (site/js/agreement.js) until the visitor clicks "I agree". The scan
+       tests each page as a visitor sees it after agreeing: the browser is
+       given the saved answer before the page opens. The box itself is
+       tested once, on a first visit (step 4e).
     3. Waits until the page has finished loading its data, or 60 seconds,
        whichever comes first (details at step 3 below).
     4. Tests the page with axe-core, a widely used free accessibility testing
@@ -25,6 +31,11 @@
        And it tests the graphics test page (fixtures/graphics-fixture.html,
        every report graphic drawn from test data, and the saved-surveys
        panel), which is handed to the browser as if it were in site/.
+       Then, at 1440 by 900 (the project's main desktop size), Plate 8
+       (drawdown/index.html): its statewide screen, a site result and that
+       site's report, for the Vernon County case; the review packet
+       (packet/packet.html) of a sample drawdown run; and the printable
+       methods page (drawdown/methods.html) (step 4d).
        The "Install app" button, which appears only when a browser offers
        to install the hub, is shown for the test.
     5. Prints every problem found, saves the full results to a file
@@ -51,6 +62,12 @@
       REPORT_FILE            where to save the results
                              (default accessibility-report.json in this folder)
       READY_TIMEOUT_SECONDS  longest wait for a page to get ready (default 60)
+      SCAN_PARTS             which parts to run, separated by commas
+                             (default all of them): pages (step 1 to 4),
+                             survey (4b), graphics (4c), plate8 (4d),
+                             agreement (4e). For example SCAN_PARTS=plate8
+                             tests only Plate 8, the packet and the methods
+                             page. GitHub always runs all of them.
 */
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -92,15 +109,70 @@ const SCREEN_SIZES = [
   },
 ];
 
+// The larger of the project's two desktop sizes (1440 by 900 and 1280 by 800,
+// the sizes scripts/ui_check.py measures; see DESIGN.md), used for Plate 8,
+// the review packet and the methods page (step 4d).
+const WIDE_SCREEN = { name: "wide desktop", options: { viewport: { width: 1440, height: 900 } } };
+
+// The parts to run (SCAN_PARTS, default all).
+const PARTS = ["pages", "survey", "graphics", "plate8", "agreement"];
+const WANTED_PARTS = (process.env.SCAN_PARTS || PARTS.join(","))
+  .split(",").map((part) => part.trim()).filter(Boolean);
+for (const part of WANTED_PARTS) {
+  if (!PARTS.includes(part)) {
+    console.log(`Unknown part in SCAN_PARTS: ${part}. The parts are: ${PARTS.join(", ")}.`);
+    process.exit(1);
+  }
+}
+
+// ---- The first-visit agreement ------------------------------------------------
+// site/js/agreement.js shows a box on every page until the visitor clicks
+// "I agree", and keeps the answer only in the visitor's browser:
+// localStorage["wdh-agreement"] = the AGREEMENT_VERSION in site/js/draft.js.
+// The scan reads that version from draft.js and gives it to the browser
+// before any page opens, as if the visitor had agreed on an earlier visit,
+// so each page is tested as visitors use it, not under the box.
+
+const AGREEMENT_KEY = "wdh-agreement";
+
+function readAgreementVersion() {
+  const text = readFileSync(join(SITE_DIR, "js", "draft.js"), "utf8");
+  const match = text.match(/AGREEMENT_VERSION\s*:\s*["']([^"']+)["']/);
+  return match ? match[1] : null;
+}
+const AGREEMENT_VERSION = readAgreementVersion();
+
+// A new browser context (a fresh visitor). agreed: false leaves the
+// agreement unanswered, for the test of the box itself.
+async function newVisitor(browser, options, { agreed = true } = {}) {
+  const context = await browser.newContext(options);
+  if (agreed) {
+    await context.addInitScript(([key, value]) => {
+      // Blank and data: pages have no storage of their own; skip them.
+      try { window.localStorage.setItem(key, value); } catch { /* nothing to set here */ }
+    }, [AGREEMENT_KEY, AGREEMENT_VERSION]);
+  }
+  return context;
+}
+
+// True when the agreement box is open on the page. A page that still shows
+// it after the saved agreement cannot be tested as visitors see it.
+const agreementShowing = (page) => page.evaluate(() => Boolean(document.querySelector("#agree-dialog[open]")));
+
 // ---- 1. Find the pages ------------------------------------------------------
 
-// Every .html file under site/, in any sub-folder, except site/vendor/.
+// Folders under site/ that are not published: third-party code (tested by
+// its makers) and the drawdown tool's developer tools and engine tests,
+// which the publish step (pages.yml) leaves out of the site.
+const NOT_PUBLISHED = ["vendor", "drawdown/tools", "drawdown/engine/tests", "node_modules"].map((name) => join(SITE_DIR, name));
+
+// Every .html file under site/, in any sub-folder, except those folders.
 function findPages(folder) {
   const pages = [];
   for (const entry of readdirSync(folder, { withFileTypes: true })) {
     const fullPath = join(folder, entry.name);
     if (entry.isDirectory()) {
-      if (fullPath === join(SITE_DIR, "vendor")) continue; // third-party code
+      if (NOT_PUBLISHED.includes(fullPath)) continue;
       pages.push(...findPages(fullPath));
     } else if (entry.name.toLowerCase().endsWith(".html")) {
       // Web addresses always use "/" between folder names.
@@ -137,9 +209,30 @@ function criteriaOf(tags) {
 
 // ---- 2 to 4. Open, wait for and test one page at one screen size -------------
 
-async function scanPage(browser, pagePath, size) {
-  const url = new URL(pagePath, SITE_URL).href;
-  const context = await browser.newContext(size.options);
+// How a page says it has finished setting itself up. The hub's pages add an
+// element with id="app-ready". Plate 8 (drawdown/index.html) marks its
+// screen instead; see PLATE8_PAGES in step 4d. A sign is a CSS selector, or a
+// function run in the page that returns true when it is ready.
+const APP_READY = { sign: "#app-ready", words: 'an element with id="app-ready"' };
+
+function readySignFor(pagePath) {
+  const plate8 = PLATE8_PAGES.find((entry) => entry.page === pagePath);
+  return plate8 ? plate8.ready : APP_READY;
+}
+
+function waitForSign(page, ready, timeout) {
+  return typeof ready.sign === "function"
+    ? page.waitForFunction(ready.sign, null, { timeout })
+    : page.waitForSelector(ready.sign, { state: "attached", timeout });
+}
+
+// options: label (the name shown in the results, default the address),
+// ready (how the page says it is ready, default readySignFor the address),
+// receiptRun (step 4d: open the packet page with a receipt of this run).
+async function scanPage(browser, pagePath, size, options = {}) {
+  const ready = options.ready || readySignFor(pagePath);
+  let url = new URL(pagePath, SITE_URL).href;
+  const context = await newVisitor(browser, size.options);
   const page = await context.newPage();
 
   // Notes about anything that went wrong while the page loaded (for example a
@@ -156,8 +249,15 @@ async function scanPage(browser, pagePath, size) {
     if (PYTHON_FILES.test(new URL(request.url()).pathname)) pythonRequests.push(request.url());
   });
 
-  const result = { page: pagePath, url, screen: size.name, width: size.options.viewport.width };
+  const result = { page: options.label || pagePath, url, screen: size.name, width: size.options.viewport.width };
   try {
+    // The review packet draws one run, carried in its address after "#r=".
+    // The receipt is made in the browser by the site's own code.
+    if (options.receiptRun) {
+      url = new URL(`${pagePath}#r=${await receiptFor(context, options.receiptRun)}`, SITE_URL).href;
+      result.url = url;
+    }
+
     // Step 3: the whole wait, from opening the page, is capped at
     // READY_TIMEOUT_MS (60 seconds unless changed).
     const deadline = Date.now() + READY_TIMEOUT_MS;
@@ -172,16 +272,30 @@ async function scanPage(browser, pagePath, size) {
     // Wait, at the same time, for both of these (each gives up at the deadline):
     //   - "network idle": no downloads for half a second (data files,
     //     Pyodide and its packages), and
-    //   - an element with id="app-ready", which the page adds when it has
-    //     finished setting itself up.
-    const [idle, ready] = await Promise.allSettled([
+    //   - the page's ready sign: an element with id="app-ready", which the
+    //     page adds when it has finished setting itself up (Plate 8 has
+    //     signs of its own, see readySignFor).
+    const [idle, isReady] = await Promise.allSettled([
       page.waitForLoadState("networkidle", { timeout: timeLeft() }),
-      page.waitForSelector("#app-ready", { state: "attached", timeout: timeLeft() }),
+      waitForSign(page, ready, timeLeft()),
     ]);
     result.network_idle = idle.status === "fulfilled";
-    result.app_ready = ready.status === "fulfilled";
+    result.app_ready = isReady.status === "fulfilled";
     if (!result.app_ready) {
-      notes.push(`No element with id="app-ready" within ${READY_TIMEOUT_MS / 1000} seconds; tested the page as it was.`);
+      notes.push(`No sign of being ready (${ready.words}) within ${READY_TIMEOUT_MS / 1000} seconds; tested the page as it was.`);
+    }
+    // Screens that draw after their data arrives (Plate 8) get one more
+    // moment, so the scan sees the finished screen.
+    if (ready.settleMs) await page.waitForTimeout(ready.settleMs);
+    // The saved agreement must keep the agreement box closed. If it is open,
+    // the page would be tested under the box, so this counts as a failure.
+    if (await agreementShowing(page)) {
+      throw new Error(`the agreement box was still open although the browser held the saved agreement (localStorage "${AGREEMENT_KEY}" = "${AGREEMENT_VERSION}")`);
+    }
+    // The packet page must show the run, not "This packet cannot be shown".
+    if (options.receiptRun) {
+      const problem = await page.evaluate(() => document.querySelector(".packet-problem")?.textContent || "");
+      if (problem) throw new Error(`the review packet could not show the sample run: ${problem.trim().replace(/\s+/g, " ")}`);
     }
     // The Site survey tab: also wait for the Python engine to finish starting.
     if (pagePath === PYTHON_TAB) {
@@ -256,7 +370,7 @@ async function axeScan(page) {
 }
 
 async function scanSurveyResults(browser, size) {
-  const context = await browser.newContext({ ...size.options, acceptDownloads: true });
+  const context = await newVisitor(browser, { ...size.options, acceptDownloads: true });
   const page = await context.newPage();
   const notes = [];
   page.on("pageerror", (error) => notes.push(`Script error: ${error.message}`));
@@ -343,7 +457,7 @@ const FIXTURE_FILES = {
 };
 
 async function scanGraphicsFixture(browser, size) {
-  const context = await browser.newContext(size.options);
+  const context = await newVisitor(browser, size.options);
   for (const [name, type] of Object.entries(FIXTURE_FILES)) {
     await context.route(new URL(name, SITE_URL).href + "*", (route) =>
       route.fulfill({ status: 200, contentType: type, body: readFileSync(join(FIXTURE_DIR, name)) }));
@@ -359,6 +473,125 @@ async function scanGraphicsFixture(browser, size) {
     Object.assign(result, await axeScan(page));
   } catch (error) {
     result.error = String(error.message || error);
+  } finally {
+    await context.close();
+  }
+  return result;
+}
+
+// ---- 4d. Plate 8, the review packet and the methods page at 1440 by 900 ------
+// Plate 8 (drawdown/index.html) is the drawdown tool, a page of its own with
+// screens chosen by the part of the address after "#": the statewide screen
+// (#/), a site result (#/site?...) and that site's printable report
+// (#/report?...). Each screen marks itself when it has drawn; the scan waits
+// for that mark (at most 60 seconds) and then tests the screen. The site and
+// report use the Vernon County case of the project's golden cases (38.0191,
+// -94.2937, a 1,050 ft well, 1,000,000 gallons a day for 180 days), the
+// tool's own short address names (js/store.js).
+const VERNON_CASE = "lat=38.0191&lon=-94.2937&depth=1050&rate=1000000&days=180";
+
+// A drawdown run for the review packet, in the run format of
+// site/packet/receipt.js. Sample inputs and results for this scan only: the
+// packet page draws whatever the run in its receipt holds.
+const SAMPLE_RUN = {
+  kind: "drawdown",
+  title: "Vernon County, 38.0191, -94.2937",
+  made: "2026-12-30T12:00:00Z",
+  engine_version: "sample",
+  values_version: "sample",
+  inputs: { lat: 38.0191, lon: -94.2937, depth_ft: 1050, rate_gpd: 1000000, days: 180, check_mi: 5 },
+  results: {
+    answer: "Water levels drop 1.8 feet 5 miles away after 180 days.",
+    range: "The likely range is 0.25 to 5.1 feet.",
+    at_mi: 5,
+    drop: { p10: 0.25, p50: 1.8, p90: 5.1 },
+  },
+  data_dates: { grid: "2026-12-29" },
+  sources: [],
+};
+
+// Each entry: page (address), label (the name in the results), ready (how
+// the screen says it has drawn: a selector or a function run in the page,
+// words for the notes, and settleMs, a short extra wait for drawing).
+const PLATE8_PAGES = [
+  {
+    page: "drawdown/index.html",
+    label: "drawdown/index.html (Plate 8, statewide screen)",
+    ready: { sign: '#stage .screen-home[data-ready="yes"]', words: 'the statewide screen marked data-ready="yes"', settleMs: 500 },
+  },
+  {
+    page: `drawdown/index.html#/site?${VERNON_CASE}`,
+    label: "drawdown/index.html#/site (Plate 8, site result, Vernon County case)",
+    ready: {
+      // The line under the sentence is filled in when the result has arrived.
+      sign: () => {
+        const screen = document.querySelector("#stage .screen-site");
+        const under = screen && screen.querySelector("#under");
+        return Boolean(under && under.textContent.trim() && !screen.classList.contains("is-loading"));
+      },
+      words: "the site result drawn",
+      settleMs: 1000,
+    },
+  },
+  {
+    page: `drawdown/index.html#/report?${VERNON_CASE}`,
+    label: "drawdown/index.html#/report (Plate 8, report, Vernon County case)",
+    ready: { sign: '#stage .screen-report[data-ready="yes"]', words: 'the report marked data-ready="yes"', settleMs: 500 },
+  },
+  {
+    page: "packet/packet.html",
+    label: "packet/packet.html (review packet of a sample drawdown run)",
+    receiptRun: SAMPLE_RUN,
+    ready: { sign: '#packet .packet-frame', words: "the packet drawn from its receipt" },
+  },
+  {
+    page: "drawdown/methods.html",
+    label: "drawdown/methods.html (methods and math)",
+    ready: { sign: "main", words: "the page's main part" },
+  },
+];
+
+// The receipt (the part after "#r=") for a run, made by the site's own
+// packet/receipt.js in a page of the site, so it is exactly what the
+// "Review packet" button makes.
+async function receiptFor(context, run) {
+  const page = await context.newPage();
+  try {
+    await page.goto(new URL("packet/packet.html", SITE_URL).href, { waitUntil: "load", timeout: READY_TIMEOUT_MS });
+    return await page.evaluate(async (sample) => {
+      const receipt = await import(new URL("receipt.js", window.location.href).href);
+      return receipt.encodeRun(sample);
+    }, run);
+  } finally {
+    await page.close();
+  }
+}
+
+async function scanPlate8(browser) {
+  const results = [];
+  for (const entry of PLATE8_PAGES) {
+    results.push(await scanPage(browser, entry.page, WIDE_SCREEN, entry));
+  }
+  return results;
+}
+
+// ---- 4e. The agreement box itself --------------------------------------------------
+// A first visit to the hub at 1440 by 900, with no saved agreement: the box
+// must open, and is tested by axe-core with the page behind it.
+async function scanAgreementBox(browser) {
+  const size = WIDE_SCREEN;
+  const context = await newVisitor(browser, size.options, { agreed: false });
+  const page = await context.newPage();
+  const notes = [];
+  page.on("pageerror", (error) => notes.push(`Script error: ${error.message}`));
+  const url = new URL("index.html", SITE_URL).href;
+  const result = { page: "index.html (first visit: the agreement box)", url, screen: size.name, width: size.options.viewport.width, notes };
+  try {
+    await page.goto(url, { waitUntil: "load", timeout: READY_TIMEOUT_MS });
+    await page.waitForSelector("#agree-dialog[open]", { state: "visible", timeout: READY_TIMEOUT_MS });
+    Object.assign(result, await axeScan(page));
+  } catch (error) {
+    result.error = `the agreement box did not open on a first visit (${String(error.message || error)})`;
   } finally {
     await context.close();
   }
@@ -392,6 +625,10 @@ function printResult(r) {
 }
 
 async function main() {
+  if (!AGREEMENT_VERSION) {
+    console.log("Could not read AGREEMENT_VERSION from site/js/draft.js, so the pages cannot be tested with the agreement accepted.");
+    process.exit(1);
+  }
   const files = findPages(SITE_DIR);
   if (files.length === 0) {
     console.log(`No .html pages found in ${SITE_DIR}.`);
@@ -404,38 +641,49 @@ async function main() {
     process.exit(1);
   }
   const pages = files.flatMap((file) => (file === "index.html" ? tabs : [file]));
-  console.log(`Testing ${pages.length} page(s) and tab(s) at ${SCREEN_SIZES.length} screen sizes against ${SITE_URL}`);
+  const wanted = (part) => WANTED_PARTS.includes(part);
+  console.log(`Parts: ${WANTED_PARTS.join(", ")}. Agreement accepted as version ${AGREEMENT_VERSION}.`);
+  if (wanted("pages")) {
+    console.log(`Testing ${pages.length} page(s) and tab(s) at ${SCREEN_SIZES.length} screen sizes against ${SITE_URL}`);
+  }
+  if (wanted("plate8")) {
+    console.log(`Testing ${PLATE8_PAGES.length} Plate 8, packet and methods page(s) at ${WIDE_SCREEN.options.viewport.width} by ${WIDE_SCREEN.options.viewport.height}`);
+  }
   console.log(`Rule groups: ${RULE_GROUPS.join(", ")}\n`);
 
   const browser = await chromium.launch();
   const results = [];
-  for (const pagePath of pages) {
+  const keep = (r) => { printResult(r); results.push(r); };
+  if (wanted("pages")) {
+    for (const pagePath of pages) {
+      for (const size of SCREEN_SIZES) keep(await scanPage(browser, pagePath, size));
+    }
+  }
+  if (wanted("survey")) {
     for (const size of SCREEN_SIZES) {
-      const r = await scanPage(browser, pagePath, size);
-      printResult(r);
-      results.push(r);
+      for (const r of await scanSurveyResults(browser, size)) keep(r);
     }
   }
-  for (const size of SCREEN_SIZES) {
-    for (const r of await scanSurveyResults(browser, size)) {
-      printResult(r);
-      results.push(r);
-    }
+  if (wanted("graphics")) {
+    for (const size of SCREEN_SIZES) keep(await scanGraphicsFixture(browser, size));
   }
-  for (const size of SCREEN_SIZES) {
-    const r = await scanGraphicsFixture(browser, size);
-    printResult(r);
-    results.push(r);
+  if (wanted("plate8")) {
+    for (const r of await scanPlate8(browser)) keep(r);
+  }
+  if (wanted("agreement")) {
+    keep(await scanAgreementBox(browser));
   }
   await browser.close();
 
-  const failed = results.filter((r) => r.error || r.violations.length > 0);
+  const failed = results.filter((r) => r.error || !r.violations || r.violations.length > 0);
   const report = {
     title: "Missouri Water Data Hub accessibility scan (axe-core)",
     standard: "WCAG 2.2 Level AA, plus WCAG 2.1 criterion 4.1.1",
     generated_utc: new Date().toISOString(),
     site_url: SITE_URL,
     rule_groups: RULE_GROUPS,
+    parts: WANTED_PARTS,
+    agreement_version: AGREEMENT_VERSION,
     tests_run: results.length,
     tests_failed: failed.length,
     results,
