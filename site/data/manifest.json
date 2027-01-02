@@ -1,5 +1,5 @@
 {
-  "refreshed_utc": "2027-01-01T08:59:18Z",
+  "refreshed_utc": "2027-01-02T08:53:34Z",
   "site_label": "MoDNR Water Resources Center public-data pilot",
   "datasets": [
     {
@@ -163,8 +163,8 @@
       "publisher": "U.S. Geological Survey",
       "url": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily",
       "records": 493,
-      "retrieved_utc": "2027-01-01T08:58:12Z",
-      "data_date": "2026-12-31",
+      "retrieved_utc": "2027-01-02T08:52:28Z",
+      "data_date": "2027-01-01",
       "refresh_days": 1
     },
     {
@@ -174,8 +174,8 @@
       "publisher": "U.S. Geological Survey and Missouri Geological Survey",
       "url": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily",
       "records": 427,
-      "retrieved_utc": "2027-01-01T08:58:44Z",
-      "data_date": "2026-12-31",
+      "retrieved_utc": "2027-01-02T08:53:01Z",
+      "data_date": "2027-01-01",
       "refresh_days": 1
     },
     {
@@ -185,8 +185,8 @@
       "publisher": "U.S. Army Corps of Engineers",
       "url": "https://cwms-data.usace.army.mil/cwms-data/",
       "records": 23,
-      "retrieved_utc": "2027-01-01T08:59:06Z",
-      "data_date": "2026-12-30",
+      "retrieved_utc": "2027-01-02T08:53:14Z",
+      "data_date": "2026-12-31",
       "refresh_days": 1
     },
     {
@@ -196,8 +196,8 @@
       "publisher": "U.S. Army Corps of Engineers",
       "url": "https://cwms-data.usace.army.mil/cwms-data/",
       "records": 15,
-      "retrieved_utc": "2027-01-01T08:59:15Z",
-      "data_date": "2027-01-01",
+      "retrieved_utc": "2027-01-02T08:53:30Z",
+      "data_date": "2027-01-02",
       "refresh_days": 1
     },
     {
@@ -207,7 +207,7 @@
       "publisher": "National Drought Mitigation Center (University of Nebraska-Lincoln), USDA and NOAA",
       "url": "https://usdmdataservices.unl.edu/api/CountyStatistics/GetDroughtSeverityStatisticsByAreaPercent",
       "records": 115,
-      "retrieved_utc": "2027-01-01T08:59:17Z",
+      "retrieved_utc": "2027-01-02T08:53:34Z",
       "data_date": "2026-12-29",
       "refresh_days": 1
     },
@@ -218,7 +218,7 @@
       "publisher": "Office of the Governor of Missouri; text published by the Missouri Secretary of State",
       "url": "https://www.sos.mo.gov/library/reference/orders",
       "records": 9,
-      "retrieved_utc": "2027-01-01T08:59:18Z",
+      "retrieved_utc": "2027-01-02T08:53:34Z",
       "data_date": "2026-12-22",
       "refresh_days": 1
     },
