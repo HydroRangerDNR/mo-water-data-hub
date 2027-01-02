@@ -7,7 +7,7 @@ import { locate } from "./locate.js";
 import { findBoundaries } from "./valleyedges.js";
 import { unitOfWell } from "./wellunits.js";
 import { GROUPS } from "./names.js";
-import { VALUES_PATH, countyValuesFor } from "./values.js";
+import { countyFile, countyValuesFor } from "./values.js";
 import { LEVELS_PATH } from "./drought.js";
 import { nearbyPumping, PUMPING_RADIUS_MI } from "./nearby-pumping.js";
 
@@ -124,7 +124,7 @@ export async function loadSite({ lat, lon }, { radius_mi = 5, get }) {
   const maybe = (path) => Promise.resolve().then(() => open(path)).catch(() => null);
   const [gridIndex, wellIndex, riverIndex, placeIndex, stateLine, valueSources] = await Promise.all(["data/grid/index.json", "data/wells/index.json",
     "data/rivers/index.json", "data/place/index.json", "data/state_line.json", "data/value_sources.json"].map(open));
-  const [valuesFile, levels] = await Promise.all([maybe(VALUES_PATH), maybe(LEVELS_PATH)]);
+  const levels = maybe(LEVELS_PATH);
   const gridThere = new Set(gridIndex.squares.map(([r, c]) => `${r}_${c}`)), placeThere = new Set(placeIndex.squares);
   const wide = squaresAround(point, SECTION_MI + 1.2), near = squaresAround(point, radius_mi);
   const listed = (index, name) => !index.squares || (Array.isArray(index.squares) ? index.squares.some((s) => (Array.isArray(s) ? s.join("_") : s) === name) : name in index.squares);
@@ -137,6 +137,7 @@ export async function loadSite({ lat, lon }, { radius_mi = 5, get }) {
   const valleys = [...byId.values()].map(withBox), streams = rivers.flatMap((r) => r.streams);
   const counties = [...new Map(places.flatMap((p) => p.counties).map((c) => [c.properties.geoid, c])).values()];
   const place = locate(point, { features: counties }, stateLine), home = counties.find((c) => c.properties.geoid === place.geoid);
+  const [valuesFile, droughtFile, pumping] = await Promise.all([maybe(countyFile(place.county)), levels, pumpingByGroup(point, open)]);
   const site = {
     point, radius_mi, place, county: place.county ? place.county.replace(/ County$/, "") : null,
     grid: makeGrid(grid), wells: wellsNear(point, radius_mi, wells, wellIndex), streams, valleys,
@@ -145,9 +146,9 @@ export async function loadSite({ lat, lon }, { radius_mi = 5, get }) {
     // The county values (the DNR county workbook, reviewed by Missouri Geological Survey staff), this county's rows only.
     // method.js workbookRow() picks the row for the aquifer the well uses.
     workbook: countyValuesFor(valuesFile, place.county),
-    drought: droughtFor(levels, point, radius_mi),
-    pumping: await pumpingByGroup(point, open),
-    sources: valueSources, sand_rule: valueSources.sand_well_rule ?? null, data_date: gridIndex.built, made: { wells: wellIndex.made, grid: gridIndex.built, values: valuesFile?.made ?? null, drought: levels?.made ?? null }
+    drought: droughtFor(droughtFile, point, radius_mi),
+    pumping,
+    sources: valueSources, sand_rule: valueSources.sand_well_rule ?? null, data_date: gridIndex.built, made: { wells: wellIndex.made, grid: gridIndex.built, values: valuesFile?.made ?? null, drought: droughtFile?.made ?? null }
   };
   for (const well of site.wells) well.unit = unitOfWell(site, well);        // from the column at the well's own spot
   return site;

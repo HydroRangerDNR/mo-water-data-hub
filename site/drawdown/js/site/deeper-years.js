@@ -4,8 +4,11 @@
 import { followYears, tidyPlan, wordsFor, YEAR, MOST_YEARS } from "../../engine/years.js";
 import { dial } from "../lib/dial.js";
 import { LIMITS } from "../lib/units.js";
-import { whole, feet, feetShort, range, mileWords, safe } from "../lib/format.js";
+import { whole, feet, feetShort, range, mileWords, plural, safe } from "../lib/format.js";
 import { caption, notAvailable, colorsOf } from "./deeper-common.js";
+import { readCurve, curveOf } from "./block.js";
+import { leadOf } from "./lead.js";
+import { noRange } from "./findings.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], PIECE_MS = 9;
 LIMITS.months ??= { min: 1, max: 12, unit: "months", name: "Months a year" }; LIMITS.years ??= { min: 1, max: MOST_YEARS, unit: "years", name: "The number of years" };
@@ -15,7 +18,7 @@ const PAGE = `<div class="yrs">
   <p class="yrs-under"></p>
   <div class="yrs-missing"></div>
   <div class="yrs-two">
-    <div class="yrs-words"><p class="yrs-say" role="status"></p><div class="yrs-more"></div></div>
+    <div class="yrs-words"><p class="yrs-say" data-says aria-live="off"></p><div class="yrs-more"></div></div>
     <figure class="yrs-chart"><p class="yrs-read"></p><div class="yrs-draw"><svg role="img" aria-label="Drop over the years, being worked out"></svg><input type="range" min="1" step="1" aria-label="Year"></div><p class="yrs-key"></p><figcaption class="yrs-cap"></figcaption></figure>
   </div>
   <p class="yrs-tested"></p>
@@ -43,6 +46,7 @@ export function mount(el, { store }) {
   }
   /** One piece of work per drawn frame. The chart comes first, the count of neighbors last. */
   function piece() {
+    if (store.get().result !== begin.result) return;          // the numbers have moved on (a dial is being dragged): the new answer starts it again
     const until = performance.now() + PIECE_MS; let show = false;
     try {
       do { const { value, done } = work.next(); if (done) { work = null; if (!value.ok) return cannot({ problems: [value.why] }); answer = value; el.classList.remove("yrs-busy"); return paint(); } if (value?.answer) { answer = value.answer; show = true; } } while (performance.now() < until && !show);
@@ -53,12 +57,23 @@ export function mount(el, { store }) {
   function cannot(result) { answer = null; el.classList.remove("yrs-busy"); $(".yrs").classList.add("yrs-none"); $(".yrs-say").textContent = ""; $(".yrs-missing").innerHTML = notAvailable(`There is no drop to follow over the years. ${safe(result.problems?.[0] ?? "")}`); }
 
   // ---- words ---------------------------------------------------------------------------------------------------
+  /**
+   * What the first year stands beside: the big number itself, where it is for as many days as the pump runs in a year; the same pumping
+   * for more or fewer days than the big number; or, where the county value leads, the statewide map's drop for the same days.
+   */
+  function besideAnswer(result, { plan, at_mi }) {
+    const asked = result.scenario.days, days = plural(asked, "day"), map = curveOf(result), drop = readCurve(map.mi, map.p50, at_mi), first = `The first ${plan.all_year ? "year" : "season"} is`;
+    if (!leadOf(result)) return asked === plan.season ? `${first} the main answer above, for ${days}.` : `${first} the same pumping for ${plural(plan.season, "day")}, not the ${days} of the main answer above (${feet(drop)} ft${result.second_answer ? " by well tests" : ""}).`;
+    return `These years follow the statewide map, the second answer, not the big number above. After ${days} that map gives ${feet(drop)} ft ${mileWords(at_mi)} away.`;
+  }
+  /** False where every rock value is the reader's own: the low points then have no range to give. */
+  const ranged = () => !answer.lows[0].every((low) => noRange(store.get().result, low));
   function paint() {
-    if (!answer) return; const { scenario } = store.get().result, words = wordsFor(answer), n = answer.neighbors, mark = (text) => safe(text).replace(/((?:\d[\d.,]* to )?(?:\d[\d.,]*|under 0\.01))(?= ft (?:down|in year 1))/g, "<b>$1</b>");
-    $(".yrs").classList.remove("yrs-none"); $(".yrs-missing").replaceChildren(); $(".yrs-under").textContent = `${whole(scenario.rate_gpd)} gallons a day while it pumps${answer.wells > 1 ? `, from ${answer.wells} wells` : ""}.${scenario.others.length ? " The other pumping wells keep the same months." : ""} The first ${answer.plan.all_year ? "year" : "season"} is the main answer above for ${answer.plan.season} days.`;
+    const { result } = store.get(); if (!answer || !result) return; const { scenario } = result, words = wordsFor(answer), n = answer.neighbors, mark = (text) => safe(text).replace(/((?:\d[\d.,]* to )?(?:\d[\d.,]*|under 0\.01))(?= ft (?:down|in year 1))/g, "<b>$1</b>");
+    $(".yrs").classList.remove("yrs-none"); $(".yrs-missing").replaceChildren(); $(".yrs-under").textContent = `${whole(scenario.rate_gpd)} gallons a day while it pumps${answer.wells > 1 ? `, from ${answer.wells} wells` : ""}.${scenario.others.length ? " The other pumping wells keep the same months." : ""} ${besideAnswer(result, answer)}`;
     $(".yrs-say").innerHTML = `${mark(words.low)} ${safe(words.going)}`.replace(/ ft\b/g, "&nbsp;ft").replace(/year (\d)/g, "year&nbsp;$1");
     const wells = !n ? "Counting the neighbors." : safe(words.wells).replace(/(^|, and )([1-9][\d,]*(?: to [\d,]+)?)(?= neighbor| in year)/g, "$1<em>$2</em>");
-    $(".yrs-more").innerHTML = [words.range, words.back, wells, words.second, words.sealed, words.bottom].filter(Boolean).map((t) => `<p>${(t === wells ? t : safe(t)).replace(/ ft\b/g, "&nbsp;ft")}</p>`).join("");
+    $(".yrs-more").innerHTML = [answer.streams || ranged() ? words.range : "", words.back, wells, words.second, words.sealed, words.bottom].filter(Boolean).map((t) => `<p>${(t === wells ? t : safe(t)).replace(/ ft\b/g, "&nbsp;ft")}</p>`).join("");
     const past = answer.tested.years < answer.plan.years; $(".yrs-tested").innerHTML = `<b>How far to trust it.</b> ${safe(words.tested)}${past ? ` Past year ${answer.tested.years} the lines are ${answer.plan.all_year ? "dashed" : "pale"}.` : ""}`;
     slider.max = answer.plan.years; if (picked !== null && picked > answer.plan.years) picked = null; draw(); table();
   }
@@ -84,16 +99,16 @@ export function mount(el, { store }) {
       ${lows[0].map((l) => `<circle cx="${x(l.day).toFixed(1)}" cy="${y(l.p50).toFixed(1)}" r="${l.year === year ? 6 : plan.years > 15 ? 2 : 3}" fill="${l.year === year ? c.paper : c.water}" stroke="${l.year === year ? c.ink : "none"}" stroke-width="2"/>`).join("")}
       ${marks.map((k) => `<text x="${x((k - 0.5) * YEAR).toFixed(1)}" y="${H - 6}" text-anchor="middle"${k === year ? ' class="strong ink"' : ""}>${k}</text>`).join("")}<text x="0" y="${H - 6}">Year</text>
       ${tags.map((t) => `<text x="${W - box.right + 9}" y="${(t.y - 1).toFixed(1)}" class="${t.strong ? "strong" : ""}">${feetShort(t.v)} ft</text><text x="${W - box.right + 9}" y="${(t.y + 13).toFixed(1)}">${t.name}</text>`).join("")}`;
-    const say = `Year ${year}: low point ${feet(low.p50)} ft down (${range(low)})${streams && year > 1 ? `, or ${feet(streams.lows[0][year - 1].p50)} ft with streams` : ""}.${low.back_ft === null ? "" : ` ${feet(Math.max(0, low.back_ft))} ft comes back before the next season.`}${two ? ` At ${mileWords(far_mi)}: ${feet(far.p50)} ft.` : ""}`;
+    const say = `Year ${year}: low point ${feet(low.p50)} ft down${ranged() ? ` (${range(low)})` : ""}${streams && year > 1 ? `, or ${feet(streams.lows[0][year - 1].p50)} ft with streams` : ""}.${low.back_ft === null ? "" : ` ${feet(Math.max(0, low.back_ft))} ft comes back before the next season.`}${two ? ` At ${mileWords(far_mi)}: ${feet(far.p50)} ft.` : ""}`;
     $(".yrs-read").textContent = say; slider.value = year; slider.setAttribute("aria-valuetext", say); slider.style.left = box.left - 8 + "px"; slider.style.width = W - box.left - box.right + 16 + "px"; svg.setAttribute("aria-label", `Feet of drop through ${plan.years} years. ${$(".yrs-say").textContent}`);
-    $(".yrs-key").innerHTML = `<span><i class="k-pump"></i>Pump on</span><span><i class="k-line"></i>${mileWords(at_mi)} away, best estimate</span><span><i class="k-band"></i>Likely range there</span>${two ? `<span><i class="k-line k-thin"></i>${mileWords(far_mi)} away</span>` : ""}<span><i class="k-dot"></i>Low point of each year</span>${off ? `<span class="k-note">The high end runs off the chart, to ${feet(high)} ft.</span>` : ""}`;
+    $(".yrs-key").innerHTML = `<span><i class="k-pump"></i>Pump on</span><span><i class="k-line"></i>${mileWords(at_mi)} away, best estimate</span>${streams || ranged() ? '<span><i class="k-band"></i>Likely range there</span>' : ""}${two ? `<span><i class="k-line k-thin"></i>${mileWords(far_mi)} away</span>` : ""}<span><i class="k-dot"></i>Low point of each year</span>${off ? `<span class="k-note">The high end runs off the chart, to ${feet(high)} ft.</span>` : ""}`;
     const pumping = plan.all_year ? "all year" : `${plan.months} months a year from ${MONTHS[plan.from - 1]}`;
-    $(".yrs-cap").innerHTML = caption(`The drop ${mileWords(at_mi)} from the well, pumping ${pumping} for ${plan.years === 1 ? "1 year" : `${plan.years} years`}. Gold marks the pump on. The blue line is the best estimate and the pale band the likely range there${streams ? "; the second blue line lets streams and springs feed the rock after year 1" : ""}${two ? `; the thin line is ${mileWords(far_mi)} away` : ""}. Point at the chart, or use the arrow keys on it, to read one year.`);
+    $(".yrs-cap").innerHTML = caption(`The drop ${mileWords(at_mi)} from the well, pumping ${pumping} for ${plan.years === 1 ? "1 year" : `${plan.years} years`}. Gold marks the pump on. The blue line is the best estimate${streams || ranged() ? " and the pale band the likely range there" : ""}${streams ? "; the second blue line lets streams and springs feed the rock after year 1" : ""}${two ? `; the thin line is ${mileWords(far_mi)} away` : ""}. Point at the chart, or use the arrow keys on it, to read one year.`);
   }
   /** Every year as rows, for reading and copying. */
   function table() {
     if (!answer || !$("details").open) return; const { lows, plan, at_mi, far_mi, streams } = answer, two = at_mi !== far_mi;
-    $("details div").innerHTML = `<table><thead><tr><th scope="col">Year</th><th scope="col">Low point ${mileWords(at_mi)} away, ft</th><th scope="col">Likely range, ft</th>${streams ? `<th scope="col">The same with water from streams, ft</th>` : ""}${plan.all_year ? "" : '<th scope="col">Comes back, ft</th>'}${two ? `<th scope="col">Low point ${mileWords(far_mi)} away, ft</th>` : ""}</tr></thead><tbody>${lows[0].map((l, i) => `<tr><th scope="row">${l.year}</th><td><b>${feetShort(l.p50)}</b></td><td>${feetShort(l.p10)} to ${feetShort(l.p90)}</td>${streams ? `<td>${feetShort(streams.lows[0][i].p50)}</td>` : ""}${plan.all_year ? "" : `<td>${feetShort(Math.max(0, l.back_ft))}</td>`}${two ? `<td>${feetShort(lows[1][i].p50)}</td>` : ""}</tr>`).join("")}</tbody></table>`;
+    $("details div").innerHTML = `<table><thead><tr><th scope="col">Year</th><th scope="col">Low point ${mileWords(at_mi)} away, ft</th>${ranged() ? '<th scope="col">Likely range, ft</th>' : ""}${streams ? `<th scope="col">The same with water from streams, ft</th>` : ""}${plan.all_year ? "" : '<th scope="col">Comes back, ft</th>'}${two ? `<th scope="col">Low point ${mileWords(far_mi)} away, ft</th>` : ""}</tr></thead><tbody>${lows[0].map((l, i) => `<tr><th scope="row">${l.year}</th><td><b>${feetShort(l.p50)}</b></td>${ranged() ? `<td>${feetShort(l.p10)} to ${feetShort(l.p90)}</td>` : ""}${streams ? `<td>${feetShort(streams.lows[0][i].p50)}</td>` : ""}${plan.all_year ? "" : `<td>${feetShort(Math.max(0, l.back_ft))}</td>`}${two ? `<td>${feetShort(lows[1][i].p50)}</td>` : ""}</tr>`).join("")}</tbody></table>`;
   }
 
   const stop = store.subscribe((_, keys) => { if (keys.includes("deep")) begin(true); else if (keys.some((k) => ["result", "status", "checkMile", "site"].includes(k))) begin(false); }), watch = new ResizeObserver(draw); watch.observe(svg); begin(true);

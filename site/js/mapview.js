@@ -62,87 +62,478 @@ const LEGEND_ITEMS = [
     svg: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><rect x="2" y="4" width="16" height="12" fill="${COLORS.navy}" fill-opacity="0.16" stroke="${COLORS.navy}" stroke-width="1" stroke-dasharray="2 2"/></svg>` },
 ];
 
-/* The legend as a list. keys: which items to list (all when left out), so
-   the printable report can list only what its map shows. */
-function mapLegendHtml(keys) {
-  const items = keys ? LEGEND_ITEMS.filter((item) => keys.includes(item.key)) : LEGEND_ITEMS;
-  return `<ul class="legend" aria-label="Map legend">${items.map((item) => `<li>${item.svg}${escapeHtml(item.text)}</li>`).join("")}</ul>`;
-}
+// A card that opens on a map never moves the map, on any page: makeMap has
+// keepCardInside (below) find the card a place inside the map's frame.
+L.Popup.mergeOptions({ autoPan: false });
 
 /* Make a map in the element (or the element with this id), fitted to Missouri.
-   Pass { scrollWheelZoom: false } to turn mouse-wheel zoom off completely
-   (the printable report does). Otherwise the mouse wheel zooms the map only
-   after the visitor clicks the map; see zoomWithWheelOnlyAfterClick.
+   The mouse wheel or trackpad zooms it once the pointer has rested on it for
+   half a second, with no click (addWheelZoom, below). Pass
+   { scrollWheelZoom: false } for a map the wheel must never zoom (the
+   printable report does).
    Pass { basemapLabelsAbove: true } to draw the background map's town and
    lake names above the data symbols (the Overview does; see basemap.js). */
 function makeMap(elementId, options = {}) {
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const { basemapLabelsAbove = false, ...leafletOptions } = options;
-  const wheelZoomWanted = leafletOptions.scrollWheelZoom !== false;
+  const { basemapLabelsAbove = false, scrollWheelZoom = true, ...leafletOptions } = options;
   const map = L.map(elementId, {
     keyboard: true, zoomAnimation: !reduceMotion, fadeAnimation: !reduceMotion,
-    markerZoomAnimation: !reduceMotion, ...leafletOptions,
-    // Always start with mouse-wheel zoom off, so scrolling the page past the
-    // map scrolls the page. A click on the map turns it on (see below).
+    markerZoomAnimation: !reduceMotion,
+    // The wheel is quick, so stop it before the map is an empty sheet: from
+    // about half the country across down to a few city blocks.
+    minZoom: 4, maxZoom: 18,
+    ...leafletOptions,
+    // Leaflet's own wheel zoom stays off: it takes the page's scrolling the
+    // moment the pointer is on the map, and jumps in steps on a trackpad.
     scrollWheelZoom: false,
   }).fitBounds([[35.99, -95.78], [40.62, -89.09]]);
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   // The atlas's scale bar and north arrow, inside the neat line (V2).
   addAtlasScale(map);
   addNorthArrow(map);
-  if (wheelZoomWanted) zoomWithWheelOnlyAfterClick(map);
+  if (scrollWheelZoom) addWheelZoom(map, { smooth: !reduceMotion });
+  keepCardInside(map);
+  keepNameInside(map);
   addBasemap(map, { labelsAbove: basemapLabelsAbove });
   return map;
 }
 
+const CARD_EDGE = 6;   // the least room between a card and the map's frame or a control, in pixels
+const CARD_TIP = 13;   // the room a card's small pointer takes between the card and its record
 /*
-  The mouse wheel zooms the map only after the visitor clicks the map, and
-  stops again when the pointer leaves the map or the visitor moves on to
-  another part of the page.
-
-  Why: the map fills most of the screen in the middle of a long page. When
-  the mouse wheel always zoomed the map, a visitor scrolling the page with
-  the pointer over the map zoomed the map instead: the page stopped moving,
-  and every wheel step threw away the background map and drew it again at
-  a new zoom level. Seen on screen, that is the whole middle of the screen
-  flashing while scrolling.
-
-  Nothing else changes: the + and - buttons, the + and - keys, the arrow
-  keys (when the map has keyboard focus), double-click, dragging and
-  two-finger pinch on touch screens all work as before. Keyboard focus
-  alone does not turn the wheel on, because keyboard users zoom with
-  + and -, and the resting mouse pointer may happen to be over the map.
+  keepCardInside(map) keeps an open card whole inside the map's frame and off
+  its zoom buttons and scale. The card moves; the map never does. The card goes
+  above its record (Leaflet's own place) if it fits there, else below it, else
+  to its right or left, sliding along that side as far as its pointer can
+  follow. It is placed again whenever the map comes to rest.
+  A phone's map often has room for none of these. There the card covers its
+  record, hides a control it must cover, and scrolls if the map is too short.
 */
-const WHEEL_HINT_OFF = "Click the map to zoom with the mouse wheel, or use + and −";
-const WHEEL_HINT_ON = "Mouse wheel zooms the map until the pointer leaves it";
-
-/* The mouse wheel zooms the map only after the map is clicked, and stops when the pointer leaves
-   it, so the wheel scrolls the page as usual. */
-function zoomWithWheelOnlyAfterClick(map) {
-  const container = map.getContainer();
-  const hint = addWheelHint(map);
-
-  /* Let the wheel zoom the map, and say so in the hint line. */
-  function turnOn() {
-    if (map.scrollWheelZoom.enabled()) return;
-    map.scrollWheelZoom.enable();
-    if (hint) hint.textContent = WHEEL_HINT_ON;
-  }
-  /* Give the wheel back to the page, and say so in the hint line. */
-  function turnOff() {
-    if (!map.scrollWheelZoom.enabled()) return;
-    map.scrollWheelZoom.disable();
-    if (hint) hint.textContent = WHEEL_HINT_OFF;
-  }
-
-  // A press of the mouse button (or pen, or finger) anywhere on the map.
-  container.addEventListener("pointerdown", turnOn);
-  // The pointer moved off the map: the wheel scrolls the page again.
-  container.addEventListener("pointerleave", turnOff);
-  // Keyboard focus moved to something outside the map (for example the form).
-  container.addEventListener("focusout", (event) => {
-    if (!container.contains(event.relatedTarget)) turnOff();
+function keepCardInside(map) {
+  let popup = null;
+  const place = () => { if (popup) placeCard(map, popup); };
+  map.on("popupopen", (event) => { popup = event.popup; place(); });
+  map.on("popupclose", (event) => {
+    if (event.popup !== popup) return;
+    popup = null;
+    for (const c of map.getContainer().querySelectorAll(".is-under-card")) c.classList.remove("is-under-card");
   });
+  map.on("moveend", place);
+}
+
+/* Put a map's open card in the first place where it fits (keepCardInside, above). */
+function placeCard(map, popup) {
+  const card = popup.getElement();
+  const frame = map.getContainer().getBoundingClientRect();
+  const boxes = recordBoxes(map, popup, frame);
+  const [x, y] = middleOf(boxes[boxes.length - 1]);
+  // A record outside the part of the map shown takes its card with it.
+  if (x < frame.left || x > frame.right || y < frame.top || y > frame.bottom) return;
+
+  const wrapper = card.querySelector(".leaflet-popup-content-wrapper");
+  const content = card.querySelector(".leaflet-popup-content");
+  content.style.maxWidth = `${frame.width - 2 * CARD_EDGE - (wrapper.offsetWidth - content.offsetWidth)}px`;
+  content.style.maxHeight = `${frame.height - 2 * CARD_EDGE - (wrapper.offsetHeight - content.offsetHeight)}px`;
+  content.style.overflowY = content.scrollHeight > content.clientHeight ? "auto" : "";
+  const now = wrapper.getBoundingClientRect();
+  const { width: w, height: h } = now;
+  // How far left and down the card's corner can go inside the frame.
+  const [minLeft, maxLeft] = [frame.left + CARD_EDGE, frame.right - CARD_EDGE - w];
+  const [minTop, maxTop] = [frame.top + CARD_EDGE, frame.bottom - CARD_EDGE - h];
+  const inFrame = ({ left, top }) => left >= minLeft && left <= maxLeft && top >= minTop && top <= maxTop;
+  const controls = [...map.getContainer().querySelectorAll(".leaflet-control")].map((el) => ({ el, box: el.getBoundingClientRect() })).filter((c) => c.box.width);
+  const covers = ({ left, top }, { box }) => left < box.right + CARD_EDGE && left + w > box.left - CARD_EDGE
+    && top < box.bottom + CARD_EDGE && top + h > box.top - CARD_EDGE;
+  const offControls = (spot) => !controls.some((c) => covers(spot, c));
+  // Each side of a record's box: the card's corner when slid by d, how far it
+  // may slide, and how its pointer is turned. to: where the pointer points.
+  const sidesOf = (box) => {
+    const to = middleOf(box);
+    return [
+      { to, at: (d) => ({ left: to[0] - w / 2 + d, top: box.top - CARD_TIP - h }), most: w / 2 - 20, turn: 0 },
+      { to, at: (d) => ({ left: to[0] - w / 2 + d, top: box.bottom + CARD_TIP }), most: w / 2 - 20, turn: 180 },
+      { to, at: (d) => ({ left: box.right + CARD_TIP, top: to[1] - h / 2 + d }), most: h / 2 - 20, turn: 90 },
+      { to, at: (d) => ({ left: box.left - CARD_TIP - w, top: to[1] - h / 2 + d }), most: h / 2 - 20, turn: -90 },
+    ];
+  };
+  let spot = null;
+  for (const { to, at, most, turn } of boxes.flatMap(sidesOf)) {
+    for (let d = 0; d <= most && !spot; d += 4) {
+      const free = [at(d), at(-d)].find((b) => inFrame(b) && offControls(b));
+      if (free) spot = { ...free, to, turn };
+    }
+  }
+  // No room beside the record: over it, as near to "above" as the frame and, if there is such a place, the controls allow.
+  if (!spot) {
+    const ideal = { left: Math.max(minLeft, Math.min(x - w / 2, maxLeft)), top: Math.max(minTop, Math.min(boxes[0].top - CARD_TIP - h, maxTop)) };
+    const far = (b) => Math.hypot(b.left - ideal.left, b.top - ideal.top);
+    spot = ideal;
+    if (!offControls(ideal)) {
+      let nearest = Infinity;
+      for (let left = minLeft; left <= maxLeft; left += 4) {
+        for (let top = minTop; top <= maxTop; top += 4) {
+          const b = { left, top };
+          if (far(b) < nearest && offControls(b)) { spot = b; nearest = far(b); }
+        }
+      }
+    }
+  }
+  for (const c of controls) c.el.classList.toggle("is-under-card", covers(spot, c));
+  card.style.left = `${parseFloat(card.style.left) + Math.round(spot.left - now.left)}px`;
+  card.style.bottom = `${parseFloat(card.style.bottom) - Math.round(spot.top - now.top)}px`;
+
+  // The pointer's middle, from the card's corner: on the side that faces the record.
+  const tip = card.querySelector(".leaflet-popup-tip-container");
+  tip.hidden = !spot.to;   // over its record, the card points at nothing
+  if (!spot.to) return;
+  const [toX, toY] = [spot.to[0] - spot.left, spot.to[1] - spot.top];
+  const [tipX, tipY] = { 0: [toX, h + 9], 180: [toX, -9], 90: [-9, toY], "-90": [w + 9, toY] }[spot.turn];
+  Object.assign(tip.style, { left: `${tipX}px`, top: `${tipY - 9}px`, transform: `rotate(${spot.turn}deg)` });
+}
+
+/*
+  keepNameInside(map) keeps the chosen record's name (a tooltip that stays,
+  components.js showLabel) inside the map's frame. It stands beside its
+  symbol; where a narrow map has no room for it there, it moves in from the
+  edge and goes above the symbol, or below one near the top. A record outside
+  the part of the map shown takes its name with it.
+*/
+function keepNameInside(map) {
+  const names = new Set();
+  const place = () => {
+    const frame = map.getContainer().getBoundingClientRect();
+    for (const name of names) {
+      const el = name.getElement();
+      el.style.translate = "";
+      const box = el.getBoundingClientRect();
+      const dx = Math.max(frame.left + CARD_EDGE - box.left, Math.min(0, frame.right - CARD_EDGE - box.right));
+      const moves = dx !== 0 && map.getSize().x > 0 && map.getBounds().contains(name.getLatLng());
+      el.classList.toggle("is-moved", moves);
+      if (!moves) continue;
+      const up = box.height / 2 + 18;   // clear of the chosen symbol and its ring
+      el.style.translate = `${dx}px ${box.top - up < frame.top ? up : -up}px`;
+    }
+  };
+  map.on("tooltipopen", ({ tooltip }) => { if (tooltip.options.permanent) { names.add(tooltip); place(); } });
+  map.on("tooltipclose", ({ tooltip }) => names.delete(tooltip));
+  map.on("moveend", place);
+}
+
+/*
+  Where a card's record is in the window: its symbol's box. An area (a
+  county) gives two, its own box first, so the card stays off all of it, then
+  the point clicked, for an area with no room on any side of it.
+*/
+function recordBoxes(map, popup, frame) {
+  const source = popup._source; // Leaflet's own link from a card to its layer
+  const box = source.getElement().getBoundingClientRect();
+  if (source.getLatLng) return [box];
+  const p = map.latLngToContainerPoint(popup.getLatLng());
+  return [box, new DOMRect(frame.left + p.x, frame.top + p.y, 0, 0)];
+}
+
+/* The middle of a box, as [x, y]. */
+function middleOf(box) {
+  return [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
+}
+
+/*
+  Zooming with the mouse wheel or a trackpad, with no click first.
+
+  A map sits in the middle of a long page, so the wheel has two jobs over
+  it: scroll the page, or zoom the map. The pointer's rest decides:
+    - The wheel belongs to the page when the pointer arrives on the map.
+      After half a second there with the wheel still, it zooms the map.
+    - A page scroll that carries the pointer onto a map keeps scrolling the
+      page: every turn of the wheel starts the half second again (and so
+      does the run-on of a trackpad swipe).
+    - A press, a drag or keyboard focus on the map, with the pointer on it,
+      gives the wheel to the map at once.
+    - A trackpad pinch on the map is never a page scroll, so it zooms the map
+      at once. Left to the browser, it would magnify the whole page.
+    - When the pointer leaves the map, the wheel is the page's again.
+    - A scroll the browser has already given to the page stays the page's to
+      its end, whatever happens on the map meanwhile.
+  Moving the pointer about on the map does not start the wait again, so a
+  reader can point at a lake and zoom to it without holding still. An open
+  card on the map zooms it too: Leaflet stops the wheel at a card, so the map
+  listens before the card does ("capture"). On a map too short for its card,
+  the card scrolls (placeCard, above); over such a card the wheel scrolls it.
+  Fingers on a touch screen are not part of this (Leaflet's pinch is).
+*/
+const WHEEL_WAKE_MS = 500;
+
+/* The open card under this event, when its words run past its box. */
+function scrollingCard(event) {
+  const card = event.target.closest(".leaflet-popup-content");
+  return card && card.scrollHeight > card.clientHeight + 1 ? card : null;
+}
+
+function addWheelZoom(map, { smooth }) {
+  const container = map.getContainer();
+  const zoomer = wheelZoomer(map, smooth);
+  let over = false; // a mouse, trackpad or pen pointer is on the map
+  let awake = false; // the wheel zooms the map
+  let timer = 0;
+
+  function wait() {
+    clearTimeout(timer);
+    timer = setTimeout(wake, WHEEL_WAKE_MS);
+  }
+  // While waiting, a wheel turn or a scroll anywhere on the page counts: a
+  // browser may keep sending one long scroll to the place where it began.
+  function watchPage(on) {
+    for (const type of ["wheel", "scroll"]) {
+      if (on) window.addEventListener(type, wait, { capture: true, passive: true });
+      else window.removeEventListener(type, wait, { capture: true });
+    }
+  }
+  function enter(event) {
+    if (over || event.pointerType === "touch") return;
+    over = true;
+    watchPage(true);
+    wait();
+  }
+  function wake() {
+    if (!over || awake) return;
+    clearTimeout(timer);
+    watchPage(false);
+    awake = true;
+  }
+  function leave() {
+    clearTimeout(timer);
+    watchPage(false);
+    over = false;
+    awake = false;
+  }
+
+  container.addEventListener("pointerenter", enter);
+  // The page may open, or a tab change, with the pointer already on the map.
+  // A wheel event alone doesn't prove it is there: a browser sends the whole
+  // of one long scroll to the map it began on, also after the pointer left.
+  // The browser asks this listener before it moves or magnifies the page
+  // ("passive: false"), also while the map sleeps: a pinch must be held back
+  // from its first event. A page scroll over a sleeping map is let through
+  // right away, and Chrome asks only once for each scroll.
+  container.addEventListener("wheel", (event) => {
+    if (container.matches(":hover")) enter(event);
+    if (event.ctrlKey && event.cancelable) wake(); // a pinch the browser hasn't already given to the page
+    if (!awake) return;
+    const card = event.ctrlKey ? null : scrollingCard(event);
+    if (!card) { zoomer.turn(event); return; }
+    // The browser scrolls the card. At the card's end it would scroll the page, so there the turn is held back.
+    const left = event.deltaY > 0 ? card.scrollHeight - card.clientHeight - card.scrollTop : card.scrollTop;
+    if (left < 1 && event.cancelable) event.preventDefault();
+  }, { capture: true, passive: false });
+  container.addEventListener("pointerdown", (event) => { enter(event); wake(); });
+  container.addEventListener("focusin", wake);
+  container.addEventListener("pointerleave", leave);
+  // A press or a key (drag, + and -, arrows) takes over from a zoom in progress.
+  for (const type of ["pointerdown", "keydown"]) container.addEventListener(type, zoomer.finish, { capture: true });
+  map.on("unload", () => { leave(); zoomer.stop(); });
+}
+
+// One notch of a mouse wheel (about 100 pixels) is half a zoom level, the
+// same as one press of the + button.
+const WHEEL_LEVELS_PER_PX = 0.5 / 100;
+// A two-finger pinch on a trackpad arrives as a wheel turn with Ctrl held
+// and much smaller numbers.
+const PINCH_LEVELS_PER_PX = 0.01;
+// The most one wheel event may ask for, in zoom levels.
+const WHEEL_MOST_LEVELS = 1;
+// The least a new turn, or a turn back, must add up to before it counts
+// (4 pixels: one slow notch of an ordinary mouse on a Mac). Fingers that rest
+// on a trackpad or lift off it send a pixel or two, often the other way.
+const WHEEL_LEAST_LEVELS = 0.02;
+// The map covers most of the distance still to go in this time, so wheel
+// notches run together into one movement.
+const WHEEL_EASE_MS = 70;
+// With the wheel still this long, the map settles on a quarter level.
+const WHEEL_SETTLE_MS = 140;
+// A turn this soon after the last one goes on from the exact level that one
+// asked for, not from the step it settled on. So the thin end of a trackpad
+// swipe, a pixel at a time, doesn't add a whole step for every pixel.
+const WHEEL_SAME_TURN_MS = 700;
+// On a long zoom the map redraws its lines and symbols on the way, after
+// this many levels. Going out is sooner, since Leaflet has drawn lines only
+// a little past the frame and the new ground would show without them.
+const WHEEL_REDRAW_OUT = 0.5;
+const WHEEL_REDRAW_IN = 1;
+
+/* Whether this is a pinch back (fingers together) on a page that is itself
+   magnified. It may have been magnified beside the map, and then the map can
+   fill the whole screen, so the page must be able to shrink from here. */
+function pinchesPageBack(event) {
+  return event.ctrlKey && event.deltaY > 0 && !!window.visualViewport && window.visualViewport.scale > 1.01;
+}
+
+/* How many zoom levels one wheel event asks for (above 0: closer). */
+function wheelLevels(event) {
+  // Firefox may count lines or pages instead of pixels.
+  const unit = event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 800 : 1;
+  const levels = -event.deltaY * unit * (event.ctrlKey ? PINCH_LEVELS_PER_PX : WHEEL_LEVELS_PER_PX);
+  return Math.max(-WHEEL_MOST_LEVELS, Math.min(WHEEL_MOST_LEVELS, levels));
+}
+
+/*
+  The zoom itself: the map glides toward the level the wheel asks for, and
+  the place under the pointer stays under it. It always comes to rest on one
+  of the map's own steps (zoomSnap, a quarter level), where the base map and
+  its names are drawn sharp for that level (basemap.js).
+
+  Leaflet has no public way to move a map a little on every frame, so this
+  uses the same internal calls as Leaflet's own pinch zoom (_moveStart,
+  _move with { pinch: true }, _moveEnd). They are safe here because the
+  site carries its own copy of Leaflet (vendor/leaflet, 1.9.4); check them
+  when that copy is updated. The plates redraw their labels and symbols on
+  "zoomend" and "moveend", which come when the map settles and, on a long
+  zoom, a few times on the way (WHEEL_REDRAW_OUT and WHEEL_REDRAW_IN).
+*/
+function wheelZoomer(map, smooth) {
+  let frame = 0; // the next frame's number, or 0 when the map is still
+  let asked = 0; // the exact zoom level the wheel has asked for so far
+  let closer = true; // which way the last turn went
+  let rested = null; // the level the last wheel zoom came to rest on, or a new one sets out from
+  let point = null; // the pointer, in the map's pixels ...
+  let place = null; // ... and the place on the ground under it
+  let lastTurn = -Infinity;
+  let slight = 0; // a turn that has yet to add up to WHEEL_LEAST_LEVELS
+  let lastSlight = -Infinity;
+  let lastFrame = 0;
+  let drawn = 0; // the level the plate's lines and symbols were last drawn for
+  let starting = false;
+
+  const limit = (zoom) => Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), zoom));
+  /* Never back against the way the wheel is turning. */
+  const onward = (zoom) => (closer ? Math.max(zoom, map.getZoom()) : Math.min(zoom, map.getZoom()));
+  /* The step to rest on: the first at or past the level asked for. */
+  function restingLevel() {
+    const snap = map.options.zoomSnap || 0.25;
+    const steps = asked / snap;
+    return onward(limit(snap * (closer ? Math.ceil(steps - 0.01) : Math.floor(steps + 0.01))));
+  }
+
+  /* Whether these levels carry on the last turn, the same way. */
+  function goesOn(levels, now) {
+    const sameTurn = frame || (now - lastTurn < WHEEL_SAME_TURN_MS && map.getZoom() === rested);
+    return sameTurn && closer === (levels > 0);
+  }
+  /* A slow notch of 4 pixels (see WHEEL_LEAST_LEVELS) a moment after another
+     would add up to nothing for a dozen notches, since the map rests on the
+     next whole step each time. So after a pause it counts from that step,
+     and each notch is felt. In a zoom, only a pause the map was drawn in
+     counts: a busy page hears the events of one swipe late, too. */
+  function feelNotch(event, levels, now) {
+    const size = Math.abs(levels);
+    const pause = (frame ? lastFrame : now) - lastTurn;
+    const slowNotch = !event.ctrlKey && size >= WHEEL_LEAST_LEVELS && size < 1.5 * WHEEL_LEAST_LEVELS;
+    if (slowNotch && pause > WHEEL_SETTLE_MS) asked = restingLevel();
+  }
+  /* A new turn so far: this event with the slight ones just before it, the same way. */
+  function addSlight(levels, now) {
+    if (now - lastSlight > WHEEL_SAME_TURN_MS || (slight > 0) !== (levels > 0)) slight = 0;
+    lastSlight = now;
+    slight += levels;
+    return slight;
+  }
+
+  /* One wheel event on an awake map. */
+  function turn(event) {
+    if (!event.cancelable) return; // the browser has given this one to the page
+    if (!frame && pinchesPageBack(event)) return;
+    event.preventDefault(); // the page stays still
+    let levels = wheelLevels(event);
+    // Leaflet is in the middle of its own zoom (a double-click, a button).
+    if (!levels || map._animatingZoom) return;
+    const now = performance.now();
+    if (goesOn(levels, now)) {
+      feelNotch(event, levels, now);
+    } else {
+      levels = addSlight(levels, now);
+      if (Math.abs(levels) < WHEEL_LEAST_LEVELS) return;
+      rested = map.getZoom();
+      asked = rested;
+      closer = levels > 0;
+    }
+    slight = 0;
+    asked = limit(asked + levels);
+    lastTurn = now;
+    const at = map.mouseEventToContainerPoint(event);
+    // At rest: still short of the step the map rests on, or nowhere further to go.
+    if (!frame && Math.abs(asked - map.getZoom()) < WHEEL_LEAST_LEVELS) return;
+    if (!frame && restingLevel() === map.getZoom()) return;
+    if (!smooth) {
+      map.setZoomAround(at, restingLevel(), { animate: false });
+      rested = map.getZoom();
+      lastTurn = performance.now(); // (the time it took to draw is no pause)
+      return;
+    }
+    if (!frame || !at.equals(point)) {
+      point = at;
+      place = map.containerPointToLatLng(at);
+    }
+    if (!frame) start(now);
+  }
+
+  function start(now) {
+    map._stop(); // a drag's run-on, if any
+    begin();
+    lastFrame = now;
+    frame = requestAnimationFrame(glide);
+  }
+
+  /* Tell the map's layers a zoom begins. */
+  function begin() {
+    drawn = map.getZoom();
+    starting = true;
+    map._moveStart(true);
+    starting = false;
+  }
+
+  /* The map's center that keeps the same place under the pointer at this level. */
+  function centerAt(zoom) {
+    const fromCenter = point.subtract(map.getSize().divideBy(2));
+    return map.unproject(map.project(place, zoom).subtract(fromCenter), zoom);
+  }
+
+  function glide() {
+    const now = performance.now();
+    const still = now - lastTurn > WHEEL_SETTLE_MS;
+    const left = (still ? restingLevel() : onward(asked)) - map.getZoom();
+    if (still && Math.abs(left) < 0.005) { finish(); return; }
+    const zoom = map.getZoom() + left * (1 - Math.exp(-(now - lastFrame) / WHEEL_EASE_MS));
+    map._move(centerAt(zoom), zoom, { pinch: true });
+    if (Math.abs(zoom - drawn) >= (closer ? WHEEL_REDRAW_IN : WHEEL_REDRAW_OUT)) { end(); begin(); }
+    lastFrame = now;
+    frame = requestAnimationFrame(glide);
+  }
+
+  /* Come to rest now, on the step the wheel was heading for. */
+  function finish() {
+    if (!frame) return;
+    stop();
+    rested = restingLevel();
+    map._move(centerAt(rested), rested);
+    end();
+  }
+  /* Tell the map's layers the zoom is over. A plain "zoom" (no pinch) has
+     the base map drop the drawings it stretched on the way. */
+  function end() {
+    map.fire("zoom");
+    map._moveEnd(true);
+  }
+  function stop() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+  }
+
+  // The page moved the map itself (fitted Missouri, say): give way to it.
+  map.on("movestart", () => {
+    if (starting || !frame) return;
+    stop();
+    end();
+  });
+  return { turn, finish, stop };
 }
 
 /*
@@ -155,6 +546,8 @@ function zoomWithWheelOnlyAfterClick(map) {
   measured again whenever the map moves. Decoration for sighted readers
   (the map's text and tables carry every distance), so hidden from screen
   readers. Looks: .at-scalebar in css/style.css.
+  On a narrow map the credit at the lower right reaches the scale's corner;
+  there the scale stands on the credit.
 */
 const SCALE_MAX_PX = 120;
 
@@ -171,11 +564,23 @@ function addAtlasScale(map) {
     onAdd() {
       this._box = L.DomUtil.create("div", "at-scalebar");
       this._box.setAttribute("aria-hidden", "true");
-      map.on("move zoom resize", this._update, this);
+      map.on("move resize", this._update, this); // (a zoom is a move too)
       map.whenReady(this._update, this);
+      const credit = map.attributionControl && map.attributionControl.getContainer();
+      if (credit) {
+        this._sizes = new ResizeObserver(() => this._clear(credit));
+        for (const box of [credit, this._box, map.getContainer()]) this._sizes.observe(box);
+      }
       return this._box;
     },
-    onRemove() { map.off("move zoom resize", this._update, this); },
+    onRemove() {
+      map.off("move resize", this._update, this);
+      if (this._sizes) this._sizes.disconnect();
+    },
+    _clear(credit) {
+      const reaches = credit.getBoundingClientRect().left < this._box.getBoundingClientRect().right;
+      this._box.style.marginBottom = reaches ? `${credit.offsetHeight + 2}px` : "";
+    },
     _update() {
       const y = map.getSize().y / 2;
       if (!map.getSize().x) return;
@@ -220,37 +625,6 @@ function addNorthArrow(map) {
   return new North().addTo(map);
 }
 
-/* A short line of small text in the bottom left corner of the map, above
-   the scale bar, that says how to zoom. It shows only while the pointer is
-   over the map or the map has keyboard focus, so it never competes with the
-   map itself. It changes wording when the wheel is turned on or off; it
-   does not move. It is only added on devices with a mouse or touchpad,
-   since phones and tablets have no mouse wheel. Returns the text, or null. */
-function addWheelHint(map) {
-  if (!window.matchMedia("(any-pointer: fine)").matches) return null;
-  const Hint = L.Control.extend({
-    options: { position: "bottomleft" },
-    onAdd() {
-      // "no-print" hides it on paper (see the print styles in css/style.css).
-      // Its look (dark text with a pale halo, no box; well above the 4.5 to
-      // 1 contrast needed for text) is .map-wheel-hint in css/style.css.
-      const box = L.DomUtil.create("div", "map-wheel-hint no-print");
-      box.textContent = WHEEL_HINT_OFF;
-      // A click on the hint is not a click on the map (so it never places a site).
-      L.DomEvent.disableClickPropagation(box);
-      return box;
-    },
-  });
-  return new Hint().addTo(map).getContainer();
-}
-
-/* Draw (or redraw) the site marker on its own. */
-function drawSite(map, layerGroup, lat, lon) {
-  layerGroup.clearLayers();
-  L.circleMarker([lat, lon], { radius: 8, color: COLORS.red, weight: 3, fillColor: "#fff", fillOpacity: 1 })
-    .bindPopup("Site").addTo(layerGroup);
-}
-
 /* Draw a finished report's map layers and zoom to them.
    extra (optional): { points: the scenario's points (other withdrawal
    points and the end use, drawn by drawScenario), line: the state line
@@ -285,7 +659,10 @@ function drawResults(map, layerGroup, mapData, extra = {}) {
       .bindPopup(`${escapeHtml(point.name || "Unnamed")} (${LAYER_NAMES[point.layer] || point.layer}, ${escapeHtml(point.where)})`)
       .addTo(layerGroup);
   }
-  L.circleMarker([lat, lon], { radius: 8, color: COLORS.red, weight: 3, fillColor: "#fff", fillOpacity: 1 })
+  // The site's ring goes above the symbols and round them, with nothing inside: a gage at the point shows, and opens, through it.
+  // It is no wider than that takes, so a small search circle still shows around it.
+  if (!map.getPane("survey-site")) map.createPane("survey-site").style.zIndex = "610";
+  L.circleMarker([lat, lon], { pane: "survey-site", radius: 11.5, color: COLORS.red, weight: 2.5, fill: false })
     .bindPopup("Site").addTo(layerGroup);
   // Make sure the whole radius circle is in view too.
   extent.extend(L.latLng(lat, lon).toBounds(mapData.radius_mi * 2 * 1609.344));

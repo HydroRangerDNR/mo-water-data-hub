@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Makes data/drought/levels.json, the small file engine/drought.js reads when Plate 8 runs:
+// Makes data/drought/levels.json, the small file engine/drought.js reads when Drawdown runs:
 //   wells      drought and median depth to water for each observation well in data/normal/ (from its monthly averages)
 //   pump_rule  how deep the pump sits in Missouri's public drinking water wells, as a share of the water column
 //

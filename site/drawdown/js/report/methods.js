@@ -1,6 +1,6 @@
 // Methods and sources: each formula, value and data set used in THIS answer, with the source and page behind it.
 // The list comes from data/notes/citations.json. While that file is missing, the sources named in the notes are used instead, and if those are missing too, the engine's own list.
-import { safe, value, whole, longDate } from "../lib/format.js";
+import { safe, value, whole, longDate, countyLabel } from "../lib/format.js";
 import { stuff } from "./words.js";
 
 const APP = new URL("../../", import.meta.url).href;
@@ -53,7 +53,7 @@ function uses(r, { long, hindcast }) {
   add("level", "Data", "Water level before pumping", `${whole(r.well.static_ft)} ft down`, r.well.static_basis === "map" ? (r.well.unit === "SEL" ? ["alluvium"] : ["logs"]) : ["certified"]);
   if (r.fault) add("fault", "Data", "Mapped fault close by", `${r.fault.name}, ${r.fault.dist_mi} miles`, ["faults"]);
   if (kinds.has("river")) add("river", "Data", "Where the river runs, and its August flow", lines.find((q) => q.kind === "river").name, ["rivers"]);
-  if (r.workbook) add("workbook", "Data", "County values shown beside ours", `${r.workbook.county} County, method ${r.workbook.method}`, ["workbook"]);
+  if (r.workbook) add("workbook", "Data", "County values shown beside ours", `${countyLabel(r.workbook.county)}, method ${r.workbook.method}`, ["workbook"]);
   add("ground", "Data", "Height of the land, and the map", `${whole(r.place.ground_ft)} ft above sea level`, ["terrain", "streetmap", "census"]);
   add("grid", "Checks", "The formulas, against a grid model", "MODFLOW 6", ["modflow", "langevin"]);
   if (hindcast?.cases_run) add("measured", "Checks", "The tool, against published measurements of real pumping", `${hindcast.inside} of ${hindcast.cases_run} inside the range`, long ? ["pittsburg", "miami", "miamiagain", "audrain", "springfield:drops", "greene:water levels", "branson:measured", "columbia:levels", "viburnum:Bixby", "lowlands:figures", "bates"] : "full");

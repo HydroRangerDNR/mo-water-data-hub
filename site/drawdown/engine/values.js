@@ -1,6 +1,6 @@
 // The aquifer values at a place: how easily water moves (T), how much is stored (S), how fast water leaks in, and how good the evidence is.
 import { milesBetween } from "./site.js";
-import { EVIDENCE, UNITS, GROUPS, LOOSE_GROUPS } from "./names.js";
+import { EVIDENCE, UNITS, GROUPS, LOOSE_GROUPS, withCommas } from "./names.js";
 import { rulesMismatch } from "./rules.js";
 
 const AVERAGE_MI = 2;                       // T is averaged over this distance; the USGS model test showed it cuts the miss
@@ -53,7 +53,7 @@ const POSSIBLE = { T: [0.001, 1e6], S: [1e-7, 0.4], leakance: [1e-10, 1] };
 // about 1.3 times around the mapped value, and 80 in 100 fall within 1.8 times; 1.5 is our judgment between them. S and leakage: tests pin them down less well; 2 is our judgment.
 const MEASURED_SPREAD = { T: 1.5, S: 2, leakance: 2 };
 const WORDS = { T: "how easily water moves (transmissivity)", S: "storage", leakance: "leakage" }, UNIT = { T: " square feet a day", S: "", leakance: " a day" };
-const plain = (v) => (v >= 100 ? Math.round(v).toLocaleString("en-US") : v >= 0.001 ? String(+v.toPrecision(2)) : (+v.toPrecision(2)).toFixed(12).replace(/0+$/, ""));
+const plain = (v) => (v >= 100 ? withCommas(Math.round(v)) : v >= 0.001 ? String(+v.toPrecision(2)) : (+v.toPrecision(2)).toFixed(12).replace(/0+$/, ""));
 
 /** A typed value with its small range, kept inside what is possible. */
 const measured = (kind, v) => ({ p10: Math.max(POSSIBLE[kind][0], v / MEASURED_SPREAD[kind]), p50: v, p90: Math.min(POSSIBLE[kind][1], v * MEASURED_SPREAD[kind]) });
@@ -116,12 +116,16 @@ export function valuesFor(site, group, column, open, { T, S, leakance }, days = 
     : given.length ? `Your value${given.length > 1 ? "s keep small ranges" : " keeps a small range"} (${spreads.join("; ")}), because a test reads one spot and is never exact. The rest of the range comes from the map.` : null;
   const loose = LOOSE_GROUPS.includes(group), n = at("n_" + key) ?? 0, near = at("near_" + key), miles = loose ? 25 : 15, rating = Math.round(at("ev_" + key) ?? 5);
   const list = loose ? site.sources.sand : site.sources.rock, source = list.find((s) => s.id === at("src_" + key)), best = at("best_" + key), far = near !== null && near < 900, words = EVIDENCE[rating];
-  const tests = n > 0 ? `${n} tested well${n === 1 ? "" : "s"} in this aquifer within ${miles} miles; the nearest is ${near < 1 ? "under 1 mile" : `${Math.round(near)} mile${Math.round(near) === 1 ? "" : "s"}`} away.`
-    : `No tested well in this aquifer within ${miles} miles${far ? `; the nearest is ${Math.round(near)} miles away` : ""}.`, storageText = STORAGE[group] ?? SAND_STORAGE;
+  // The map counts wells with a yield test. The distance is to the nearest well of any test, a published aquifer test too, so it can be
+  // inside the limit where the count is 0 (or a fraction of a mile past it). Then the distance alone is said, not "none within 25 miles".
+  const inside = far && Math.round(near) <= miles, away = near < 1 ? "under 1 mile" : `${Math.round(near)} mile${Math.round(near) === 1 ? "" : "s"}`;
+  const tests = n > 0 ? `${n} tested well${n === 1 ? "" : "s"} in this aquifer within ${miles} miles; the nearest is ${away} away.`
+    : inside ? `The nearest tested well in this aquifer is ${away} away.`
+    : `No tested well in this aquifer within ${miles} miles${far ? `; the nearest is ${away} away` : ""}.`, storageText = STORAGE[group] ?? SAND_STORAGE;
   const evidence = given.length ? { rating, rated: false, word: "Your value", label: "Your own value, not checked by this tool", why: typedNote(given, storageText, leaks), typed: given, scale: `The map's own evidence here is ${words.word.toLowerCase()}, ${rating} on the DNR county workbook's scale, where 1 is strongest.` }
     : { rating, rated: true, word: words.word, label: words.label, why: tests, typed: [], scale: `${rating} on the DNR county workbook's scale, where 1 is strongest` };
-  evidence.text = given.length ? `Evidence: ${evidence.why.charAt(0).toLowerCase()}${evidence.why.slice(1)}` : `Evidence: ${words.word.toLowerCase()}. ${n > 0 ? `${n} tested well${n === 1 ? "" : "s"} in this aquifer.` : "No tested well in this aquifer nearby."}`;
-  evidence.measured = given.includes("T") ? "How easily water moves: your value." : n > 0 ? `How easily water moves: ${n} tested well${n === 1 ? "" : "s"} within ${miles} miles.` : "How easily water moves: no well was tested nearby.";
+  evidence.text = given.length ? `Evidence: ${evidence.why.charAt(0).toLowerCase()}${evidence.why.slice(1)}` : `Evidence: ${words.word.toLowerCase()}. ${n > 0 ? `${n} tested well${n === 1 ? "" : "s"} in this aquifer.` : inside ? `The nearest tested well in this aquifer is ${away} away.` : "No tested well in this aquifer nearby."}`;
+  evidence.measured = given.includes("T") ? "How easily water moves: your value." : n > 0 ? `How easily water moves: ${n} tested well${n === 1 ? "" : "s"} within ${miles} miles.` : inside ? `How easily water moves: the nearest tested well is ${away} away.` : "How easily water moves: no well was tested nearby.";
   evidence.not_measured = [...(given.includes("S") ? [] : [storageText.replace(/^Storage: /, "Storage was not measured here: ")]), ...(leaks && !given.includes("leakance") ? ["Leakage was not measured here: it comes from regional models."] : [])];
   const sources = [];
   if (source) sources.push({ kind: n > 0 ? "well_tests" : "map", text: `${source.title}: ${source.used}`, n: n || null, near_mi: far ? +near.toFixed(1) : null, far_mi: n > 0 ? miles : null, link: source.link });
@@ -148,8 +152,13 @@ const STORAGE = {
 // result.mgs_method (worst case, central value and range, rating and site-test check); where a county has no row for the
 // aquifer the well uses, the statewide map's values stand in, and the result says so.
 
-/** Where loadSite finds the county values file. It is made by pipeline/drawdown_values and never edited by hand. */
+/** The county values file, every county in it. It is made by pipeline/drawdown_values and never edited by hand. */
 export const VALUES_PATH = "data/values/county_values.json";
+/**
+ * The same file cut to one county, which is what loadSite opens (the whole file is over a megabyte). Made by
+ * tools/make_slim_files.mjs. With no county (outside Missouri) it is a file with no rows.
+ */
+export const countyFile = (county) => `data/county_values/${bareCounty(county).replace(/[^a-z]+/g, "_") || "none"}.json`;
 
 /**
  * A workbook note in plain case for the screens. The workbook shouts two things: "DISAGREEMENT: the local tests are 0.27
@@ -174,10 +183,10 @@ export function plainNote(text) {
 }
 
 /** A county name as the file and the county map both can match: "St. Louis County" and "St. Louis" agree. */
-const bareCounty = (name) => String(name ?? "").replace(/ County$/i, "").trim().toLowerCase();
+function bareCounty(name) { return String(name ?? "").replace(/ County$/i, "").trim().toLowerCase(); }
 
 /**
- * The county values file cut to one county, for loadSite. file: the parsed values file, or null when it could not be
+ * One county's values, for loadSite. file: a parsed values file (countyFile, or the whole one), or null when it could not be
  * opened. county: the county the point is in ("Vernon"), or null outside Missouri.
  * Returns { available, from, title, values_version, reviewed, rules, rules_mismatch, rows, note }. Each row keeps every
  * field of the file and adds two the screens already read: evidence ("2 Well tests (3 or more)") and source_ids

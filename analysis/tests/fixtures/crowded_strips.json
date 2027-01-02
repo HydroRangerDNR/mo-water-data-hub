@@ -1,0 +1,206 @@
+{
+ "Hermann": {
+  "upstream_mi": 30,
+  "downstream_mi": 30,
+  "river_name": "Missouri River",
+  "items": [
+   {
+    "river_mi": -15.022,
+    "kind": "dam",
+    "label": "Paradise Lake Dam",
+    "detail": "Dam record MO30914"
+   },
+   {
+    "river_mi": 0,
+    "kind": "site",
+    "label": "Site",
+    "detail": "This amount: 1.55 cfs"
+   },
+   {
+    "river_mi": 0.0,
+    "kind": "gage",
+    "label": "Missouri River at Hermann, MO",
+    "detail": "45,300 cfs on Dec 30, 2026"
+   },
+   {
+    "river_mi": 11.397,
+    "kind": "dam",
+    "label": "Bottermueller Structure",
+    "detail": "Dam record MO50790"
+   },
+   {
+    "river_mi": 15.482,
+    "kind": "dam",
+    "label": "Baudendistel Dam",
+    "detail": "Dam record MO32063"
+   },
+   {
+    "river_mi": 18.162,
+    "kind": "dam",
+    "label": "Kopmann Farms - Field #N1",
+    "detail": "Dam record MO51504"
+   },
+   {
+    "river_mi": 29.501,
+    "kind": "gage",
+    "label": "Missouri River at Washington, MO",
+    "detail": "50,000 cfs on Dec 30, 2026"
+   }
+  ],
+  "joins": [],
+  "upstream_traced_mi": 29.999999860849798,
+  "amount_cfs": 1.5472283724550027
+ },
+ "St. Louis": {
+  "upstream_mi": 30,
+  "downstream_mi": 30,
+  "river_name": "Mississippi River",
+  "items": [
+   {
+    "river_mi": -29.3,
+    "kind": "power_plant",
+    "label": "Sioux",
+    "detail": "Withdrawal 650.4 million gal/day (2024)"
+   },
+   {
+    "river_mi": -20.77,
+    "kind": "dam",
+    "label": "Melvin Price Locks and Dam",
+    "detail": "Dam record IL50077"
+   },
+   {
+    "river_mi": -20.206,
+    "kind": "dam",
+    "label": "Dynegy /Wood River West Ash Disposal Pond Dam",
+    "detail": "Dam record IL50281"
+   },
+   {
+    "river_mi": -2.708,
+    "kind": "dam",
+    "label": "Venice Station Old Ash Pond",
+    "detail": "Dam record IL50704"
+   },
+   {
+    "river_mi": -2.458,
+    "kind": "power_plant",
+    "label": "Venice",
+    "detail": "Withdrawal not available"
+   },
+   {
+    "river_mi": -1.902,
+    "kind": "dam",
+    "label": "Venice Station New Ash Pond",
+    "detail": "Dam record IL50703"
+   },
+   {
+    "river_mi": -0.503,
+    "kind": "power_plant",
+    "label": "Trigen St. Louis",
+    "detail": "Withdrawal not available"
+   },
+   {
+    "river_mi": -0.022,
+    "kind": "gage",
+    "label": "Mississippi River at St. Louis, MO",
+    "detail": "143,000 cfs on Dec 30, 2026"
+   },
+   {
+    "river_mi": 0,
+    "kind": "site",
+    "label": "Site",
+    "detail": "This amount: 1.55 cfs"
+   },
+   {
+    "river_mi": 26.874,
+    "kind": "dam",
+    "label": "Teamsters Dam",
+    "detail": "Dam record MO30129"
+   },
+   {
+    "river_mi": 27.313,
+    "kind": "dam",
+    "label": "Schaefer Lake Dam",
+    "detail": "Dam record MO31964"
+   }
+  ],
+  "joins": [],
+  "upstream_traced_mi": 30.00000000016316,
+  "amount_cfs": 1.5472283724550027
+ },
+ "Labadie": {
+  "upstream_mi": 30,
+  "downstream_mi": 30,
+  "river_name": "Missouri River",
+  "items": [
+   {
+    "river_mi": -28.345,
+    "kind": "dam",
+    "label": "Bottermueller Structure",
+    "detail": "Dam record MO50790"
+   },
+   {
+    "river_mi": -24.285,
+    "kind": "dam",
+    "label": "Baudendistel Dam",
+    "detail": "Dam record MO32063"
+   },
+   {
+    "river_mi": -21.611,
+    "kind": "dam",
+    "label": "Kopmann Farms - Field #N1",
+    "detail": "Dam record MO51504"
+   },
+   {
+    "river_mi": -10.291,
+    "kind": "gage",
+    "label": "Missouri River at Washington, MO",
+    "detail": "50,000 cfs on Dec 30, 2026"
+   },
+   {
+    "river_mi": -0.583,
+    "kind": "dam",
+    "label": "Ash Pond Dike-North-(Dry)",
+    "detail": "Dam record MO30783"
+   },
+   {
+    "river_mi": -0.322,
+    "kind": "power_plant",
+    "label": "Labadie",
+    "detail": "Withdrawal 1,196.6 million gal/day (2024)"
+   },
+   {
+    "river_mi": -0.243,
+    "kind": "gage",
+    "label": "Missouri River near Labadie, MO",
+    "detail": "49,300 cfs on Dec 30, 2026"
+   },
+   {
+    "river_mi": 0,
+    "kind": "site",
+    "label": "Site",
+    "detail": "This amount: 1.55 cfs"
+   },
+   {
+    "river_mi": 1.139,
+    "kind": "dam",
+    "label": "Berg Pond Lake Dam",
+    "detail": "Dam record MO40188"
+   },
+   {
+    "river_mi": 1.608,
+    "kind": "dam",
+    "label": "Hickory Lake Dam",
+    "detail": "Dam record MO32042"
+   },
+   {
+    "river_mi": 29.019,
+    "kind": "gage",
+    "label": "Missouri River at St. Charles, MO",
+    "detail": "52,200 cfs on Dec 30, 2026"
+   }
+  ],
+  "joins": [],
+  "upstream_traced_mi": 30.000000285724994,
+  "amount_cfs": 1.5472283724550027
+ }
+}

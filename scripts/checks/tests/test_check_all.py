@@ -8,12 +8,15 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from . import helpers
 
-# The 13 checks of ARCHITECTURE.md section 10, in its order, and packet-tests beside the other Node.js tests: 14.
+# The 13 checks of ARCHITECTURE.md section 10, in its order, packet-tests beside the other Node.js tests, and the two
+# added in version 1.2: 16.
 NAMES = ["pipeline-tests", "analysis-offline-tests", "engine-tests", "packet-tests", "rules-tests", "golden-cases",
-         "disclaimers", "agreement", "no-em-dash", "file-size", "offline-exclusions", "privacy", "links", "methods-page"]
+         "disclaimers", "agreement", "no-em-dash", "file-size", "offline-exclusions", "privacy", "links", "methods-page",
+         "browser-tests", "v12-coverage"]
 BASH = shutil.which("bash")
 GIT = shutil.which("git")
 
@@ -54,7 +57,7 @@ class CheckAll(unittest.TestCase):
                               capture_output=True, text=True, timeout=120)
         return proc.returncode, proc.stdout + proc.stderr
 
-    def test_list_names_the_14_checks_in_order(self):
+    def test_list_names_the_16_checks_in_order(self):
         code, output = self.run_all("--list")
         self.assertEqual(code, 0)
         self.assertEqual([line.split()[0] for line in output.splitlines() if line.strip()], NAMES)
@@ -66,8 +69,8 @@ class CheckAll(unittest.TestCase):
     def test_all_pass(self):
         code, output = self.run_all()
         self.assertEqual(code, 0, output)
-        self.assertEqual(len(re.findall(r"^PASS  ", output, re.M)), 14)
-        self.assertIn("14 checks: 14 PASS, 0 FAIL, 0 SKIP.", output)
+        self.assertEqual(len(re.findall(r"^PASS  ", output, re.M)), 16)
+        self.assertIn("16 checks: 16 PASS, 0 FAIL, 0 SKIP.", output)
         self.assertIn("        - a detail line", output)
 
     def test_one_fail_stops_the_push_but_all_still_run(self):
@@ -115,6 +118,17 @@ class CheckAll(unittest.TestCase):
         code, output = self.run_all("--fast")
         self.assertEqual(code, 2)
         self.assertIn("Unknown option: --fast", output)
+
+    def test_the_hooks_own_git_settings_do_not_reach_the_checks(self):
+        # Git sets these for a hook. With them, the practice repositories of some tests would write to this repository.
+        (self.root / "scripts/checks/links.py").write_text(
+            "import os\nleft = [n for n in ('GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE', 'GIT_PREFIX') if n in os.environ]\n"
+            "print('FAIL: left ' + ' '.join(left) if left else 'PASS: none left')\nraise SystemExit(1 if left else 0)\n", encoding="utf-8")
+        hook = {"GIT_DIR": str(self.root / ".git"), "GIT_INDEX_FILE": str(self.root / ".git/index"), "GIT_WORK_TREE": str(self.root), "GIT_PREFIX": ""}
+        with mock.patch.dict(os.environ, hook):
+            code, output = self.run_all("--only", "links")
+        self.assertEqual(code, 0, output)
+        self.assertIn("none left", output)
 
     def test_runs_from_a_sub_folder(self):
         (self.root / "site").mkdir()

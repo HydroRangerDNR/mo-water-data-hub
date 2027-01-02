@@ -42,7 +42,8 @@ function roomyStyle(point, W, H) {
 /** Draws the basemap off screen. Gives two pictures: src, the whole map, and names, only its words on clear ground, to lay over the wells so they stay readable. */
 export async function photograph(point, W, H, sharp = 3) {
   const maplibre = await loadLibrary(), holder = document.createElement("div"); holder.style.cssText = `position:fixed;left:-9999px;top:0;width:${W}px;height:${H}px`; document.body.append(holder);
-  const map = new maplibre.Map({ container: holder, style: roomyStyle(point, W, H), center: [point.lon, point.lat], zoom: frame(point, W, H).zoom, interactive: false, attributionControl: false, pixelRatio: sharp, fadeDuration: 0, canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true } });
+  // Map tiles are never asked for again when they expire (refreshExpiredTiles): the map software's timers for that keep a removed map in memory.
+  const map = new maplibre.Map({ refreshExpiredTiles: false, container: holder, style: roomyStyle(point, W, H), center: [point.lon, point.lat], zoom: frame(point, W, H).zoom, interactive: false, attributionControl: false, pixelRatio: sharp, fadeDuration: 0, canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true } });
   try {
     await new Promise((done) => { const late = setTimeout(done, 75000); map.once("idle", () => { clearTimeout(late); done(); }); });          // a slow machine gets time to load every road and river
     const take = async (...how) => { const picture = new Image(); picture.src = map.getCanvas().toDataURL(...how); await picture.decode(); return picture.src; }, src = await take("image/jpeg", 0.93);

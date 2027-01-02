@@ -16,6 +16,7 @@
 .deep-normal .n-draw .bar-name { fill: var(--ink); font-size: 14px; } .deep-normal .n-draw .bar-value { fill: var(--ink); font: 400 21px var(--dp-serif); font-weight: 700; } .deep-normal .n-draw .bar-none { fill: var(--ink-2); font-size: 14px; font-style: italic; } .deep-normal .n-draw .key-name { font-size: 13px; } .deep-normal .n-draw .key-value { font-size: 14px; font-weight: 700; fill: var(--ink); }
 .deep-normal .years button { position: absolute; border-radius: 0; cursor: pointer; } .deep-normal .years button:focus-visible { outline: 3px solid var(--water); outline-offset: 1px; z-index: 2; }
 .deep-normal .n-year { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s4); align-items: start; margin-top: var(--s3); } .deep-normal .n-year p { font-size: var(--t-body); line-height: 1.45; min-height: 2.9em; padding-top: 4px; } .deep-normal .n-year b { font-weight: 700; }
+.deep-normal .n-year button[aria-disabled=true] { opacity: .45; cursor: default; }
 .deep-normal figcaption { max-width: 86ch; }
 
 /* Four facts from the record, each under a hairline */

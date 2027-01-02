@@ -1,11 +1,13 @@
 // The arithmetic behind the map and section: how far to look, how deep to draw, and the drop at any spot.
 // Drops come from the engine's result. Where a river, a valley wall or a second well makes the drop differ by
-// direction, the engine's own formula gives the shape and the result's numbers set its size.
+// direction, the engine's own formula gives the shape and the result's numbers set its size. Where the DNR county workbook's
+// central value leads the screen (lead.js), the drop here is that run's too, so this view and the big number are one answer.
 import { drawdown } from "../../engine/drawdown.js";
 import { layersAt } from "../../engine/column.js";
 import { placeAlong, feetFrom, milesBetween } from "../../engine/site.js";
 import { dropsOnDay } from "../../engine/assess.js";
 import { curveOf, readCurve as readPage } from "./block.js";      // the page and this view must read the same number
+import { leadOf, leadCurve } from "./lead.js";
 
 /** Drop at a distance. Same reading as the rest of the page; closer in than the curve starts, it goes on rising at the same rate. */
 export function readCurve(mi, list, at) { return at >= mi[0] ? readPage(mi, list, at) : Math.max(list[0], list[0] + (list[1] - list[0]) * Math.log(at / mi[0]) / Math.log(mi[1] / mi[0])); }
@@ -18,8 +20,8 @@ const STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 5
 export const stepUnder = (v) => [...STEPS].reverse().find((s) => s <= v) ?? STEPS[0];
 
 /** How many miles each way to show first. In sand and gravel, 1½ to 5 miles: as far as the high estimate matters. In rock, 5 miles, or 10 on a wide screen where the drop still passes a foot at 5. */
-export function firstSpan(result, wide) {
-  const c = result?.profile?.mi?.length ? curveOf(result) : null; if (!c) return SPANS[2].half;
+export function firstSpan(result, wide, field) {
+  const c = result?.profile?.mi?.length ? field.curve : null; if (!c) return SPANS[2].half;
   if (["ALV", "DRF", "BVD", "WLX", "MCN"].includes(result.well?.group)) return (SPANS.find((q) => readCurve(c.mi, c.p90, q.half) < 0.1) ?? SPANS[2]).half;
   return wide && readCurve(c.mi, c.p50, 5) >= 1 ? SPANS[3].half : SPANS[2].half;
 }
@@ -34,11 +36,10 @@ export function depthToShow(scenario, result, wells) {
 
 /** How far off the cut line a well may be and still be drawn on the section: close where wells are many, wide where few. */
 export function corridor(places, half) {
-  for (const off of [5, 2, 1, 0.5, 0.25, 0.1]) {
-    let most = 0;
-    for (let b = 0; b < 180; b += 20) { let n = 0; for (const p of places) { const u = p.e * Math.sin(b * RAD) + p.n * Math.cos(b * RAD), v = -p.e * Math.cos(b * RAD) + p.n * Math.sin(b * RAD); if (Math.abs(u) <= half && Math.abs(v) <= off) n++; } most = Math.max(most, n); }
-    if (most <= 34 || off === 0.1) return off;
-  }
+  const aside = [];                          // for each of nine directions of the line: how far from it every well in the span stands
+  for (let b = 0; b < 180; b += 20) { const sn = Math.sin(b * RAD), cs = Math.cos(b * RAD); aside.push(places.filter((p) => Math.abs(p.e * sn + p.n * cs) <= half).map((p) => Math.abs(-p.e * cs + p.n * sn))); }
+  for (const off of [5, 2, 1, 0.5, 0.25]) if (aside.every((list) => list.filter((v) => v <= off).length <= 34)) return off;
+  return 0.1;
 }
 
 /** Miles east and north of the pumping well. */
@@ -87,17 +88,18 @@ const waterLines = (result) => (result.method?.draw_lines ?? linesOf(result)).ma
 export const linesOf = (result) => (result.method?.boundaries ?? []).map((b) => ({ ...b, x: b.distance_ft * Math.sin(b.toward_deg * RAD), y: b.distance_ft * Math.cos(b.toward_deg * RAD), bearing_deg: b.runs_deg }));
 
 /**
- * The drop everywhere on one day. Returns { round, at(bearing, miles), edge(bearing), reach(bearing, feet) }.
- * round = true when the drop is the same in every direction.
+ * The drop everywhere on one day. Returns { round, at(bearing, miles), edge(bearing), reach(bearing, feet), lead }.
+ * round = true when the drop is the same in every direction. lead = the county run it follows (lead.js), or null when it
+ * follows the statewide map: no county row leads, or its run cannot be worked out for that day.
  */
 export function dropField(result, site, day) {
-  const { days, others = [], rate_gpd } = result.scenario, last = day === days, now = last ? null : dropsOnDay(result, site, day), p = curveOf(result);
-  const read = last ? p : curveOf(now), along = (mi) => readCurve(read.mi, read.p50, mi), lines = waterLines(result), bank = linesOf(result), round = !lines.length && !others.length;
+  const { days, others = [], rate_gpd } = result.scenario, last = day === days, now = last ? null : dropsOnDay(result, site, day), first = leadOf(result), run = first && leadCurve(result, site, first, last ? null : day), lead = run ? first : null;
+  const p = lead ? leadCurve(result, site, lead) : curveOf(result), read = run ?? (last ? p : curveOf(now)), along = (mi) => readCurve(read.mi, read.p50, mi), lines = waterLines(result), bank = linesOf(result), round = !lines.length && !others.length;
   const nearest = (list) => (b) => { let best = { mi: Infinity }; for (const l of list) { const c = Math.cos((b - l.toward_deg) * RAD); if (c > 1e-6 && l.distance_ft / c / 5280 < best.mi) best = { mi: l.distance_ft / c / 5280, line: l }; } return best; };
   const edge = nearest(lines), shore = nearest(bank);                    // where the drop ends, and where the river or wall itself is
   let at = (b, mi) => along(mi), cells = null;
   if (!round && day > 0) {
-    const aquifer = { T: result.values.T.p50, S: result.values.S.p50, leakance: result.values.leakance?.p50 ?? null }, axis = result.profile.bearing_deg ?? 90, spots = [];
+    const aquifer = lead ? { T: lead.central.T, S: lead.central.S, leakance: lead.central.leakance ?? null } : { T: result.values.T.p50, S: result.values.S.p50, leakance: result.values.leakance?.p50 ?? null }, axis = result.profile.bearing_deg ?? 90, spots = [];
     for (const mi of RADII) spots.push({ x: mi * 5280 * Math.sin(axis * RAD), y: mi * 5280 * Math.cos(axis * RAD) });
     for (let i = 0; i < TURNS; i++) { const a = i * 2 * Math.PI / TURNS; const end = edge(a / RAD).mi * 0.998; for (const mi of RADII) { const m = Math.min(mi, end) * 5280; spots.push({ x: m * Math.sin(a), y: m * Math.cos(a) }); } }      // past a river or wall, the value at its edge stands in
     const wells = [{ x: 0, y: 0, gpm: rate_gpd / 1440, startDay: 0, stopDay: days }, ...others.map((o) => ({ ...feetFrom(site.point, o), gpm: o.rate_gpd / 1440, startDay: 0, stopDay: days }))];
@@ -116,7 +118,22 @@ export function dropField(result, site, day) {
     const end = Math.min(edge(b).mi, 30); if (!(day > 0) || at(b, 0.004) < ft) return 0; if (at(b, end) >= ft) return end;
     let a = 0.004, z = end; for (let i = 0; i < 16; i++) { const m = Math.sqrt(a * z); at(b, m) > ft ? a = m : z = m; } return a;
   };
-  return { round, at, edge, shore, reach, cells, curve: p, along, inside: last ? result.capacity?.drop_at_well_ft?.p50 ?? null : now.inside_well_ft, neighbors: now && new Map(now.neighbors.map((d) => [d.id, d.p50])) };
+  return { round, at, edge, shore, reach, cells, lead, curve: p, along, inside: last ? result.capacity?.drop_at_well_ft?.p50 ?? null : now.inside_well_ft, neighbors: now && new Map(now.neighbors.map((d) => [d.id, d.p50])) };
+}
+
+let kept = null;
+/**
+ * The pinned answer's drop at (bearing, miles), for its dashed line in the drawings. Worked out once per pin. It follows
+ * the run its big number followed, so a pinned answer that is also the present one lies on the present line. Nothing drops
+ * past a river or wall. Where the drop is the same all round, the line stays level closer in than its curve starts (0.05
+ * mile), as the present line does.
+ */
+export function pinnedDrop(pinned) {
+  if (kept?.pinned !== pinned) {
+    const field = dropField(pinned.result, pinned.site, pinned.scenario.days);
+    kept = { pinned, at: (bearing, mi) => (mi > field.edge(bearing).mi ? 0 : field.at(bearing, field.round ? Math.max(0.05, mi) : mi)) };
+  }
+  return kept.at;
 }
 
 /** Up to four drops worth coloring, whose edges fit in the view on the day pumping stops. */

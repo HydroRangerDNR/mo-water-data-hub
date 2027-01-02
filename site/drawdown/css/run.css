@@ -1,8 +1,8 @@
-/* The review packet and run receipt tools of Plate 8 (js/run/receipt-bridge.js), in the D1 look: the button under
+/* The review packet and run receipt tools of Drawdown (js/run/receipt-bridge.js), in the D1 look: the button under
    the answer, and the panel of a reopened run under the sentence with its side-by-side re-check.
    Loaded by receipt-bridge.js with its own link, so it stays on whichever screen shows; every rule is scoped to
    .rt (the button) or .rt-open (the panel). The comparison table's own rules come from the shared packet
-   stylesheet (packet/packet.css, section 4, all scoped to .rc); the ones below set it in Plate 8's inks.
+   stylesheet (packet/packet.css, section 4, all scoped to .rc); the ones below set it in Drawdown's inks.
    One spacing scale: 4, 8, 12, 16, 24, 32, 48. Every word on screen is 11 px or more.
    Owner: survey-packet. */
 @import url("../../packet/packet.css");
@@ -56,7 +56,7 @@
 .rt-open .rt-table tbody th { width: 55%; font-weight: 600; }
 .rt-open .rt-table td { font-variant-numeric: tabular-nums; }
 
-/* The comparison (packet/recheck.js) in Plate 8's inks. A changed row still says "Changed" in bold words and keeps
+/* The comparison (packet/recheck.js) in Drawdown's inks. A changed row still says "Changed" in bold words and keeps
    its heavy left edge, so the change never rests on color. */
 .rt-open .rc { margin: 0; }
 .rt-open .rc__title { font: 700 19px/1.3 var(--serif, Georgia, serif); }

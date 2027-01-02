@@ -9,14 +9,14 @@ WHAT THIS IS
 A copy of the Missouri Water Data Hub website (lakes, streamflow,
 groundwater, drought and the site survey, with the background map)
 that runs on your own computer, with no internet connection needed.
-It uses public data only. Every plate is in it except Plate 8,
+It uses public data only. Every tab is in it except
 Drawdown (see NEEDS AN INTERNET CONNECTION below).
 
 Data in this copy: as of {{DATA_DATE}}
 This copy was made: {{PACKAGED_DATE}}
 
 The data stay as of that date. They are refreshed only when you
-download a new copy (a new copy is published every night), or when you
+download a new copy (a new copy is published several times a day), or when you
 use the website itself, or the website installed as an app, online.
 
 
@@ -48,11 +48,11 @@ in the browser until you start it again.
 
 
 NEEDS AN INTERNET CONNECTION
-Plate 8, Drawdown, and section 7.4 of the Site survey (drawdown) need
+Drawdown and the drawdown section of the Site survey need
 an internet connection. The drawdown tool and its data are not in this
-copy. Here, opening Plate 8 shows a short page that says so, and
-section 7.4 reads "Drawdown needs an internet connection; not
-available offline." Every other part of the site survey works here.
+copy. Here, opening Drawdown shows a short page that says so, and the
+survey's drawdown section reads "Drawdown needs an internet connection;
+not available offline." Every other part of the Site survey works here.
 To use them, open the Water Data Hub website with an internet
 connection.
 
@@ -67,7 +67,7 @@ GOOD TO KNOW
   hands out only the hub's own files, and sends nothing anywhere.
 - The line at the top right of the hub reads "Offline: data as of" and
   the date of the data in this copy.
-- The Site survey works offline, except its drawdown section (7.4).
+- The Site survey works offline, except its drawdown section.
   Its river trace and current flows come from live USGS and NOAA
   services: with an internet connection they work as usual; without
   one they read "not available".

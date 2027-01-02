@@ -1,7 +1,6 @@
 """
-Checks on the rivers file for the statewide map. If any check fails, the
-nightly job turns red and the new data is not saved, so the website keeps
-the last good copy.
+Checks on the rivers file for the statewide map. If any check fails, this
+source keeps its last good files.
 
   counts  - a sensible number of river lines, and the big rivers present
   fields  - only name and order; order a whole number, 5 or more except

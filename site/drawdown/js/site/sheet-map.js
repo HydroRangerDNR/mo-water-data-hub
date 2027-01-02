@@ -33,7 +33,8 @@ export async function makeMap(box, { force } = {}) {
     const [gl, { basemapStyle, prepareMapLibre }] = await Promise.all([loadMapLibre(), import("../../basemap/basemap.js")]); if (!prepareMapLibre.done) { prepareMapLibre(gl); prepareMapLibre.done = true; }
     const style = basemapStyle({ mode: "light", palette: PALETTE });
     for (const l of style.layers) if (l.id === "state-line") l.paint = { ...l.paint, "line-width": 0 };               // drawn on the plan instead, so it shows with and without this map
-    map = new gl.Map({ container: inner, style, center: [-92.5, 38.5], zoom: 6, interactive: false, attributionControl: false, fadeDuration: 0, pixelRatio: slow ? 1 : Math.min(2, devicePixelRatio), maxPitch: 0 });
+    // refreshExpiredTiles: no map tile is asked for again when it expires (the map software's timers for that keep a removed map in memory).
+    map = new gl.Map({ refreshExpiredTiles: false, container: inner, style, center: [-92.5, 38.5], zoom: 6, interactive: false, attributionControl: false, fadeDuration: 0, pixelRatio: slow ? 1 : Math.min(2, devicePixelRatio), maxPitch: 0 });
   } catch { inner.replaceChildren(); return plainMap(inner); }
   const size = (v) => { const side = Math.ceil(Math.hypot(v.w, v.h)) + 4, W = slow ? side : v.w, H = slow ? side : v.h; inner.style.cssText = `width:${W}px;height:${H}px;left:${(v.w - W) / 2}px;top:${(v.h - H) / 2}px`; map.resize(); };
   const show = () => { settle = 0; inner.style.transform = ""; drawnAt = view.bearing; map.jumpTo({ center: [view.lon, view.lat], zoom: zoomFor(view.S, view.lat), bearing: view.bearing - 90 }); };

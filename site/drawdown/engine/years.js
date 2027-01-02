@@ -4,7 +4,7 @@
 // A step that is n days old counts exactly what the main tool gives for n days of pumping, with the storage the main tool uses for n days. So one year here is the main tool's one year.
 // A year is 365 days; leap days are left out. Units: feet, days, gallons a minute.
 import { boundariesFor, groupOf, LOOSE_GROUPS } from "./method.js";
-import { RiverName } from "./names.js";
+import { RiverName, withCommas } from "./names.js";
 import { valuesFor } from "./values.js";
 import { openHole, restingLevel, UNCONFINED_SAND } from "./pumpedwell.js";
 import { prepareWell, capacityOf, layoutOf, listedNearby, ringBearing } from "./capacity.js";
@@ -190,27 +190,27 @@ function tested(p, holds, share) {
 }
 
 /** Feet as a reader expects them, by the main tool's rule. */
-const ft = (v) => (v < 0.01 ? "under 0.01" : v < 0.995 ? v.toFixed(2) : v < 9.95 ? v.toFixed(1) : Math.round(v).toLocaleString("en-US"));
+const ft = (v) => (v < 0.01 ? "under 0.01" : v < 0.995 ? v.toFixed(2) : v < 9.95 ? v.toFixed(1) : withCommas(Math.round(v)));
 const milesAway = (mi) => (mi === 0.25 ? "a quarter mile away" : mi === 0.5 ? "half a mile away" : `${+mi.toFixed(2)} mile${mi > 1 ? "s" : ""} away`), percent = (v) => (v >= 0.97 ? "nearly all" : `about ${Math.round(100 * v)}%`);
 
 /** Two drops as "12 to 22", or one number when they read the same. */
-const between = (a, b) => (ft(a) === ft(b) ? ft(b) : `${ft(Math.min(a, b))} to ${ft(Math.max(a, b))}`), count = (n) => n.toLocaleString("en-US");
+const between = (a, b) => (ft(a) === ft(b) ? ft(b) : `${ft(Math.min(a, b))} to ${ft(Math.max(a, b))}`), count = withCommas;
 
 /** The answer in plain sentences: the low points, where they are heading and why, what comes back, and the neighbors. */
 export function wordsFor(a) {
   const { years, all_year } = a.plan, [first, last] = [a.lows[0][0], a.lows[0][years - 1]], [head] = a.heading, fed = a.streams?.lows[0][years - 1], fedHead = a.streams?.heading[0], where = milesAway(a.at_mi), tiny = last.p50 < 0.01, one = years === 1, inYear = one ? "" : ` in year ${years}`;
   const low = tiny ? `The low point ${where} stays too small to measure (under 0.01 ft), ${one ? "all year" : `even in year ${years}`}.` : one ? `The low point ${where} is ${ft(last.p50)} ft down.` : `In year ${years} the low point ${where} is ${fed ? between(fed.p50, last.p50) : ft(last.p50)} ft down, against ${ft(first.p50)} ft in year 1.`;
   const share = `${a.holds === "river" ? `${RiverName(a.river)} gives` : "Water seeping down from the rock above gives"} ${percent(a.made_up)} of the water${inYear}`, slow = head.last_year_ft === null || head.last_year_ft < 0.005 ? "" : `, by ${ft(head.last_year_ft)} ft in the last year`;
-  const going = tiny ? "" : fed ? (one ? `With water from streams and springs it would be ${ft(fed.p50)} ft.` : `Streams and springs decide it. With the water they give up it ${fedHead.word === "falling" ? "falls more slowly" : fedHead.word === "level" ? "has leveled off" : "has nearly leveled off"} at ${ft(fed.p50)} ft. Without it nothing stops the drop.`)
-    : a.holds && head.word === "level" ? `It has leveled off. ${share}.` : a.holds && head.word === "nearly" ? `It has nearly leveled off, on its way to ${ft(head.end_ft)} ft. ${share}.` : a.holds && a.made_up >= 0.5 ? `It is still falling${slow}, and would settle near ${ft(head.end_ft)} ft. ${share}.` : a.holds ? `It is still falling${slow}. ${share}, not enough to stop it yet.` : one ? "" : `It keeps falling${slow}. Nothing in this method stops it.`;
+  const going = tiny ? "" : fed ? (one ? `With water from streams and springs it would be ${ft(fed.p50)} ft.` : `Streams and springs decide it. With the water they give up it ${fedHead.word === "falling" ? "falls more slowly" : fedHead.word === "level" ? "has leveled off" : "has nearly leveled off"} at ${ft(fed.p50)} ft. Without it ${a.bottom_year ? `the low point is at the bottom of the aquifer by year ${a.bottom_year}` : "nothing stops the drop"}.`)
+    : a.bottom_year ? (one ? "That is the bottom of the aquifer, so it falls no further." : `By year ${a.bottom_year} the low point is at the bottom of the aquifer, so it falls no further.`) : a.holds && head.word === "level" ? `It has leveled off. ${share}.` : a.holds && head.word === "nearly" ? `It has nearly leveled off, on its way to ${ft(head.end_ft)} ft. ${share}.` : a.holds && a.made_up >= 0.5 ? `It is still falling${slow}, and would settle near ${ft(head.end_ft)} ft. ${share}.` : a.holds ? `It is still falling${slow}. ${share}, not enough to stop it yet.` : one ? "" : `It keeps falling${slow}. Nothing in this method stops it.`;
   const late = !all_year && !tiny && last.day > (years - 1) * YEAR + a.plan.season + 0.5 ? " This far out the low comes after the pump stops." : "";
   const back = all_year || tiny ? "" : last.back_ft >= 0.95 * last.p50 ? "In the months off, nearly all of it comes back." : last.back_ft < 0.05 * last.p50 ? "Little of it comes back in the months off, because the drop here is still spreading." : `In the months off, ${ft(last.back_ft)} of the ${ft(last.p50)} ft comes back${one ? "." : `. In year 1 it was ${ft(first.back_ft)} of ${ft(first.p50)}.`}`;
-  const n = a.neighbors, limit = `${+a.limit_ft.toFixed(1)} ft (your number)`, pass = (k) => `${k === 0 ? "No" : count(k)} neighbor${k === 1 ? " passes" : "s pass"} ${limit}`, end = n && (n.last_low === null || n.last_low === n.last ? count(n.last) : `${count(n.last_low)} to ${count(n.last)}`), of = n && `of the ${count(n.counted)} estimated in this aquifer`;
+  const n = a.neighbors, limit = `${+a.limit_ft.toFixed(2)} ft (your number)`, pass = (k) => `${k === 0 ? "No" : count(k)} neighbor${k === 1 ? " passes" : "s pass"} ${limit}`, end = n && (n.last_low === null || n.last_low === n.last ? count(n.last) : `${count(n.last_low)} to ${count(n.last)}`), of = n && `of the ${count(n.counted)} estimated in this aquifer`;
   const wells = !n ? "" : !n.counted ? "No neighbor on record is reached in this aquifer." : n.counted === 1 ? `The one neighbor in this aquifer ${n.last ? `passes ${limit}${n.first ? "" : ` by year ${years}`}` : `does not pass ${limit}`}.`
     : one ? `${pass(n.first)}, ${of}.` : n.first === 0 && n.last === 0 ? `No neighbor passes ${limit} in year 1 or in year ${years}, ${of}.` : `${pass(n.first)} in year 1, and ${end} in year ${years}, ${of}.`;
   const second = !a.second ? "" : `Two sources disagree about the rock here. With the rock values of ${a.second.source}, the low point is ${a.second.last_low && !one ? between(a.second.last_low.p50, a.second.last.p50) : ft(a.second.last.p50)} ft${one ? "" : `${inYear}, against ${ft(a.second.first.p50)} ft in year 1`}.`;
   return { low, going, back: back + late, wells, second, range: tiny && last.p90 < 0.01 ? "" : `The likely range${inYear}${fed ? ", counting both," : ""} is ${ft(fed ? Math.min(fed.p10, last.p10) : last.p10)} to ${ft(last.p90)} ft.`,
-    sealed: a.sealed && !tiny ? `If no water came down from the rock above, ${one ? "it" : `year ${years}`} would be ${ft(a.sealed.p50)} ft.` : "", bottom: a.at_bottom ? "At the high end of the range the aquifer is drawn down to its bottom, so the drop stops there." : "", tested: a.tested.text };
+    sealed: a.sealed && !tiny ? `If no water came down from the rock above, ${one ? "it" : `year ${years}`} would be ${ft(a.sealed.p50)} ft.` : "", bottom: a.at_bottom && !a.bottom_year ? "At the high end of the range the aquifer is drawn down to its bottom, so the drop stops there." : "", tested: a.tested.text };
 }
 
 // ---- the answer --------------------------------------------------------------------------------------------------
@@ -224,7 +224,7 @@ export function* followYears(result, site, wanted, at_mi = result?.headline?.at_
   const { p, steps, streams } = prepare(result, site, plan, at_mi); if (p.refused) return { ok: false, plan, why: p.refused };
   const main = yield* track(steps, plan), source = p.values.leakance ? "leakage" : p.river ? "river" : null, share = source ? madeUp(p, plan) : 0, end = source ? inTheEnd(steps, main.season_end, plan) : [null, null], holds = share >= 0.1 ? source : null; yield;
   const answer = { ok: true, plan, at_mi, far_mi: FAR_MI, wells: p.count, limit_ft: p.s.limit_ft, days: main.days, series: main.series, lows: main.lows, holds, made_up: share, river: p.river?.name ?? null, heading: [0, 1].map((i) => headingOf(main.lows[i], end[i], holds)), tested: tested(p, holds, share),
-    at_bottom: main.lows[0][years - 1].p90 >= p.cap * 0.999, streams: null, second: null, sealed: null, neighbors: null };
+    at_bottom: main.lows[0][years - 1].p90 >= p.cap * 0.999, bottom_year: main.lows[0].find((l) => l.p50 >= p.cap * 0.999)?.year ?? null, streams: null, second: null, sealed: null, neighbors: null };
   if (streams) { const fed = yield* track(streams, plan), last = inTheEnd(streams, fed.season_end, plan); answer.streams = { series: fed.series, lows: fed.lows, heading: [0, 1].map((i) => headingOf(fed.lows[i], last[i], "streams")) }; }
   yield { answer };
   if (p.values.second_T) { answer.second = { source: p.values.second_T.source === 2 ? "USGS Professional Paper 1305" : "the USGS Ozark model", first: lastLow(p, plan, at_mi, "second", 1), last: lastLow(p, plan, at_mi, "second"), last_low: streams ? lastLow(p, plan, at_mi, "second", years, true) : null }; yield { answer }; }

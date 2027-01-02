@@ -1,34 +1,39 @@
 """
 Checks on the governor's drought orders (drought_declarations.json). If any
-check fails, the nightly job turns red and the new data is not saved, so
-the website keeps the last good copy.
+check fails, this source keeps its last good files.
 
-  published - the published file is the hand-kept list, unchanged, with
-              its checked time and metadata, and it passes every check
+  published - the published file is the hand-kept list, unchanged but for
+              orders that have ended since, with its checked time and
+              metadata, and it passes every check. (When the list has a
+              mistake, the last good file is kept and is not compared with it.)
   counts    - each order's county list has the number of counties the
               order itself states (53, 60, 88, 85 plus the City of St.
               Louis, and those plus 21)
   fields    - every record has the contract's fields; ids, dates, status
               words, web addresses and the section 44.100 flag are valid
-  checker   - the checks catch each kind of mistake (made-up bad records)
+  checker   - the checks catch each kind of mistake. These tests use made-up
+              orders (samples/drought_declarations.json), so a mistake or a new
+              order in the real list never fails them
   new-order look - the governor's list is read correctly, and a failed
               look costs nothing but a log line
-  nightly   - the source is in the nightly list, so build_all runs it
+  run list  - the source is on the list, so build_all runs it
 """
 
 import copy
 import io
 import unittest
 from datetime import date
+from pathlib import Path
 from unittest import mock
 
 from pipeline.reference_check import load_reference
-from pipeline.source_tools import central_today
 from pipeline.sources import ALL_SOURCES, drought_declarations as source
-from pipeline.tests.helpers import age_days, load
+from pipeline.tests.helpers import age_days, download_day, load, sample, skip_if_kept
 
-# A fixed "today" for the made-up mistakes below, so they never depend on the calendar.
+# Made-up orders, and the day the tests below judge them on. Neither depends on the real list or the calendar.
+SAMPLE_FILE = "drought_declarations.json"
 TODAY = date(2026, 12, 22)
+EDITED = "the list was edited; publish it with: python -m pipeline.build_all drought_declarations"
 
 
 class TestPublishedFile(unittest.TestCase):
@@ -36,14 +41,20 @@ class TestPublishedFile(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.data = load(source.OUTPUT_FILE)
-        cls.reference = load_reference(source.REFERENCE_FILE)
         cls.counties = source.county_codes()
         cls.by_id = {d["id"]: d for d in cls.data["declarations"]}
 
     def test_same_as_hand_kept_list(self):
-        self.assertEqual(self.data["declarations"], self.reference["declarations"])
-        self.assertEqual(self.data["as_of"], self.reference["as_of"])
-        self.assertEqual(self.data["note"], self.reference["note"])
+        skip_if_kept(self, self.data)
+        reference = load_reference(source.REFERENCE_FILE)
+        # After an edit, first what is wrong with the list (if anything), then that it is not published yet.
+        today = source.central_today()
+        self.assertEqual(source.validate(source.with_ended_orders_expired(reference, today)[0], self.counties, today), [])
+        self.assertTrue(source.is_published(), EDITED)
+        on_that_day, _ = source.with_ended_orders_expired(reference, download_day(self.data))
+        self.assertEqual(self.data["declarations"], on_that_day["declarations"])
+        self.assertEqual(self.data["as_of"], reference["as_of"])
+        self.assertEqual(self.data["note"], reference["note"])
         self.assertEqual(self.data["metadata"]["record_count"], len(self.data["declarations"]))
 
     def test_checked_recently(self):
@@ -51,8 +62,9 @@ class TestPublishedFile(unittest.TestCase):
         self.assertEqual(self.data["checked"], self.data["metadata"]["retrieved_utc"])
 
     def test_passes_every_check(self):
-        # Judged against today's date in Missouri, as the nightly build does.
-        self.assertEqual(source.validate(self.data, self.counties, central_today()), [])
+        # Judged by the day the list was last checked. Each full run checks it
+        # against that morning's date, and stops if an order has ended since.
+        self.assertEqual(source.validate(self.data, self.counties, download_day(self.data)), [])
 
     def test_contract_fields(self):
         for record in self.data["declarations"]:
@@ -78,12 +90,17 @@ class TestPublishedFile(unittest.TestCase):
             self.assertEqual(len(self.by_id[order_id]["area"]), count, order_id)
         self.assertIn("St. Louis city", self.by_id["EO 25-29"]["area"])
 
+    def test_later_counties_match_the_orders(self):
+        levels = {order["id"]: order["later_counties_from"] for order in self.data["declarations"] if order["id"] <= "EO 26-09"}
+        self.assertEqual({order_id: level for order_id, level in levels.items() if level},
+                         {"EO 22-04": 2, "EO 23-05": 1, "EO 24-13": 1, "EO 25-29": 1, "EO 25-34": 1, "EO 26-09": 1})
+
     def test_extension_chain(self):
         self.assertEqual(self.by_id["EO 26-09"]["extends"], "EO 25-34")
         self.assertEqual(self.by_id["EO 25-34"]["extends"], "EO 25-29")
         self.assertEqual(self.by_id["EO 23-05"]["extended_by"], ["EO 23-10", "EO 24-05"])
 
-    def test_in_nightly_list(self):
+    def test_on_the_run_list(self):
         self.assertIn(source, ALL_SOURCES)
 
 
@@ -92,7 +109,7 @@ class TestChecker(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.good = load_reference(source.REFERENCE_FILE)
+        cls.good = sample(SAMPLE_FILE)
         cls.counties = source.county_codes()
 
     def problems_after(self, change):
@@ -107,6 +124,16 @@ class TestChecker(unittest.TestCase):
     def test_bad_date(self):
         self.assertTrue(self.problems_after(lambda r: r.update(signed="07/21/2022")))
         self.assertTrue(self.problems_after(lambda r: r.update(expires="2022-02-30")))
+
+    def test_as_of_covers_every_order(self):
+        """The survey shows the orders in force on as_of, so an order added without moving it would be passed over in silence."""
+        document = {**copy.deepcopy(self.good), "as_of": "2026-12-20"}
+        document["declarations"][0]["verified"] = "2026-12-20"  # the other was verified on the 22nd
+        self.assertEqual(source.validate(document, self.counties, TODAY), [
+            "EO 90-02: verified on 2026-12-22, after as_of (2026-12-20); move as_of to the day the whole list was last checked"])
+        # Nor can the list have been checked on a day still to come.
+        document["as_of"] = "2027-12-22"
+        self.assertEqual(source.validate(document, self.counties, TODAY), ["the list: as_of 2027-12-22 is in the future"])
 
     def test_insecure_address(self):
         self.assertTrue(self.problems_after(lambda r: r.update(url="http://www.sos.mo.gov/")))
@@ -129,6 +156,12 @@ class TestChecker(unittest.TestCase):
         self.assertEqual(self.problems_after(
             lambda r: r.update(status="not verified", states_emergency_under_44_100=None)), [])
 
+    def test_later_counties_field_agrees_with_the_note(self):
+        # The first order's note says "later enters severe".
+        for wrong in (None, 1, "2"):
+            self.assertTrue(self.problems_after(lambda r: r.update(later_counties_from=wrong)), wrong)
+        self.assertTrue(self.problems_after(lambda r: r.update(area_note="Counties the order names.")))
+
     def test_missing_field_and_duplicate(self):
         self.assertTrue(self.problems_after(lambda r: r.pop("summary")))
         document = copy.deepcopy(self.good)
@@ -145,8 +178,33 @@ class TestChecker(unittest.TestCase):
             write.assert_not_called()
 
 
+class TestEndedOrder(unittest.TestCase):
+    """An order marked in force whose end date passes is published as expired, and a person is asked to look."""
+
+    def published_on(self, day):
+        """(the last order's status in the file, the text printed). The list has it in force to June 1, 2027."""
+        document = sample(SAMPLE_FILE)
+        with mock.patch.object(source, "load_reference", return_value=document), \
+             mock.patch.object(source, "central_today", return_value=day), \
+             mock.patch.object(source, "orders_not_in_list", return_value=[]), \
+             mock.patch.object(source, "write_checked_copy", return_value=Path("x.json")) as write, \
+             mock.patch("sys.stdout", io.StringIO()) as printed:
+            source.build()
+        self.assertEqual(document["declarations"][-1]["status"], "in force")  # the list itself is left alone
+        return write.call_args[0][1]["declarations"][-1]["status"], printed.getvalue()
+
+    def test_last_day_and_the_day_after(self):
+        order = "EO 90-02 is marked in force"
+        status, printed = self.published_on(date(2027, 6, 1))
+        self.assertEqual(status, "in force")
+        self.assertNotIn(order, printed)
+        status, printed = self.published_on(date(2027, 6, 2))
+        self.assertEqual(status, "expired")
+        self.assertIn(f"::warning title=Drought declarations::{order}", printed)
+
+
 class TestNewOrderLook(unittest.TestCase):
-    """The nightly look at the governor's list of orders."""
+    """The daily look at the governor's list of orders."""
 
     PAGE = ("<div><strong><time>03/31/2026</time></strong>&nbsp;&ndash;&nbsp;<a>Executive Order 26-09</a>"
             "&nbsp;&mdash;&nbsp;Gov. Mike Kehoe extends Executive Order 25-34 until September 1, 2026.</div>"

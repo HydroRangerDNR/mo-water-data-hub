@@ -39,7 +39,7 @@ function threeBars({ well, drop }, reach, y, x0, w, c) {
   const title = (i, from, name, value, missing = false) => `<text class="bar-name" x="${at(i)}" y="${y(from) - 31}">${name}</text><text class="${missing ? "bar-none" : "bar-value"}" x="${at(i)}" y="${y(from) - 9}">${value}</text>`;
   const low = Math.max(0, well.lowest - well.usual), pumped = two ? [drop.p50, drop.second] : [drop.p50];
   return title(0, year.top, short ? "Usual year" : "A usual year", `${feet(well.swing)} ft`) + bar(at(0), thick, year.top, year.bottom, c.water) + span(0, year.top + well.swing_quiet, year.top + well.swing_wild)
-    + title(1, well.usual, "This pumping", drop.none ? "not available" : `${pumped.map(feetShort).join(" or ").replace(/</g, "&lt;")}${two && short ? "" : " ft"}`, drop.none) + (drop.none ? "" : pumped.map((v, i) => bar(at(1) + i * thick / 2, thick / pumped.length, well.usual, well.usual + v, c.gold)).join("")) + (drop.p90 >= 0.05 ? span(1, well.usual + drop.p10, well.usual + drop.p90, reach.cut) : "")
+    + title(1, well.usual, "This pumping", drop.none ? "not available" : `${pumped.map(feetShort).join(" or ").replace(/</g, "&lt;")}${two && short ? "" : " ft"}`, drop.none) + (drop.none ? "" : pumped.map((v, i) => bar(at(1) + i * thick / 2, thick / pumped.length, well.usual, well.usual + v, c.gold)).join("")) + (drop.p90 >= 0.05 && drop.p90 > drop.p10 * 1.002 ? span(1, well.usual + drop.p10, well.usual + drop.p90, reach.cut) : "")
     + title(2, well.usual, short ? "Record low" : "Lowest on record", `${feet(Math.max(low, 0.01))} ft${short ? "" : " lower"}`) + bar(at(2), thick, well.usual, well.lowest, c.pale);
 }
 
@@ -98,7 +98,7 @@ export function drawFigure(box, data, { onYear, say, year, colors = {} }) {
   overlay.addEventListener("pointerover", (e) => { const n = yearOf(e); if (n && e.pointerType === "mouse") onYear(n, "look"); }); overlay.addEventListener("pointerleave", () => onYear(null, "leave"));
   overlay.addEventListener("click", (e) => { const n = yearOf(e); if (n) onYear(n, "keep"); }); overlay.addEventListener("focusin", (e) => { const n = yearOf(e); if (n) onYear(n, "look"); });
   overlay.addEventListener("keydown", (e) => {
-    const list = [...buttons.keys()], i = list.indexOf(yearOf(e)), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: list.length - 1, PageDown: i + 5, PageUp: i - 5 }[e.key]; if (to === undefined || i < 0) return;
+    const list = [...buttons.keys()], i = list.indexOf(yearOf(e)), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: list.length - 1, PageDown: i + 5, PageUp: i - 5 }[e.key]; if (to === undefined || i < 0 || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault(); const n = list[Math.max(0, Math.min(list.length - 1, to))]; onYear(n, "keep"); buttons.get(n).focus();
   });
   mark(year); return { mark };

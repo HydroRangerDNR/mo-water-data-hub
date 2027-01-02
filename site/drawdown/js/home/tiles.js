@@ -43,17 +43,26 @@ function drawSymbol(c, symbol, line, w, h, u, alpha, seed) {
   c.stroke(); c.globalAlpha = 1;
 }
 
-/** One tile on its own canvas. scale = canvas pixels per brick-sized unit of 10. */
-function tileCanvas({ fill, line, symbol }, scale, { alpha = 0.4, seed = 11 } = {}) {
-  const u = Math.max(3, Math.round(10 * scale)), w = Math.max(8, Math.round(6.5 * scale)) * 16, h = u * 8, el = document.createElement("canvas"); el.width = w; el.height = h;
+const drawn = new Map(), MOST_KEPT = 300;
+/**
+ * One tile as it is drawn: { el, its canvas; w, h; pixels(), its colors }. scale = canvas pixels per brick-sized unit of 10.
+ * Each is drawn once and kept, because the same tile is asked for many times: the block's walls are one drawing in ten shades.
+ */
+function tileOf({ fill, line, symbol }, scale, { alpha = 0.4, seed = 11 } = {}) {
+  const u = Math.max(3, Math.round(10 * scale)), w = Math.max(8, Math.round(6.5 * scale)) * 16, h = u * 8, key = [fill, line, symbol, u, w, alpha, seed].join();
+  if (drawn.has(key)) return drawn.get(key);
+  const el = document.createElement("canvas"); el.width = w; el.height = h;
   const c = el.getContext("2d", { willReadFrequently: true }); c.fillStyle = fill; c.fillRect(0, 0, w, h);
   if (symbol) drawSymbol(c, symbol, line, w, h, u, alpha, seed);
-  return el;
+  let pixels = null; const tile = { el, w, h, pixels: () => (pixels ??= c.getImageData(0, 0, w, h).data) };
+  if (drawn.size >= MOST_KEPT) drawn.clear();                       // other window sizes use other tiles
+  drawn.set(key, tile); return tile;
 }
+const tileCanvas = (style, scale, how) => tileOf(style, scale, how).el;
 
 /** One tile as ready-to-copy pixels. shade darkens it (walls); wash (0 to 1) fades it toward paper (not picked). */
 export function makeTile(style, scale, { alpha = 0.4, shade = 1, wash = 0, seed = 11 } = {}) {
-  const el = tileCanvas(style, scale, { alpha, seed }), { width: w, height: h } = el, d = el.getContext("2d").getImageData(0, 0, w, h).data, px = new Uint32Array(w * h);
+  const tile = tileOf(style, scale, { alpha, seed }), { w, h } = tile, d = tile.pixels(), px = new Uint32Array(w * h);
   const paper = [246, 242, 233], f = (v, k) => (v * shade) * (1 - wash) + paper[k] * wash;
   for (let i = 0; i < px.length; i++) px[i] = packed(f(d[i * 4], 0), f(d[i * 4 + 1], 1), f(d[i * 4 + 2], 2));
   const base = rgb(style.fill), ink = [29, 26, 21], mix = base.map((v, i) => f(v * 0.38 + ink[i] * 0.62, i));
@@ -63,11 +72,16 @@ export function makeTile(style, scale, { alpha = 0.4, shade = 1, wash = 0, seed 
 /** Rock styles for the layer numbers used in the lens files, plus soil as number 16 (press inks from js/lib/rocks.js). */
 export const rockStyles = (codes) => [...codes, "SOIL"].map((code) => ({ ...(ROCKS[code] ?? ROCKS.SOIL), code }));
 
-/** A small canvas of one class with an ink border, for keys. */
+const swatches = new Map();
+/** A small picture of one class with an ink border, for keys. Each is drawn once. (A picture, not a canvas: the browser redraws the page more slowly for every canvas on it.) */
 export function swatch(style, w = 30, h = 18) {
-  const k = 2, el = document.createElement("canvas"); el.width = w * k; el.height = h * k; el.style.width = w + "px"; el.style.height = h + "px"; el.className = "swatch"; el.setAttribute("aria-hidden", "true");
-  const c = el.getContext("2d"); c.fillStyle = c.createPattern(tileCanvas(style, BRICK / 10 * k, { alpha: style.alpha ?? 0.6, seed: 7 }), "repeat"); c.fillRect(0, 0, w * k, h * k);
-  c.strokeStyle = "#1D1A15"; c.lineWidth = k; c.strokeRect(k / 2, k / 2, w * k - k, h * k - k); return el;
+  const key = [style.fill, style.line, style.symbol, style.alpha, w, h].join();
+  if (!swatches.has(key)) {
+    const k = 2, el = document.createElement("canvas"); el.width = w * k; el.height = h * k;
+    const c = el.getContext("2d"); c.fillStyle = c.createPattern(tileCanvas(style, BRICK / 10 * k, { alpha: style.alpha ?? 0.6, seed: 7 }), "repeat"); c.fillRect(0, 0, w * k, h * k);
+    c.strokeStyle = "#1D1A15"; c.lineWidth = k; c.strokeRect(k / 2, k / 2, w * k - k, h * k - k); swatches.set(key, el.toDataURL());
+  }
+  const img = new Image(w, h); img.decoding = "sync"; img.alt = ""; img.className = "swatch"; img.src = swatches.get(key); return img;
 }
 
 /** An SVG <pattern> that repeats the same tile, for drawings made of SVG (the column and the section). id = prefix + code. */

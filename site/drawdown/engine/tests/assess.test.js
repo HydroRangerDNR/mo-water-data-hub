@@ -169,6 +169,14 @@ test("typed values: a small range when only some are typed, none when all are, a
   const map = assess(s, site); assert.equal(map.values.range_note, null); assert.ok(["Strong", "Good", "Fair", "Thin", "Weak"].includes(map.values.evidence.word));
 });
 
+test("the words on tested wells never put the nearest one both outside and inside the same limit", async () => {
+  // Jefferson City, river sand: no well with a yield test within 25 miles, and a published aquifer test 24 miles away.
+  const why = async (at) => { const s = { rate_gpd: 1e6, days: 180, limit_ft: 10, ...at }; return assess(s, await loadSite(s, { radius_mi: 5, get })); };
+  const r = await why({ lat: 38.58711, lon: -92.17864, depth_ft: 90 }), e = r.values.evidence; assert.equal(e.why, "The nearest tested well in this aquifer is 24 miles away."); assert.equal(r.cautions.find((c) => c.id === "few_tests").text, `Few tests: ${e.why}`);
+  assert.ok(!/^Evidence: \w+\. No tested well/.test(e.text) && !/no well was tested/.test(e.measured), `${e.text} ${e.measured}`);
+  for (const s of sites) { const said = (await siteOf(s.id).then(([q, site]) => assess(q, site))).values?.evidence.why ?? "", m = said.match(/^No tested well .* within (\d+) miles; the nearest is (\d+)/); if (m) assert.ok(+m[2] > +m[1], `${s.id}: ${said}`); }
+});
+
 test("the best answer is always inside its own bar", async () => {
   for (const { id } of sites) { const [s, site] = await siteOf(id), r = assess(s, site); for (const b of r.sensitivity) { assert.ok(b.low_ft <= b.best_ft && b.best_ft <= b.high_ft, `${id} ${b.input}`); assert.ok(near(b.best_ft, r.rings[2].p50, 0.02, 0.01), `${id} ${b.input}: ${b.best_ft} against ${r.rings[2].p50}`); } }
 });

@@ -59,16 +59,25 @@ the last 30 days, and wells measured by hand (often once or twice a year)
 with a reading in the last 13 months, so a well measured each spring stays
 listed until its next measurement.
 
+Which reading is shown: the newest, whether the recorder or a person took it.
+If a recorder stopped after the last hand measurement, its last value is
+shown, with its date.
+
+Nothing is saved if USGS sends far fewer wells than the last file has
+(check_enough_wells). The last good file then stays in place.
+
 Where it comes from: USGS Water Data API (api.waterdata.usgs.gov) and the
 USGS Water Data Statistics API; river basin names from the USGS Watershed
 Boundary Dataset. Public, no key or account needed.
 """
 
+import json
+import math
 import time
 from collections import Counter
 from datetime import date, timedelta
 
-from pipeline.common import write_geojson
+from pipeline.common import DATA_DIR, write_geojson
 from pipeline.hub_tabs import (HISTORY_DAYS, cached_table, empty_lookbacks, is_in_missouri,
                                load_missouri_shapes, load_watersheds, lookback_values,
                                watershed_labels, write_history_files)
@@ -76,7 +85,7 @@ from pipeline.source_tools import RATE_LIMIT_PAUSES, add_data_date, central_toda
 from pipeline.usgs_water_data import (STATE_ABBREVIATIONS, bbox_text, collection_items, county_label,
                                       daily_values_with_history, day_of_year_normals,
                                       monitoring_locations, number_or_none, percentile_class,
-                                      percentile_for_day, pick_normals)
+                                      percentile_for_day, pick_normals, whole_percentile)
 
 SOURCE = {
     "name": "Groundwater observation wells: latest water levels",
@@ -87,7 +96,7 @@ SOURCE = {
 OUTPUT_FILE = "obs_wells.geojson"
 CHECK_FILE = OUTPUT_FILE
 
-# Recorder wells report every day; download every night.
+# Recorder wells report every day; download every day.
 REFRESH_DAYS = 1
 # The chart histories are not kept in the repository (see .gitignore), so this
 # source also runs whenever its history folder is missing.
@@ -116,6 +125,19 @@ HAND_SLACK_DAYS = 7
 # Movement smaller than this over 30 days counts as steady.
 STEADY_FEET = 0.1
 
+# Depths outside these limits are errors and are left out. A few artesian
+# wells stand slightly above ground (below zero).
+PLAUSIBLE_DEPTH_FT = (-50, 2_000)
+
+# Checks made before anything is written, so a bad answer from USGS leaves
+# the last good file in place. At least this many wells:
+MIN_WELLS = 50
+# At least this share of the last file's wells must still be there.
+MIN_SHARE_OF_LAST_FILE = 0.8
+# USGS has a name and place for every site it sends readings for, so nearly
+# all must come back. (They are asked for 100 at a time.)
+MIN_SHARE_WITH_PLACES = 0.95
+
 # A well whose latest reading is older than this is "Stale" on the
 # Groundwater tab (gray on its map).
 CURRENT_WITHIN_DAYS = 14
@@ -123,7 +145,8 @@ CURRENT_WITHIN_DAYS = 14
 # National aquifer names change rarely; look them up again twice a year.
 AQUIFER_NAMES_MAX_AGE_DAYS = 180
 
-# The well the checks always expect to see (Independence, Jackson County).
+# A long-running recorder well (Independence, Jackson County). The run warns
+# when it is missing, and the tests check what the file says of it.
 SANITY_WELL = "MO005-390945094234001"
 
 
@@ -139,20 +162,15 @@ def build():
     hand, measurements = hand_measured_levels(today)
     print(f"  {len(hand)} wells with a hand measurement in the last 13 months")
 
-    # For each well, use whichever reading is newer; on a near tie, the
-    # recorder (it has a daily history for the 30-day change).
-    readings = {}
-    for well in set(recorder) | set(hand):
-        recorded, measured = recorder.get(well), hand.get(well)
-        if recorded and (not measured or recorded["date"] >= measured["date"] - timedelta(days=1)):
-            readings[well] = recorded
-        else:
-            readings[well] = measured
+    readings = newest_readings(recorder, recorder_levels(daily, today, HAND_MEASURED_WITHIN_DAYS), hand)
 
     places = monitoring_locations(readings, ["monitoring_location_name", "state_code",
                                              "county_name", "site_type_code",
                                              "national_aquifer_code", "hydrologic_unit_code"])
-    print(f"  names and counties for {len(places)} wells")
+    print(f"  names and counties for {len(places)} of {len(readings)} wells")
+    if len(places) < len(readings) * MIN_SHARE_WITH_PLACES:
+        raise RuntimeError(f"USGS sent the name and place of only {len(places)} of {len(readings)} wells. "
+                           "Nothing was saved.")
 
     normals = day_of_year_normals(list(readings), DEPTH_TO_WATER, "well_normals", today)
     aquifer_names = national_aquifer_names(today)
@@ -176,10 +194,8 @@ def build():
         # beside it (a drop of 0.0999... ft is shown as 0.10 ft, "Falling").
         change = None if reading["change"] is None else round(reading["change"], 2)
         series = pick_normals(normals.get(well, []), reading.get("time_series_id"))
-        percentile = percentile_for_day(reading["value"], reading["date"], series,
-                                        higher_is_wetter=False)
-        if percentile is not None:
-            percentile = round(percentile)
+        percentile = whole_percentile(percentile_for_day(reading["value"], reading["date"], series,
+                                                         higher_is_wetter=False))
         lon, lat = place["geometry"]["coordinates"][:2]
         current = reading["date"] >= today - timedelta(days=CURRENT_WITHIN_DAYS)
         in_missouri = is_in_missouri(lon, lat, missouri)
@@ -208,8 +224,13 @@ def build():
             "geometry": {"type": "Point", "coordinates": [round(lon, 5), round(lat, 5)]},
         })
 
-    if len(features) < 50:
-        raise RuntimeError(f"Only {len(features)} observation wells found; expected about 300")
+    if len(features) < MIN_WELLS:
+        raise RuntimeError(f"Only {len(features)} observation wells; expected at least {MIN_WELLS}. "
+                           "Nothing was saved.")
+    check_enough_wells({f["properties"]["id"] for f in features}, last_file_wells())
+    if SANITY_WELL not in recorder:
+        print(f"::warning title=An observation well is silent::The recorder at {SANITY_WELL} has sent no level for "
+              f"over {RECORDER_WITHIN_DAYS} days. The other wells are not affected.")
 
     # The data date is the latest day the recorder wells describe.
     recorder_dates = Counter(f["properties"]["level_date"] for f in features
@@ -255,6 +276,41 @@ def build():
     return {"file": OUTPUT_FILE, "records": len(features), **SOURCE}
 
 
+def last_file_wells():
+    """The fields of each well in the last saved file; an empty list if there is none."""
+    try:
+        with open(DATA_DIR / OUTPUT_FILE, encoding="utf-8") as f:
+            return [feature["properties"] for feature in json.load(f)["features"]]
+    except (OSError, ValueError, KeyError):
+        return []
+
+
+def check_enough_wells(listed, last_wells):
+    """
+    Stop the run if too many of the last file's wells are gone. Their levels
+    come from different requests, so the wells with a level for that file's
+    data date (nearly all have a recorder) and those without one (measured by
+    hand once or twice a year) are counted apart.
+    listed: the ids of the wells found now. last_wells: each well's fields.
+    """
+    for what, has_level in (("with", True), ("without", False)):
+        ids = [well["id"] for well in last_wells if (well.get("lb_today") is not None) == has_level]
+        still = sum(well in listed for well in ids)
+        needed = math.ceil(len(ids) * MIN_SHARE_OF_LAST_FILE)
+        if still < needed:
+            raise RuntimeError(
+                f"Only {still} of the last file's {len(ids)} wells {what} a level for its data date are still "
+                f"there; expected at least {needed}. Nothing was saved. If the drop is real, delete "
+                f"site/data/{OUTPUT_FILE} and run again.")
+
+
+def depth_or_none(value):
+    """A USGS depth to water as a number, or None if it is blank or impossible (PLAUSIBLE_DEPTH_FT)."""
+    depth = number_or_none(value)
+    lowest, highest = PLAUSIBLE_DEPTH_FT
+    return depth if depth is not None and lowest < depth < highest else None
+
+
 def daily_depths(today):
     """
     Daily depth to water of every recorder well in the area for the last
@@ -269,7 +325,12 @@ def daily_depths(today):
         recent_days=RECORDER_WITHIN_DAYS + CHANGE_DAYS + RECORDER_SLACK_DAYS,
         keep_days=HISTORY_DAYS + 5,
     )
-    return {well: statistics for well, statistics in history.items() if well.startswith(AGENCIES)}
+    wells = {well: statistics for well, statistics in history.items() if well.startswith(AGENCIES)}
+    for statistics in wells.values():
+        for series in statistics.values():
+            series["values"] = {day: depth for day, depth in series["values"].items()
+                                if depth_or_none(depth) is not None}
+    return wells
 
 
 def choose_daily_series(statistics, oldest_day):
@@ -303,13 +364,34 @@ def history_series(statistics, today):
     return None, None
 
 
-def recorder_levels(daily, today):
+def newest_readings(recorder, all_recorders, hand):
+    """
+    The reading to show for each well, {well: reading}: whichever is newer.
+    recorder: recorders that reported in the last 30 days. On a near tie they
+    win, because their daily record gives the 30-day change. all_recorders:
+    also those that have stopped since (recorder_levels over 400 days). A
+    stopped one is shown only if it is newer than the well's last hand
+    measurement; with no hand measurement the well is not listed.
+    """
+    readings = {}
+    for well in set(recorder) | set(hand):
+        recorded, measured = recorder.get(well), hand.get(well)
+        if recorded and (not measured or recorded["date"] >= measured["date"] - timedelta(days=1)):
+            readings[well] = recorded
+        elif not recorded and well in all_recorders and all_recorders[well]["date"] > measured["date"]:
+            readings[well] = all_recorders[well]
+        else:
+            readings[well] = measured
+    return readings
+
+
+def recorder_levels(daily, today, within_days=RECORDER_WITHIN_DAYS):
     """
     Latest complete day's depth to water for every recorder well in the area
-    that reported in the last 30 days, and its change from about 30 days
-    earlier.
+    that reported in the last within_days days (30), and its change from
+    about 30 days earlier.
     """
-    oldest_listed = today - timedelta(days=RECORDER_WITHIN_DAYS)
+    oldest_listed = today - timedelta(days=within_days)
     latest = {}
     for well, statistics in daily.items():
         _, chosen = choose_daily_series(statistics, oldest_listed)
@@ -344,11 +426,14 @@ def hand_measured_levels(today):
         "properties": "monitoring_location_id,time,value",
         "skipGeometry": "true",
     })
-    latest = {}
+    latest, impossible = {}, set()
     for record in latest_records:
         props = record["properties"]
         well = props["monitoring_location_id"]
-        value = number_or_none(props.get("value"))
+        number = number_or_none(props.get("value"))
+        value = depth_or_none(number)
+        if value != number:
+            impossible.add(well)
         if not well.startswith(AGENCIES) or value is None:
             continue
         day = date.fromisoformat(props["time"][:10])
@@ -367,10 +452,21 @@ def hand_measured_levels(today):
         "skipGeometry": "true",
     }):
         props = record["properties"]
-        value = number_or_none(props.get("value"))
+        value = depth_or_none(props.get("value"))
         well = props["monitoring_location_id"]
         if well.startswith(AGENCIES) and value is not None:
             measurements.setdefault(well, {})[date.fromisoformat(props["time"][:10])] = value
+
+    # Every newest measurement is one of these too, unless the answer was cut short.
+    if len(latest.keys() & measurements.keys()) < len(latest) * MIN_SHARE_OF_LAST_FILE:
+        raise RuntimeError(f"USGS sent hand measurements for only {len(measurements)} of the {len(latest)} wells "
+                           "that have one. Nothing was saved.")
+
+    # A well whose newest measurement is an impossible number shows the one before it.
+    for well in impossible & set(measurements):
+        day = max(measurements[well])
+        if day >= since:
+            latest[well] = {"value": measurements[well][day], "date": day, "time_series_id": None, "change": None}
 
     # The 30-day change, for wells measured about monthly.
     window_start = today - timedelta(days=RECORDER_WITHIN_DAYS + CHANGE_DAYS + HAND_SLACK_DAYS)

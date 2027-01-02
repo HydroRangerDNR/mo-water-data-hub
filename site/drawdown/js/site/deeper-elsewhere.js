@@ -87,7 +87,10 @@ export function mount(el, { store }) {
     return ["depth_ft", "unit", "casing_ft", "bedrock_ft", "river", "walls", "radius_mi"].some((k) => s[k] !== a[k]) ? "You changed the well since. Press the button to compare again." : "";
   }
   function paint() {
-    side.stop.hidden = state !== "going"; side.go.hidden = state === "going"; side.going.hidden = state !== "going"; side.go.textContent = state === "idle" ? "Try other spots" : "Try spots again"; if (!asked) return;
+    // Try other spots and Stop take each other's place: the keyboard goes along with them.
+    const going = state === "going", other = document.activeElement === (going ? side.go : side.stop) && (going ? side.stop : side.go);
+    side.stop.hidden = !going; side.go.hidden = going; if (other) other.focus({ preventScroll: true });
+    side.going.hidden = state !== "going"; side.go.textContent = state === "idle" ? "Try other spots" : "Try spots again"; if (!asked) return;
     const n = rows.length, s = sumUp(rows), old = changed(), ask = { ...asked.ask, limit_ft: limit() }, left = n > 4 ? Math.ceil((performance.now() - began) / n * (60 - n) / 5000) * 5 : null;
     side.stale.hidden = !old; side.stale.innerHTML = old; side.going.firstChild.value = n; side.going.lastChild.textContent = `${n} of 60 spots done.${left ? ` About ${plural(left, "second")} left.` : ""}`;
     side.answer.hidden = !n && state !== "failed"; if (state === "going") { side.answer.innerHTML = s.ranked ? `<p>So far, ${answer(s, here[0], asked.reach, limit()).replace(/^./, (c) => c.toLowerCase())}</p>` : ""; paintSpot(); return; }
@@ -100,14 +103,16 @@ export function mount(el, { store }) {
   }
 
   // ---- buttons -----------------------------------------------------------------------------------------------------
+  /** To the top of the page for another place. The button pressed is drawn again or gone by then, so the page's heading takes the keyboard, as on a new screen (js/main.js). */
+  const toTop = () => { scrollTo(0, 0); const h = document.querySelector("#stage h1"); h.tabIndex = -1; h.focus({ preventScroll: true }); };
   /** Opens one spot or one well on the page above, asked the same question. It goes by the address, as a link would, so nothing that belongs to the old place is carried over. */
   function look(r) {
     const q = new URLSearchParams(asked.address.split("?")[1]); for (const own of ["depth", "casing", "bedrock", "unit", "t", "s", "leak", "more", "well", "day"]) q.delete(own);
     if (!(r.id > 0)) q.set("depth", r.depth_ft);                              // at another spot the page picks the same fitting depth itself
     for (const [name, v] of Object.entries({ lat: r.lat, lon: r.lon, limit: limit(), deep: new URLSearchParams(query()).get("deep") })) if (v !== null) q.set(name, v); if (r.set_unit) q.set("unit", r.set_unit);
-    location.hash = `#/site?${q}`; scrollTo(0, 0);
+    location.hash = `#/site?${q}`; toTop();
   }
-  const back = () => { location.hash = asked.address; scrollTo(0, 0); };          // the whole address, so the reader's own depth and typed values come back too
+  const back = () => { location.hash = asked.address; toTop(); };          // the whole address, so the reader's own depth and typed values come back too
   $(".els-ask").addEventListener("submit", (e) => { e.preventDefault(); start(); });
   el.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;

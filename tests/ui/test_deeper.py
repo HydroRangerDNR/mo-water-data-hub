@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """
-Browser test of the four longer questions under the drawdown site screen (Plate 8):
+Browser test of the three longer questions under the drawdown site screen:
 
   "Is that a big drop for this place?"            (js/site/deeper-normal.js)
-  "How does that amount compare with the streams?" (js/site/deeper-streams.js)
   "What if it pumps for years?"                    (js/site/deeper-years.js)
   "Would another spot pull less from the neighbors?" (js/site/deeper-elsewhere.js)
 
@@ -15,16 +14,16 @@ one shows a result or a plain "Not available here." sentence. For the last
 question it presses "Try other spots" and waits for all 60 spots.
 
 For each question it also checks that every figure drawn has a numbered
-caption ("Figure 8.8."), that no text is under 11 px, that no two labels of a
+caption ("Figure 5."), that no text is under 11 px, that no two labels of a
 drawing sit on top of each other, and that there is no em dash. The figure
-numbers of the whole screen must run on in one manner, the questions' after
+numbers of the whole screen must run on from Figure 1, the questions' after
 the site screen's own. Clicking a spot on the map of spots must not move the map or change the
 address. Over the whole visit there must be no console error, no page error,
 no failed request (files that only the published site has are allowed, as in
 scripts/ui_check.py) and no request to another website.
 
 A second, shorter visit opens the same place with a well only 149 ft deep, in
-shale that cannot give the amount. There the first three questions must say,
+shale that cannot give the amount. There the first two questions must say,
 in words, what is not available.
 
 Run from the top folder of the repository:
@@ -45,7 +44,7 @@ VERNON = "drawdown/index.html#/site?lat=38.0191&lon=-94.2937&depth=1050&rate=100
 SHALLOW = "drawdown/index.html#/site?lat=38.0191&lon=-94.2937&depth=149&rate=1000000&days=180"
 SIZES = [(1440, 900), (1280, 800)]          # the two desktop targets
 NONE = "Not available here."
-QUESTIONS = ["normal", "streams", "years", "elsewhere"]
+QUESTIONS = ["normal", "years", "elsewhere"]
 
 # Runs in the page: true once a question shows its answer, or says plainly what is not available.
 DONE = r"""
@@ -55,7 +54,6 @@ DONE = r"""
   const text = body.innerText, none = text.includes('Not available here.'), drawn = (q) => { const el = body.querySelector(q); return !!el && el.getClientRects().length > 0; };
   if (text.includes('did not load')) return 'failed: ' + text.slice(0, 160);
   if (id === 'normal') return none || (drawn('.n-answer') && drawn('.n-draw svg'));
-  if (id === 'streams') return none || (drawn('.st-table') && !text.includes('Looking up the streams.'));
   if (id === 'years') return !body.classList.contains('yrs-busy') && (none || (drawn('.yrs-say') && drawn('.yrs-draw svg path') && !text.includes('Counting the neighbors.')));
   if (id === 'elsewhere') { const stop = body.querySelector('[data-do=stop]'), answer = body.querySelector('.els-answer'); return !!stop && stop.hidden && !!answer && !answer.hidden && answer.innerText.trim().length > 20; }
   return false;
@@ -71,7 +69,7 @@ MEASURE = r"""
   for (const fig of part.querySelectorAll('figure')) {
     if (!visible(fig)) continue;
     const cap = fig.querySelector('figcaption');
-    if (!cap || !/^Figure \d+(\.\d+)?\. \S/.test(cap.innerText.trim())) problems.push(`figure without a numbered caption: "${(cap?.innerText ?? '').slice(0, 60)}"`);
+    if (!cap || !/^Figure \d+\. \S/.test(cap.innerText.trim())) problems.push(`figure without a numbered caption: "${(cap?.innerText ?? '').slice(0, 60)}"`);
   }
   // No text under the smallest size. SVG text is measured as drawn on the screen.
   const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT), seen = new Set();
@@ -95,14 +93,13 @@ MEASURE = r"""
 """
 
 
-# Runs in the page: the figure numbers of the whole site screen, in reading order, must run on without a gap in the manner
-# ("Figure 8.4." is followed by "Figure 8.5.", never by "Figure 9." or a second "Figure 8.4.").
+# Runs in the page: the figure numbers of the whole site screen, in reading order, must start at "Figure 1." and run on
+# without a gap ("Figure 4." is followed by "Figure 5.", never by "Figure 8.5." or a second "Figure 4.").
 ORDER = r"""
 () => {
   const labels = [...document.querySelectorAll('figcaption')].filter((c) => c.getClientRects().length > 0).map((c) => c.innerText.match(/Figure (\d+)\.(?:(\d+)\.)?/)).filter(Boolean);
-  const problems = [], forms = new Set(labels.map((m) => (m[2] ? 'plate ' + m[1] : 'plain')));
-  if (forms.size > 1) problems.push(`figures are numbered in two manners: ${[...forms].join(' and ')}`);
-  const numbers = labels.map((m) => +(m[2] ?? m[1]));
+  const problems = labels.filter((m) => m[2]).map((m) => `a figure number in two parts: ${m[0]}`), numbers = labels.map((m) => +m[1]);
+  if (numbers[0] !== 1) problems.push(`the first figure is ${labels[0]?.[0] ?? 'missing'}, not Figure 1.`);
   for (let i = 1; i < numbers.length; i++) if (numbers[i] !== numbers[i - 1] + 1) problems.push(`figure numbers do not run on: ${labels[i - 1][0]} then ${labels[i][0]}`);
   return problems;
 }
@@ -229,7 +226,7 @@ def main():
     server = ui_check.serve()
     base = f"http://127.0.0.1:{server.server_address[1]}/"
     # Each visit: the address, the questions to open, and the ones that must say what is not available there.
-    cases = [(VERNON, QUESTIONS, ()), (SHALLOW, QUESTIONS[:3], ("normal", "years"))]
+    cases = [(VERNON, QUESTIONS, ()), (SHALLOW, QUESTIONS[:2], ("normal", "years"))]
     visits = [(address, size, questions, expect_none) for address, questions, expect_none in cases for size in SIZES]
     failed = 0
     with sync_playwright() as p:

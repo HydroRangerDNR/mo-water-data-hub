@@ -6,11 +6,12 @@ The whole project is a DRAFT. The sitewide notice reads:
 
 ## Nothing to run day to day
 GitHub runs everything on its own computers:
-- **Nightly data refresh** (`.github/workflows/refresh.yml`): 2:17 AM Central
-  Standard Time. Downloads public data, checks it, saves changes.
+- **Data refresh** (`.github/workflows/refresh.yml`): downloads public data,
+  checks it, saves changes. Three kinds, each on its own times (see "When the
+  data is refreshed" below).
 - **Checks** (`.github/workflows/checks.yml`): on every push and pull request,
   and weekly. Its `check-all` job runs `bash scripts/check_all.sh`, the same
-  14 checks as the pre-push hook (see "Every check, in one run" below), and
+  16 checks as the pre-push hook (see "Every check, in one run" below), and
   reruns the whole drawdown sweep. Its other jobs run the tests of the
   checks and of the workflow files (with actionlint), run the browser tests
   in `tests/ui/`, scan the whole history for secrets and internal terms,
@@ -26,11 +27,83 @@ GitHub runs everything on its own computers:
   (see "Offline download package" below).
 
 To see how runs went, open the repository's **Actions** tab. Green means it
-worked; red means a step failed and the site kept the last good data.
+worked; red means a step failed and the site kept the last good data. One red
+job is different: "Sources that stay behind" runs after the site is published
+and names a source that has not been refreshed for days (below).
+
+## When the data is refreshed
+Times are Central, standard and daylight time alike.
+
+| Kind | Starts | On the site | What it does |
+|---|---|---|---|
+| `full` | 5:47 AM daily | by about 7:00 AM | Every source that changes daily, and each slower one that is due (`REFRESH_DAYS` in its file in `pipeline/sources/`) |
+| `gages` | 1:53 AM, 9:53 AM, 1:53 PM, 5:53 PM and 9:53 PM daily | about 3 AM, 11 AM, 3 PM, 7 PM and 11 PM | Streamflow only. With the full run that is about every 4 hours |
+| `drought` | Thursdays 7:47 AM, 9:47 AM and 12:47 PM | 45 to 70 minutes after the start | Looks for a newer U.S. Drought Monitor map (released Thursdays at 7:30 AM). If there is none, it changes nothing |
+
+- GitHub starts scheduled runs late: 35 to 56 minutes in December 2026. The
+  refresh then takes 1 to 5 minutes and the publish about 10. The start times
+  allow for that.
+- A run that finds no new data saves nothing, and nothing is published.
+- Runs wait for each other, and none is cancelled while it waits.
+- Each source is refreshed and tested on its own (`pipeline/last_good.py`). If
+  one does not answer, takes more than 20 minutes, or sends data that fails its
+  tests, its last good files are put back exactly as they were, chart histories
+  included, and the other sources still publish. The run ends green. Its
+  summary page shows a warning that names the source and what was wrong, and that
+  source's entry in `site/data/manifest.json` has `kept` (why, and when its files
+  were downloaded) until a later run refreshes it. The same source kept day
+  after day needs a person: once a daily source is over 2 days old, or a
+  slower one over 7 days late, the **Publish website** run that follows a full
+  refresh is red, in the job "Sources that stay behind", which names the
+  source. The site has been published by then.
+- If the warning is about `water_wells` and the Drawdown squares, a well's place
+  in the state's records no longer matches the one in `site/drawdown/data/wells/`.
+  Until it does, the last good well file stays. In this order, run
+  `python -c "from pipeline.sources import water_wells; water_wells.build()"`,
+  `python3 site/drawdown/tools/make_public_wells.py` and
+  `python -m pipeline.build_all water_wells`, and push the changed files.
+- A whole run has a time limit too: 42 minutes for `full`, 16 for the others. If
+  USGS is slow for several sources, the ones it did not get to keep their last
+  good files in the same way, and the next run tries them again.
+- An edit to a hand-kept list in `pipeline/reference/` is published by the next
+  run of any kind that changes data. If the list has a mistake, the site keeps
+  the last good one and the warning says what to correct. When you add a drought
+  order, also move the list's `as_of` to the day you checked the whole list: the
+  survey shows the orders in force on that day.
+- A run shows red, and saves nothing, when streamflow, lakes and drought all
+  failed (or the ones of them it tried), or when the last check of all the files
+  together fails.
+- If part of the Drought Monitor map on the site goes missing at the source,
+  the saved drought files are kept in the same way, never replaced with an older map.
+- A governor's drought order still marked "in force" in
+  `pipeline/reference/drought_declarations.json` after its end date is published as
+  expired, with a warning to look for an extension.
+- If someone changes `site/data/` or `pipeline/` on the branch while a run is
+  working, the run saves nothing and shows red. Start it again.
+- To change a time, edit `refresh.yml` in three places (the `schedule`,
+  `run-name` and `KIND`) and `SCHEDULE` in
+  `.github/scripts/test_workflows.py`, which checks they agree.
 
 ## Run a refresh by hand
-Actions tab, then **Nightly data refresh**, then **Run workflow**. Tick
-"Download every source now" to refresh sources that are not yet due.
+Actions tab, then **Data refresh**, then **Run workflow**. Choose the kind:
+`full`, `gages` or `drought`. With `full`, tick "download every source now" to
+refresh sources that are not yet due. A run on another branch saves its data
+to that branch and never publishes it. On your own computer:
+`python -m pipeline.build_all --run gages`.
+
+### After a change to refresh.yml
+The tests read the workflow files, but only GitHub shows that it starts the
+runs as meant. Before the change goes to `main`:
+
+1. Push it to a branch and start each kind there, one after the other:
+   `gh workflow run refresh.yml --ref BRANCH -f kind=gages`, then `drought`,
+   then `full`. Each must end green, save data only to that branch, and start
+   no **Publish website** run. A drought run saves nothing unless a newer map
+   is out.
+2. Right after the merge, start a `full` run on `main`. GitHub does not let
+   `main` use the chart histories a branch made, so `main` makes its own.
+3. Look at the first scheduled run of each kind. Its title in the Actions tab
+   ends with its kind, such as "Data refresh: gages".
 
 ## Settings a reviewer may want to change
 - **Site survey** (`analysis/query.py`, near the top): default radius (2
@@ -38,7 +111,7 @@ Actions tab, then **Nightly data refresh**, then **Run workflow**. Tick
   a mile each side), the private well use rate (100 gallons per person per
   day) and the observation well search distance (25 miles). The 30-mile
   band and the "near" flags are in `analysis/border.py`.
-- **Drawdown** (Plate 8 and survey section 7.4): the county aquifer values
+- **Drawdown** (its own page and the survey's section 5): the county aquifer values
   are in `site/drawdown/data/values/county_values.json`, which a program
   makes from the DNR county workbook (see "The drawdown values file" below);
   never edit it by hand. The engine's settings are in
@@ -47,9 +120,9 @@ Actions tab, then **Nightly data refresh**, then **Run workflow**. Tick
   in `site/drawdown/engine/version.js`.
 - The older Python drawdown screening (`analysis/drawdown.py`, with its
   assumed values in `AQUIFER_VALUES`) is kept with its tests, but the survey
-  no longer asks for it: section 7.4 uses Plate 8's engine.
+  no longer asks for it: its section 5 uses Drawdown's engine.
 
-## Using the Site survey (Plate 7)
+## Using the Site survey
 The Site survey gathers public facts that bear on the questions in
 § 640.406 RSMo (the Water Preservation Act, 2025). It never decides a permit.
 
@@ -59,18 +132,18 @@ fields: the amount to compare (gallons a day), the main withdrawal point
 the search radius and the river trace. **Change more** holds up to 4 more
 withdrawal points (**Add another withdrawal point**), an optional end use
 (may be outside Missouri) and its description, an optional peak rate, and
-the source and transport as described. The line **Include section 7.4,
-drawdown (draft)** turns on section 7.4: a well depth (blank lets the
+the source and transport as described. The line **Include
+drawdown (draft)** turns on section 5: a well depth (blank lets the
 drawdown engine suggest one) and the days of pumping (blank: the months of
 use at 30.4 days a month, or 180 days for all 12 months). Then **Run site
 survey**.
 
-The report is arranged by review question, in sections 7.1 to 7.9. Section
-7.4 shows the worst case (low transmissivity), the central value with its
+The report starts with a one-page summary, then sections 1 to 6 and the
+appendices. Section 5, Drawdown, shows the worst case (low transmissivity), the central value with its
 range, the evidence rating and whether a site test is needed, with a ring
-map and a drop profile, and **Open in Drawdown**, which opens Plate 8 at the
-same place with the same amount, days and depth. Plate 8's **Return to
-Plate 7** comes back to the survey at section 7.4.
+map and a drop profile, and **Open in Drawdown**, which opens Drawdown at the
+same place with the same amount, days and depth. Drawdown's **Return**
+link comes back to the survey at section 5.
 
 **Open printable report (PDF)** lays the report out for paper.
 **Review packet and run receipt** opens the printable review packet in a new
@@ -80,14 +153,15 @@ and key facts in a small file; **Open a saved survey** runs it again on
 today's data and shows "What changed since this survey was saved". Recent
 surveys are kept in the browser. Nothing leaves the device.
 
-## Using Plate 8, Drawdown
-Plate 8 is its own page, `drawdown/index.html`, linked from the plate index
+## Using Drawdown
+Drawdown is its own page, `drawdown/index.html`, linked from the plate index
 ("8 Drawdown", with its Draft stamp). Its screens, named across the top:
 **Statewide** (the 3D block of Missouri's rock, with the cut depth, the rock
 shares, "Ask next" and starting sites), **This site** (the editable
-sentence and dials, the cutaway with the cone, the rings map, neighbor
-wells, the time player and the deeper questions), **Report** (the one-page
-brief and the longer printed reports) and **How this was made** (with
+sentence and dials, the cutaway with the cone, the same ground as a 3D
+model to turn and look into, the rings map, neighbor wells, the time player
+and the deeper questions), **Report** (the one-page brief and the longer
+printed reports) and **How this was made** (with
 **Methods and math**, the printable methods page `drawdown/methods.html`).
 Every screen shows the drawdown DRAFT sentence:
 
@@ -99,7 +173,7 @@ A site can be opened by its address, for example
 choose).
 
 ## Review packet and run receipt
-On the Site survey report and on a Plate 8 site result, **Review packet and
+On the Site survey report and on a Drawdown site result, **Review packet and
 run receipt** opens `packet/packet.html#r=<receipt>`: a printable record of
 the run (inputs, results, data dates, engine and values versions, sources,
 the DRAFT notice and the receipt link). The receipt link reopens the run:
@@ -120,16 +194,16 @@ mkdir -p site/py/analysis && cp analysis/*.py site/py/analysis/
 python -m http.server --directory site 8000
 ```
 
-Then open http://localhost:8000 in a browser. Plate 8 is at
+Then open http://localhost:8000 in a browser. Drawdown is at
 http://localhost:8000/drawdown/index.html.
 
 **Copy the analysis files after each change to `analysis/`.** The Site
 survey loads its Python from `site/py/analysis/`, which is not committed
-(the publish step copies `analysis/*.py` there). Without the copy, Plate 7
-cannot run a survey; the other plates and Plate 8 still work.
+(the publish step copies `analysis/*.py` there). Without the copy, the
+Site survey cannot run; the other tabs and Drawdown still work.
 
 The hub's background map does not show with this simple server (it needs
-"range requests"); everything else works. Plate 8's own map base
+"range requests"); everything else works. Drawdown's own map base
 (`site/drawdown/basemap/`) is in the repository and shows either way. To
 see the hub's background map too (once `site/basemap/missouri.pmtiles` has
 been built with `bash .github/scripts/build_basemap.sh`), use the offline
@@ -152,7 +226,7 @@ so the box shows again.
 
 ## Every check, in one run
 ```
-bash scripts/check_all.sh                     all 14 checks, in order
+bash scripts/check_all.sh                     all 16 checks, in order
 bash scripts/check_all.sh --list              each check's name and what it looks at
 bash scripts/check_all.sh --only links,disclaimers,no-em-dash
                                               only the named checks
@@ -176,9 +250,13 @@ Settings the checks read:
 - `CHECK_RUN_SWEEP=1`: the golden-cases check also reruns the 115-county
   sweep (about 10 minutes; it rewrites `site/drawdown/tools/sweep_report.md`).
   GitHub's check-all job sets it.
-- `CHECK_DATA_AGE=1`: the pipeline-tests check counts the ten data-date
-  tests even when the committed data is more than a day old (see below).
-  The publish after a nightly refresh sets it.
+- `CHECK_DATA_AGE=1`: the pipeline-tests check counts every data-date
+  test, even for a source that is overdue for a refresh (see below).
+  The publish after a full refresh sets it.
+- `CHECK_CHARTS=1`: the pipeline-tests check fails when the chart histories
+  (`site/data/history/`) are missing, so the site is never published without
+  them after a refresh. Every refresh and the publish after it set it, and
+  `CHECK_DATA_AGE=1` includes it.
 - `CHECK_LYCHEE=0`: the links check leaves the web-address part (lychee) to
   a job of its own, as GitHub does.
 - `INTERNAL_TERMS_FILE` or `INTERNAL_TERMS`: the private internal-terms list
@@ -203,25 +281,35 @@ node --test tests/packet/
 
 - **Pipeline tests, the known local history failures.** Eight pipeline tests
   read the daily history files in `site/data/history/`. Those files are
-  never committed: the nightly job keeps them in GitHub's Actions cache and
+  never committed: the data refresh keeps them in GitHub's Actions cache and
   hands them to the publish job. On your own computer the folder is absent,
   so plain `unittest` reports those eight as 6 failures and 2 errors
   (`test_lakes.TestLakeHistory`, three tests; the history tests of
   `test_obs_wells` and `test_streamgages`, five tests). `check_all.sh`
   reports exactly those eight as SKIP when, and only when, the folder is
   absent; any other failure still fails. On GitHub the cache is restored
-  first, and all of them must pass.
-- **Pipeline tests, the data-date tests.** Ten pipeline tests compare the
-  committed data's dates with today (the `test_dates` tests of corps
-  reservoirs, drought by county, lakes, lake groups, observation wells and
-  streamgages; Gavins Point; the drought map and state weeks; the drought
-  declarations check date). They were written for the nightly run, right
-  after the download. When `site/data/manifest.json` says the data was
-  refreshed more than a day ago, `check_all.sh` reports exactly those ten as
-  SKIP, says how old the data is, and says to merge `main` or run the
-  nightly refresh. With fresh data, or `CHECK_DATA_AGE=1`, they must pass.
-  `refresh.yml` runs them on every fresh download, and `pages.yml` sets
-  `CHECK_DATA_AGE=1` for the publish that follows a nightly refresh.
+  first, and all of them must pass. After a data refresh an absent folder is
+  a FAIL (`CHECK_CHARTS=1`).
+- **Pipeline tests, the data-date tests.** Some pipeline tests check that a
+  source was downloaded lately and that its newest value was recent on the day
+  of that download (`DATA_AGE_TESTS` in `scripts/checks/pipeline_tests.py`
+  lists them by source). When `site/data/manifest.json` says a
+  source is overdue (last downloaded longer ago than its refresh interval),
+  `check_all.sh` reports that source's date tests as SKIP when they fail, says
+  how old the source is, and says to merge `main` or run the data refresh. For
+  a source that is not overdue, or with `CHECK_DATA_AGE=1`, they must pass
+  (except, even then, for an overdue source the manifest marks `kept`).
+  So a source that could not be refreshed for some days never holds back a
+  code change or a streamflow update, and a full refresh, and the publish
+  after it, still count every test.
+- **Analysis tests, the saved copy of the data.** These tests check the survey
+  word for word, so they read a saved copy of the data files at their places
+  (`analysis/tests/fixtures/site/`), not `site/data/`. One more well on a
+  refresh then fails nothing. `analysis/tests/test_todays_data.py` is the one
+  that reads `site/data/`: it checks that the survey runs and is complete on
+  today's files. When a test needs a new place, make the copy again with
+  `python -m analysis.tests.saved_data`, run the tests, and correct the numbers
+  that have changed since the last copy.
 - **Drawdown engine** (`cd site/drawdown/engine && node --test`): the
   engine's tests, the golden math cases (`tests/golden.test.js`,
   `tests/golden/golden.json`) and the Vernon County and Rolla cases
@@ -264,6 +352,14 @@ MGS_WORKBOOK=/path/to/the/workbook.xlsx python -m pipeline.drawdown_values.build
 writes `site/drawdown/data/values/county_values.json`, `reproduction.json`
 and `reproduction.md`. Running it again on the same workbook changes
 nothing. `site/drawdown/data/values/README.md` says what each row holds.
+Then cut it into the small files the screens open, one for each county:
+
+```
+node site/drawdown/tools/make_slim_files.mjs
+```
+
+The engine tests fail, and name this command, when a small file no longer
+matches the file it is cut from.
 
 ## Browser checks
 These need Python Playwright with Chromium. Copy the analysis files first
@@ -279,24 +375,35 @@ These need Python Playwright with Chromium. Copy the analysis files first
   saves screenshots (`--full-page` for the whole page). For example:
 
   ```
-  python3 scripts/ui_check.py "index.html#/overview" "drawdown/index.html" --text "Plate 1" --shots /tmp/shots
+  python3 scripts/ui_check.py "index.html#/overview" "drawdown/index.html" --text "Drawdown" --shots /tmp/shots
   python3 scripts/ui_check.py "drawdown/index.html#/report?lat=38.0191&lon=-94.2937&depth=1050&rate=1000000&days=180" \
       --each ".sheet" --text "DRAFT. This drawdown tool is still being built and checked. Its results are not to be used for any purpose yet." --min-px 9
   ```
 
-- **`tests/ui/`**, one scenario test per part, each run as
+- **`tests/ui/`**, one scenario test per part (each `test_v12_*.py` guards part
+  of version 1.2: see `scripts/checks/V12_COVERAGE.md`), each run as
   `python3 tests/ui/<file> [--shots DIR]`:
   `test_agreement.py` (the first-visit agreement box on the four pages that
-  carry it), `test_survey_handoff.py` (section 7.4 and the trip to Plate 8
-  and back), `test_packet.py` (the review packet, reopening a run receipt
-  and re-checking it, for both kinds of run), `test_deeper.py` (Plate 8's
-  four deeper questions) and `test_router.py` (Plate 8 addresses that arrive
+  carry it), `test_survey_handoff.py` (the survey's drawdown section and the
+  trip to Drawdown and back), `test_packet.py` (the review packet, reopening a run receipt
+  and re-checking it, for both kinds of run), `test_deeper.py` (Drawdown's
+  three deeper questions), `test_router.py` (Drawdown addresses that arrive
   while a screen is still opening: a run receipt or a site address just after
-  the statewide screen, and Back just after Statewide).
+  the statewide screen, and Back just after Statewide),
+  `test_v12_hub.py` (every hub tab: no plate numbers, figures from 1, and on the
+  Overview no layer moves the map when a scrollbar shows),
+  `test_v12_overview.py` (the Overview's words, dates, map view, list and order,
+  each count compared with the data files) and
+  `test_v12_cards.py` (the card each map opens for a clicked record, the
+  printable report's map too; choosing by keyboard and by double click on
+  Drought and Lake groups; the tabs on paper, and the survey tab with a
+  finished survey on it) and `test_v12_unused.py` (no building block, and no
+  class in the hub's styles, that nothing uses; it opens no browser).
 - **Accessibility scan** (`.github/a11y/scan.mjs`, axe-core): with the site
   served on http://127.0.0.1:8000, `cd .github/a11y`, `npm ci
   --ignore-scripts`, `npx playwright install chromium`, `node scan.mjs`.
-  `SCAN_PARTS=plate8` scans only Plate 8, the packet and the methods page.
+  `SCAN_PARTS=plate8` scans only Drawdown, the packet and the methods page.
+  `node keyboard.mjs`, run the same way, is the keyboard-only test.
 
 ## Install it as an app
 The hub is a "progressive web app": a browser can install it like a program
@@ -320,21 +427,41 @@ How it works (details in `site/sw.js`, which is commented line by line):
   data plates' data files, when the hub is first opened. With no connection
   the app answers from those saved copies, and the line at the top right
   reads "Offline: data as of" and the date.
-- **Plate 8 is never saved.** The service worker never lists, saves or
-  answers anything under `drawdown/`. Opening Plate 8 with no connection
+- **Drawdown is never saved.** The service worker never lists, saves or
+  answers anything under `drawdown/`. Opening Drawdown with no connection
   shows a short notice it makes on the spot: "Drawdown needs an internet
   connection; not available offline." and the drawdown DRAFT sentence, with
-  a link back to the hub. Section 7.4 says the same first sentence.
+  a link back to the hub. The survey's drawdown section says the same first
+  sentence.
 - **Data** are always asked from the internet first, so online users see the
-  newest data; the saved copy is used only when there is no connection.
-- **Updates:** each publish stamps the commit id into `sw.js`
-  (`.github/scripts/stamp_service_worker.sh`). The browser notices the change
-  on the next visit, saves the new app files and deletes the old ones.
+  newest data; the saved copy is used only when there is no connection, or
+  one that does not answer within 8 seconds.
+- **Updates:** each publish stamps a fingerprint of the app's own files into
+  `sw.js` (`.github/scripts/stamp_service_worker.sh`). When an app file
+  changed, the browser notices on the next visit, saves the new app files and
+  deletes the old ones. A publish of new data alone changes nothing in
+  `sw.js`, so no app file is downloaded again. A saved survey records this
+  version (`app_version`); to find its code, run the script on a copy of the
+  site folder of a commit: the same files give the same version.
+- **A window left open** looks for newer data when it gets the focus and
+  every 30 minutes (`js/shell.js`, "Newer data"). It shows them by itself, or
+  offers "Newer data is available. Show it" while the visitor is typing. A
+  finished survey stays as it is, with its own data time and the button
+  "Newer data is available. Run this survey again: Vernon County", which
+  names the report's own site. When only the hub's code is newer, the button
+  reads "A newer version of the hub is available. Open it". The Site survey
+  does not wait for it: a page older than the files on the site opens again
+  by itself before the analysis starts, and keeps what was typed
+  (`openNewer`). A page from before version 1.2 is opened again by the
+  service worker (`openOldPage` in `sw.js`).
 - **Python** for the Site survey (about 13 MB) is saved the first time the
   Site survey is used online, never before. After each survey, any file the
   survey used that the service worker had not saved yet (on a first visit it
-  starts after the page loads) is asked for again through it, so a survey
-  also runs offline after one online visit. The survey's newer statewide
+  starts after the page loads) is asked for again through it, so offline a
+  survey runs for the places already surveyed online. Another place needs
+  other map squares, and the survey then says they are not saved. The
+  analysis's own files belong to one version of the hub: after an update the
+  survey has to run online once more. The survey's newer statewide
   files (`SURVEY_DATA_FILES` in `sw.js`) are saved at install.
 - **Background map:** never saved whole (about 180 MB); only the pieces for
   areas already viewed. Elsewhere, offline, the data show on a plain background.
@@ -351,7 +478,7 @@ data, chart histories and background map, plus launchers.
   `Missouri-Water-Data-Hub-offline.zip` (about 200 MB). Link:
   `https://github.com/<owner>/<repository>/releases/download/offline-latest/Missouri-Water-Data-Hub-offline.zip`
   (also on the About plate and in README.md).
-- **Not in it: Plate 8.** `offline/build_offline_zip.py` leaves out
+- **Not in it: Drawdown.** `offline/build_offline_zip.py` leaves out
   `site/drawdown/` whole, and stops with an error if a drawdown file would
   still get in. In the zip, both local servers answer any `/drawdown/`
   address with the same notice the service worker gives. See
@@ -376,7 +503,7 @@ data, chart histories and background map, plus launchers.
   steps above and a basemap build):
   `python offline/build_offline_zip.py site Missouri-Water-Data-Hub-offline.zip`
 - **Tests:** `python -m unittest discover -s offline/tests -t . -v` (the local
-  server's answers, including the pieces the map asks for and the Plate 8
+  server's answers, including the pieces the map asks for and the Drawdown
   notice; the zip's contents, with no drawdown file; the manifest, icons and
   service worker lists).
 
@@ -417,7 +544,7 @@ reads every file version and commit message not yet on GitHub, because a
 push publishes every commit on the branch: a staff name removed in a later
 commit still stops the push until those commits are squashed or reworded.
 The same holds for private well records (a Missouri DNR state well reference
-number, or a Plate 8 well square with a record id, a place finer than 3
+number, or a Drawdown well square with a record id, a place finer than 3
 decimals or a place other than the hub well layer's for the same well): that
 part needs no private list, so it always runs, and an earlier commit that
 holds them stops the push until it is squashed away.

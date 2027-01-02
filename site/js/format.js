@@ -19,6 +19,19 @@ const COLUMN_DIGITS = { pct_full: 1, storage_pct: 1, elev_ft: 2, pool_elev_ft: 2
 const DATE_COLUMN = /(^|_)date$/;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+// Formatters already made, by kind and options. Making one takes far longer than
+// using it, and toLocaleString makes a new one at each call.
+const FORMATTERS = new Map();
+function keptFormatter(Kind, options) {
+  const key = Kind.name + JSON.stringify(options);
+  if (!FORMATTERS.has(key)) FORMATTERS.set(key, new Kind("en-US", options));
+  return FORMATTERS.get(key);
+}
+/* A number with its commas and from least to most decimals: 1234.5 with (1, 2) is "1,234.5". */
+const withDecimals = (value, least, most) => keptFormatter(Intl.NumberFormat, { minimumFractionDigits: least, maximumFractionDigits: most }).format(value);
+/* A Date as text, such as calendarText(day, { month: "short" }); always with a timeZone in options. */
+const calendarText = (when, options) => keptFormatter(Intl.DateTimeFormat, options).format(when);
+
 /* Turn one table cell into text. key is the column's name.
    On screen, dates read "Dec 15, 2026" and negative numbers use a true
    minus sign, as on the data tabs. forSpreadsheet keeps what a spreadsheet
@@ -31,9 +44,7 @@ function formatCell(key, value, forSpreadsheet = false) {
     // Small numbers keep a few decimals; large ones are rounded.
     const digits = abs === 0 ? 0 : abs < 0.01 ? 4 : abs < 1 ? 3 : abs < 100 ? 2 : abs < 1000 ? 1 : 0;
     const fixed = COLUMN_DIGITS[key];
-    const text = fixed === undefined
-      ? value.toLocaleString("en-US", { maximumFractionDigits: digits })
-      : value.toLocaleString("en-US", { minimumFractionDigits: fixed, maximumFractionDigits: fixed });
+    const text = fixed === undefined ? withDecimals(value, 0, digits) : withDecimals(value, fixed, fixed);
     return forSpreadsheet ? text : text.replace(/^-/, "\u2212");
   }
   if (key === "latest_time" || key === "time") return formatTime(value);
@@ -46,15 +57,14 @@ function formatCell(key, value, forSpreadsheet = false) {
 function dayText(ymd) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ""));
   if (!m) return String(ymd ?? "");
-  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
-    .toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  return calendarText(new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))), { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 /* A date-time from a data service, shown in Missouri's time zone. */
 function formatTime(text) {
   const when = new Date(text);
   if (Number.isNaN(when.getTime())) return String(text);
-  return when.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Chicago" }) + " Central";
+  return calendarText(when, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Chicago" }) + " Central";
 }
 
 /* True for columns whose values should stay on one line (IDs, dates and

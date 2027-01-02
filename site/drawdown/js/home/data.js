@@ -35,7 +35,6 @@ export async function loadLens(index, name) {
   const about = index.lenses[name], wide = about.type === "uint16", raw = wide ? new Uint16Array(await bytes(DATA + "lens/" + about.file)) : new Uint8Array(await bytes(DATA + "lens/" + about.file)), none = wide ? 65535 : 255;
   return { about, raw, at: (cell) => (raw[cell] === none ? null : raw[cell] * about.scale) };
 }
-export const loadConditions = () => json(DATA + "conditions.json");
 
 /** Turns latitude and longitude into a cell number and back. */
 function makeGrid(index) {

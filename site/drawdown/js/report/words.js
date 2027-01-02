@@ -1,10 +1,11 @@
 // Writes the report's sentences from the result, so every heading states what was found. It describes and never recommends.
-import { feet, range, whole, miles, rounded, plural, value, directionWord, longDate } from "../lib/format.js";
+import { feet, range, whole, miles, rounded, plural, value, directionWord, longDate, countyLabel } from "../lib/format.js";
 import { wellKind } from "../lib/symbols.js";
 import { dropAtMile } from "./figures.js";
 import { publicWords, WORKBOOK, WORKBOOK_UP } from "./public.js";
 import { riverName } from "../../engine/names.js";
-import { leadOf } from "../site/lead.js";
+import { leadOf, workbookWords } from "../site/lead.js";
+import { hardestFirst } from "../site/findings.js";
 
 const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"], count = (v) => COUNT[v] ?? whole(v);
 /** The aquifer's name as it reads inside a sentence. */
@@ -53,8 +54,17 @@ export function neighborLine(r, id) {
   if (!q.drop) return `${who} ${q.why_not}`; return `${who} Its water drops ${foot(q.drop.p50)}, range ${range(q.drop)}. ${q.room_ft ? `The record shows ${whole(q.room_ft)} feet of water standing in it.` : "Its water level is not on record."}`;
 }
 
+/**
+ * The county run the sheets lead with at this distance, or null when the statewide map leads: no county row fits, the reader
+ * typed values, or one well cannot make the amount (the sheets then lead with the statewide map's field of wells).
+ */
+export function sheetLead(r, mile) {
+  const lead = leadOf(r);
+  return lead && Math.abs(lead.at_mi - mile) < 1e-9 && !r.hypothetical ? lead : null;
+}
+
 export function words(r, checkMile = 5) {
-  const s = r.scenario, near = r.rings[0], five = r.rings.find((q) => q.mi === 5), at = readAt(r, checkMile), c = r.counts, cap = r.capacity, hit = r.neighbors.filter((q) => q.drop).sort((a, b) => b.drop.p50 - a.drop.p50), top = hit[0], w = {};
+  const s = r.scenario, near = r.rings[0], five = r.rings.find((q) => q.mi === 5), at = readAt(r, checkMile), c = r.counts, cap = r.capacity, hit = hardestFirst(r, (q) => q.drop.p50), top = hit[0], w = {};          // the same order as the screen, so both name one hardest-hit well
   const valley = r.method.boundaries.length > 0, along = valley ? " along the valley" : "", amount = `${whole(s.rate_gpd)} gallons a day`, days = plural(s.days, "day");
   w.at = at; w.top = top; w.valley = valley;
   const here = ringAt(r, checkMile), near_ = checkMile === near.mi ? null : near;
@@ -64,8 +74,8 @@ export function words(r, checkMile = 5) {
   w.finding = `Pumping ${amount} for ${days} from a ${whole(s.depth_ft)}-foot well in the ${aquiferName(r.well.group_name)} lowers water ${other ? `${foot(here.p50)} by well tests, or ${foot(other.p50)} by the USGS model's rock values, at ${mileWord(checkMile)}` : `${foot(here.p50)} at ${mileWord(checkMile)}`}${along}.`;
   // Where a county row fits, the report leads with the DNR county workbook's central value, as the site screen does
   // (DEC-85, js/site/lead.js); the statewide map's numbers in the rest of the report are its second answer.
-  const lead = leadOf(r);
-  if (lead && Math.abs(lead.at_mi - checkMile) < 1e-9 && !r.hypothetical) {
+  const lead = sheetLead(r, checkMile);
+  if (lead) {
     w.lead = lead;
     w.finding = `Pumping ${amount} for ${days} from a ${whole(s.depth_ft)}-foot well in the ${aquiferName(r.well.group_name)} lowers water ${foot(lead.best)} at ${mileWord(checkMile)}${along}, by the DNR county workbook's central value (range ${range({ p10: lead.low, p90: lead.high })}${lead.worst === null ? "" : `, worst case ${foot(lead.worst)}`}). The statewide map, the second answer, gives ${other ? `${foot(here.p50)} by well tests or ${foot(other.p50)} by the USGS model's rock values` : foot(here.p50)}.`;
   }
@@ -110,7 +120,7 @@ export function words(r, checkMile = 5) {
   const mapRating = county && rated && ev.rating !== w.rating.value && GRADES[ev.rating] ? ` The statewide map's own rating here is ${ev.rating}, ${GRADES[ev.rating].toLowerCase()}.` : "";
   w.evidence = `${county ? `Evidence: ${grade}. ${ev.why}` : publicWords(ev.text) || `Evidence: ${grade}. ${ev.why}`} ${said}${mapRating}`; w.evidenceHead = rated ? `The evidence is ${grade}` : "The answer uses your own values"; w.capped = !county && two && rated && ev.rating === 3 ? "Where two sources disagree, the rating goes no higher than fair." : ""; w.evidenceText = `${ev.why} ${w.capped ? `${w.capped} ` : ""}${said}${mapRating}`; w.unmeasured = ev.not_measured ?? [];
   w.sharpen = [rated && w.rating.value > 1 && "A pumping test in this aquifer within 10 miles would raise the rating to 1.", big && big.input === "S" && "An aquifer test with a second well to watch would measure storage, the largest unknown here.", big && big.input === "T" && "A pumping test at this spot would measure how easily water moves, the largest unknown here.", !r.well.casing_known && "The planned casing depth would replace an assumed one.", r.well.static_basis !== "nearby" && "A measured water level at the site would replace an estimated one.", c.reached > 0 && r.neighbors.some((q) => q.drop && q.water_ft === null) && `${plural(r.neighbors.filter((q) => q.drop && q.water_ft === null).length, "neighbor")} in reach ${r.neighbors.filter((q) => q.drop && q.water_ft === null).length === 1 ? "has" : "have"} no water level on record.`].filter(Boolean);
-  w.run = longDate(new Date().toLocaleDateString("en-CA")); w.where = `${r.place.county} County`; w.spot = `${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}`;
+  w.run = longDate(new Date().toLocaleDateString("en-CA")); w.where = countyLabel(r.place.county); w.spot = `${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}`;
   w.settings = `${amount}, ${days}, ${whole(s.depth_ft)} ft deep, wells compared with ${s.limit_ft} ft.`;
   w.setting = `${r.place.setting}. ${r.place.state_line_mi < 0.1 ? "On" : `${miles(r.place.state_line_mi)} miles from`} the ${r.place.nearest_state} line.`;
   return w;
@@ -142,7 +152,7 @@ export const LOCAL_ONLY = 'MoDNR fact sheet PUB3025 says transmissivity values "
 /** What the answer does not cover: cautions for this place, MoDNR's caution on test values, the method's limits, and the limits of the well records. */
 export function leavesOut(r) {
   const before = r.neighbors.length ? "Missouri's list of private wells starts in late 1986, so most wells drilled before 1987 are missing here." : "Missouri's list of private wells starts in late 1986, so older wells may stand nearby without a record.";
-  return [...r.cautions.map((q) => q.text), LOCAL_ONLY, ...r.method.limits, ...r.checks.filter((q) => !q.ok && q.id !== "capacity" && !r.cautions.some((z) => z.text === q.text)).map((q) => q.text), before, r.place.rough_note, "The report does not cover water quality, pipelines, treatment or permits, and it sets no limit on pumping.", "Other pumping wells are counted only when the reader adds them."].filter(Boolean);
+  return [...r.cautions.map((q) => (q.id === "county_values" ? workbookWords(r, q.text) : q.text)), LOCAL_ONLY, ...r.method.limits, ...r.checks.filter((q) => !q.ok && q.id !== "capacity" && !r.cautions.some((z) => z.text === q.text)).map((q) => q.text), before, r.place.rough_note, "The report does not cover water quality, pipelines, treatment or permits, and it sets no limit on pumping.", "Other pumping wells are counted only when the reader adds them."].filter(Boolean);
 }
 const NOTES = {
   "bedrock-column": ["The layers under the site", "They come from Missouri DNR well logs and formation picks, drillers' records of the depth to rock, the surfaces in the USGS Ozark model and the state bedrock map. Between logs, the layers are estimated."],

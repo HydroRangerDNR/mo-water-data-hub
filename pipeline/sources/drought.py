@@ -62,18 +62,26 @@ For the hub's Drought tab, each county in drought_by_county.json also has
 and a third file, drought_state.json, lists Missouri's weekly percent of
 area in each level alone, for the last 104 weekly maps (two years).
 
-The map is dated each Tuesday and released on Thursday. All three files
-carry that map date as data_date, and all come from the same week's map.
+The map is dated each Tuesday and released on Thursday at 7:30 AM Central
+(8:30 AM Eastern). The daily run starts before that, so three more runs on
+Thursday look for it; they change nothing when there is no newer map
+(newer_map_is_out below). A map is used only once it has been released and
+all its parts are there; until then the files stay with the map before it
+(newest_whole_map below). The files never go back to an older map: if part
+of the saved one goes missing at the source, they are left as they are
+(build below). All three files carry that map date as data_date, and all
+come from the same week's map.
 No key or account is needed.
 """
 
 import json
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, time as time_of_day, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from pipeline.common import DATA_DIR, fetch_bytes, write_geojson, write_json
 from pipeline.hub_tabs import cached_table, sentence_date
-from pipeline.source_tools import add_data_date, central_today, fetch_json_polite
+from pipeline.source_tools import add_data_date, central_now, central_today, fetch_json_polite
 
 SOURCE = {
     "name": "U.S. Drought Monitor: county drought statistics and drought map",
@@ -132,9 +140,18 @@ COUNTY_NAMES_FILE = "missouri_counties.geojson"
 # Written last, so its date shows that all three files were refreshed.
 CHECK_FILE = COUNTY_FILE
 
-# The map changes weekly, but is checked every night so a new week's map
-# appears the night after it is released.
+# The map changes weekly. It is downloaded daily, so the file's own date shows
+# it was checked, and looked for three more times on Thursdays.
 REFRESH_DAYS = 1
+REFRESH_NOTE = "Daily, and 3 more times on Thursday"
+
+# When a map is released: the Thursday after its Tuesday, Central time. Its
+# files are on the Drought Monitor's server some hours earlier (4:15 AM on
+# December 31, 2026); they are not used before the release.
+RELEASED_AFTER_DAYS = 2
+RELEASED_AT = time_of_day(7, 30)
+# 114 counties and the City of St. Louis: a week with fewer is not all there yet.
+COUNTY_COUNT = 115
 
 # The box around Missouri the map is clipped to, as west, south, east,
 # north: the same box the gage and well downloads use (every place within
@@ -147,24 +164,27 @@ SIMPLIFY_DEGREES = 0.001
 
 
 def build():
-    """Download the latest Drought Monitor map and county statistics; save both files."""
+    """
+    Download the latest Drought Monitor map and statistics; save all three
+    files. If the newest whole map is older than the saved one, stop and save
+    nothing: the source is missing part of a map this site already shows.
+    """
     started = time.monotonic()
     today = central_today()
-    print("Drought: downloading county statistics for Missouri")
-    counties, map_date = county_statistics(today)
-    print(f"  {len(counties)} counties for the map dated {map_date}")
-    add_hub_fields(counties, map_date, today)
-    weeks = state_statistics(today)
-    if weeks[-1]["map_date"] != map_date:
-        raise RuntimeError(f"Missouri's statistics end on {weeks[-1]['map_date']}, "
-                           f"but the county statistics on {map_date}")
-    print(f"  Missouri statistics for {len(weeks)} weeks, {weeks[0]['map_date']} to {map_date}")
-
-    print(f"Drought: downloading the national map for {map_date}")
-    national = fetch_json_polite(MAP_URL.format(yyyymmdd=map_date.replace("-", "")),
-                                 timeout=300)
-    if not national or not national.get("features"):
-        raise RuntimeError(f"The Drought Monitor map for {map_date} is not available yet")
+    print("Drought: downloading the statistics for Missouri and its counties")
+    statistics = download_statistics(today)
+    map_date, national = newest_whole_map(statistics, central_now())
+    if map_date is None:
+        raise RuntimeError("The Drought Monitor has no complete map for the last four weeks")
+    saved = saved_map_date()
+    if map_date < saved:
+        raise RuntimeError(f"part of the map of {saved} is missing at the source, "
+                           f"and the map of {map_date} is older than the saved one")
+    counties = statistics["counties"][map_date]
+    add_hub_fields(counties, map_date, statistics["levels"], today)
+    weeks = [week for week in statistics["state"] if week["map_date"] <= map_date][-STATE_WEEKS:]
+    print(f"  {len(counties)} counties for the map dated {map_date}; "
+          f"Missouri statistics for {len(weeks)} weeks, {weeks[0]['map_date']} to {map_date}")
 
     features = []
     for feature in national["features"]:
@@ -197,12 +217,74 @@ def build():
     return {"file": COUNTY_FILE, "records": len(counties), **SOURCE}
 
 
+def newer_map_is_out():
+    """True if a whole, released map newer than the one in site/data/ is out (see newest_whole_map)."""
+    saved = saved_map_date()
+    newer, _ = newest_whole_map(download_statistics(central_today()), central_now(), after=saved)
+    print(f"Drought: the map saved is {saved or 'missing'}; " + (f"the map of {newer} is out" if newer else "no newer map is out"))
+    return newer is not None
+
+
+def saved_map_date():
+    """The date of the map in site/data/ (YYYY-MM-DD), or "" if there is no file yet."""
+    path = DATA_DIR / CHECK_FILE
+    if not path.exists():
+        return ""
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)["metadata"]["data_date"]
+
+
+def download_statistics(today):
+    """The three statistics tables build() uses: counties cumulative, counties level by level, and Missouri."""
+    return {"counties": county_statistics(today), "levels": categorical_county_statistics(today),
+            "state": state_statistics(today)}
+
+
+def newest_whole_map(statistics, now, after=""):
+    """
+    The newest map dated later than `after` that has been released and has
+    all its parts: every county in both county tables, Missouri's own row,
+    and the national map file. They come from several addresses and may not
+    appear at the same minute. Returns (map date, national map), or
+    (None, None) if there is no such map.
+
+    now: the time in Missouri.
+    """
+    state_dates = {week["map_date"] for week in statistics["state"]}
+    for map_date in sorted(statistics["counties"], reverse=True):
+        if map_date <= after:
+            break
+        if now.replace(tzinfo=None) < release_time(map_date):
+            print(f"  the map of {map_date} is not released until {release_time(map_date)} Central")
+            continue
+        complete = (len(statistics["counties"][map_date]) == COUNTY_COUNT
+                    and len(statistics["levels"].get(map_date, {})) == COUNTY_COUNT
+                    and map_date in state_dates)
+        national = download_map(map_date) if complete else None
+        if national:
+            return map_date, national
+        print(f"  the map of {map_date} is not all there yet")
+    return None, None
+
+
+def release_time(map_date):
+    """When the map of this date is released, Central time: 7:30 AM on its Thursday."""
+    return datetime.combine(date.fromisoformat(map_date) + timedelta(days=RELEASED_AFTER_DAYS), RELEASED_AT)
+
+
+def download_map(map_date):
+    """The national map of this date (GeoJSON), or None if it is not there yet or empty."""
+    print(f"Drought: downloading the national map for {map_date}")
+    national = fetch_json_polite(MAP_URL.format(yyyymmdd=map_date.replace("-", "")), timeout=300)
+    return national if national and national.get("features") else None
+
+
 def county_statistics(today):
     """
-    Percent of each Missouri county in each drought level, from the latest
-    map. Returns ({county code: {...}}, map date as YYYY-MM-DD).
+    Percent of each Missouri county in each drought level or worse, for the
+    maps of the last four weeks: {map date: {county code: {...}}}.
     """
-    start = today - timedelta(days=28)  # about four weekly maps, to be safe
+    start = today - timedelta(days=28)
     rows = fetch_json_polite(SOURCE["url"], {
         "aoi": "MO",
         "startdate": f"{start.month}/{start.day}/{start.year}",
@@ -212,37 +294,24 @@ def county_statistics(today):
     if not rows:
         raise RuntimeError("The Drought Monitor county statistics came back empty")
 
-    latest = max(row["mapDate"] for row in rows)
-    map_date = latest[:10]
-    counties = {}
-    for row in rows:
-        if row["mapDate"] != latest:
-            continue
-        counties[row["fips"]] = {
-            "none": row.get("none"),
-            "d0": row.get("d0"),
-            "d1": row.get("d1"),
-            "d2": row.get("d2"),
-            "d3": row.get("d3"),
-            "d4": row.get("d4"),
-            "map_date": map_date,
-        }
-    return dict(sorted(counties.items())), map_date
+    weeks = {}
+    for row in sorted(rows, key=lambda row: row["fips"]):
+        map_date = row["mapDate"][:10]
+        weeks.setdefault(map_date, {})[row["fips"]] = {**{level: row.get(level) for level in LEVELS},
+                                                       "map_date": map_date}
+    return weeks
 
 
 # ---------------------------------------------------------------------------
 # The Drought tab: each level alone, main category, changes, climate division
 # ---------------------------------------------------------------------------
 
-def add_hub_fields(counties, map_date, today):
+def add_hub_fields(counties, map_date, weeks, today):
     """
     Add the Drought tab's fields (see the top of this file) to each county
     in counties, which holds the cumulative statistics of the map dated
-    map_date.
+    map_date. weeks: categorical_county_statistics().
     """
-    weeks = categorical_county_statistics(today)
-    if map_date not in weeks or len(weeks[map_date]) < len(counties):
-        raise RuntimeError(f"The per-level county statistics for {map_date} are missing or incomplete")
     names = county_names()
     divisions = climate_divisions(today)
 
@@ -338,7 +407,18 @@ def severity_index(shares):
     total = 0.0
     for start in range(5):  # D0 or worse, D1 or worse, ... D4
         total += sum(shares[f"d{level}"] for level in range(start, 5))
-    return round(total)
+    return int(round_half_up(total, 0))
+
+
+def round_half_up(value, places):
+    """
+    A number rounded the way the website and the Drought Monitor round it,
+    with an exact half going up: 70.25 is 70.3, and an index of 104.5 is 105.
+    (Python's own rounding gives 70.2 and 104, so a sentence could differ from
+    the list beside it.) Returns a Decimal. Adding up shares leaves tiny
+    errors, such as 104.49999999999999, which are rounded off first.
+    """
+    return Decimal(str(round(value, 6))).quantize(Decimal(1).scaleb(-places), ROUND_HALF_UP)
 
 
 def change_since(now, earlier):
@@ -424,7 +504,7 @@ def percent_text(value):
         return "less than 0.1%"
     if 99.95 <= value < 100:
         return "more than 99.9%"
-    return f"{value:.1f}%"
+    return f"{round_half_up(value, 1)}%"
 
 
 def county_names():
@@ -462,7 +542,7 @@ def climate_divisions(today):
 def state_statistics(today):
     """
     Missouri's percent of area in each drought level alone, one entry per
-    weekly map for the last 104 maps, oldest first:
+    weekly map for a little over two years, oldest first:
     [{"map_date", "none", "d0", ..., "d4"}, ...].
     """
     start = today - timedelta(weeks=STATE_WEEKS + 2)
@@ -478,7 +558,7 @@ def state_statistics(today):
     for row in rows:
         weeks[row["mapDate"][:10]] = {"map_date": row["mapDate"][:10],
                                       **{key: row.get(key) for key in LEVELS}}
-    return [weeks[day] for day in sorted(weeks)][-STATE_WEEKS:]
+    return [weeks[day] for day in sorted(weeks)]
 
 
 # ---------------------------------------------------------------------------

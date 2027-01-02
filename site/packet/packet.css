@@ -5,7 +5,7 @@
   Every rule is scoped: page rules to .packet-page, packet parts to
   .packet-..., the comparison to .rc. The print page size is a named page
   ("packet") used only by the packet page. So a page that shows the
-  comparison (the Site survey, Plate 8) can link this file without it
+  comparison (the Site survey, Drawdown) can link this file without it
   changing anything else on that page.
 
   Colors and type are the hub's (DESIGN.md): WDH navy #1E3A62 and gold
@@ -232,9 +232,11 @@
    bold words and has a heavy left edge, so the change never rests on color. */
 .rc { margin: 24px 0; font: inherit; color: inherit; }
 .rc__title { margin: 0 0 8px; font-size: 19px; line-height: 1.3; }
-.rc__summary { margin: 0 0 4px; font-weight: 700; }
+.rc__said, .rc__summary { margin: 0 0 4px; font-weight: 700; }
 .rc__rule { margin: 0 0 12px; font-size: 13px; opacity: 0.85; max-width: 80ch; }
+/* Too wide for its box, it scrolls and takes a Tab stop, and its title stays in the part on screen (js/scroll-boxes.js). */
 .rc__scroll { overflow-x: auto; }
+@media screen { .rc__scroll[tabindex] .rc__caption { position: sticky; left: 0; box-sizing: border-box; width: var(--frame, auto); } }
 .rc__table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.4; }
 .rc__caption { text-align: left; font-size: 13px; padding: 0 0 4px; }
 /* break-word, not anywhere: a long value still wraps, but a column never shrinks below its longest word
@@ -281,7 +283,9 @@
   .packet-table th, .packet-table td { padding: 3px 6px; }
   .packet-table thead th { font-size: 9px; }
   .packet-receipt__label { font-size: 10px; }
-  .packet-receipt__print { font-size: 9px; line-height: 1.3; }
+  /* The receipt and its label stay on one page (it is about half a page long), so no page foot lands inside it. */
+  .packet-receipt .packet-receipt__label { break-after: avoid; }
+  .packet-receipt__print { font-size: 9px; line-height: 1.3; break-inside: avoid; }
   .packet-page a { color: inherit; text-decoration: none; }
   .rc__table, .rc__note, .rc__run, .rc__count, .rc__rule { font-size: 9px; }
 }

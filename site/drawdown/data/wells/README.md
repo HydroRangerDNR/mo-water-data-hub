@@ -1,6 +1,6 @@
 # Well records near a site (`data/wells/`)
 
-The neighbor wells that Plate 8 and section 7.4 of the Site survey map, list and compare. One file per quarter-degree
+The neighbor wells that Drawdown and the Drawdown section of the Site survey map, list and compare. One file per quarter-degree
 square (`<row>_<col>.json`, row = floor((lat - 35.75) * 4), col = floor((lon + 96) * 4)), one list per column.
 `index.json` names the kinds, sources, location marks and columns, and counts the records.
 
@@ -47,7 +47,7 @@ decimals, if any text file there holds a reference number, or if a private recor
 from the hub layer's for the same well. It runs the square and reference-number looks on the versions in commits not
 yet pushed too, because a push publishes every commit on the branch.
 
-When the nightly refresh changes the hub's well layer, a record can come to match a hub well it did not match before.
+When a data refresh changes the hub's well layer, a record can come to match a hub well it did not match before.
 The check then fails and the publish waits; rerun `tools/make_public_wells.py`, bump `ENGINE_VERSION` and rerecord the
 golden cases (`node tools/rolla.mjs --record`), the sweep and the hindcast.
 

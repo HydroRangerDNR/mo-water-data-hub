@@ -1,5 +1,5 @@
 """
-Makes the files the Plate 8 opening screen draws from, in site/drawdown/js/home/made/:
+Makes the files the Drawdown opening screen draws from, in site/drawdown/js/home/made/:
 
     shapes.json        the state outline, county outlines and rivers in picture units (0 to 10,000 across Missouri)
     counties.bin       which county each lens cell is in, one byte per cell (255 = outside Missouri)

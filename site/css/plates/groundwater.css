@@ -1,13 +1,25 @@
 /*
-  Plate 5, Groundwater: rules for this plate only, scoped to its view (.view--groundwater).
+  Groundwater: rules for this plate only, scoped to its view (.view--groundwater).
   Owner: hub-plates (the task for this plate). Shared rules go in css/atlas/.
 
-  The parts Plate 5 shares with Plate 4 (the look-back ruler, the chosen
+  The parts Groundwater shares with Streamflow (the look-back ruler, the chosen
   well's card, the line under the answer) are drawn by
   js/views/streamflow.js and styled once, for both plates, in
-  css/plates/streamflow.css section 1. Only Plate 5's own rules are here.
+  css/plates/streamflow.css section 1. Only Groundwater's own rules are here.
 */
 
 /* The second line of the chosen well's card (how its level compares with
-   past years) sits under the trend, lined up with the trend's words. */
-.view--groundwater .pp-card__words + .pp-card__words { padding-left: calc(16px + var(--space-2)); color: var(--ink-soft); }
+   past years) runs the card's width under the trend and the depth, lined
+   up with the trend's words. */
+.view--groundwater .gw-compared { margin-top: var(--space-1); padding-left: calc(16px + var(--space-2)); color: var(--ink-soft); }
+/* Beside the map the facts' names take only the room they need, so that an
+   aquifer's or a basin's name more often fits on one line. */
+@media (min-width: 1100.02px) {
+  .view--groundwater .hub-facts { grid-template-columns: 7rem minmax(0, 1fr); }
+}
+/* On a phone the wells' names, which are short, leave the room for the trend beside them (views.css, section 7). */
+.view--groundwater { --name-room: 13.25rem; }
+/* On paper the aquifer's name, the table's longest words, takes two lines and not four. */
+@media print {
+  .view--groundwater .hub-table .gw-aquifer { min-width: 12em; }
+}

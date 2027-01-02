@@ -1,9 +1,11 @@
-/* The statewide screen, laid out as the printed atlas plate (D1, V2 view 5): the question on the left, Figure 8.1 in the middle
-   with Figure 8.3 under it, the starting sites, Figure 8.2 and the Explanation on the right. Colors, type and the one spacing
+/* The statewide screen, laid out as the printed atlas plate (D1, V2 view 5): the question on the left, Figure 1 in the middle
+   with Figure 3 under it, the starting sites, Figure 2 and the Explanation on the right. Colors, type and the one spacing
    scale (4, 8, 12, 16, 24, 32, 48) come from css/tokens.css. Every word on screen is 11 px or larger. */
-/* The second row is the flexible one: when the question or the right-hand column is taller than Figure 8.1, the extra
-   height goes under Figure 8.3, never between Figure 8.1's caption and Figure 8.3 (measured: 150 px of gap at 1280 x 800). */
-.home { display: grid; grid-template-columns: 340px minmax(0, 1fr) 236px; grid-template-rows: auto 1fr auto; grid-template-areas: "ask plate side" "ask sec side" "foot foot foot"; column-gap: var(--s6); align-items: start; padding: var(--s5) var(--edge) var(--s7); }
+/* The second row is the flexible one: when the question or the right-hand column is taller than Figure 1, the extra
+   height goes under Figure 3, never between Figure 1's caption and Figure 3 (measured: 150 px of gap at 1280 x 800). */
+/* The words and the right-hand column widen a little on big screens; Figure 1 takes the rest, and js/home/home.js (size) keeps it
+   no taller than the window has left under the header, so the whole map is on the screen without scrolling. */
+.home { display: grid; grid-template-columns: clamp(340px, 22vw, 420px) minmax(0, 1fr) clamp(248px, 16vw, 300px); grid-template-rows: auto 1fr auto; grid-template-areas: "ask plate side" "ask sec side" "foot foot foot"; column-gap: var(--s6); align-items: start; padding: var(--s3) var(--edge) var(--s7); }
 .home .ask { grid-area: ask; position: relative; min-width: 0; }
 .home .plate { grid-area: plate; min-width: 0; }
 .home .secfig { grid-area: sec; min-width: 0; margin-top: var(--s5); }
@@ -21,10 +23,10 @@
 .home#opening .opening-word { grid-area: foot; font-size: 13.5px; color: var(--ink-2); }
 
 /* ---- the question, with its depth as a gold dial */
-.home h1 { margin-top: var(--s2); font: 400 46px/1.12 var(--serif); letter-spacing: -.012em; text-wrap: balance; } .home h1:focus { outline: none; }
+.home h1 { font: 400 46px/1.12 var(--serif); letter-spacing: -.012em; text-wrap: balance; } .home h1:focus { outline: none; }
 /* A depth of four digits sets the heading a little smaller, so it still takes two lines. */
 .home h1.long { font-size: 41px; }
-.home[data-ask=drop] h1, .home[data-ask=well] h1 { font-size: 36px; } .home[data-ask=evidence] h1, .home[data-ask=water] h1 { font-size: 40px; }
+.home[data-ask=drop] h1, .home[data-ask=well] h1 { font-size: 36px; } .home[data-ask=evidence] h1 { font-size: 40px; }
 /* The number is shown as text (so the heading reads as one sentence); the box to type in lies over it and shows when it is used. */
 .home h1 .dial .num, .home h1 .dial .twin { font-family: var(--sans); font-weight: 720; letter-spacing: -.01em; }
 .home h1 .dial .twin { position: static; visibility: visible; }
@@ -36,11 +38,13 @@
 .home .park .track { pointer-events: auto; width: 92px; bottom: -12px; }
 
 .home .answer { margin-top: var(--s6); font: 400 20px/1.4 var(--serif); text-wrap: pretty; } .home .answer b { font-weight: 700; }
-.home .tap { display: none; }
+.home .tap { margin-top: var(--s1); font-size: 14px; font-weight: 600; }          /* one line at 1280 x 800 */
 
 /* ---- the legend: a ruled key with the share of the state in each rock */
 .home .legend { margin-top: var(--s5); border-top: 1px solid var(--rule); }
-.home .legend:empty { display: none; }
+.home .tap + .legend { margin-top: var(--s4); } .home .legend:empty { display: none; }
+/* In a lower window the words stand closer, so the line about the gold handles stays on the first screen under the legend. */
+@media (min-width: 761px) and (max-height: 860px) { .home .answer { margin-top: var(--s5); } .home .tap + .legend { margin-top: var(--s2); } }
 .home .legend > li { border-bottom: 1px solid var(--rule-soft); }
 .home .legend > li > button, .home .legend > li.rest { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; column-gap: var(--s3); width: 100%; min-height: 31px; padding: 3px 0; text-align: left; font-size: 15.5px; line-height: 1.3; }
 .home .legend > li > button:hover, .home .legend > li > button:focus-visible { background: var(--paper-hi); }
@@ -49,10 +53,6 @@
 .home .legend .p { font-weight: 650; font-size: 15px; }
 .home .legend .rest .n, .home .legend .rest .p { color: var(--ink-2); }
 .home .swatch { display: block; flex: none; }
-/* The water question's readings use the same rows. */
-.home .legend .reading { grid-template-columns: 22px minmax(0, 1fr) !important; align-items: start !important; padding: 6px 0 7px !important; }
-.home .legend .reading[aria-pressed=true] { background: var(--paper-hi); } .home .legend .reading .mark { margin-top: 1px; }
-.home .legend .fill { padding: 6px 0; font-size: 13px; color: var(--ink-2); border-bottom: 0; } .home .legend .fill span { display: inline-flex; align-items: center; gap: var(--s1); margin-right: var(--s3); white-space: nowrap; } .home .legend .fill:empty { display: none; }
 .home .also { margin-top: var(--s3); display: flex; flex-wrap: wrap; column-gap: var(--s3); row-gap: 2px; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
 .home .also > span:first-child { width: 100%; } .home .also .o { display: inline-flex; align-items: center; gap: var(--s2); color: var(--ink); }
 .home .note { margin-top: var(--s4); font-size: 14px; line-height: 1.45; color: var(--ink-2); max-width: 46ch; } .home .note:empty { display: none; }
@@ -66,20 +66,25 @@
 .home .next li { padding: 6px 0; }
 .home .next button, .home .next a { font: 400 18px/1.3 var(--serif); color: var(--link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-align: left; }
 .home .next button:hover, .home .next a:hover { color: var(--ink); }
+/* A link to another tab ends with an arrow and the tab's name, small and not underlined (an inline-block takes no underline from its link). */
+.home .next .end { white-space: nowrap; } .home .next .to { margin-left: var(--s1); vertical-align: -1px; }
+.home .next .where { display: inline-block; margin-left: var(--s1); font: 600 13px var(--sans); color: var(--ink-2); letter-spacing: .02em; }
 .home.is-waiting .answer { min-height: 2.8em; } .home .others:not(:has(li)) { visibility: hidden; }
 
-/* ---- Figure 8.1: the block, its canvas and its linework */
-.home .stand { position: relative; height: 640px; }
+/* ---- Figure 1: the block, its canvas and its linework */
+/* This height stands only until the map is in; then js/home/home.js sets it. */
+.home .stand { position: relative; height: max(420px, calc(100dvh - var(--head) - 22px)); }
 .home .stand > canvas, .home .stand > svg { position: absolute; left: 0; top: 0; display: block; }
 .home .atlas { width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .home .touch { width: 100%; height: 100%; cursor: crosshair; touch-action: pan-y; } .home .touch:focus-visible { outline-offset: -4px; }
-.home .wait { position: absolute; right: 0; bottom: var(--s2); font-size: 13px; color: var(--ink-2); }
+/* Inside the map's frame, where the south of the picture is open paper. */
+.home .wait { position: absolute; right: 50px; bottom: 14px; font-size: 13px; color: var(--ink-2); }
 .home .atlas .neat { fill: none; stroke: var(--ink); stroke-width: 1.3; } .home .atlas .neat-out { fill: none; stroke: var(--ink); stroke-width: .6; }
 .home .atlas .tick { stroke: var(--ink); stroke-width: .9; }
 .home .atlas .gr { font: 500 12.5px var(--sans); fill: var(--ink-2); }
 .home .atlas .sb { font: 600 12px var(--sans); fill: var(--ink); }
 .home .atlas .fill { fill: var(--ink); stroke: var(--ink); stroke-width: 1; } .home .atlas .open { fill: var(--paper-hi); stroke: var(--ink); stroke-width: 1; }
-.home .atlas .facescale path { fill: none; stroke: var(--ink); stroke-width: 1.1; } .home .atlas .fd { font: 500 12px var(--sans); fill: var(--ink); }
+.home .atlas .facescale path { fill: none; stroke: var(--ink); stroke-width: 1.1; } .home .facescale .lead, .home .col .lead { fill: none; stroke: var(--ink); stroke-width: 2; } .home .atlas .fd { font: 500 12px var(--sans); fill: var(--ink); }
 .home .atlas .cross { fill: none; stroke: var(--ink); stroke-width: .9; opacity: .6; }
 .home .atlas .secline path { fill: none; stroke: var(--red); stroke-width: 1.8; } .home .atlas .secline .dash { stroke-width: 1.6; stroke-dasharray: 10 4 2 4; }
 .home .atlas .sec { font: 700 15px var(--serif); fill: var(--red); paint-order: stroke; stroke: var(--paper-hi); stroke-width: 3.5px; stroke-linejoin: round; }
@@ -94,9 +99,9 @@
 .home .callout { position: absolute; left: 0; top: 0; z-index: 4; max-width: 300px; padding: var(--s3) var(--s4); background: var(--paper-hi); border: 1.2px solid var(--ink); font-size: 13px; line-height: 1.4; color: var(--ink-2); pointer-events: none; }
 .home .callout > * { display: block; } .home .callout > b { font: 700 16px/1.25 var(--serif); color: var(--ink); margin-bottom: 2px; } .home .callout strong { font-weight: 650; color: var(--ink); } .home .callout i { font-style: normal; }
 .home .callout .solid { margin-top: var(--s2); pointer-events: auto; }
-.home.drilling .ask, .home.drilling .side, .home.drilling .secfig, .home.drilling .foot, .home.drilling figcaption { opacity: 0; transition: opacity .35s; }
+.home.drilling .pull, .home.drilling .ask, .home.drilling .side, .home.drilling .secfig, .home.drilling .foot, .home.drilling figcaption { opacity: 0; transition: opacity .35s; }
 
-/* ---- Figure 8.3: section A-A' */
+/* ---- Figure 3: section A-A' */
 .home .sec { min-height: 120px; } .home .sec .wait { position: static; padding: var(--s5) 0; font-size: 14px; }
 .home .plate-sec { display: block; overflow: visible; }
 .home .plate-sec .frame { fill: none; stroke: var(--ink); stroke-width: 1.1; }
@@ -112,23 +117,34 @@
 .home .plate-sec .bed { font: 600 12.5px var(--sans); fill: var(--ink); paint-order: stroke; stroke: rgba(250, 247, 240, .9); stroke-width: 4px; stroke-linejoin: round; }
 .home .secfig figcaption { max-width: 86ch; }
 
-/* ---- the right-hand column: starting sites, Figure 8.2, Explanation */
-.home .starts { margin-top: var(--s3); }
-.home .starts li { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: var(--s3); align-items: start; padding: var(--s2) 0; border-bottom: 1px solid var(--rule-soft); }
+/* ---- the right-hand column: starting sites, Figure 2, Explanation */
+.home .starts { margin-top: var(--s2); }
+.home .starts li { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: var(--s3); align-items: start; padding: 5px 0 6px; border-bottom: 1px solid var(--rule-soft); }
 .home .starts li:first-child { border-top: 1px solid var(--rule); }
 .home .starts .pi { display: block; margin-top: 1px; }
 .home .starts button { font: 700 17px/1.2 var(--serif); color: var(--link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-align: left; } .home .starts button:hover { color: var(--ink); }
 .home .starts small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--ink-2); }
-.home .colfig { margin-top: var(--s5); }
+.home .colfig { margin-top: var(--s4); }
 .home .ruler { position: relative; }
-.home .col { display: block; touch-action: none; }
+.home .col { display: block; }
 .home .col .cl { font: 600 13px var(--sans); fill: var(--ink); } .home .col .cd, .home .col .ax { font: 400 12.5px var(--sans); fill: var(--ink-2); }
 .home .col .tk { stroke: var(--ink); stroke-width: .9; } .home .col .contact, .home .col .leader { stroke: var(--ink); stroke-width: .8; fill: none; }
 .home .col .frame { fill: none; stroke: var(--ink); stroke-width: 1.2; } .home .col .cut { stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 5 3; }
-/* The gold depth handle: a slider that moves up and down the column's scale. */
-.home .pull { position: absolute; left: 0; top: 0; z-index: 2; display: flex; align-items: center; gap: 4px; min-width: 68px; height: 24px; padding: 0 6px; background: var(--gold); border: 1.3px solid var(--ink); border-radius: 2px; color: var(--ink); font: 750 12.5px/1 var(--sans); white-space: nowrap; cursor: grab; touch-action: none; }
-.home .pull:hover { background: #D99A22; } .home .pulling .pull { cursor: grabbing; } .home .pull:focus-visible { outline-offset: 2px; }
-.home .cutword { position: absolute; left: 0; top: 0; width: 68px; text-align: center; font: 500 11.5px/1 var(--sans); color: var(--ink-2); pointer-events: none; }
+
+/* ---- the gold depth handle (js/home/ruler.js, makeHandle): one on the map, one on the rock column. A slider with a large
+   up-down arrow to take hold of and the depth in feet. Its size is fixed (HANDLE in ruler.js), so it does not move with its number. */
+.home .pull { position: absolute; left: 0; top: 0; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 6px; width: 104px; height: 48px; background: var(--gold); border: 1.5px solid var(--ink); border-radius: 3px; box-shadow: 0 0 0 2px var(--paper-hi); color: var(--ink); text-align: left; white-space: nowrap; cursor: grab; touch-action: none; user-select: none; }
+.home .pull .grab { flex: none; fill: var(--ink); }
+.home .pull .reads { width: 64px; } .home .pull small { display: block; font: 600 11.5px/1.1 var(--sans); } .home .pull b { display: block; font: 750 16px/1.2 var(--sans); }
+.home .pull:hover, .home .pull.held { background: #E8AE3A; box-shadow: 0 0 0 2px var(--paper-hi), 0 0 0 4px var(--ink); }
+.home .pull.held { cursor: grabbing; }
+.home .pull:focus-visible { outline: 3px solid var(--hydro); outline-offset: 1px; }
+/* On a phone the map's handle stands in a narrower corner: its arrow is split above and below the number. */
+.home .tiny .pull { flex-direction: column; gap: 3px; width: 62px; } .home .tiny .pull :is(.grab, small) { display: none; }
+.home .tiny .pull .reads { width: auto; } .home .tiny .pull b { font-size: 13.5px; line-height: 1; }
+.home .tiny .pull::before, .home .tiny .pull::after { content: ""; width: 26px; height: 11px; background: var(--ink); clip-path: polygon(50% 0, 100% 100%, 0 100%); } .home .tiny .pull::after { transform: rotate(180deg); }
+/* High contrast modes repaint buttons; the handle keeps its gold. Its focus ring stays river blue: it stands on the figure's own paper (tokens.css). */
+@media (forced-colors: active) { .home .pull { forced-color-adjust: none; } }
 .home .explain { margin-top: var(--s6); padding-top: var(--s4); border-top: 1px solid var(--rule); }
 .home .explain p { margin-top: var(--s2); font-size: 13.5px; color: var(--ink-2); }
 .home .explain ul { margin-top: var(--s3); }
@@ -141,20 +157,33 @@
 .home thead th { position: sticky; top: 0; background: var(--table); box-shadow: inset 0 -1px 0 var(--rule); text-align: left; padding: 0; vertical-align: bottom; } .home thead button { width: 100%; text-align: inherit; font-weight: 650; padding: 9px 12px; line-height: 1.25; } .home thead svg { margin-left: var(--s1); }
 .home table .n { text-align: right !important; } .home td { white-space: nowrap; } .home td, .home tbody th { padding: 6px 12px; border-top: 1px solid var(--rule-soft); text-align: left; font-weight: 400; } .home tbody th { font-weight: 600; } .home tbody tr:hover > * { background: var(--paper); }
 
+/* ---- laptops of about 1280 px: narrower words and gaps, so the map keeps its size */
+@media (max-width: 1360px) {
+  .home { grid-template-columns: 304px minmax(0, 1fr) 248px; column-gap: var(--s5); }
+  .home h1 { font-size: 41px; } .home h1.long { font-size: 36px; } .home[data-ask=drop] h1, .home[data-ask=well] h1 { font-size: 32px; } .home[data-ask=evidence] h1 { font-size: 36px; }
+  .home .park .track { bottom: -13px; }
+  .home .answer { font-size: 19px; }
+}
+/* ---- short windows, such as a 1366 x 768 laptop under a browser's own bars: the starting sites stand closer, so the rock column
+   below them, with its handle, still ends on the screen */
+@media (min-width: 1280px) and (max-height: 719px) {
+  .home .starts { margin-top: var(--s1); } .home .starts li { padding: 2px 0 3px; } .home .starts small { margin-top: 0; line-height: 1.25; }
+  .home .colfig { margin-top: var(--s2); }
+}
 /* ---- narrower windows: the right-hand column moves under the question, the section under both (D1 below 1280 px) */
 @media (max-width: 1279px) {
   .home { grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto 1fr auto auto; grid-template-areas: "ask plate" "side plate" "sec sec" "foot foot"; }
   .home .side { margin-top: var(--s6); } .home .counties { grid-column: 2; grid-row: 1 / 3; }
-  .home h1 { font-size: 40px; } .home h1.long { font-size: 36px; } .home[data-ask=drop] h1, .home[data-ask=well] h1 { font-size: 32px; }
 }
 /* ---- phones: one column, the map right under the answer */
 @media (max-width: 760px) {
   .home { display: flex; flex-direction: column; padding-top: var(--s4); } .home > *, .home .ask > * { min-width: 0; max-width: 100%; }
   .home .ask { display: contents; }
-  .home h1, .home h1.long { order: 1; font-size: 34px; } .home .park { order: 1; } .home .answer { order: 2; margin-top: var(--s5); font-size: 18px; } .home .tap { display: block; order: 2; margin-top: var(--s2); font-size: 15px; font-weight: 600; }
-  .home .plate { order: 3; margin-top: var(--s4); } .home .legend { order: 4; } .home .also { order: 5; } .home .note { order: 6; } .home .to-table { order: 7; }
+  .home h1, .home h1.long { order: 1; font-size: 34px; } .home .park { order: 1; } .home .answer { order: 2; margin-top: var(--s5); font-size: 18px; } .home .tap { order: 2; font-size: 15px; }
+  .home .plate { order: 3; margin-top: var(--s4); width: 100%; } .home .legend { order: 4; } .home .also { order: 5; } .home .note { order: 6; } .home .to-table { order: 7; }
   .home .others { order: 8; } .home .side { order: 9; margin-top: var(--s5); } .home .secfig { order: 10; } .home .foot { order: 11; } .home .counties { order: 3; }
-  .home[data-ask=drop] h1, .home[data-ask=well] h1 { font-size: 27px; } .home[data-ask=evidence] h1, .home[data-ask=water] h1 { font-size: 30px; }
+  .home[data-ask=drop] h1, .home[data-ask=well] h1 { font-size: 27px; } .home[data-ask=evidence] h1 { font-size: 30px; }
+  .home .wait { right: 20px; }
   .home .scroller { overflow-x: auto; padding-bottom: var(--s2); }
   .home .callout { position: fixed; inset: auto 12px 12px; transform: none !important; z-index: 20; max-width: none; font-size: 14px; } .home .callout > b { font-size: 17px; }
   .home .legend > li > button, .home .next button, .home .next a, .home .starts button { min-height: 40px; }

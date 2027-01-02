@@ -8,7 +8,7 @@
 export const LIMITS = {
   rate: { min: 100, max: 20000000, unit: "gallons a day", name: "The amount" }, days: { min: 1, max: 365, unit: "days", name: "Pumping time" },
   depth: { min: 20, max: 3500, unit: "ft", name: "Well depth" }, miles: { min: 0.1, max: 10, unit: "miles", name: "The distance" }, drop: { min: 0.1, max: 200, unit: "ft", name: "Your number" },
-  casing: { min: 0, max: 3500, unit: "ft", name: "Casing depth", zero: true }, bedrock: { min: 0, max: 2500, unit: "ft", name: "Depth to bedrock", zero: true },
+  casing: { min: 0, max: 3500, unit: "ft", name: "Casing depth", zero: true }, cut: { min: 0, max: 2000, unit: "ft", name: "The cut", zero: true }, bedrock: { min: 0, max: 2500, unit: "ft", name: "Depth to bedrock", zero: true },
   T: { min: 0.01, max: 2000000, unit: "ft² a day", name: "This value" }, S: { min: 0.0000001, max: 0.4, unit: "", name: "Storage" }, leak: { min: 0, max: 1, unit: "a day", name: "Leakage", zero: true }
 };
 /** Which kind a scenario value is. */
@@ -35,12 +35,12 @@ export function readNumber(text, kind) {
   const list = UNITS[kind] ?? LONG, fits = (w) => list.find(([test]) => test.test(w));
   if (words && !fits(words)) { const [first, ...rest] = words.split(" "); if (kind === "rate" && BIG[first]) { v *= BIG[first]; words = rest.join(" "); } else if (kind === "T" && first === "k") { v *= 1000; words = rest.join(" "); } }
   if (words) { const unit = fits(words); if (!unit) return odd; if (unit[2] || unit[1] !== 1) said = `${amount(v, unit[2] ?? words)} is ${amount(kind === "days" ? Math.round(v * unit[1]) : v * unit[1], limit.unit)}.`; v *= unit[1]; }
-  if (["days", "rate", "depth", "casing", "bedrock"].includes(kind)) v = Math.round(v);
-  if (v < 0 || (v === 0 && !limit.zero)) return { value: null, note: `${limit.name} must be above zero. Nothing was changed.` };
+  if (["days", "rate", "depth", "casing", "bedrock", "cut"].includes(kind)) v = Math.round(v);
+  if (v < 0 || (v === 0 && !limit.zero)) return { value: null, note: `${limit.name} ${limit.zero ? "cannot be less than" : "must be above"} zero. Nothing was changed.` };
   if (kind === "S" && v > limit.max) return { value: null, note: "Storage above 0.4 is more water than sand or rock can hold. Nothing was changed.", tooBig: true };
   if (v > limit.max) return { value: limit.max, note: `Up to ${amount(limit.max, limit.unit)}. Showing ${nice(limit.max)}.` };
   if (v < limit.min) return { value: limit.min, note: `At least ${amount(limit.min, limit.unit)}. Showing ${nice(limit.min)}.` };
-  return { value: +v.toPrecision(12), note: said };
+  return { value: kind === "drop" ? +v.toFixed(2) : +v.toPrecision(12), note: said };          // a limit is printed as it is kept, so it is kept to 0.01 ft
 }
 
 /** Guesses the kind of number from a control's label, for screens that do not name it. */

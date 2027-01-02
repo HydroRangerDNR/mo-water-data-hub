@@ -1,7 +1,7 @@
 /*
   The State water atlas's helpers, shared by every hub plate: window.HubAtlas.
 
-  Every plate of the hub (Plates 1 to 7 and About) is set the same way: a
+  Every plate of the hub (Overview to Site survey, and About) is set the same way: a
   plate head, then numbered figures with their captions, ruled keys, and
   an "Ask next" list; maps carry the atlas's linework (a neat line, degree
   ticks and figures, engraved crosses). These helpers draw those parts so
@@ -16,12 +16,13 @@
 
   HubAtlas.plateHead({ no, title, sentence, dataDate, meta, dateLabel, id })
       -> <header class="at-head">
-      The plate head: the plate number block, the title, the editable
-      sentence line, and the data date on the right.
-        no         plate number (1 to 8), or null for About (no number block)
-        title      what the plate shows, without its number or date
+      The plate head: the title, the editable sentence line, and the data
+      date on the right.
+        no         the plate's internal number (1 to 8), kept on the head as
+                   data-at-no and never shown; null for About
+        title      what the plate shows, without its date
                    ("Statewide water conditions"). The heading reads
-                   "Plate 1. Statewide water conditions, December 29, 2026".
+                   "Statewide water conditions, December 29, 2026".
         sentence   the sentence under the title: text, an element (such as
                    a blank from HubAtlas.blank), or an array of both
         dataDate   "YYYY-MM-DD" (from data/manifest.json or the plate's data
@@ -48,8 +49,8 @@
 
   HubAtlas.figure({ plate, title, caption, body, id }) -> <figure class="at-figure">
       A numbered figure: the body (an element or an array of elements),
-      then "Figure N.M." and its caption under it. Figures are numbered in
-      reading order on each plate: N is the plate, M counts its figures as
+      then "Figure M." and its caption under it. Figures are numbered in
+      reading order, from 1 on each plate: M counts its figures as
       a reader meets them (the main figure, then the rail beside it from
       the top, then what follows under the map; see readingOrder). The
       numbers are written (and kept right when figures are added later) by
@@ -60,7 +61,7 @@
 
   HubAtlas.renumber(root)        Renumber every figure under root (default: the page).
   HubAtlas.caption(figure, caption)  Replace a figure's caption (its number stays).
-  HubAtlas.figureLabel(figure)   "Figure 2.1", for a cross-reference in text.
+  HubAtlas.figureLabel(figure)   "Figure 2", for a cross-reference in text.
 
   HubAtlas.ruledKey(items, { title, countLabel, total, note, bars, id }) -> <div class="at-keyblock">
       A ruled key that counts, never color alone: each row a symbol, its
@@ -83,8 +84,9 @@
 
   HubAtlas.askNext(items) -> <ul class="at-next">
       The "Ask next" list: each item { question, plate, href }. plate is
-      the plate's number (or "About"); href defaults to that plate's own
-      address from the plate index (Plate 8 is drawdown/index.html).
+      the plate's internal number, shown as its tab's name ("Streamflow"),
+      or other words to show ("Figure 4"); href defaults to that plate's
+      own address from the plate index (8 is drawdown/index.html).
 
   HubAtlas.neatLine(svg, box) -> <g class="at-neat">
       A map's neat line: a 1.6 px navy line round box { x, y, width, height }
@@ -133,7 +135,7 @@
     return parent;
   }
 
-  /* An HTML element: el("p", { class: "at-note" }, "text", child). Attributes
+  /* An HTML element: el("p", { class: "at-answer" }, "text", child). Attributes
      with null, undefined or false values are left off. */
   function el(tag, attrs = {}, ...children) {
     const node = document.createElement(tag);
@@ -225,12 +227,10 @@
   // ---- The plate head ----------------------------------------------------------------------
 
   function plateHead({ no = null, title = "", sentence = null, dataDate: date, meta = null, dateLabel = "Data of", id = null } = {}) {
-    const head = el("header", { class: no ? "at-head" : "at-head at-head--plain" });
+    const head = el("header", { class: "at-head" });
     head.dataset.atNo = no ? String(no) : "";
     head.dataset.atTitle = String(title);
     head.dataset.atDateLabel = dateLabel === false ? "" : String(dateLabel);
-    // The number block repeats the heading's "Plate N", so screen readers skip it.
-    if (no) head.appendChild(el("p", { class: "at-pno", "aria-hidden": "true" }, el("span", {}, "Plate"), el("b", {}, String(no))));
     const words = el("div", { class: "at-head__words" },
       el("h2", { class: "at-head__title", id: id ? `${id}-title` : null, tabindex: "-1" }));
     if (sentence !== null && sentence !== undefined && sentence !== "") {
@@ -245,14 +245,13 @@
     return head;
   }
 
-  /* Write the data date into a plate head: the title ("Plate 2. Lakes in
-     and near Missouri, December 30, 2026") and the date line on the right. */
+  /* Write the data date into a plate head: the title ("Lakes in and
+     near Missouri, December 30, 2026") and the date line on the right. */
   function setDate(head, date) {
     if (!head) return;
     const title = head.querySelector(".at-head__title");
-    const no = head.dataset.atNo;
     if (title) {
-      title.replaceChildren(`${no ? `Plate ${no}. ` : ""}${head.dataset.atTitle || ""}`);
+      title.replaceChildren(head.dataset.atTitle || "");
       if (date !== false) title.append(", ", dateNode(date));
     }
     const line = head.querySelector(".at-head__date");
@@ -316,7 +315,7 @@
     const fig = el("figure", { class: "at-figure", id, "data-plate": plate });
     append(fig, body);
     const cap = el("figcaption", { class: "at-caption" },
-      el("b", { class: "at-caption__no" }, `Figure ${plate}.`), " ");
+      el("b", { class: "at-caption__no" }, "Figure."), " "); // renumber() writes its number on the next frame
     if (title) cap.appendChild(el("span", { class: "at-caption__title" }, title));
     const rest = el("span", { class: "at-caption__text" });
     append(rest, caption);
@@ -329,8 +328,8 @@
 
   /*
     A plate's figures in reading order, as the approved plates number them
-    (V2: Plate 2's map is 2.1, the rail's ruler 2.2 and the chosen lake's
-    card 2.3, and the table under the map 2.4). A reader takes in the main
+    (on Lakes the map is 1, the rail's ruler 2, the chosen lake's card 3 and
+    the table under the map 4). A reader takes in the main
     figure first, then the rail beside it from the top down, then what
     follows under the map. So: the first figure outside the rail, then
     every figure in that plate body's rail, then the rest in page order.
@@ -347,7 +346,7 @@
     return [main, ...rail, ...figs.filter((f) => f !== main && !rail.includes(f))];
   }
 
-  /* "Figure N.M." on every figure under root, in reading order on each plate. */
+  /* "Figure M." on every figure under root, from 1 on each plate, in reading order. */
   function renumber(root = document) {
     const byPlate = new Map();
     for (const fig of root.querySelectorAll(".at-figure[data-plate]")) {
@@ -355,11 +354,11 @@
       if (!byPlate.has(plate)) byPlate.set(plate, []);
       byPlate.get(plate).push(fig);
     }
-    for (const [plate, figs] of byPlate) {
+    for (const figs of byPlate.values()) {
       readingOrder(figs).forEach((fig, i) => {
-        fig.dataset.figure = `${plate}.${i + 1}`;
+        fig.dataset.figure = String(i + 1);
         const no = fig.querySelector(":scope > .at-caption .at-caption__no");
-        if (no) no.textContent = `Figure ${plate}.${i + 1}.`;
+        if (no) no.textContent = `Figure ${i + 1}.`;
       });
     }
   }
@@ -372,7 +371,7 @@
     append(rest, content);
   }
 
-  /* "Figure 2.1", for "see Figure 2.1" in a plate's text. */
+  /* "Figure 2", for "see Figure 2" in a plate's text. */
   function figureLabel(fig) {
     if (!fig || !fig.isConnected) return "";
     renumber(document);
@@ -444,15 +443,15 @@
       const target = item.plate !== undefined && item.plate !== null ? plateLink(item.plate) : null;
       const href = item.href || (target && target.href) || "#/overview";
       const where = item.plate === undefined || item.plate === null ? null
-        : /^\d+$/.test(String(item.plate)) ? `Plate ${item.plate}` : String(item.plate);
-      // The question's last word, the arrow and where it leads ("Plate 4")
+        : target ? target.name : /^\d+$/.test(String(item.plate)) ? null : String(item.plate);
+      // The question's last word, the arrow and where it leads ("Streamflow")
       // stay on one line, so the plate's name never wraps alone onto a
       // line of its own (as on the approved plates, the name is part of
       // the link, set small and not underlined).
       const words = String(item.question || "").trim().split(/\s+/);
       const last = words.pop() || "";
       // The plate's name starts with a no-break space, so a screen reader
-      // says "... past year? Plate 4" (the arrow is decoration and silent)
+      // says "... past year? Streamflow" (the arrow is decoration and silent)
       // while the space, inside the name's own box, is not underlined.
       const end = el("span", { class: "at-next__end" }, last, arrow(), where ? el("span", { class: "at-next__plate" }, `\u00a0${where}`) : null);
       const link = el("a", { href }, words.length ? `${words.join(" ")} ` : "", end);

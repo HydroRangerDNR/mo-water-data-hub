@@ -1,7 +1,6 @@
 """
 Checks on the detailed Missouri state line (missouri_line.geojson). If any
-check fails, the nightly job turns red and the new data is not saved, so
-the website keeps the last good copy.
+check fails, this source keeps its last good files.
 
   count    - exactly one feature
   fields   - the four properties the data contract lists, a MultiLineString
@@ -11,7 +10,7 @@ the website keeps the last good copy.
   agreement - every point of the detailed line lies within about 160 m of
              the simplified display outline (they trace the same line)
   distances - measured distances to the line are right at known places
-  nightly  - the source is in the nightly list, so build_all runs it
+  run list - the source is on the list, so build_all runs it
 """
 
 import unittest
@@ -98,7 +97,7 @@ class TestMissouriLine(unittest.TestCase):
         # The Sugar Creek test site is about 8 miles from the Kansas line.
         self.assertAlmostEqual(miles_to_line(-94.43694, 39.13274, self.lines), 8.2, delta=0.3)
 
-    def test_in_nightly_list(self):
+    def test_on_the_run_list(self):
         self.assertIn(missouri_line, ALL_SOURCES)
         self.assertEqual(missouri_line.CHECK_FILE, "missouri_line.geojson")
 

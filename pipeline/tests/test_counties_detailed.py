@@ -1,7 +1,6 @@
 """
 Checks on the detailed county outlines (missouri_counties_detailed.geojson).
-If any check fails, the nightly job turns red and the new data is not saved,
-so the website keeps the last good copy.
+If any check fails, this source keeps its last good files.
 
   counts   - 115 areas: 114 counties and the City of St. Louis
   fields   - only name and geoid, the same names and codes as the display
@@ -11,7 +10,7 @@ so the website keeps the last good copy.
   location - the two test sites and other known places fall in the right
              county; places outside Missouri fall in none
   edges    - the counties' outer edges follow the detailed state line
-  nightly  - the source is in the nightly list, so build_all runs it
+  run list - the source is on the list, so build_all runs it
 """
 
 import unittest
@@ -103,7 +102,7 @@ class TestCountiesDetailed(unittest.TestCase):
             away = min((locate_on_line(lat, lon, ring)[1] for ring in nearby), default=99)
             self.assertLess(away, 0.0125, (lon, lat))  # 0.0125 mile is about 20 m
 
-    def test_in_nightly_list(self):
+    def test_on_the_run_list(self):
         self.assertIn(counties_detailed, ALL_SOURCES)
 
 

@@ -14,21 +14,31 @@
     1. The app itself (pages, styles, scripts, fonts, icons: the list
        APP_FILES below). Saved when the service worker is installed, and
        answered from the saved copy, which is fast and works offline. Each
-       publish of the site stamps a new APP_VERSION into this file (see
-       .github/scripts/stamp_service_worker.sh). The browser notices the
-       change, saves the new app files and deletes the old ones, so an
-       update arrives the next time the hub is opened.
+       publish of the site stamps APP_VERSION into this file, a fingerprint
+       of the app's own files (.github/scripts/stamp_service_worker.sh).
+       When an app file changed, the browser notices the next time the hub is
+       opened, saves the new app files and deletes the old ones. That takes a
+       few seconds, so the page just opened is still the old one: it offers to
+       open again (js/shell.js), and does so by itself before the Site survey
+       starts. A page of version 1.1 cannot, so this script opens it again
+       (openOldPage below). A publish of new data alone leaves this file as
+       it was, so nothing of the app is downloaded again.
 
     2. Data files (data/...). Always asked from the internet first, so a
        visitor who is online always sees the newest data. Each answer is
        saved; with no connection, the saved copy is used and marked
        (the "X-Hub-Offline-Copy" header), and the page then says
-       "Offline: data as of <date>" in its header (site/js/shell.js). The
+       "Offline: data as of <date>" in its header (site/js/shell.js). When
+       the connection is there but does not answer, the page asks again with
+       the header "X-Hub-Saved-Copy" and gets the saved copy at once. The
        data tabs' own files (DATA_FILES below) are saved when the service
        worker is installed, so every data tab works offline even if it was
        never opened, and so are the Site survey's newer statewide files
        (SURVEY_DATA_FILES). Other data files (chart histories, the rest of
-       the Site survey's data) are saved when they are first used.
+       the Site survey's data) are saved when they are first used. An open
+       window looks for newer data (js/shell.js) with the address
+       data/manifest.json?check, which this script leaves alone: the saved
+       manifest dates the saved copies, so it is replaced only after them.
 
     3. Python for the Site survey (vendor/pyodide/, about 13 MB). Never
        downloaded in advance: saved the first time the Site survey starts
@@ -45,15 +55,17 @@
        Site survey asks) is left alone: online it works as usual, offline
        it fails and the survey says "not available" for that part.
 
-    6. Plate 8, Drawdown (everything under drawdown/: the drawdown tool,
+    6. Drawdown (everything under drawdown/: the drawdown tool,
        its engine and its data). Never saved and never listed below:
-       Plate 8 and section 7.4 of the Site survey need an internet
+       Drawdown and section 7.4 of the Site survey need an internet
        connection. Its scripts, styles and data are left to the browser
        exactly as if this script did not exist. Opening one of its pages
        is passed straight to the internet; only when the internet cannot
        be reached is the answer a short notice made on the spot
        (drawdownNotice below) instead of the browser's own error page.
        Nothing is saved for either.
+       The hub's own scripts that a Drawdown page uses come from the internet
+       first too (appFile below), so they are as new as the page's others.
        (offline/tests/test_drawdown_excluded.py checks all of this.)
 
   The offline download package (offline/ in the repository) does not
@@ -63,7 +75,7 @@
 "use strict";
 
 // ---- Versions ---------------------------------------------------------------------
-// Replaced by the publish workflow with the commit id of the published site.
+// Replaced by the publish workflow with a fingerprint of the app's files.
 // "dev" means a copy that was not published (for example on a laptop).
 const APP_VERSION = "dev";
 // A copy that was not published is being worked on: its app files are then
@@ -105,6 +117,7 @@ const APP_FILES = [
   "css/report-graphics.css",
   "js/basemap.js",
   "js/format.js",
+  "js/fresh.js",
   "js/mapview.js",
   "js/shell.js",
   "js/components.js",
@@ -117,9 +130,12 @@ const APP_FILES = [
   "js/views/about.js",
   "js/data.js",
   "js/engine.js",
+  "js/engine-worker.js",
+  "js/worker-guard.js",
   "js/graphics.js",
   "js/reviews.js",
   "js/render.js",
+  "js/scroll-boxes.js",
   "js/survey.js",
   "js/report.js",
   "js/installable.js",
@@ -160,13 +176,14 @@ const APP_FILES = [
   "icons/apple-touch-icon.png",
 ];
 
-// The data tabs' files (in data/), about 1.5 MB together. The same test
+// The data tabs' files (in data/), about 1.7 MB together. The same test
 // checks that every file a data tab loads is in this list.
 const DATA_FILES = [
   "manifest.json",
   "lakes.geojson",
   "lake_groups.json",
   "streamgages.geojson",
+  "gage_low_flow.json",
   "obs_wells.geojson",
   "drought_by_county.json",
   "drought_state.json",
@@ -197,8 +214,8 @@ const MAP_FILE = "basemap/missouri.pmtiles";
 // tens of MB, and usually much less.
 const MAP_PIECES_KEPT = 1500;
 
-// ---- Plate 8, Drawdown ---------------------------------------------------------------
-// Plate 8's folder. Everything in it needs the internet (see 6 above).
+// ---- Drawdown ---------------------------------------------------------------
+// Drawdown's folder. Everything in it needs the internet (see 6 above).
 const DRAWDOWN_FOLDER = "drawdown";
 // The two sentences of the offline notice. DRAWDOWN_DRAFT is the drawdown
 // tool's draft sentence, word for word; a test checks that it equals
@@ -214,17 +231,19 @@ const SITE_PATH = new URL("./", self.location).pathname;
 // ---- 1. Install: save the app and the data tabs' files ---------------------------------
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
-    // "reload" skips the browser's ordinary short-term copy, so the files
-    // saved are the ones just published. If any app file cannot be fetched,
-    // the install fails and the browser tries again on the next visit.
+    // "no-cache" asks the server whether the browser's ordinary short-term
+    // copy is still the newest, so the files saved are the ones just
+    // published, and what the page has just downloaded is not sent twice. If
+    // any app file cannot be fetched, the install fails and the browser tries
+    // again on the next visit.
     const app = await caches.open(APP_CACHE);
-    await app.addAll(APP_FILES.map((file) => new Request(file, { cache: "reload" })));
+    await app.addAll(APP_FILES.map((file) => new Request(file, { cache: "no-cache" })));
     // Data files: a missing one (for example one not published yet) is
     // skipped; the tab that uses it says so.
     const data = await caches.open(DATA_CACHE);
     await Promise.all([...DATA_FILES, ...SURVEY_DATA_FILES].map(async (name) => {
       try {
-        const response = await fetch(new Request(`data/${name}`, { cache: "reload" }));
+        const response = await fetch(new Request(`data/${name}`, { cache: "no-cache" }));
         if (response.ok) await data.put(new URL(`data/${name}`, self.location).href, response);
       } catch (error) { /* skipped; saved later when the tab uses it */ }
     }));
@@ -236,13 +255,44 @@ self.addEventListener("install", (event) => {
 // ---- 2. Activate: delete the copies an older version saved ------------------------------
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
+    let fromBefore12 = false;
     for (const name of await caches.keys()) {
-      if (name.startsWith("wdh-") && !CURRENT_CACHES.includes(name)) await caches.delete(name);
+      if (!name.startsWith("wdh-") || CURRENT_CACHES.includes(name)) continue;
+      if (name.startsWith("wdh-app-")) {
+        const files = await caches.open(name);
+        if (await files.match("js/shell.js") && !(await files.match("js/fresh.js"))) fromBefore12 = true;
+      }
+      await caches.delete(name);
     }
     // Start answering for pages that are already open.
     await self.clients.claim();
+    // Not waited for: the new page is answered only after this step has ended.
+    if (fromBefore12) openOldPage();
   })());
 });
+
+/* Open the hub's page again when it is from before version 1.2 (its saved
+   files have no js/fresh.js, which came with 1.2). Such a page knows nothing
+   of newer files, and its Site survey would start with half of them and
+   fail. Of several windows only the one used last, which the browser lists
+   first, is opened again, and only if it is the hub: another one may hold a
+   finished survey, which still works there. "?reopened": this script knows
+   only the address a page was opened with, so the new page looks up which
+   tab was open (js/shell.js, findTab). */
+async function openOldPage() {
+  // Tried again each second: a page that is still loading is not listed yet, and a click at the same moment cancels it.
+  for (let i = 0; i < 10; i++) {
+    const [page] = await self.clients.matchAll({ type: "window" });
+    if (page) {
+      const url = new URL(page.url);
+      if (!["", "index.html"].includes(url.pathname.slice(SITE_PATH.length))) return;
+      url.search = "?reopened";
+      const opened = await page.navigate(url.href).catch(() => null);
+      if (opened) return;
+    }
+    await new Promise((resolve) => { setTimeout(resolve, 1000); });
+  }
+}
 
 // ---- 3. Answer each request --------------------------------------------------------------
 self.addEventListener("fetch", (event) => {
@@ -253,7 +303,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(SITE_PATH)) return;
   const path = url.pathname.slice(SITE_PATH.length); // such as "data/lakes.geojson"
-  // Plate 8, Drawdown, is its own module with about 170 MB of data. It is
+  // Drawdown is its own module with about 170 MB of data. It is
   // never saved for offline use: its scripts and data always come from the
   // internet, untouched by this script (no respondWith, so the browser
   // fetches them itself). Only opening one of its pages is answered here,
@@ -262,6 +312,9 @@ self.addEventListener("fetch", (event) => {
     if (request.mode === "navigate") event.respondWith(drawdownPage(event));
     return;
   }
+
+  // An open window asking whether the data are newer (see 2 above).
+  if (path === "data/manifest.json" && url.search === "?check") return;
 
   if (path === MAP_FILE) {
     event.respondWith(mapPiece(event));
@@ -272,7 +325,7 @@ self.addEventListener("fetch", (event) => {
   } else if (request.mode === "navigate") {
     event.respondWith(page(event));
   } else if (!request.headers.has("range")) {
-    event.respondWith(UNPUBLISHED ? internetFirst(event, APP_CACHE) : savedFirst(event, APP_CACHE));
+    event.respondWith(UNPUBLISHED ? internetFirst(event, APP_CACHE) : appFile(event));
   }
 });
 
@@ -289,6 +342,8 @@ function markedOffline(response, status = response.status) {
 async function internetFirst(event, cacheName) {
   const cache = await caches.open(cacheName);
   try {
+    // The page has waited long enough for the internet (askFor in js/shell.js).
+    if (event.request.headers.has("X-Hub-Saved-Copy") && await cache.match(event.request.url, { ignoreSearch: true })) throw new Error("no answer");
     const response = await fetch(event.request);
     if (response.status === 200) event.waitUntil(cache.put(event.request.url, response.clone()));
     return response;
@@ -300,14 +355,28 @@ async function internetFirst(event, cacheName) {
 }
 
 /* App files and Python: the saved copy first; otherwise the internet, and
-   the answer is saved for next time. */
+   the answer is saved for next time. "no-cache": never the browser's own
+   short-term copy unasked, which can be the version before this one. */
 async function savedFirst(event, cacheName) {
   const cache = await caches.open(cacheName);
   const saved = await cache.match(event.request.url);
   if (saved) return saved;
-  const response = await fetch(event.request);
+  const response = await fetch(event.request, { cache: "no-cache" });
   if (response.status === 200) event.waitUntil(cache.put(event.request.url, response.clone()));
   return response;
+}
+
+/* An app file: the saved copy, except a script that a Drawdown page or Worker
+   asks for. Drawdown's own files always come from the internet, and in the
+   seconds before a new version takes over, the saved script can lack what they
+   need. That answer is not saved, so the saved copy stays all one version. */
+async function appFile(event) {
+  const asker = event.request.destination === "script" && event.clientId ? await self.clients.get(event.clientId) : null;
+  if (asker && inDrawdown(new URL(asker.url).pathname.slice(SITE_PATH.length))) {
+    const newest = await fetch(event.request).catch(() => null);
+    if (newest && newest.ok) return newest;
+  }
+  return savedFirst(event, APP_CACHE);
 }
 
 /* Opening a page (index.html or report.html): the saved page, which works
@@ -326,9 +395,9 @@ async function page(event) {
   }
 }
 
-// ---- Plate 8, Drawdown: only a notice when offline -------------------------------------
+// ---- Drawdown: only a notice when offline -------------------------------------
 
-/* True for an address in Plate 8's folder: "drawdown", "drawdown/" and
+/* True for an address in Drawdown's folder: "drawdown", "drawdown/" and
    everything under it. */
 function inDrawdown(path) {
   return path === DRAWDOWN_FOLDER || path.startsWith(`${DRAWDOWN_FOLDER}/`);
@@ -359,7 +428,7 @@ function drawdownNotice() {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plate 8. Drawdown (draft) | Missouri Water Data Hub</title>
+<title>Drawdown (draft) | Missouri Water Data Hub</title>
 <style>
 @font-face { font-family: "Archivo"; src: url("${font}") format("woff2"); font-weight: 100 900; }
 body { margin: 0; background: #EEF1F4; color: #1A2B42; font: 16px/1.5 "Archivo", system-ui, sans-serif; }
@@ -375,9 +444,9 @@ a:focus-visible { outline: 3px solid #005A92; outline-offset: 2px; }
 <body>
 <main>
 <p class="kicker">Missouri Water Data Hub</p>
-<h1>Plate 8. Drawdown</h1>
+<h1>Drawdown (draft)</h1>
 <p class="lead">${DRAWDOWN_OFFLINE}</p>
-<p>The hub keeps an offline copy of every plate except this one: the drawdown tool and its data are not saved on this computer. Plate 8 and section 7.4 of the Site survey work only with an internet connection.</p>
+<p>The hub keeps an offline copy of every tab except this one: the drawdown tool and its data are not saved on this computer. Drawdown and the drawdown section of the Site survey work only with an internet connection.</p>
 <p class="draft">${DRAWDOWN_DRAFT}</p>
 <p><a href="${hub}">Back to the Water Data Hub</a></p>
 </main>

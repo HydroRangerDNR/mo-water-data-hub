@@ -1,7 +1,11 @@
 // Numbers and words the way every screen writes them.
+import { withCommas, countyName } from "../../engine/names.js";
+
+export { withCommas };
+const DATE = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" });          // kept: making one takes longer than the rest of a line
 
 /** A whole number with commas. Missing values say so. */
-export function whole(v) { return v === null || v === undefined || !Number.isFinite(v) ? "not available" : Math.round(v).toLocaleString("en-US"); }
+export function whole(v) { return v === null || v === undefined || !Number.isFinite(v) ? "not available" : withCommas(Math.round(v)); }
 
 /** Feet of drop: two decimals under 1, one under 10, none above. Same rule as the engine. */
 export function feet(v) {
@@ -16,7 +20,7 @@ export function feetShort(v) { return v !== null && v !== undefined && v < 0.01 
 export function range(r) { return !r ? "not available" : r.p90 < 0.01 ? "under 0.01 ft" : `${r.p10 < 0.01 ? "under 0.01" : feet(r.p10)} to ${feet(r.p90)} ft`; }
 
 /** Three meaningful digits with commas, for rates such as 1,530,000. */
-export function rounded(v, digits = 3) { return v === null || v === undefined ? "not available" : (+Number(v).toPrecision(digits)).toLocaleString("en-US"); }
+export function rounded(v, digits = 3) { return v === null || v === undefined ? "not available" : withCommas(+Number(v).toPrecision(digits)); }
 
 export const gpm = (gpd) => gpd / 1440;
 export const plural = (n, one, many = one + "s") => `${whole(n)} ${n === 1 ? one : many}`;
@@ -26,7 +30,7 @@ export const miles = (v) => (v < 0.1 ? v.toFixed(2) : v < 9.95 ? v.toFixed(1) : 
 export function value(v) {
   if (v === null || v === undefined || !Number.isFinite(v)) return "not available";
   if (v === 0) return "0";
-  return v >= 100 ? (+v.toPrecision(3)).toLocaleString("en-US") : v >= 0.0001 ? String(+v.toPrecision(2)) : (+v.toPrecision(2)).toFixed(Math.min(12, 1 - Math.floor(Math.log10(v)))).replace(/0+$/, "");
+  return v >= 100 ? withCommas(+v.toPrecision(3)) : v >= 0.0001 ? String(+v.toPrecision(2)) : (+v.toPrecision(2)).toFixed(Math.min(12, 1 - Math.floor(Math.log10(v)))).replace(/0+$/, "");
 }
 
 /** A distance in words for sentences: "a quarter mile", "1 mile", "2.6 miles". */
@@ -55,7 +59,9 @@ export function plainName(text) {
 export const safe = (text) => plainName(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 /** "Vernon County" from the engine's "Vernon"; the independent city keeps its own name ("St. Louis city"). */
-export const countyLabel = (name) => (!name ? "" : /\bcity$/i.test(name) ? plainName(name) : `${plainName(name)} County`);
+export const countyLabel = (name) => (!name ? "" : countyName(plainName(name)));
 
 /** "December 29, 2026" from "2026-12-29". */
-export const longDate = (iso) => (iso ? new Date(iso.slice(0, 10) + "T12:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : "not available");
+export function longDate(iso) {
+  const day = new Date(`${iso?.slice(0, 10)}T12:00`); return Number.isNaN(day.getTime()) ? "not available" : DATE.format(day);
+}

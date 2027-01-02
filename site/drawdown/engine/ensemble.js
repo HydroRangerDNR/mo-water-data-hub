@@ -110,6 +110,24 @@ export function percentile(sorted, share) {
 }
 
 /**
+ * Puts each point's drops in rising order, in place. rows holds `count` points of nDraws drops each. Points near each other
+ * rank the draws nearly alike, so each row starts from the order of the row before it and only a few drops have to move.
+ */
+export function sortRows(rows, count, nDraws) {
+  const order = Uint16Array.from({ length: nDraws }, (_, d) => d), row = new Float64Array(nDraws);
+  for (let i = 0; i < count; i++) {
+    const from = i * nDraws;
+    for (let d = 0; d < nDraws; d++) {
+      const draw = order[d], drop = rows[from + draw];
+      let at = d;
+      for (; at > 0 && row[at - 1] > drop; at--) { row[at] = row[at - 1]; order[at] = order[at - 1]; }
+      row[at] = drop; order[at] = draw;
+    }
+    rows.set(row, from);
+  }
+}
+
+/**
  * Runs every draw at every receptor.
  * Answers: the likely drop at each neighbor, its low and high, and the chance it passes a limit.
  * wells, receptors, boundaries, day: as in drawdown.js. thickness_ft (one number, or one per receptor): unconfined

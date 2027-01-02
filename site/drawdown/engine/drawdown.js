@@ -141,7 +141,7 @@ export function makeField({ wells, receptors, boundaries = [], reachFt, minRadiu
   const radii = Float64Array.from({ length: nodeCount }, (_, i) => minRadiusFt * Math.exp(i * GRID_STEP));
   const cutoff2 = Math.max(reachFt, minRadiusFt) ** 2, row = new Float64Array(3 * nodeCount);
 
-  const tables = [...groups.values()].map(({ shape, members }) => {
+  const tables = [...groups].map(([key, { shape, members }]) => {
     const first = new Int32Array(spots.length), start = new Int32Array(spots.length + 1), multipliers = [];
     let lowest = nodeCount, highest = 0;
     spots.forEach(([p, q], at) => {
@@ -164,7 +164,7 @@ export function makeField({ wells, receptors, boundaries = [], reachFt, minRadiu
       start[at + 1] = multipliers.length;
       if (high >= 0) { lowest = Math.min(lowest, low); highest = Math.max(highest, high); }
     });
-    return { shape, first, start, multipliers: Float64Array.from(multipliers), lowest, highest };
+    return { shape, key, first, start, multipliers: Float64Array.from(multipliers), lowest, highest };
   });
   const sides = spots.map(([p, q]) => sideOf(wellImages[0], p, q));
   return { count: receptors.length, radii, tables, sides, notes: layout.notes, layout, reachFt,
@@ -182,17 +182,36 @@ function addMultipliers(row, at, t, amount) {
   row[at + 5] += amount * h * h * 0.5 * (t3 - 2 * t4 + t5);
 }
 
-/** Fills one draw's table: value, slope and curvature of drop per gpm at each table distance. */
-function fillTable(table, radii, { T, S, leakance }, day, out, offset) {
+/** Fills part of one draw's table: value, slope and curvature of drop per gpm at table distances from..to. */
+function fillTable(shape, radii, { T, S, leakance }, day, out, from, to) {
   const perGpm = FT3_DAY_PER_GPM / (4 * Math.PI * T), leakRoot = leakance > 0 ? Math.sqrt(leakance / T) : 0;
-  out.fill(0, offset + 3 * table.lowest, offset + 3 * (table.highest + 1));
-  for (const { day: from, part } of table.shape) {
-    if (day <= from) continue;
-    const uPerR2 = S / (4 * T * (day - from));
-    for (let i = table.lowest; i <= table.highest; i++) {
-      addWithSlopes(radii[i] * radii[i] * uPerR2, radii[i] * leakRoot, perGpm * part, out, offset + 3 * i);
-    }
+  for (const { day: start, part } of shape) {
+    if (day <= start) continue;
+    const uPerR2 = S / (4 * T * (day - start));
+    for (let i = from; i <= to; i++) addWithSlopes(radii[i] * radii[i] * uPerR2, radii[i] * leakRoot, perGpm * part, out, 3 * i);
   }
+}
+
+const KEPT_TABLES = 3, tablesOf = new WeakMap();      // draw -> its last few tables
+
+/**
+ * One draw's table for one day and one pumping history, with at least the distances lowest..highest in it. A table does
+ * not depend on where the wells and points are, and one answer reads the same draws at many sets of them (each state of a
+ * riverbed, the answer without the river, other numbers of wells), so the last few tables of a draw are kept and only the
+ * distances they lack are worked out. The table distances are the same for every set that starts at the same radius.
+ */
+function tableOf(draw, { shape, key, lowest, highest }, radii, day) {
+  if (!tablesOf.has(draw)) tablesOf.set(draw, []);
+  const kept = tablesOf.get(draw);
+  let table = kept.find((t) => t.start === radii[0] && t.day === day && t.key === key);
+  if (!table) {
+    table = { start: radii[0], day, key, low: lowest, high: lowest - 1, values: new Float64Array(0) };
+    if (kept.push(table) > KEPT_TABLES) kept.shift();
+  }
+  if (table.values.length < 3 * (highest + 1)) { const longer = new Float64Array(3 * (highest + 1)); longer.set(table.values); table.values = longer; }
+  if (lowest < table.low) { fillTable(shape, radii, draw, day, table.values, lowest, table.low - 1); table.low = lowest; }
+  if (highest > table.high) { fillTable(shape, radii, draw, day, table.values, table.high + 1, highest); table.high = highest; }
+  return table.values;
 }
 
 /**
@@ -203,25 +222,33 @@ export function fieldDrops(field, aquifer, day) {
   return fieldDropsForDraws(field, [checkAquifer(aquifer)], day);
 }
 
+let desk = new Float64Array(0);                 // room for the tables while they are summed, used again by every call
+
 /**
  * Drops at every receptor for many sets of aquifer values. draws: [{ T, S, leakance }].
  * Returns one long list: the drop at receptor i for draw d is result[i * draws.length + d], feet.
  */
 export function fieldDropsForDraws(field, draws, day) {
   mustBePositive(day, "day");
-  const nDraws = draws.length, width = 3 * field.radii.length;
-  const result = new Float64Array(field.count * nDraws), values = new Float64Array(width * nDraws);
+  const nDraws = draws.length, result = new Float64Array(field.count * nDraws), sums = new Float64Array(nDraws);
   for (const table of field.tables) {
-    draws.forEach((draw, d) => fillTable(table, field.radii, draw, day, values, d * width));
-    const { first, start, multipliers } = table;
+    const { first, start, multipliers, lowest, highest } = table, low = 3 * lowest, width = 3 * (highest + 1) - low;
+    if (width <= 0) continue;                             // no well or image of this group reaches any point
+    // The tables side by side, one row per table number with every draw in it, so the sums below read memory in order.
+    if (desk.length < width * nDraws) desk = new Float64Array(width * nDraws);
+    const rows = desk;
+    draws.forEach((draw, d) => {
+      const values = tableOf(draw, table, field.radii, day);
+      for (let k = 0; k < width; k++) rows[k * nDraws + d] = values[low + k];
+    });
     for (let i = 0; i < field.count; i++) {
-      const from = start[i], length = start[i + 1] - from;
-      for (let d = 0; d < nDraws; d++) {
-        const base = d * width + first[i];
-        let sum = 0;
-        for (let k = 0; k < length; k++) sum += multipliers[from + k] * values[base + k];
-        result[i * nDraws + d] += sum;
+      const from = start[i], length = start[i + 1] - from, top = first[i] - low;
+      sums.fill(0);
+      for (let k = 0; k < length; k++) {
+        const times = multipliers[from + k], row = (top + k) * nDraws;
+        for (let d = 0; d < nDraws; d++) sums[d] += times * rows[row + d];
       }
+      for (let d = 0; d < nDraws; d++) result[i * nDraws + d] += sums[d];
     }
   }
   return result;

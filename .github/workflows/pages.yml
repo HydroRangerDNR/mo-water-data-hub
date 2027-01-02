@@ -2,14 +2,16 @@
 #
 # Copies the site/ folder from the main branch to GitHub Pages. It runs:
 #   - whenever someone saves (pushes) a change to the main branch,
-#   - after each successful nightly data refresh, and
+#   - after each data refresh on main that saved new data, and
 #   - by hand from the Actions tab.
 # Once a month it also rebuilds the background map file, which is too
 # large to keep in the repository (see the "Background map" steps below).
 #
 # The site is published only after every project check passes on the exact
-# commit being published, for all three ways this starts. Five jobs, in order:
-#   choose            notes the newest commit on main: the one to check and publish;
+# commit being published, for all three ways this starts. Six jobs, in order:
+#   choose            notes the newest commit on main: the one to check and
+#                     publish. After a refresh that changed no data it stops
+#                     here, and nothing is published;
 #   checks            runs scripts/check_all.sh on that commit (the check-all
 #                     job of checks.yml, the same run as the pre-push hook);
 #   deploy            only if the checks passed: builds the site from that
@@ -17,13 +19,22 @@
 #   offline-package   zips the same published site, with launchers, into
 #                     the offline download package and puts it on the
 #                     repository's "offline-latest" release (offline/);
+#   late-sources      after a full refresh, once the site is out: fails, and
+#                     names the source, if one has not been refreshed for
+#                     days. Nothing is undone; it is there to be noticed;
 #   not-published     only if the checks did not pass: says plainly that
 #                     nothing was published and why. The live site keeps
 #                     the last version that passed.
 #
-# The nightly refresh (refresh.yml) saves its data with the Actions token,
-# which does not start other workflows, so checks.yml does not run on a data
-# commit by itself. The checks job here is what checks it before publishing.
+# The data refresh (refresh.yml) runs about 7 times a day. It saves its data
+# with the Actions token, which does not start other workflows, so checks.yml
+# does not run on a data commit by itself. The checks job here is what checks
+# it before publishing.
+#
+# Only main is ever published. A refresh started by hand on another branch does
+# not start this workflow ("branches" below), the files always come from main,
+# and the github-pages environment in the repository's settings accepts only
+# main.
 # .github/scripts/test_workflows.py checks this file.
 
 name: Publish website
@@ -32,8 +43,9 @@ on:
   push:
     branches: [main]
   workflow_run:
-    workflows: ["Nightly data refresh"]
+    workflows: ["Data refresh"]
     types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       rehearse_retry:
@@ -46,37 +58,67 @@ on:
 permissions:
   contents: read
 
-# Only one publish at a time; a newer one waits for the current one.
+# Only one publish at a time; the others wait in line. "queue: max" keeps them
+# all. Without it GitHub keeps only one waiting run and cancels it when another
+# arrives, so a refresh that failed or changed nothing could push out the
+# publish of a good one.
 concurrency:
   group: pages
   cancel-in-progress: false
+  queue: max
 
 jobs:
   # ---- 1. The commit to publish ------------------------------------------
   # Read once, here, so the checks and the publish use exactly the same
-  # commit even if main moves on while they run. After a nightly refresh it
-  # is the refresh's new data commit (or, on a night with no new data, the
-  # commit main already had).
+  # commit even if main moves on while they run.
   choose:
     name: Choose the commit to publish
-    # After a nightly refresh, publish only if the refresh succeeded.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # After a data refresh, publish only if the refresh succeeded, on main.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       commit: ${{ steps.commit.outputs.id }}
+      publish: ${{ steps.commit.outputs.publish }}
+      refresh: ${{ steps.commit.outputs.refresh }}
     steps:
       - name: Get the latest files on the main branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          fetch-depth: 100 # enough history to find the refresh's commit
 
+      # "publish" is false only after a refresh that saved nothing. Each data
+      # commit names the run that made it (save_data.sh, "Refresh-Run"), so
+      # the refresh that started this publish saved data only if one of the
+      # newest commits names it. "refresh" is that refresh's kind: full, gages
+      # or drought. It is empty on a push or a run by hand.
       - name: Note which commit will be checked and published
         id: commit
+        env:
+          REFRESH_RUN: ${{ github.event.workflow_run.id }}
         run: |
           id="$(git rev-parse HEAD)"
-          echo "The commit to check and publish: $id"
-          echo "id=$id" >> "$GITHUB_OUTPUT"
+          publish=true
+          refresh=""
+          if [ -n "$REFRESH_RUN" ]; then
+            refresh="$(git log --format='%(trailers:key=Refresh-Run,valueonly,separator=%x20) %(trailers:key=Refresh-Kind,valueonly,separator=%x20)' \
+              | awk -v run="$REFRESH_RUN" '$1 == run { print $2; exit }')"
+            if [ -z "$refresh" ]; then publish=false; fi
+          fi
+          if [ "$publish" = true ]; then
+            echo "The commit to check and publish: $id"
+          else
+            echo "::notice title=Nothing to publish::The data refresh found no changed data, so the site stays as it is."
+          fi
+          {
+            echo "id=$id"
+            echo "publish=$publish"
+            echo "refresh=$refresh"
+          } >> "$GITHUB_OUTPUT"
 
   # ---- 2. Every project check, on that commit ------------------------------
   # The check-all job of checks.yml (only that job: only_check_all). It runs
@@ -84,15 +126,21 @@ jobs:
   checks:
     name: Checks before publishing
     needs: choose
+    if: needs.choose.outputs.publish == 'true'
     uses: ./.github/workflows/checks.yml
     with:
       ref: ${{ needs.choose.outputs.commit }}
       only_check_all: true
-      # After a nightly refresh the data was just downloaded, so the
-      # data-date tests must pass. On a push or a run by hand, a commit whose
-      # data is a few days old is not held back for that alone; refresh.yml
-      # runs those tests on every fresh download.
-      check_data_age: ${{ github.event_name == 'workflow_run' }}
+      # After a full refresh every source was just tried, so all the data-date
+      # tests must pass, but for a source whose last good files were kept
+      # (see refresh.yml). Otherwise a source that is overdue does not
+      # hold back a publish for that alone: a streamflow update still goes out
+      # when, say, lakes could not be refreshed for some days. Each page shows
+      # the date of its own data.
+      check_data_age: ${{ needs.choose.outputs.refresh == 'full' }}
+      # Every refresh, of any kind, hands over the chart histories made with
+      # its data. If they are missing, do not publish the site without them.
+      check_charts: ${{ needs.choose.outputs.refresh != '' }}
     secrets:
       INTERNAL_TERMS: ${{ secrets.INTERNAL_TERMS }}
     permissions:
@@ -175,7 +223,7 @@ jobs:
 
       # Runs only when this month's basemap is not in the cache yet.
       # continue-on-error: a failed basemap build must not stop the
-      # nightly data from being published.
+      # data from being published.
       - name: Build this month's basemap
         id: basemap-build
         if: steps.basemap-cache.outputs.cache-hit != 'true'
@@ -196,7 +244,7 @@ jobs:
         if: steps.basemap-build.outcome == 'failure'
         run: echo "::warning title=Basemap not rebuilt::The monthly background map build failed. The site was published with the previous map, or without one. It will try again on the next publish."
 
-      # The chart histories from the nightly refresh (see refresh.yml). It
+      # The chart histories from the data refresh (see refresh.yml). It
       # names them after a fingerprint of the data files they were made with;
       # the checks job restored the same ones. If none match this commit's
       # data, the newest are used. If none are found at all, the site still
@@ -213,27 +261,32 @@ jobs:
           restore-keys: chart-history-
 
       # The Python analysis code is kept once, in analysis/, and shared by
-      # the nightly job, the tests and the web page. Copy it into the site.
+      # the data refresh, the tests and the web page. Copy it into the site.
       - name: Copy the analysis code into the site
         run: mkdir -p site/py/analysis && cp analysis/*.py site/py/analysis/
 
-      # The installed app and offline use (site/sw.js): a new version number
-      # on each publish makes browsers fetch the new app files. The number
-      # is the first 12 characters of the commit id.
+      # The installed app and offline use (site/sw.js): a new version makes
+      # browsers fetch the app files again. The version is a fingerprint of
+      # those files, so a publish of new data alone does not change it.
       - name: Stamp the version into the service worker
-        run: bash .github/scripts/stamp_service_worker.sh site "$(git rev-parse --short=12 HEAD)"
+        run: bash .github/scripts/stamp_service_worker.sh site
 
       # The drawdown tool's developer tools (site/drawdown/tools/: the sweep,
       # the hindcast, the data generators) and its engine tests
       # (site/drawdown/engine/tests/) are for maintainers and the checks, not
-      # for visitors, so they are left out of the published site. A private/
+      # for visitors, so they are left out of the published site. So are two
+      # data files only those tools and tests read (5.3 MB): the whole-state
+      # valleys.geojson and counties.geojson. The pages use the small squares
+      # made from them (site/drawdown/data/place/). A private/
       # folder or a spreadsheet workbook must never be published: the
       # file-size check already keeps them out of the repository, and if one
       # is found here anyway, nothing is published.
       - name: Leave out the developer tools, the tests and anything private
         run: |
-          rm -rf site/drawdown/tools site/drawdown/engine/tests
-          for gone in site/drawdown/tools site/drawdown/engine/tests; do
+          left_out=(site/drawdown/tools site/drawdown/engine/tests
+            site/drawdown/data/valleys.geojson site/drawdown/data/counties.geojson)
+          rm -rf "${left_out[@]}"
+          for gone in "${left_out[@]}"; do
             if [ -e "$gone" ]; then
               echo "::error title=Not published::$gone could not be removed. Nothing was published."
               exit 1
@@ -245,7 +298,7 @@ jobs:
             echo "$found"
             exit 1
           fi
-          echo "Left out site/drawdown/tools/ and site/drawdown/engine/tests/. No private/ folder or workbook in the site."
+          echo "Left out ${left_out[*]}. No private/ folder or workbook in the site."
 
       - name: Package the site folder
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
@@ -324,6 +377,26 @@ jobs:
           COMMIT: ${{ needs.deploy.outputs.commit }}
         run: bash .github/scripts/publish_offline_release.sh "$RUNNER_TEMP/Missouri-Water-Data-Hub-offline.zip" "$COMMIT"
 
+  # ---- Sources that stay behind ----------------------------------------------
+  # A source that does not answer keeps its last good files, and the refresh
+  # ends green with a warning. If that goes on for days, a person has to look,
+  # and a red run is what gets noticed (GitHub can send an email about it).
+  # Once a day, and only after the site is out, so it holds nothing back.
+  late-sources:
+    name: Sources that stay behind
+    needs: [choose, deploy]
+    if: needs.choose.outputs.refresh == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Get the published commit's files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.deploy.outputs.commit }}
+
+      - name: Fail if a source has not been refreshed for days
+        run: python3 .github/scripts/late_sources.py site/data/manifest.json
+
   # ---- When the checks did not pass --------------------------------------------
   # Nothing is published (deploy needs the checks to succeed). This job says
   # so in plain words, on the run's Summary page and as a red message, and
@@ -332,7 +405,7 @@ jobs:
   not-published:
     name: Not published (the checks did not pass)
     needs: [choose, checks]
-    if: always() && needs.choose.result == 'success' && needs.checks.result != 'success'
+    if: always() && needs.choose.outputs.publish == 'true' && needs.checks.result != 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

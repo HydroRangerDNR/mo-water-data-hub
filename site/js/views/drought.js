@@ -1,5 +1,5 @@
 /*
-  Plate 6, Drought (#/drought), in the State water atlas's form.
+  Drought (#/drought), in the State water atlas's form.
 
   Shows the U.S. Drought Monitor for each Missouri county this week, and
   Missouri's drought over the past two years. Missouri has 114 counties and
@@ -8,10 +8,10 @@
   of St. Louis", never "115 counties".
 
   The plate is drawn by HubUI.explorer (js/components.js), which sets the
-  atlas plate: the plate head, Figure 6.1 (the map in its frame), the rail,
+  atlas plate: the plate head, Figure 1 (the map in its frame), the rail,
   the counting map key, the table figure with its CSV download, and the
   notes. This file gives it the drought's parts:
-    - Head: "Plate 6. Drought in Missouri's counties, <map date>". The
+    - Head: "Drought in Missouri's counties, <map date>". The
       sentence under it has two blanks (HubAtlas.blank), the climate
       division and the drought category; each is the same choice as the
       matching filter in the rail, and the two are kept in step both ways.
@@ -20,17 +20,17 @@
       Missouri's share of area in drought now, 4 weeks and a year earlier;
       the filters; the key that counts the counties in each category; the
       chosen county's details; "Ask next".
-    - Figure 6.1, the map: each county colored by its main drought
+    - Figure 1, the map: each county colored by its main drought
       category, in the official U.S. Drought Monitor colors, with a
       hatching per category that gets denser as drought gets worse, so the
       map also reads without color. Hovering a county shows its name and
       category; clicking chooses it and never moves or zooms the map.
-    - Figure 6.2, under the map: Missouri's area in each category, week by
+    - Figure 2, under the map: Missouri's area in each category, week by
       week for the last two years (drought_state.json), with the numbers
       as a table.
     - Under the body: the full row of numbers (latest back to a year ago,
       with the counties that got worse or better over 4 weeks), Figure
-      6.3, the table of counties, and the notes and sources.
+      3, the table of counties, and the notes and sources.
     - Table: the same counties, sortable: main drought category, the share
       of area in each category, D1 to D4 percent, the Drought Severity and
       Coverage Index and its 4-week change. By default the worst counties
@@ -97,6 +97,13 @@
     if (ui.isMissing(r.dsci_change_4wk)) return ui.NA;
     return `${ui.signed(r.dsci_change_4wk, 0)}${r.trend_4wk ? `, ${String(r.trend_4wk).toLowerCase()}` : ""}`;
   }
+
+  /* A county's main facts, [label, text] each: for its map card and for the words spoken when it is chosen. */
+  const mainFacts = (r) => [
+    ["D1 to D4", ui.percent(r.d1_d4)],
+    ["Drought index", ui.isMissing(r.dsci) ? ui.NA : `${ui.number(r.dsci, 0)} of 500`],
+    ["4-week change", indexChangeText(r)],
+  ];
 
   /* The dates a change runs between: "Nov 17 to Dec 15". */
   function changeSpan(weeks, date) {
@@ -302,7 +309,7 @@
 
   // ---- Captions and the foot ------------------------------------------------------------
 
-  /* Figure 6.1's caption, with the map date once it is known. */
+  /* Figure 1's caption, with the map date once it is known. */
   function mapCaption(date) {
     const who = countyTotal ? `Each of Missouri's ${totalText(countyTotal)}` : "Each Missouri county";
     const when = ui.isMissing(date) ? "" : ` on the map of ${atlas.longDate(date)}`;
@@ -324,11 +331,12 @@
     parts[1].textContent = "Published each Thursday for conditions as of the Tuesday before.";
   }
 
-  // ---- Figure 6.2: two years of statewide drought ---------------------------------------
+  // ---- Figure 2: two years of statewide drought ---------------------------------------
 
   /* The statewide chart, under the map: Missouri's area in each
-     category, week by week, for the last two years. */
-  function drawStateChart(stateFile) {
+     category, week by week, for the last two years. Without its file it
+     says why (loadOrWhy). */
+  function drawStateChart({ file: stateFile, why }) {
     const state = ui.droughtStatewide(stateFile);
     const weeks = state.weeks;
     const section = document.createElement("section");
@@ -349,12 +357,12 @@
       : `Weekly statewide shares: ${ui.NA}.`;
     const fig = atlas.figure({ plate: atlas.plateNo("drought") || 6, title: "Percent of Missouri's area in each drought category.", caption, body });
     section.appendChild(fig);
-    explorer.belowMapEl.appendChild(section);
+    explorer.belowMapEl.replaceChildren(section); // in place of the one from a load that failed
     const slot = body.querySelector(".hub-chart-slot");
     if (!weeks.length) {
       slot.classList.add("is-empty");
-      slot.innerHTML = ui.emptyHtml("The statewide drought history is not available yet.",
-        "This chart needs the weekly statewide file (drought_state.json), which is not published yet. The county map and table are current.");
+      slot.innerHTML = ui.emptyHtml("The statewide drought history is not available right now.",
+        `${ui.whyWords(why, "the weekly statewide file")} The county map and table do not need it.`, { again: true });
       return;
     }
     ui.bandChart(slot, {
@@ -385,27 +393,40 @@
       const r = byId.get(String(f.properties.geoid)) || {};
       const text = `${r.name || f.properties.name || f.properties.geoid}: ${scale.label(r.dm_class)}`;
       shape.on("mouseover mousemove", (event) => {
+        if (explorer.selected() === String(f.properties.geoid)) return; // its own label or card names it
         tip.setContent(esc(text));
         tip.setLatLng(event.latlng);
         if (!map.hasLayer(tip)) map.openTooltip(tip);
       });
-      shape.on("mouseout", () => map.closeTooltip(tip));
+      shape.on("mouseout click", () => map.closeTooltip(tip));
     });
   }
 
   // ---- Loading ------------------------------------------------------------------------------
 
+  let countyFile = null;
+  let statewide = null; // drought_state.json, as { file, why }
+
+  /* The statewide file did not load with the counties: ask for it again, and draw the chart and the statewide numbers. */
+  async function refill() {
+    if (statewide.file) return;
+    statewide = await ui.loadOrWhy("drought_state.json");
+    drawStateChart(statewide);
+    if (statewide.file) explorer.showParts(summaryParts(countyFile, statewide.file));
+  }
+
   /* Load the county outlines and the drought files, then fill the map, table and key (or say what
      is missing). */
   async function loadData(container) {
-    const [shapes, countyFile, stateFile] = await Promise.all([
-      ui.load("missouri_counties.geojson"), ui.load("drought_by_county.json"), ui.load("drought_state.json"),
+    let shapes;
+    [shapes, countyFile, statewide] = await Promise.all([
+      ui.load("missouri_counties.geojson"), ui.load("drought_by_county.json"), ui.loadOrWhy("drought_state.json"),
     ]);
     if (!shapes || !Array.isArray(shapes.features) || !countyFile || !countyFile.data) {
       explorer.fail(ui.emptyHtml("County drought data are not available right now.",
-        "The county outlines or the county drought file could not be loaded. Other plates still work; try this one again later."));
+        "The county outlines or the county drought file could not be loaded. Other tabs still work.", { again: true }));
       fillFoot(container, null);
-      drawStateChart(stateFile);
+      drawStateChart(statewide);
       return;
     }
     config.shapes = shapes;
@@ -432,16 +453,17 @@
     countyTotal = records.length;
     mapDate = ui.droughtCounties(countyFile).mapDate;
     config.columns = columnsFor(mapDate);
-    // The chart goes under the map first, so it is Figure 6.2 and the
-    // table (made by the explorer) Figure 6.3, in reading order.
-    drawStateChart(stateFile);
-    explorer.setData(records, summaryParts(countyFile, stateFile), { dataDate: mapDate });
+    // The chart goes under the map first, so it is Figure 2 and the
+    // table (made by the explorer) Figure 3, in reading order.
+    drawStateChart(statewide);
+    explorer.setData(records, summaryParts(countyFile, statewide.file), { dataDate: mapDate });
     fillBlanks(container);
     fillFoot(container, mapDate);
   }
 
   const config = {
     id: "drought",
+    refill,
     title: PLATE_TITLE,
     sentence: null, // made in mount(): the blanks are elements
     dateLabel: "Map of",
@@ -457,7 +479,7 @@
     mapCaption,
     tableCaption: TABLE_CAPTION,
     askNext: [
-      { question: "Which rivers are lowest for the date?", plate: 4 },
+      { question: "Which rivers are lowest for the date?", plate: 1 }, // the heading under the Overview's map
       { question: "Are groundwater levels rising or falling?", plate: 5 },
       { question: "How full are the lakes?", plate: 2 },
       { question: "How dry is the county around one site?", plate: 7 },
@@ -495,6 +517,7 @@
     // counties with none).
     sort: { key: "d1_d4", dir: "descending", then: [{ key: "dm_class", dir: "descending" }, { key: "d0", dir: "descending" }] },
     details,
+    reading: (r) => `${[`${MAIN_LABEL}: ${scale.label(r.dm_class)}`, ...mainFacts(r).map(([label, text]) => `${label}: ${text}`)].join(". ")}.`,
     buildLayer: (map, records, onSelect) => {
       const byId = new Map(records.map((r) => [String(r.id), r]));
       return ui.areaLayer(map, config.shapes, {
@@ -520,11 +543,7 @@
           return ui.popupHtml({
             name: r.name || f.properties.name,
             status: `${scale.swatch(r.dm_class)}<span>${esc(scale.label(r.dm_class))}</span>`,
-            facts: [
-              ["D1 to D4", ui.percent(r.d1_d4)],
-              ["Drought index", ui.isMissing(r.dsci) ? ui.NA : `${ui.number(r.dsci, 0)} of 500`],
-              ["4-week change", indexChangeText(r)],
-            ],
+            facts: mainFacts(r),
           });
         },
         onSelect,
@@ -540,6 +559,7 @@
     label: "Drought",
     mount(container, params) {
       config.sentence = makeSentence();
+      config.reload = () => loadData(container);
       explorer = ui.explorer(container, config);
       explorer.params(params);
       loadData(container);

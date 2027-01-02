@@ -5,7 +5,7 @@
 
 Why: the Missouri DNR state reference number of a certified well is the key to its owner's name and address in DNR's
 well service, and four decimals of latitude and longitude (about 11 m) point at a house. The hub's own rule
-(pipeline/sources/water_wells.py, COORDINATE_DECIMALS = 3, no record ids) holds for Plate 8 too. DEC-70 allows the
+(pipeline/sources/water_wells.py, COORDINATE_DECIMALS = 3, no record ids) holds for Drawdown too. DEC-70 allows the
 locations and names of public water supply wells, which DNR already publishes.
 
 What it does to each square file (data/wells/<row>_<col>.json, one list per column):
@@ -16,7 +16,7 @@ What it does to each square file (data/wells/<row>_<col>.json, one list per colu
     that file's unkeyed records from 1 in file order. Its latitude and longitude are rounded to 3 decimals (about
     100 m). When rounding would carry a point across the square's edge, it is set 0.001 back inside, so every well stays
     in the square the engine opens for it. Names are kept only for the public wells.
-  - One place per well across the site. The hub's own well layer (site/data/water_wells/, written nightly by
+  - One place per well across the site. The hub's own well layer (site/data/water_wells/, written daily by
     pipeline/sources/water_wells.py) publishes the same Missouri certified home, high-yield and multi-family wells, with
     the same kind, depth, water level, yield and year, rounded once from DNR's full place. These squares were cut from
     a copy already rounded to 4 decimals, so rounding again can land 0.001 away from the hub's place. Anyone can match

@@ -1,22 +1,30 @@
 /*
-  Plate 4, Streamflow: rules for this plate only, scoped to its view (.view--streamflow).
+  Streamflow: rules for this plate only, scoped to its view (.view--streamflow).
   Owner: hub-plates (the task for this plate). Shared rules go in css/atlas/.
 
-  Section 1 styles the parts Plates 4 and 5 share (js/views/streamflow.js
+  Section 1 styles the parts Streamflow and Groundwater share (js/views/streamflow.js
   draws them for both: the look-back ruler, the chosen record's card,
   the line under the answer). They are written once here, scoped to the
   two views, until they move to css/atlas/plate.css with the ruler's code.
   Every value comes from css/atlas/tokens.css.
 
   What is in this file, in order:
-    1. Parts shared with Plate 5: the answer's second line, the chosen
+    1. Parts shared with Groundwater: the answer's second line, the chosen
        record's card (V2's "Chosen lake" card) and its look-back ruler,
        the chart figure
-    2. Plate 4 only: the gage names in the table, the map's callouts
+    2. Streamflow only: the gage names in the table, the map's callouts
     3. Narrow windows and paper
 */
 
-/* ---- 1. Parts shared with Plate 5 --------------------------------------------------------- */
+/* ---- 1. Parts shared with Groundwater --------------------------------------------------------- */
+
+/* The words of a search at the end of the head's sentence. On screen they
+   are for screen readers only: the search box just under the sentence shows
+   them, and a longer sentence would push the box down while it is typed in.
+   On paper, which has no search box, they are printed. */
+@media screen {
+  :is(.view--streamflow, .view--groundwater) .pp-sentence-search { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 
 /* The line under the rail's answer: the rest of the counts, quieter. */
 :is(.view--streamflow, .view--groundwater) .pp-answer-more {
@@ -37,7 +45,6 @@
   margin: 0; font-size: var(--text-sm); line-height: 1.4; color: var(--ink); white-space: normal; align-items: flex-start;
 }
 :is(.view--streamflow, .view--groundwater) .pp-card__words svg { margin-top: 0.1em; }
-:is(.view--streamflow, .view--groundwater) .pp-card__words + .pp-card__words { margin-top: var(--space-1); }
 :is(.view--streamflow, .view--groundwater) .pp-card__big {
   margin: 0; text-align: right; white-space: nowrap;
   font: 700 1.75rem/1 var(--font-plate); color: var(--ink); font-variant-numeric: tabular-nums;
@@ -57,6 +64,10 @@
    on screen in a box 300 px wide or wider; its figures are narrowed to 85
    percent (Archivo's own narrow cut), as the maps' degree figures are. */
 :is(.view--streamflow, .view--groundwater) .pp-ruler { display: block; width: 100%; height: auto; margin-top: var(--space-2); overflow: visible; }
+/* Beside the map it is no wider, and so no taller, than the first facts under it have room for in the first screen. */
+@media (min-width: 1100.02px) {
+  :is(.view--streamflow, .view--groundwater) .pp-ruler { box-sizing: border-box; padding: 0 7px; }
+}
 :is(.view--streamflow, .view--groundwater) .pp-ruler__grid { fill: none; stroke: var(--navy); stroke-width: 0.5; opacity: 0.35; }
 :is(.view--streamflow, .view--groundwater) .pp-ruler__base { fill: none; stroke: var(--navy); stroke-width: 0.9; }
 :is(.view--streamflow, .view--groundwater) .pp-ruler__drop { fill: none; stroke: var(--navy); stroke-width: 0.8; stroke-dasharray: 2 2; }
@@ -82,12 +93,20 @@
 :is(.view--streamflow, .view--groundwater) .hub-below-map > .hub-tablebox { margin-top: var(--space-8); }
 
 /* The facts and the chart under the card. */
-:is(.view--streamflow, .view--groundwater) .pp-facts { margin-top: var(--space-4); }
+:is(.view--streamflow, .view--groundwater) .pp-facts { margin-top: var(--space-3); }
 :is(.view--streamflow, .view--groundwater) .pp-chartfig { margin-top: var(--space-4); }
 :is(.view--streamflow, .view--groundwater) .pp-chartfig .hub-chart { margin-top: 0; }
 :is(.view--streamflow, .view--groundwater) .hub-details .hub-chart-slot.is-empty { margin-top: var(--space-4); }
 
-/* ---- 2. Plate 4 only ------------------------------------------------------------------------ */
+/* ---- 2. Streamflow only ------------------------------------------------------------------------ */
+
+/* The head's note is two lines under its date, so the head is no taller for the time of the latest readings. */
+@media (min-width: 1280px) {
+  .view--streamflow .at-head__meta { max-width: 26rem; }
+}
+
+/* Room for the facts' longest name, "Watershed (HUC8)", on one line. */
+.view--streamflow .hub-facts { grid-template-columns: minmax(8rem, 42%) minmax(0, 1fr); }
 
 /* Gage names are water names: the atlas's serif, in water blue, as V2's tables set them. */
 .view--streamflow .hub-table tbody th.sf-name .hub-row-button {
@@ -95,25 +114,33 @@
 }
 .view--streamflow .hub-table tbody tr.is-selected th.sf-name .hub-row-button { font-family: var(--font-plate); font-style: normal; font-weight: 700; color: var(--ink); }
 
+/* The chosen gage's latest reading, right under its rank and its daily mean. Across the card, so it takes two lines beside any river's figure. */
+.view--streamflow .sf-latest { margin: 0; font-size: var(--text-sm); line-height: 1.35; color: var(--ink-soft); }
+/* The rank's words stay clear of that line, even where a large flow beside them makes them four lines long. */
+.view--streamflow .pp-card__words { padding-bottom: var(--space-2); }
+/* The ruler has room above its first label already, so the gage's facts keep their place in the first screen. */
+.view--streamflow .sf-latest + .pp-ruler { margin-top: 0; }
+/* The card with that line is set close, so six facts stay in the first screen at 1280 by 800 even when one takes two lines
+   (the river basin's name of the Meramec River near Steelville). */
+.view--streamflow .hub-details .pp-card { padding-top: var(--space-2); padding-bottom: var(--space-1); }
+.view--streamflow .hub-details .pp-facts { margin-top: var(--space-1); }
+
 /* A callout whose gage the filters hide is hidden with it. */
 .view--streamflow .sf-callout.is-off { display: none; }
 
 /* ---- 3. Narrow windows and paper ------------------------------------------------------------ */
 
-/* At 1100 px and less the rail goes under the map (plate.css). The
-   explorer's body sets its row gap to 0 for the wide layout (views.css),
-   so the map's caption and the answer would touch; the plate's 24 px
-   gap is put back here for Plates 4 and 5. */
-@media (max-width: 1100px) {
-  :is(.view--streamflow, .view--groundwater) .hub-hero.at-body { row-gap: var(--space-6); }
-}
-
 /* On a phone the map is small: the callouts would cover it, and the
-   answer beside it already names the big rivers. */
+   answer beside it already names the big rivers. The caption's words about
+   them go too. */
 @media (max-width: 720px) {
-  .view--streamflow .sf-callout { display: none; }
+  .view--streamflow :is(.sf-callout, .sf-callout-words) { display: none; }
   :is(.view--streamflow, .view--groundwater) .pp-card__big { font-size: 1.5rem; }
 }
 @media print {
   :is(.view--streamflow, .view--groundwater) .pp-card { break-inside: avoid; }
+  /* The table's widest words on paper: where a 7Q10 is from, in a few words, leaves the room to the river basin's name. */
+  .view--streamflow .sf-from { font-size: 0; }
+  .view--streamflow .sf-from::after { content: attr(data-brief); font-size: 7pt; }
+  .view--streamflow .hub-table .sf-basin { min-width: 9em; }
 }

@@ -4,8 +4,8 @@
   (DESIGN.md, "The Counted Ink Rule"). Every class here starts with "hg-".
 
   What is in this file, in order:
-    1. A graphic: the figure (caption with its "Figure 7.N." number,
-     drawing, key, summary), then its tables
+    1. A graphic: the figure (caption with its "Figure N." number, drawing,
+       key, summary); its tables are in Appendix B
     2. Text inside the drawings (sizes match STYLES in graphics.js)
     3. "Not available" in place of a drawing
     4. The printed report's frame: the drawdown draft sentence on every page
@@ -13,8 +13,7 @@
     6. Saved surveys and the "What changed" table
     7. Narrow screens, reduced motion and paper
 
-  The pictures of the retired Python drawdown screening (DEC-86) and their
-  rules are gone; section 7.4's own look is in survey.css.
+  The drawdown section's own look is in survey.css.
 
   Nothing here moves: there are no animations or transitions, so the
   reduced-motion setting needs no extra rule (style.css also switches off
@@ -28,22 +27,16 @@
 /* The caption opens the figure like a plate's head: the title, the upright
    serif line saying what is shown with its date in navy, and the source. */
 .hg-cap { display: flex; flex-direction: column; gap: 2px; margin: 0 0 var(--space-3); padding-bottom: var(--space-2); border-bottom: 2px solid var(--navy); }
-/* The caption also carries the atlas's caption class (for its "Figure 7.N."
-   number, js/atlas.js); these rules keep the graphic's own caption look. */
+/* The caption also carries the atlas's caption class (for its "Figure N."
+   number, js/render.js numberFigures); these rules keep the graphic's own caption look. */
 .hg-cap.at-caption { max-width: none; font: inherit; color: inherit; }
 .hg-cap__title { font-size: var(--text-base); font-weight: 700; line-height: 1.3; color: var(--navy); }
-/* "Figure 7.3." before the title, once it is written in. */
+/* "Figure 3." before the title, once it is written in. */
 .hg-cap__no { color: var(--ink); }
 .hg-cap__no:not(:empty) { margin-right: 0.35em; }
 .hg-cap__what { font-family: var(--font-plate); font-style: normal; font-size: var(--text-base); line-height: 1.35; color: var(--ink-soft); }
 .hg-cap__what time { font-weight: 600; color: var(--navy); }
 .hg-cap__source { font-size: var(--text-xs); line-height: 1.4; color: var(--ink-soft); }
-/* A graphic's label line, when it has one: a plain ruled box. */
-.hg-screening {
-  margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--rule); border-radius: var(--radius); background: var(--tint-2);
-  font-size: var(--text-sm); font-weight: 650; color: var(--ink); max-width: 72ch;
-}
 /* The drawing fills its box; it is redrawn to fit when the box changes width. */
 .hg-plot { width: 100%; margin: 0 0 var(--space-2); }
 .hg-svg { display: block; width: 100%; height: auto; max-width: 100%; overflow: visible; }
@@ -80,6 +73,12 @@
 .hg-lbl.hg-note, .hg-lbl.hg-tick { fill: var(--ink-soft); }
 .hg-lbl.hg-water { fill: var(--water-deep); }
 
+/* The small map of Missouri above the survey map's key: the 30-mile band shaded, the point a red ring. */
+.hg-inset { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-3); }
+.hg-inset svg { flex: none; display: block; }
+.hg-inset__band { stroke: var(--navy); stroke-opacity: 0.14; }
+.hg-inset__words { margin: 0; font-size: var(--text-xs); line-height: 1.35; color: var(--ink-soft); }
+
 /* ---- 3. "Not available" in place of a drawing ------------------------------------------------ */
 .hg-missing {
   margin: var(--space-4) 0 var(--space-6); padding: var(--space-3) var(--space-4); max-width: 60rem;
@@ -90,10 +89,10 @@
 
 /* ---- 4. The printed report's frame ---------------------------------------------------------------
    report.html sets the whole report in one table (js/report.js): its head
-   row holds the drawdown draft sentence (HubDraft.DRAWDOWN), and browsers
-   repeat a table's head row at the top of every printed page, so every
-   page of the report carries the sentence. On screen the frame is
-   invisible and the sentence shows once, at the top. */
+   row holds the draft sentences (HubDraft.SITE, on paper only, and
+   HubDraft.DRAWDOWN), and browsers repeat a table's head row at the top of
+   every printed page, so every page of the report carries them. On screen
+   the frame is invisible and each sentence shows once, at the top. */
 /* Fixed layout keeps the frame as wide as the page: a wide table inside
    scrolls in its own box instead of widening the whole report. */
 .rp-frame { width: 100%; table-layout: fixed; border-collapse: collapse; background: none; font-size: inherit; }
@@ -121,8 +120,11 @@
   font-size: var(--text-table); line-height: 1.5; color: var(--ink); max-width: 72ch;
 }
 .hg-entry__quote p { margin: 0; }
+.hg-entry__quote p + p { margin-top: var(--space-1); }
+.hg-entry__quote .hg-entry__quotenote { font-size: var(--text-xs); color: var(--ink-soft); }
 .hg-entry__facts { margin: 0; padding-left: 1.1rem; list-style: disc; font-size: var(--text-table); max-width: 72ch; }
 .hg-entry__facts li { margin-bottom: var(--space-1); }
+.hg-entry__facts li[hidden] { display: none; }
 .hg-entry__none { margin: 0; font-size: var(--text-table); color: var(--ink-soft); }
 /* The facts are plain sentences; one link under them leads to the section that holds them. */
 .hg-entry__see { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--ink-soft); }
@@ -172,6 +174,9 @@
 }
 @media print {
   .hg-block, .hg-board { max-width: none; }
+  .hg-inset { gap: 6pt; margin-bottom: 4pt; }
+  .hg-inset svg { width: 1.3in; height: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .hg-inset__words { font-size: 7.5pt; }
   /* Each figure (caption, drawing, key, summary) stays on one page; tables may run on. */
   .hg-figure, .hg-entry, .hg-missing { break-inside: avoid; }
   .hg-table tbody th { min-width: 0; }
@@ -183,12 +188,15 @@
   .hg-entry { grid-template-columns: 1.6in minmax(0, 1fr); gap: 2pt 10pt; padding: 4pt 0; }
   /* A long entry may run onto the next page (its heading stays with its first lines). */
   .hg-entry:has(.hg-entry__facts li:nth-child(5)) { break-inside: auto; }
+  .hg-entry__side, .hg-entry__quote { break-inside: avoid; }
+  .hg-entry__quote:not(:last-child), .hg-entry__facts li:nth-child(-n+2):not(:last-child) { break-after: avoid; }
   .hg-entry__facts li { break-inside: avoid; }
   .hg-entry__title { font-size: 9.5pt; margin-bottom: 1pt; }
   .hg-entry__cite { font-size: 8.5pt; }
   .hg-entry__status { font-size: 8.5pt; }
   .hg-entry__quote { margin-bottom: 3pt; padding: 2pt 6pt; font-size: 8pt; line-height: 1.3; }
-  .hg-entry__facts { font-size: 8pt; line-height: 1.3; }
+  .hg-entry__quote .hg-entry__quotenote { font-size: 7.5pt; }
+  .hg-entry__facts, .hg-entry__none { font-size: 8pt; line-height: 1.3; }
   .hg-entry__facts li { margin-bottom: 0; }
   .hg-entry__see { margin-top: 2pt; font-size: 8pt; }
   .hg-entry__see a { color: var(--ink); }
@@ -205,12 +213,11 @@
      screen (and stays its description for screen readers); on paper every
      number it gives is in the figure's tables, so it is not printed. */
   .hg-summary { display: none; }
-  .hg-screening { margin-bottom: 6pt; padding: 3pt 6pt; font-size: 9pt; }
-  /* The drawdown sentence at the top of every printed page (section 4).
+  /* The draft sentences at the top of every printed page (section 4), set close: Section 2's figures need the rest of theirs.
      The frame's rows may break across pages (style.css keeps ordinary
      table rows whole, which would push the whole report off page 1). */
   .rp-frame > tbody > tr, .rp-frame > thead > tr { break-inside: auto; }
-  .rp-frame > thead > tr > td { padding-bottom: 8pt; }
-  .rp-draft.at-notice { margin: 0; padding: 3pt 6pt; font-size: 9pt; line-height: 1.3; background: none; color: #000; border-color: #000; }
+  .rp-frame > thead > tr > td { padding-bottom: 4pt; }
+  .rp-draft.at-notice { margin: 0; padding: 2pt 6pt; font-size: 9pt; line-height: 1.3; background: none; color: #000; border-color: #000; }
   .rp-draft .at-draft { color: #000; border-color: #000; }
 }

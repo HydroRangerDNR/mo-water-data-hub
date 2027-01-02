@@ -1,11 +1,11 @@
 /*
-  Plate 2, Lakes (#/lakes), in the State water atlas's form (the approved
+  Lakes (#/lakes), in the State water atlas's form (the approved
   V2 mockup, B/ref/mockups/V2): how full each lake in and near Missouri is,
   today and at five look-backs (a week, a month, three months, six months
   and a year ago).
 
   The plate is built by HubUI.explorer (js/components.js), which draws the
-  plate head, the map as Figure 2.1 in its plate frame, the rail, the
+  plate head, the map as Figure 1 in its plate frame, the rail, the
   table figure with its CSV, the notes and the foot. This file gives it the
   lake parts:
     - the head's sentence, whose underlined words are the plate's controls:
@@ -23,11 +23,12 @@
       strip per lake (a hollow dot a year ago, a filled dot today, an inked
       arrow between). The CSV keeps every column, the four other
       look-backs, the reading date, basin, district and status included.
-    - the rail: the answer for "Lakes in Missouri" (lake_groups.json) and
-      the look-back ruler, six readings at evenly spaced stops whose gold
-      dot sets the date the map shows; the ruled key, counting the lakes in
-      Missouri in each class at that date; the chosen lake's card with its
-      own ruler, facts and a chart of its past year; and Ask next.
+    - the rail, beside the map: the chosen lake's card with its own ruler,
+      facts and a chart of its past year, once a lake is chosen; the answer
+      for "Lakes in Missouri" (lake_groups.json) and the look-back ruler,
+      six readings at evenly spaced stops whose gold dot sets the date the
+      map shows; the ruled key, counting the lakes in Missouri in each
+      class at that date; and Ask next.
   A link such as #/lakes?id=TRUM opens the plate with that lake chosen.
 
   "Today" is always the lake's own pct_full on its own pct_date, in the
@@ -35,10 +36,11 @@
   value says "not available", never zero.
 
   The lake drawings (the gauge, the ruler, the strip) are also used by
-  Plate 3, so they are shared as window.HubLakes (js/views/groups.js).
+  Lake groups, so they are shared as window.HubLakes (js/views/groups.js).
 
   Data: lakes.geojson and lake_groups.json (docs/DATA_CONTRACT.md). If
-  either file is not published yet, the plate says so and keeps working.
+  either file is not published yet or does not load, the plate says so,
+  keeps working and asks for it again.
 */
 "use strict";
 
@@ -52,28 +54,23 @@
   // written into SVG markup that is drawn outside any one style sheet.
   const INK = "#1F2F45";
 
-  // ==== Shared lake drawings (Plates 2 and 3) =======================================
+  // ==== Shared lake drawings (Lakes and Lake groups) =======================================
 
   /* The six readings of the look-back ruler, oldest first. "today" is the
-     latest reading; the others are the nightly job's look-backs. */
+     latest reading; the others are the data refresh's look-backs. */
   const STOP_KEYS = ["1yr", "6mo", "3mo", "1mo", "1wk", "today"];
   const STOP_SHORT = { "1yr": "1 yr", "6mo": "6 mo", "3mo": "3 mo", "1mo": "1 mo", "1wk": "1 wk", today: "Today" };
   const STOP_WORDS = { "1yr": "1 year ago", "6mo": "6 months ago", "3mo": "3 months ago", "1mo": "1 month ago", "1wk": "1 week ago", today: "Today" };
   const lookbackOf = (key) => ui.LOOKBACKS.find((lb) => lb.key === key) || null;
 
   /* The date one stop describes: the data date itself, or the date the
-     nightly job took the look-back for. */
+     data refresh took the look-back for. */
   function stopDate(dataDate, key) {
     if (isMissing(dataDate)) return null;
     return key === "today" ? String(dataDate).slice(0, 10) : ui.lookbackDate(dataDate, lookbackOf(key));
   }
 
-  /* "Jul 1" in the data's own year, "Dec 2025" in another year. */
-  function stopWhen(iso, dataDate) {
-    if (isMissing(iso)) return NA;
-    const sameYear = !isMissing(dataDate) && String(iso).slice(0, 4) === String(dataDate).slice(0, 4);
-    return ui.dateText(iso, sameYear ? { month: "short", day: "numeric" } : { month: "short", year: "numeric" });
-  }
+  const { stopWhen } = ui; // a stop's date under the ruler: "Jul 1", and "Dec 2025" for a year ago
 
   /* A lake's or a group's percent full at one stop. */
   function valueAt(item, key) {
@@ -86,11 +83,58 @@
   function stopsFor(item, dataDate) {
     return STOP_KEYS.map((key) => {
       const date = stopDate(dataDate, key);
-      return { key, short: STOP_SHORT[key], words: STOP_WORDS[key], date, when: stopWhen(date, dataDate), value: valueAt(item, key) };
+      return { key, short: STOP_SHORT[key], words: STOP_WORDS[key], date, when: stopWhen(date, key), value: valueAt(item, key) };
     });
   }
 
   const pct1 = (v) => (isMissing(v) ? NA : Number(v).toFixed(1));
+
+  /* "A, B and C". */
+  function listWords(items) {
+    if (items.length <= 1) return items.join("");
+    return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  }
+
+  // ---- Words about a group's total (lake_groups.json), the same on both plates ----
+
+  /* True when a group's total is from before the page's day. Such a total is
+     never called today's. A total dated after the page's day is not older:
+     some of its lakes were read just after midnight, the rest just before. */
+  const isOlder = (g, pageDate) => !isMissing(g.as_of) && !isMissing(pageDate) && g.as_of < pageDate;
+
+  /* The day a group's earlier readings count back from: the page's (the lakes
+     file's data_date), except for a total the data refresh kept from an earlier
+     run because too many of its lakes did not answer (kept: true), and for the
+     Upper Missouri River group (it has reservoirs). Those two count back from
+     their own day. */
+  const countsFrom = (g, pageDate) => ((g.kept || Array.isArray(g.reservoirs)) && g.as_of) || pageDate;
+
+  /* Six stops with the last given its reading's own day: "Today" when that is
+     the page's day, else "Latest, Dec 27". */
+  function datedStops(stops, day, pageDate) {
+    if (isMissing(day) || day === pageDate) return stops;
+    return stops.map((s) => (s.key === "today" ? { ...s, short: "Latest", words: "Latest reading", date: day, when: stopWhen(day, s.key) } : s));
+  }
+  const groupStops = (g, pageDate) => datedStops(stopsFor(g, countsFrom(g, pageDate)), g.as_of, pageDate);
+
+  /* Why a total is an older one, or "". */
+  const keptWords = (g) => (g.kept ? `This is the latest total: newer readings have not arrived from ${g.lakes_total === 1 ? "its one lake" : "enough of its lakes"}.` : "");
+
+  /* "Lake of the Ozarks and Lake Taneycomo are not counted: their storage is
+     not available." byId: the lakes of lakes.geojson by id. "" when none is
+     left out, or when tonight's lakes are not the ones an older total counted. */
+  function notCountedWords(g, byId) {
+    const out = (g.members || []).map((id) => byId.get(String(id))).filter((r) => r && isMissing(r.pct_full));
+    if (!out.length || out.length !== g.lakes_total - g.lakes_counted) return "";
+    return `${listWords(out.map((r) => r.lake_name || r.lake_id))} ${out.length === 1 ? "is not counted: its" : "are not counted: their"} storage is ${NA}.`;
+  }
+
+  // For the notes on both plates. The six-month and three-month look-backs are
+  // the ones that can cross from one season's pool to the other's.
+  const SEASON_NOTE = "At Table Rock, Bull Shoals, Norfork and Clearwater lakes the top of the conservation pool is higher in summer, so a reading from 3 or 6 months ago can be a percent of a different pool size than today's.";
+
+  /* What the pools and an acre-foot are, for the notes on both plates and the same words on About. */
+  const POOL_NOTE = "The conservation pool is the space for the water a lake normally keeps. The flood pool is the space above it, normally empty, for holding floods, so a lake at 100 percent can still take in more. An acre-foot is the water that covers one acre a foot deep, about 325,851 gallons.";
 
   /*
     The lake gauge (V2's engraved form of the WDH lake symbol), as SVG
@@ -187,7 +231,7 @@
       name       what the readings are of ("Lakes in Missouri")
       onChange   called with the stop's key when the visitor moves the gold
                  dot (drag, click or arrow keys); without it the ruler is a
-                 plain figure with no gold dot (Plate 3)
+                 plain figure with no gold dot (Lake groups)
     It is drawn at its column's measured width, so its type stays at its
     set size at every window width, and redrawn when the column resizes.
     Returns { el, set(index), index() }.
@@ -329,11 +373,12 @@
   }
 
   window.HubLakes = Object.freeze({
-    STOP_KEYS, STOP_SHORT, STOP_WORDS, stopDate, stopWhen, valueAt, stopsFor,
+    STOP_KEYS, STOP_SHORT, STOP_WORDS, stopDate, valueAt, stopsFor,
+    listWords, isOlder, countsFrom, groupStops, keptWords, notCountedWords, SEASON_NOTE, POOL_NOTE,
     glyphSvg, waterDefs, stripHtml, changeWords, lookbackRuler,
   });
 
-  // ==== Plate 2 ========================================================================
+  // ==== Lakes ========================================================================
 
   const PATTERN = "lk-water";
   const HELP = "Percent full is the water in each lake's conservation pool divided by that pool's capacity. Statewide and group totals add storage and capacity first, then divide, so large lakes count more.";
@@ -367,6 +412,7 @@
   // Everything the plate knows once its data are in.
   const plate = {
     explorer: null,
+    lakesFile: null, // lakes.geojson, as it came
     records: [],
     byId: new Map(),
     dataDate: null,
@@ -375,10 +421,13 @@
     group: null, // the statewide group the rail's answer describes
     period: "today", // the stop the map shows
     chosen: null, // the chosen lake's id
+    pick: null, // chooses a lake clicked on the map, by its gauge or its name
+    countyIds: null, // county name -> its id on the Drought tab (loadCountyIds)
     shownIds: null, // the lakes the filters leave on the map
     maxCapacity: 0,
     stripLow: 50,
     labels: [],
+    places: null, // where the lakes' names sit round their gauges (drawLabels)
     outline: [], // Missouri's state line, rings of [lon, lat] (names keep off it)
     stateRuler: null,
     lakeRuler: null,
@@ -388,6 +437,7 @@
 
   const readingDate = (r) => r.pct_date || r.obs_date;
   const plateNo = () => atlas.plateNo("lakes") || 2;
+  const UPPER_ID = "upper_missouri"; // the group of reservoirs upstream of Missouri (lake_groups.json)
   const periodValue = (r) => valueAt(r, plate.period);
   const periodDate = () => stopDate(plate.dataDate, plate.period);
 
@@ -461,7 +511,7 @@
   // ---- The table ----------------------------------------------------------------------
 
   /* Today's reading, with its own date when it is older than the file's,
-     and the word "Stale" when the nightly job marked it so. */
+     and the word "Stale" when the data refresh marked it so. */
   function todayHtml(r) {
     const parts = [ui.textHtml(ui.percent(r.pct_full))];
     const when = readingDate(r);
@@ -524,19 +574,24 @@
     const today = atlas.longDate(plate.dataDate);
     const yearAgo = atlas.longDate(stopDate(plate.dataDate, "1yr"));
     const dates = today && yearAgo ? ` Readings of ${today} and ${yearAgo}.` : " Reading dates not available.";
+    // Pomme de Terre's storage is used as the Corps sends it (docs/METHODS.md, section 11).
+    const except = plate.byId.has("PODT") ? ", except Pomme de Terre Lake, where the Corps' storage reads about 92 percent at the top" : "";
     return `Each lake a year ago (hollow dot) and today (filled dot), on a scale from ${plate.stripLow} to 100 percent full, lowest first. ` +
-      `A lake at the top of its conservation pool reads 100 percent; the feet column says how far above or below that top its water stands.${dates} ` +
+      `A lake at the top of its conservation pool reads 100 percent${except}; the feet column says how far above or below that top its water stands.${dates} ` +
       `Choose a row to mark the lake on the map. "Download table (CSV)" saves every column, with the readings a week, a month, three and six months ago. ` +
       `Source: ${plate.publisher || "U.S. Army Corps of Engineers"}.`;
   }
 
   // ---- The map: the lake gauges and their names ---------------------------------------------
 
-  /* What a lake's symbol says on hover: its name and its reading at the map's date. */
-  function hoverText(r) {
+  /* A lake's reading at the map's date: "76.9% full on December 31, 2026". */
+  function readingOn(r) {
     const when = atlas.longDate(periodDate());
-    return `${r.name}: ${readingText(r)}${when ? ` on ${when}` : ""}`;
+    return `${readingText(r)}${when ? ` on ${when}` : ""}`;
   }
+
+  /* What a lake's symbol says on hover: its name and its reading at the map's date. */
+  const hoverText = (r) => `${r.name}: ${readingOn(r)}`;
 
   function popupFor(r) {
     const facts = [["Reading date", ui.dateText(readingDate(r))]];
@@ -553,8 +608,8 @@
   /*
     The lakes' layer, with the same controls as HubUI.pointLayer (show,
     select, reveal, has) and one more: redraw(), which draws every gauge
-    again at the date the map shows. Clicking a lake chooses it and opens
-    its card; the map never moves for a click (the card does not pan it).
+    again at the date the map shows. Clicking a lake chooses it (and, on
+    narrow screens, opens its card); the map never moves for a click.
     Smaller lakes sit on top of bigger ones, so every lake can be clicked.
   */
   function lakeLayer(map, records, onPick) {
@@ -572,7 +627,7 @@
       const rid = String(r.id);
       const marker = L.marker([r.coords[1], r.coords[0]], { icon: iconFor(r, false), keyboard: false, title: hoverText(r), riseOnHover: true });
       marker.setZIndexOffset(zOf(r));
-      marker.bindPopup(() => popupFor(r), { autoPan: false, closeButton: true, maxWidth: 300, minWidth: 200 });
+      ui.setCard(marker, true, () => popupFor(r));
       marker.on("click", () => onPick(rid));
       marker.addTo(group);
       entries.set(rid, { marker, record: r });
@@ -595,7 +650,10 @@
       },
       select(rid) {
         const next = isMissing(rid) ? null : String(rid);
-        if (selected && entries.has(selected)) restyle(entries.get(selected), false);
+        if (selected && entries.has(selected)) {
+          if (selected !== next) entries.get(selected).marker.closePopup(); // its card would cover the lake chosen now
+          restyle(entries.get(selected), false);
+        }
         selected = next;
         if (selected && entries.has(selected)) restyle(entries.get(selected), true);
       },
@@ -607,6 +665,8 @@
         if (!map.getBounds().pad(-0.05).contains(ll)) map.panTo(ll, { animate: false });
       },
       has(rid) { return entries.has(String(rid)); },
+      /* Whether a click also opens a lake's card on the map. */
+      cards(on) { for (const { marker, record } of entries.values()) ui.setCard(marker, on, () => popupFor(record)); },
       redraw() { for (const [rid, entry] of entries) restyle(entry, rid === selected); },
     };
   }
@@ -629,6 +689,11 @@
     not boxed in by names placed before them. A name set away from its
     gauge gets a leader that stops at the gauge's edge (mapLabel draws a
     leader only when the name is more than its ring away).
+    While the zoom level and the map's size stay the same (a drag, another
+    date, another lake chosen), a name the reader has already found keeps
+    its place round its gauge: any other place costs it MOVE_COST. So only a
+    name that would now be cut by the frame or cover something moves, and
+    at most a neighbor or two with it.
   */
   // What a place costs: each square pixel of overlap with another name, a
   // gauge or a control costs OVERLAP_COST, and each line of words the state
@@ -637,6 +702,8 @@
   // more than a line the halo can still mask.
   const OVERLAP_COST = 50;
   const LINE_COST = 900;
+  // Two names may move to spare one the state line, no more.
+  const MOVE_COST = 400;
 
   /* The state line's segments in the map's pixels, for the names to keep off. */
   function outlineSegments(map) {
@@ -680,10 +747,10 @@
     };
     const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
     // What a name must not cover: the map's controls and every shown gauge.
-    // (The wheel hint shows only while the pointer is on the map, on its
-    // own paper, so names may sit under the place it takes.)
-    const blocked = [...map.getContainer().querySelectorAll(".leaflet-control:not(.map-wheel-hint)")].filter((el) => el.offsetWidth).map((el) => boxOf(el, 4));
-    const lakes = plate.records.filter((r) => Array.isArray(r.coords) && (!plate.shownIds || plate.shownIds.has(String(r.id))));
+    const blocked = [...map.getContainer().querySelectorAll(".leaflet-control")].filter((el) => el.offsetWidth).map((el) => boxOf(el, 4));
+    // (only lakes in view: the names of the others would pile up along the frame)
+    const view = map.getBounds();
+    const lakes = plate.records.filter((r) => Array.isArray(r.coords) && view.contains([r.coords[1], r.coords[0]]) && (!plate.shownIds || plate.shownIds.has(String(r.id))));
     // On a map as narrow as a phone's the names cannot all fit, so only the
     // chosen lake is named there (a tap on any lake opens its card).
     const narrow = size.x < 560;
@@ -736,6 +803,7 @@
       const state = damState(r);
       const marker = ui.mapLabel(map, [r.coords[1], r.coords[0]], {
         text: r.name, sub: `${readingText(r)}${state ? `, ${state}` : ""}`, kind: chosen ? "chosen" : "water", side: "right", leader: true, ring: rad,
+        onSelect: () => plate.pick(String(r.id)),
       });
       plate.labels.push(marker);
       const label = marker.getElement() && marker.getElement().querySelector(".at-maplabel");
@@ -743,6 +811,21 @@
     }
     // What each place costs on its own (overlapping a gauge or a control,
     // the state line through its words) is worked out once.
+    const placeAt = (name, box, near) => ({
+      box, base: OVERLAP_COST * blocked.reduce((sum, o) => sum + overlap(box, o), 0) + LINE_COST * crossings(box, name.lines, near),
+    });
+    const viewKey = `${map.getZoom()} ${size.x} ${size.y}`;
+    if (!plate.places || plate.places.viewKey !== viewKey) plate.places = { viewKey, at: new Map() };
+    /* The name's box where it was last set round its gauge, or null when that is not whole inside the frame. */
+    const presentBox = (name) => {
+      const was = plate.places.at.get(String(name.r.id));
+      if (!was) return null;
+      // Left of its gauge, a longer or shorter reading leaves the end near the gauge where it was.
+      const x = name.p.x + was.x + (was.x + was.w / 2 < 0 ? was.w - name.w : 0);
+      const y = name.p.y + was.y;
+      const whole = x > 5.5 && y > 5.5 && x + name.w < size.x - 5.5 && y + name.h < size.y - 5.5;
+      return whole ? { x, y, w: name.w, h: name.h } : null;
+    };
     for (const name of names) {
       // Kept inside the frame, 6 px from its edge.
       const boxes = name.tries.map((t) => ({
@@ -751,9 +834,12 @@
         w: name.w, h: name.h,
       }));
       const near = segmentsNear(boxes);
-      name.places = boxes.map((box) => ({
-        box, base: OVERLAP_COST * blocked.reduce((sum, o) => sum + overlap(box, o), 0) + LINE_COST * crossings(box, name.lines, near),
-      }));
+      name.places = boxes.map((box) => placeAt(name, box, near));
+      name.present = presentBox(name);
+      if (name.present) {
+        for (const place of name.places) place.base += MOVE_COST;
+        name.places.unshift(placeAt(name, name.present, segmentsNear([name.present])));
+      }
     }
     // A leader that runs through another name's words strikes them through,
     // whichever of the two names is placed first: a place costs for its own
@@ -797,11 +883,13 @@
     // Several orders are tried and the cheapest whole layout is kept: the
     // chosen lake first, then the crowded lakes first (the White River lakes
     // on the Arkansas line, the Kansas City lakes), and a few fixed shuffles,
-    // so the same map always gets the same names.
+    // so the same map always gets the same names. Names with a place come
+    // before new ones in the first.
     const crowd = (name) => names.filter((n) => Math.hypot(n.p.x - name.p.x, n.p.y - name.p.y) < 140).length;
     const chosenFirst = (a, b) => (String(b.r.id) === plate.chosen) - (String(a.r.id) === plate.chosen);
     const byCrowd = [...names].sort((a, b) => chosenFirst(a, b) || crowd(b) - crowd(a));
-    const orders = [names, byCrowd, [...byCrowd].reverse().sort(chosenFirst)];
+    const placedFirst = [...names].sort((a, b) => !!b.present - !!a.present);
+    const orders = [placedFirst, byCrowd, [...byCrowd].reverse().sort(chosenFirst)];
     let seed = 7;
     const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     for (let i = 0; i < 4; i++) orders.push([...names].map((n) => [random(), n]).sort((a, b) => a[0] - b[0]).map(([, n]) => n).sort(chosenFirst));
@@ -811,7 +899,10 @@
       if (!best || result.total < best.total) best = result;
       if (best.total === 0) break;
     }
-    names.forEach((name, i) => { name.box = best.boxes[i]; });
+    names.forEach((name, i) => {
+      name.box = best.boxes[i];
+      plate.places.at.set(String(name.r.id), { x: name.box.x - name.p.x, y: name.box.y - name.p.y, w: name.w });
+    });
     // Place each box (mapLabel's own offset is replaced by this one); the
     // leader is measured from it on the next frame.
     for (const name of names) {
@@ -862,27 +953,22 @@
     const chosen = plate.chosen ? plate.byId.get(plate.chosen) : null;
     const when = atlas.longDate(periodDate());
     return [
-      "Each lake as a gauge: the circle is filled with water to its percent full, so the level reads without telling colors apart, and a larger circle holds more water.",
+      "Each lake as a gauge: the circle is filled with water to its percent full, so the level reads without telling colors apart, and a larger circle has a larger conservation pool.",
       "A dashed circle has a level but no percent full.",
       outsideWords,
       chosen ? `${chosen.name} is chosen.` : "",
-      when ? `Readings of ${when}${plate.period === "today" ? "" : ` (${STOP_WORDS[plate.period].toLowerCase()}), set with the gold dot in the rail`}.` : "",
+      when ? `Readings of ${when}${plate.period === "today" ? "" : ` (${STOP_WORDS[plate.period].toLowerCase()}), the date set with the gold dot or in the sentence above the map`}.` : "",
       "Hover a lake for its name; clicking chooses it and never moves the map.",
       `Source: ${plate.publisher || "U.S. Army Corps of Engineers"}.`,
     ].filter(Boolean).join(" ");
-  }
-
-  /* "A, B and C". */
-  function listWords(items) {
-    if (items.length <= 1) return items.join("");
-    return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
   }
 
   // ---- The date the map shows ---------------------------------------------------------------
 
   /* Show the map (gauges, names, key counts and captions) at another stop.
      from: "ruler", "lake-ruler" or "sentence", so the control the visitor
-     used is not set again under their hand. */
+     used is not set again under their hand, or "address" (a link, Back or
+     Forward). */
   function setPeriod(key, from) {
     if (!STOP_KEYS.includes(key) || key === plate.period) return;
     plate.period = key;
@@ -893,9 +979,9 @@
     const layer = plate.explorer.layer();
     if (layer) layer.redraw();
     // The key counts follow the map's date: the explorer counts them again
-    // when its filters are applied, so one of them is applied once more.
-    reapplyFilters();
-    drawLabels();
+    // when its filters are applied, so one of them is applied once more. It
+    // then writes the address too, with this date (config.settings).
+    reapplyFilters(); // this also places the lakes' names again (lakeLayer's show)
     const keyNoteEl = plate.container.querySelector(".hub-key__note");
     if (keyNoteEl) keyNoteEl.textContent = keyNote();
     atlas.caption(plate.explorer.mapFigure, mapCaptionText());
@@ -904,6 +990,7 @@
     const head = plate.container.querySelector(".at-head");
     if (head) atlas.setDate(head, periodDate());
     drawHeadline();
+    if (from === "address") return;
     const when = atlas.longDate(periodDate());
     ui.announce(`The map shows readings of ${when || "a date that is not available"}${key === "today" ? "" : `, ${STOP_WORDS[key].toLowerCase()}`}.`);
   }
@@ -1003,15 +1090,22 @@
     plate.blanks = { where, basin, district, date };
     const sentence = plate.container.querySelector("#lakes-sentence");
     if (sentence) sentence.replaceChildren("Showing ", where, " in ", basin, " and ", district, ", on ", date, ".");
-    refreshWhich();
+    // An address can set the explorer's filters: the blanks then say so.
+    for (const key of ["where", "basin", "district"]) {
+      const follow = () => { plate.blanks[key].value = hiddenSelect(key).value; fitSelect(plate.blanks[key]); refreshWhich(); };
+      hiddenSelect(key).addEventListener("change", follow);
+      follow();
+    }
   }
 
   // ---- The rail: the answer and the look-back ruler -------------------------------------------
 
-  /* "Down from 91.4 percent a year ago and 88.8 percent a week ago." */
+  /* "Down from 91.4 percent a year ago and 88.8 percent a week ago." ("a
+     year earlier" for a kept total, whose year counts back from its own day.) */
   function sinceWords(group) {
     const now = group.pct_full;
-    const parts = [["1yr", "a year ago"], ["1wk", "a week ago"]]
+    const ago = countsFrom(group, plate.dataDate) === plate.dataDate ? "ago" : "earlier";
+    const parts = [["1yr", `a year ${ago}`], ["1wk", `a week ${ago}`]]
       .map(([key, when]) => ({ when, then: group[`lb_${key}`] }))
       .filter((p) => !isMissing(p.then) && !isMissing(now))
       .map((p) => {
@@ -1028,17 +1122,19 @@
     return `${parts.map((p, i) => (i === 0 ? one(p) : one(p).replace(/^./, (c) => c.toLowerCase()))).join("; ")}.`;
   }
 
-  /* The headline (the answer and the ruler's place), the notes. */
-  function summaryParts(lakesFile, groupsFile) {
+  /* The headline (the answer and the ruler's place), the notes. The second file is lake_groups.json, as loadOrWhy gives it. */
+  function summaryParts(lakesFile, { file: groupsFile, why }) {
     const all = (groupsFile && groupsFile.data) || [];
     const g = all.find((x) => x && x.group_id === "missouri_only") || all.find((x) => x && x.group_type === "Statewide") || null;
     const levelOnly = plate.records.filter((r) => isMissing(r.pct_full)).map((r) => r.name);
     const notes = `${ui.asOf(ui.fileDate(lakesFile), { what: "Lake readings", source: ui.fileSource(lakesFile) })}
-      <p class="hub-help">${esc(HELP)}${levelOnly.length ? ` ${esc(listWords(levelOnly))} ${levelOnly.length === 1 ? "reports" : "report"} a level only.` : ""}</p>`;
+      <p class="hub-help">${esc(HELP)}${levelOnly.length ? ` ${esc(listWords(levelOnly))} ${levelOnly.length === 1 ? "reports" : "report"} a level only.` : ""} ${esc(SEASON_NOTE)}</p>
+      <p class="hub-help">${g && storageWords(g) ? `${esc(storageWords(g))} ` : ""}${esc(POOL_NOTE)}</p>`;
     if (!g) {
       return {
         headline: `<p class="hub-lead">The total for lakes in Missouri is not available.</p>
-          <p class="lk-answer-more">The lake group totals (lake_groups.json) are not published yet. Each lake's own reading is on the map and in the table.</p>`,
+          <p class="lk-answer-more">${esc(ui.whyWords(why, "the lake group file"))} Each lake's own reading is on the map and in the table.</p>
+          <p><button type="button" class="button button--secondary hub-again">Try again</button></p>`,
         notes,
       };
     }
@@ -1059,23 +1155,38 @@
   */
   function leadHtml(g, key = plate.period) {
     const name = g.group_name || "Lakes in Missouri";
+    if (key === "today" && isOlder(g, plate.dataDate) && !isMissing(g.pct_full)) {
+      return `${esc(name)} were <b>${pct1(g.pct_full)} percent</b> full on ${esc(atlas.longDate(g.as_of))}.`;
+    }
     if (key === "today") {
       return isMissing(g.pct_full) ? `${esc(name)}: percent full ${NA}.` : `${esc(name)} are <b>${pct1(g.pct_full)} percent</b> full.`;
     }
-    const when = atlas.longDate(stopDate(g.as_of || plate.dataDate, key));
+    const when = atlas.longDate(stopDate(countsFrom(g, plate.dataDate), key));
     const on = `On ${when || `a date ${NA}`} (${STOP_WORDS[key].toLowerCase()})`;
     const lower = name.replace(/^./, (c) => c.toLowerCase());
     const then = valueAt(g, key);
     return isMissing(then) ? `${esc(on)}, the percent full of ${esc(lower)} is ${NA}.` : `${esc(on)}, ${esc(lower)} were <b>${pct1(then)} percent</b> full.`;
   }
 
-  /* The answer's second line: the change since a year and a week ago and
-     the storage today; for a look-back it first says where they are today. */
+  /* The answer's second line: the change since a year and a week ago and the
+     lakes not counted (or how many are, when the records can't name the others);
+     for a look-back it first says where they are today. An older total is dated
+     instead. Kept short, so the key starts in the first screen; the storage is in
+     the notes (storageWords). */
   function moreText(g, key = plate.period) {
-    const counted = isMissing(g.lakes_counted) ? "" : `${g.lakes_counted} of the ${g.lakes_total} lakes have a percent full; together they hold ${ui.number(g.storage_af, 0)} of ${ui.number(g.capacity_af, 0)} acre-feet.`;
-    if (key === "today") return [sinceWords(g), counted].filter(Boolean).join(" ");
-    const today = isMissing(g.pct_full) ? `Today their percent full is ${NA}.` : `Today they are ${pct1(g.pct_full)} percent full.`;
-    return [today, counted ? `Today ${counted.replace(/^./, (c) => c.toLowerCase())}` : ""].filter(Boolean).join(" ");
+    const left = notCountedWords(g, plate.byId) || (isMissing(g.lakes_counted) ? "" : `${g.lakes_counted} of the ${g.lakes_total} lakes are counted.`);
+    if (key === "today") return [keptWords(g), sinceWords(g), left].filter(Boolean).join(" ");
+    const older = isOlder(g, plate.dataDate);
+    const day = older ? `On ${atlas.longDate(g.as_of)}` : "Today";
+    const then = isMissing(g.pct_full) ? `${day} their percent full is ${NA}.` : `${day} they ${older ? "were" : "are"} ${pct1(g.pct_full)} percent full.`;
+    return [then, left].filter(Boolean).join(" ");
+  }
+
+  /* The water behind the answer, for the notes: "Lakes in Missouri, January 1, 2027: 11 of the 13 lakes have a percent
+     full; their conservation pools hold 3,634,583 of 4,140,316 acre-feet." */
+  function storageWords(g) {
+    if (isMissing(g.lakes_counted) || isMissing(g.storage_af) || isMissing(g.capacity_af)) return "";
+    return `${g.group_name || "Lakes in Missouri"}, ${atlas.longDate(g.as_of) || `date ${NA}`}: ${g.lakes_counted} of the ${g.lakes_total} lakes have a percent full; their conservation pools hold ${ui.number(g.storage_af, 0)} of ${ui.number(g.capacity_af, 0)} acre-feet.`;
   }
 
   /* Write the answer again for the date the map shows. */
@@ -1087,11 +1198,11 @@
     if (more) more.textContent = moreText(plate.group);
   }
 
-  /* Figure 2.3 in the rail: the group's six readings, whose gold dot sets the map's date. */
+  /* Figure 2 in the rail: the group's six readings, whose gold dot sets the map's date. */
   function placeStateRuler(group) {
     const slot = plate.container.querySelector(".lk-ruler-slot");
     if (!slot || !group) return;
-    const stops = stopsFor(group, group.as_of || plate.dataDate);
+    const stops = groupStops(group, plate.dataDate);
     plate.stateRuler = lookbackRuler({
       stops, selected: STOP_KEYS.indexOf(plate.period), name: group.group_name || "Lakes in Missouri",
       label: "Date the map shows", onChange: (key) => setPeriod(key, "ruler"),
@@ -1099,7 +1210,7 @@
     const fig = atlas.figure({
       plate: plateNo(),
       title: `${group.group_name || "Lakes in Missouri"} at six readings.`,
-      caption: "Drag the gold dot, or use the arrow keys, to set the date the map shows; the stops are evenly spaced, not to a time scale.",
+      caption: "Drag the gold dot, or use the arrow keys, to set the map's date. The stops are not to a time scale.",
       body: plate.stateRuler.el,
     });
     fig.classList.add("lk-rulerfig");
@@ -1108,57 +1219,96 @@
 
   // ---- The chosen lake's card ----------------------------------------------------------------
 
-  /* "6.59 ft below the top of its conservation pool. Releasing 2,470 cfs. Taney County, Little Rock District." */
+  /* The day a lake's release is the average of: "Dec 29", or "Dec 31, 2026"
+     in another year than the other readings. */
+  const releaseDay = (r) => (isMissing(r.outflow_date) ? `date ${NA}` : ui.shortDate(r.outflow_date, plate.dataDate));
+
+  /* The release, which is a whole day's average and usually a day or two
+     older than the level: "Released an average of 7,989 cfs on Dec 29." */
+  function releaseWords(r) {
+    if (isMissing(r.outflow_cfs)) return `Release ${NA}.`;
+    const average = `Released an average of ${ui.number(r.outflow_cfs, 0)} cfs`;
+    return isMissing(r.outflow_date) ? `${average} (${releaseDay(r)}).` : `${average} on ${releaseDay(r)}.`;
+  }
+
+  /* What two lakes' percent full leaves unsaid: a few words on the card,
+     beside the numbers they explain (after "the top of its"), and the reason
+     in full under the facts. */
+  const LAKE_NOTES = {
+    PODT: {
+      top: "conservation pool, where it reads about 92 percent, not 100",
+      why: "At the top of its conservation pool this lake reads about 92 percent full, because the storage the Corps reports at that level is about 92 percent of the pool size it publishes.",
+    },
+    WAPP: {
+      top: "winter pool; the summer pool is about 5 ft higher",
+      why: "The Corps' data give only this lake's winter pool. The St. Louis District keeps the lake about 5 ft higher from about May to mid-December, so in those months it reads full, with water in its flood pool, when it is at its normal level.",
+    },
+  };
+
+  /* "6.59 ft below the top of its conservation pool. Released an average of 2,470 cfs on Dec 29. Taney County, Little Rock District." */
   function cardWords(r) {
     const words = [];
     const ft = r.ft_above_cons_top;
     if (isMissing(ft)) words.push(`Feet from the top of its conservation pool: ${NA}.`);
     else {
       const v = Number(ft.toFixed(2));
-      if (v > 0) words.push(`${v.toFixed(2)} ft into its flood pool, above the top of its conservation pool.`);
-      else if (v < 0) words.push(`${(-v).toFixed(2)} ft below the top of its conservation pool.`);
-      else words.push("At the top of its conservation pool.");
+      const top = `the top of its ${LAKE_NOTES[r.id] ? LAKE_NOTES[r.id].top : "conservation pool"}`;
+      if (v > 0) words.push(`${v.toFixed(2)} ft into its flood pool, above ${top}.`);
+      else if (v < 0) words.push(`${(-v).toFixed(2)} ft below ${top}.`);
+      else words.push(`At ${top}.`);
     }
-    words.push(isMissing(r.outflow_cfs) ? `Release ${NA}.` : `Releasing ${ui.number(r.outflow_cfs, 0)} cfs.`);
+    words.push(releaseWords(r));
     const where = isMissing(r.county) ? (r.in_missouri === false ? `Dam in ${damState(r) || "another state"}` : null) : r.county;
     const who = isMissing(r.corps_district) ? "not a Corps lake" : districtShort(r.corps_district);
     words.push(`${where ? `${where}, ` : ""}${who}.`.replace(/^./, (c) => c.toUpperCase()));
     return words.join(" ");
   }
 
-  /* The ruler figure's caption: the highest of the six readings, and any missing. */
-  function extremesWords(r, stops) {
+  /* The note after the facts, about the ruler: the highest of its six readings, any missing, and its gold dot. */
+  function extremesWords(stops) {
     const have = stops.filter((s) => !isMissing(s.value));
     const words = [];
     if (have.length) {
       const top = Math.max(...have.map((s) => s.value));
       const at = have.filter((s) => s.value === top);
       if (top >= 99.95) {
-        words.push(at.length === have.length ? `It stood full at ${have.length === 6 ? "all six" : `all ${have.length}`} readings.` : `It stood full on ${listWords(at.map((s) => atlas.longDate(s.date) || NA))}.`);
+        words.push(at.length === have.length ? `The lake stood full at ${have.length === 6 ? "all six" : `all ${have.length}`} readings in the figure.` : `Of the six readings in the figure, the lake stood full on ${listWords(at.map((s) => atlas.longDate(s.date) || NA))}.`);
       } else {
-        words.push(`Its highest of the six was ${pct1(top)} percent, on ${atlas.longDate(at[0].date) || NA}.`);
+        words.push(`The highest of the six readings in the figure was ${pct1(top)} percent, on ${atlas.longDate(at[0].date) || NA}.`);
       }
     }
     const missing = stops.filter((s) => isMissing(s.value));
     if (missing.length && have.length) words.push(`Not available: ${listWords(missing.map((s) => s.words.toLowerCase()))}.`);
-    words.push("Its gold dot sets the map's date too.");
+    words.push("The figure's gold dot sets the map's date too.");
     return words.join(" ");
   }
 
-  /* The details panel for one lake: its card (Figure 2.4, with its own
-     ruler), then its facts and a chart of its past year. Returns the panel's title. */
+  /* The line under the card's percent: the gauge the map and its key draw for
+     today's class, then the words ("full, Dec 31"). The class itself is in
+     words for screen readers; a lake with no percent full has the empty gauge. */
+  function underPercent(r, words) {
+    const line = atlas.el("small", {});
+    const bin = ui.lakeScale.bin(r.pct_full);
+    line.innerHTML = `${glyphSvg(r.pct_full, 7, { pattern: PATTERN })}<span>${esc(words)}${bin ? `<span class="visually-hidden"> (class: ${esc(bin.label)})</span>` : ""}</span>`;
+    return line;
+  }
+
+  /* The details of one lake: its card (a figure, with its own ruler), its
+     facts (what the card does not say first, what it does say last), the
+     card's note and a chart of its past year. Returns their title. */
   function details(r, body, stillWanted) {
     plate.chosen = String(r.id);
     body.replaceChildren();
     const date = readingDate(r);
     const big = atlas.el("p", { class: "lk-card__big" });
-    if (isMissing(r.pct_full)) big.append(atlas.el("span", { class: "lk-card__na" }, NA), atlas.el("small", {}, "percent full; this lake reports a level only"));
-    else big.append(`${pct1(r.pct_full)}%`, atlas.el("small", {}, `full, ${stopWhen(date, plate.dataDate)}`));
+    if (isMissing(r.pct_full)) big.append(atlas.el("span", { class: "lk-card__na" }, NA), underPercent(r, "percent full; this lake reports a level only"));
+    else big.append(`${pct1(r.pct_full)}%`, underPercent(r, `full, ${ui.shortDate(date, plate.dataDate)}`));
     const card = atlas.el("div", { class: "lk-card" },
       atlas.el("div", { class: "lk-card__top" }, atlas.el("p", { class: "lk-card__words" }, cardWords(r)), big));
-    const stops = stopsFor(r, plate.dataDate);
+    const stops = datedStops(stopsFor(r, plate.dataDate), date, plate.dataDate);
+    const hasRuler = stops.some((s) => !isMissing(s.value));
     plate.lakeRuler = null;
-    if (stops.some((s) => !isMissing(s.value))) {
+    if (hasRuler) {
       plate.lakeRuler = lookbackRuler({
         stops, selected: STOP_KEYS.indexOf(plate.period), name: r.name,
         label: `Date the map shows (${r.name}'s readings)`, onChange: (key) => setPeriod(key, "lake-ruler"),
@@ -1167,32 +1317,35 @@
     } else {
       card.append(atlas.el("p", { class: "lk-card__none" }, `Percent full is ${NA} at any of the six readings: ${r.name} reports a lake level only.`));
     }
-    body.append(atlas.figure({ plate: plateNo(), title: `${r.name} at the same six readings.`, caption: stops.some((s) => !isMissing(s.value)) ? extremesWords(r, stops) : "", body: card }));
+    body.append(atlas.figure({ plate: plateNo(), title: hasRuler ? "Percent full at six readings." : `${r.name}, latest reading.`, body: card }));
 
+    const note = hasRuler ? extremesWords(stops) : "";
     const elevationNote = isMissing(r.elev_ft) ? NA : `${ui.withUnit(r.elev_ft, "ft", 2)} on ${ui.dateText(r.obs_date)}`;
     const floodPool = floodPoolText(r);
     body.insertAdjacentHTML("beforeend", `
       ${ui.facts([
-        ["Percent full (conservation pool)", isMissing(r.pct_full) ? NA : `${ui.percent(r.pct_full)} on ${ui.dateText(date)}`],
         ["Water stored (conservation pool)", ui.withUnit(r.cons_storage_af, "acre-ft", 0)],
         ["Conservation pool capacity", ui.withUnit(r.cons_capacity_af, "acre-ft", 0)],
         ["Lake level", elevationNote],
         ["Top of conservation pool", ui.withUnit(r.top_cons_ft, "ft", 2)],
-        ...(floodPool === null ? [] : [["Flood pool", floodPool]]),
-        ["Outflow", ui.withUnit(r.outflow_cfs, "cfs")],
-        ["Operated by", r.owner],
-        ["Corps district", isMissing(r.corps_district) ? "Not a Corps lake" : r.corps_district],
         ["River basin", r.river_basin],
-        ["County", isMissing(r.county) && r.in_missouri === false ? `Dam in ${damState(r) || "another state"}` : r.county],
         ["Data status", null, ui.statusHtml(r.data_status)],
+        ["Operated by", r.owner],
+        ["Percent full (conservation pool)", isMissing(r.pct_full) ? NA : `${ui.percent(r.pct_full)} on ${ui.dateText(date)}`],
+        ...(floodPool === null ? [] : [["Flood pool", floodPool]]),
+        ["Outflow", isMissing(r.outflow_cfs) ? NA : `${ui.withUnit(r.outflow_cfs, "cfs")}, daily average, ${releaseDay(r)}`],
+        ["County", isMissing(r.county) && r.in_missouri === false ? `Dam in ${damState(r) || "another state"}` : r.county],
+        ["Corps district", isMissing(r.corps_district) ? "Not a Corps lake" : r.corps_district],
       ])}
+      ${LAKE_NOTES[r.id] ? `<p class="hub-figure-note">${esc(LAKE_NOTES[r.id].why)}</p>` : ""}
+      ${note ? `<p class="hub-figure-note">${esc(note)}</p>` : ""}
       <div class="hub-chart-slot">${ui.loadingHtml("Loading this lake's history", 2)}</div>`);
     const slot = body.querySelector(".hub-chart-slot");
-    ui.load(`history/lakes/${encodeURIComponent(r.id)}.json`).then((file) => {
+    ui.loadOrWhy(`history/lakes/${encodeURIComponent(r.id)}.json`).then(({ file, why }) => {
       if (!stillWanted()) return;
       if (!file || !Array.isArray(file.series)) {
         slot.classList.add("is-empty");
-        slot.innerHTML = ui.emptyHtml("History not available.", "A year of daily readings for this lake is not published yet. Its six readings are in the figure above.");
+        slot.innerHTML = ui.noChartHtml(why, { title: "No chart for this lake.", text: "There are no daily readings for it. Its six readings are in the figure above." });
         return;
       }
       const meta = file.metadata || {};
@@ -1203,10 +1356,12 @@
         yLabel: isPercent ? "Percent of the conservation pool full" : "Lake level (ft above sea level)",
         tableLabel: isPercent ? "Percent full (%)" : "Lake level (ft)",
         series: file.series,
+        top: isPercent ? 100 : null,
         valueText: isPercent ? (v) => (isMissing(v) ? NA : `${ui.percent(v)} full`) : (v) => ui.withUnit(v, "ft", 2),
         // The file's own label says what each value is (and, for lakes
-        // shown in feet, why percent full is not available).
-        note: `${meta.label ? `${meta.label}. ` : "Daily readings. "}${ui.fileDate(file) ? `Data as of ${ui.dateText(ui.fileDate(file))}.` : ""}`,
+        // shown in feet, why percent full is not available, in a sentence
+        // that ends with its own period).
+        note: `${meta.label ? `${String(meta.label).replace(/\.$/, "")}. ` : "Daily readings. "}${ui.fileDate(file) ? `Data as of ${ui.dateText(ui.fileDate(file))}.` : ""}`,
       });
     });
     return r.name;
@@ -1222,15 +1377,30 @@
   function askItems() {
     const chosen = plate.chosen ? plate.byId.get(plate.chosen) : null;
     const basin = chosen ? basinGroupOf(chosen) : null;
+    const county = chosen && plate.countyIds ? plate.countyIds.get(chosen.county) : null;
     const tableLabel = plate.explorer ? atlas.figureLabel(plate.explorer.tableFigure) : "";
     return [
       { question: "Which lakes fell most in the past year?", plate: tableLabel || "The table", href: "#/lakes", action: "sort" },
-      { question: "Are the rivers below the dams running low?", plate: 4 },
-      { question: chosen ? `Is there drought around ${chosen.name}?` : "Is there drought near the lakes?", plate: 6 },
+      { question: "Are the rivers below the dams running low?", plate: 4, href: "#/streamflow?condition=any" }, // every gage, whatever was filtered there before
+      // With its county, or the Drought tab would show the one chosen there before. That tab knows no lake whose dam is in Arkansas.
+      chosen && chosen.in_missouri === false
+        ? { question: "Where in Missouri is the drought worst?", plate: 6, href: "#/drought?division=any&id=none" }
+        : { question: chosen ? `Is there drought around ${chosen.name}?` : "Is there drought near the lakes?", plate: 6, href: county ? `#/drought?id=${county}` : null },
       basin
         ? { question: `How full is the ${basin.group_name || "river"} basin's group of lakes?`, plate: 3, href: `#/groups?id=${encodeURIComponent(basin.group_id)}` }
         : { question: "How full is each river basin's group of lakes?", plate: 3 },
+      ...(plate.groups.some((g) => g.group_id === UPPER_ID)
+        ? [{ question: "How much water do the reservoirs upstream on the Missouri River hold?", plate: 3, href: `#/groups?id=${UPPER_ID}` }] : []),
     ];
+  }
+
+  /* Each county's id on the Drought tab, by its name ("Cedar County"). Asked for when a lake is first chosen. */
+  async function loadCountyIds() {
+    plate.countyIds = new Map();
+    const file = await ui.load("drought_by_county.json");
+    if (!file || !file.data) { plate.countyIds = null; return; } // asked again at the next choice
+    for (const [geoid, county] of Object.entries(file.data)) plate.countyIds.set(county.county_name, geoid);
+    drawAskNext();
   }
 
   /* Draw Ask next again (it names the chosen lake and its basin). The
@@ -1258,9 +1428,26 @@
 
   // ---- Loading -----------------------------------------------------------------------------
 
+  /* The group totals came: the rail's ruler, and the basin group that Ask next names. */
+  function takeTotals(parts, groupsFile) {
+    plate.groups = ((groupsFile && groupsFile.data) || []).filter(Boolean);
+    plate.group = parts.group || null;
+    placeStateRuler(plate.group);
+    drawAskNext();
+  }
+
+  /* The group totals did not load with the lakes: ask for them again, and write the answer. */
+  async function refill() {
+    if (plate.group) return;
+    const totals = await ui.loadOrWhy("lake_groups.json");
+    const parts = summaryParts(plate.lakesFile, totals);
+    plate.explorer.showParts(parts);
+    takeTotals(parts, totals.file);
+  }
+
   /* Load the lake file and the group totals, then fill the plate (or say what is missing). */
   async function loadData() {
-    const [lakesFile, groupsFile, outlineFile] = await Promise.all([ui.load("lakes.geojson"), ui.load("lake_groups.json"), ui.load("missouri_outline.geojson")]);
+    const [lakesFile, totals, outlineFile] = await Promise.all([ui.load("lakes.geojson"), ui.loadOrWhy("lake_groups.json"), ui.load("missouri_outline.geojson")]);
     plate.outline = [];
     for (const f of (outlineFile && outlineFile.features) || []) {
       const g = f.geometry || {};
@@ -1270,20 +1457,21 @@
     const explorer = plate.explorer;
     if (!lakesFile || !Array.isArray(lakesFile.features)) {
       explorer.fail(ui.emptyHtml("Lake data are not available right now.",
-        "The lake file (lakes.geojson) is not published yet or could not be loaded. Other plates still work; try this one again after the nightly data refresh."));
+        "The lake file could not be loaded. Other tabs still work.", { again: true }));
       const sentence = plate.container.querySelector("#lakes-sentence");
       if (sentence) sentence.textContent = "The lake readings are not available right now.";
       fillMeta(null);
       return;
     }
+    plate.lakesFile = lakesFile;
     plate.dataDate = ui.fileDate(lakesFile);
     plate.publisher = ui.fileSource(lakesFile);
-    plate.groups = ((groupsFile && groupsFile.data) || []).filter(Boolean);
     plate.records = lakesFile.features.map((f) => ({
       ...f.properties,
       id: f.properties.lake_id,
       name: f.properties.lake_name || f.properties.lake_id,
       coords: f.geometry && f.geometry.coordinates,
+      data_status: ui.statusNow(f.properties.data_status, f.properties.pct_date || f.properties.obs_date, ui.CURRENT_DAYS.lake),
     })).filter((r) => !isMissing(r.id));
     plate.byId = new Map(plate.records.map((r) => [String(r.id), r]));
     plate.maxCapacity = Math.max(0, ...plate.records.map((r) => r.cons_capacity_af || 0));
@@ -1291,10 +1479,10 @@
     const lows = plate.records.flatMap((r) => [r.pct_full, r.lb_1yr]).filter((v) => !isMissing(v));
     plate.stripLow = Math.min(50, lows.length ? Math.floor(Math.min(...lows) / 10) * 10 : 50);
     plate.config.columns = columnsFor(plate.dataDate);
-    const parts = summaryParts(lakesFile, groupsFile);
+    const parts = summaryParts(lakesFile, totals);
+    plate.group = parts.group || null;   // an address may name a date, which setData applies
     explorer.setData(plate.records, parts, { dataDate: plate.dataDate });
-    plate.group = parts.group || null;
-    placeStateRuler(parts.group);
+    takeTotals(parts, totals.file);
     buildSentence();
     fillMeta(plate.publisher);
     atlas.caption(explorer.tableFigure, tableCaptionText());
@@ -1303,7 +1491,6 @@
     if (keyNoteEl) keyNoteEl.textContent = keyNote();
     const foot = plate.container.querySelectorAll(".at-foot > p");
     if (foot[0]) foot[0].textContent = `Lake readings as of ${ui.dateText(plate.dataDate)}. Source: ${plate.publisher || NA}.`;
-    drawAskNext();
   }
 
   /* The head's note at the right, under "Readings of <date>": the source. */
@@ -1326,7 +1513,7 @@
       headlineItems: [],
       help: HELP,
       defsHtml: waterDefs(PATTERN),
-      mapLabel: "Map of lakes in and near Missouri. Each lake is a circle filled with water up to its percent full; larger circles hold more water. Every lake on the map is also in the table.",
+      mapLabel: "Map of lakes in and near Missouri. Each lake is a circle filled with water up to its percent full; a larger circle has a larger conservation pool. Every lake on the map is also in the table.",
       mapCaption: () => mapCaptionText(),
       tableTitle: "Every lake, a year ago and today",
       tableCaption: "Each lake a year ago and today.",
@@ -1346,28 +1533,36 @@
         },
         note: () => keyNote(),
       },
-      emptyDetails: ui.emptyHtml("No lake chosen.", "Choose a lake on the map or a lake's name in the table to see its card, its six readings and a chart of its past year."),
+      detailsFirst: true,
+      hint: "Click a lake on the map or in the table to see it here.",
+      reading: (r) => `${readingOn(r).replace(/^l/, "L")}.`, // "Level only" starts the spoken sentence
       filters: FILTERS,
+      // In the address beside the filters: the date the map shows, unless it is today.
+      settings: { date: { get: () => (plate.period === "today" ? null : plate.period), set: (key) => setPeriod(STOP_KEYS.includes(key) ? key : "today", "address") } },
       search: null,
       columns: columnsFor(null),
       sort: { key: "latest", dir: "ascending" },
       details,
-      buildLayer: (map, records, onPick) => lakeLayer(map, records, onPick),
+      buildLayer: (map, records, onPick) => { plate.pick = onPick; return lakeLayer(map, records, onPick); },
       afterLayer: (map) => {
-        // The names are placed for the map's present scale and size, so they
-        // are placed again after a zoom, a resize, and once the fonts are in.
-        map.on("zoomend resize", () => drawLabels());
-        if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => drawLabels());
-        drawLabels();
+        // The names are placed for the map's present view and size, so they
+        // are placed again after a move, a zoom (a move too), a resize, and,
+        // all of them afresh, once the fonts are in.
+        const afresh = () => { plate.places = null; drawLabels(); };
+        map.on("moveend resize", () => drawLabels());
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(afresh);
+        afresh();
       },
-      onSelect: () => {
+      onSelect: (record) => {
+        if (!record) { plate.chosen = null; plate.lakeRuler = null; }
         drawLabels();
         atlas.caption(plate.explorer.mapFigure, mapCaptionText());
         drawAskNext();
+        if (record && !plate.countyIds) loadCountyIds();
       },
       askNext: [
         { question: "Which lakes fell most in the past year?", plate: 2 },
-        { question: "Are the rivers below the dams running low?", plate: 4 },
+        { question: "Are the rivers below the dams running low?", plate: 4, href: "#/streamflow?condition=any" },
         { question: "Is there drought near the lakes?", plate: 6 },
         { question: "How full is each river basin's group of lakes?", plate: 3 },
       ],
@@ -1382,16 +1577,12 @@
     label: "Lakes",
     mount(container, params) {
       plate.container = container;
-      plate.config = makeConfig();
+      plate.config = { ...makeConfig(), reload: loadData, refill };
       plate.explorer = ui.explorer(container, plate.config);
       // The table goes under the map, in the map's column, as on the
-      // approved plate (the rail beside them is as long as both).
+      // approved plate (the rail stays beside them).
       const tableBox = container.querySelector(".hub-tablebox");
       if (tableBox) plate.explorer.belowMapEl.appendChild(tableBox);
-      // Until a lake is chosen the rail's panel is titled as on the approved
-      // plate; choosing a lake titles it with the lake's name.
-      const detailsTitle = container.querySelector("#lakes-details-title");
-      if (detailsTitle) detailsTitle.textContent = "Chosen lake";
       atlas.renumber(container);
       plate.explorer.params(params);
       loadData();

@@ -3,8 +3,10 @@
 # GitHub. It runs every check of the project (scripts/check_all.sh): the data,
 # engine, packet and rules tests, the golden cases, the DRAFT notices and
 # agreement box, no em dashes, file sizes and private files, the offline
-# exclusions, privacy, links and the methods page. If any check fails, the
-# push is stopped and nothing is sent.
+# exclusions, privacy, links, the methods page and the browser tests in
+# tests/ui/ (when Playwright is installed). It can take an hour
+# on a small or busy computer, most of it for the browser tests. If any
+# check fails, the push is stopped and nothing is sent.
 #
 # Set up once with: bash .githooks/setup.sh (or git config core.hooksPath .githooks).
 # The same checks run again on GitHub (.github/workflows/checks.yml).

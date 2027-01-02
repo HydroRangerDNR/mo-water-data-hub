@@ -1,13 +1,13 @@
 """
-Checks on the dams file. If any check fails, the nightly job turns red and
-the new data is not saved, so the website keeps the last good copy.
+Checks on the dams file. If any check fails, this source keeps its last good
+files.
 """
 
 import unittest
 
 from pipeline.common import DATA_DIR
 from pipeline.sources import dams
-from pipeline.tests.helpers import FORBIDDEN_FIELD_WORDS, age_days, load
+from pipeline.tests.helpers import FORBIDDEN_FIELD_WORDS, age_days, check_no_column_went_blank, load
 
 CONTRACT_FIELDS = {
     "nid", "name", "river", "purposes", "hazard", "height_ft",
@@ -49,6 +49,9 @@ class TestDams(unittest.TestCase):
     def test_only_contract_fields(self):
         for p in self.props:
             self.assertEqual(set(p), CONTRACT_FIELDS)
+
+    def test_no_column_went_blank(self):
+        check_no_column_went_blank(self, dams.OUTPUT_FILE)
 
     def test_no_forbidden_field_names(self):
         for field in CONTRACT_FIELDS - ALLOWED_DESPITE_WORD:

@@ -21,7 +21,7 @@
   put("flow-variant", G.flowContext(data.variants.flow_summer_no_series));
   put("wells", G.wellsByBand(g.wells_bands));
   // The survey's drawdown graphics (drawdownPlan, drawdownSection, drawdownTable) left js/graphics.js when section 7.4
-  // moved to the shared drawdown engine (js/survey-drawdown.js, DEC-86); Plate 8's own scan covers that section.
+  // moved to the shared drawdown engine (js/survey-drawdown.js, DEC-86); Drawdown's own scan covers that section.
   put("evidence", G.evidenceBoard(g.evidence, { level: 3 }));
   // Missing parts read "not available" with the reason.
   put("missing", G.riverProfile(null));

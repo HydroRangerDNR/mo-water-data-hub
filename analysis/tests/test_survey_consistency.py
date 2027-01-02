@@ -4,11 +4,12 @@ The site survey must agree with the data tabs.
   - A lake's name, percent full and reading date in the survey are the ones
     the Lakes tab shows (both read lakes.geojson); releases come from the
     Corps reservoir file.
-  - The 7Q10 columns are left out, with a reason, when no gage has a 7Q10.
+  - The 7Q10 that streamgages.geojson carries is never shown: it comes from
+    a regional equation, not from the gage's flows (analysis/low_flow.py).
   - Dates in sentences read like the data tabs ("Dec 15, 2026").
 
-The lake values change every day, so each test reads the expected value
-from the same data files instead of writing a number down.
+The lake values change with each saved copy of the data (saved_data.py), so
+each test reads the expected value from it instead of writing a number down.
 """
 
 import copy
@@ -18,13 +19,15 @@ import unittest
 from pathlib import Path
 
 from analysis import query
+from analysis.tests.saved_data import DATA
 
-DATA = Path(__file__).resolve().parents[2] / "site" / "data"
 FIXTURE = Path(__file__).parent / "fixtures" / "sugar_creek_live.json"
 SUGAR_CREEK = {"lat": 39.13274, "lon": -94.43694, "gpd": 1_000_000, "radius_mi": 2, "trace_mi": 30}
 # Warsaw, Benton County: Truman Dam is about 2 miles away and Pomme de Terre
 # Lake about 24, so both are within the 30-mile trace distance.
 NEAR_TRUMAN = {"lat": 38.2431, "lon": -93.3819, "gpd": 1_000_000, "radius_mi": 2, "trace_mi": 30}
+# Bagnell Dam, Miller County: Lake of the Ozarks, which a power company owns.
+NEAR_BAGNELL = {"lat": 38.2, "lon": -92.63, "gpd": 1_000_000, "radius_mi": 2, "trace_mi": 30}
 
 
 def load(site):
@@ -53,6 +56,16 @@ def table_of(report, table_id):
 def lakes_tab(data):
     """The Lakes tab's records by lake name."""
     return {f["properties"]["lake_name"]: f["properties"] for f in data["lakes.geojson"]["features"]}
+
+
+class TestTheDocuments(unittest.TestCase):
+
+    def test_sections_are_named_by_their_numbers_on_the_page(self):
+        """The survey's sections run 1 to N since version 1.2. "Section 7.4" and the plate numbers are gone, in the documents too."""
+        docs = Path(__file__).parents[2] / "docs"
+        for name in ("METHODS.md", "DATA_CONTRACT.md", "SURVEY_CONTRACT.md"):
+            old = re.findall(r"[Ss]ection 7\.\d|\bPlate \d", (docs / name).read_text(encoding="utf-8"))
+            self.assertEqual(old, [], name)
 
 
 class TestLakesAgreeWithLakesTab(unittest.TestCase):
@@ -99,6 +112,20 @@ class TestLakesAgreeWithLakesTab(unittest.TestCase):
             self.assertEqual(rows[name]["outflow_cfs"], 4321)
         self.assertFalse(any(name.startswith("Corps name") for name in rows))
 
+    def test_a_lake_that_is_not_the_corps_keeps_its_own_release_day(self):
+        # Lake of the Ozarks has a release on the Lakes tab and no record in the
+        # Corps file. Its day is not the lake level's.
+        data = load(NEAR_BAGNELL)
+        data["lakes.geojson"] = copy.deepcopy(data["lakes.geojson"])
+        lake = lakes_tab(data)["Lake of the Ozarks"]
+        lake.update(obs_date="2026-12-31", outflow_cfs=968, outflow_date="2026-12-30")
+        for published, expected in (("2026-12-30", "2026-12-30"), (None, None)):
+            if published is None:
+                del lake["outflow_date"]   # a file from before the day was published
+            rows = {row["name"]: row for row in table_of(survey(NEAR_BAGNELL, data), "corps")["rows"]}
+            row = rows["Lake of the Ozarks"]
+            self.assertEqual((row["outflow_cfs"], row["outflow_date"]), (968, expected))
+
     def test_gavins_point_still_listed_on_the_missouri(self):
         data = load(SUGAR_CREEK)
         rows = table_of(survey(SUGAR_CREEK, data, json.loads(FIXTURE.read_text())), "corps")["rows"]
@@ -123,31 +150,17 @@ class TestLakesAgreeWithLakesTab(unittest.TestCase):
         self.assertEqual(truman["ft_above_cons_top"], 3.25)
 
 
-class TestLowFlowColumns(unittest.TestCase):
+class TestLowFlowSource(unittest.TestCase):
 
-    def gage_table(self, q7_10):
+    def test_the_equation_value_is_never_shown_as_the_gages_low_flow(self):
         data = load(SUGAR_CREEK)
         gages = copy.deepcopy(data["streamgages.geojson"])
         for feature in gages["features"]:
-            feature["properties"]["q7_10_cfs"] = q7_10
+            feature["properties"]["q7_10_cfs"] = 1234.5
         data["streamgages.geojson"] = gages
-        report = survey(SUGAR_CREEK, data, json.loads(FIXTURE.read_text()))
-        surface = next(s for s in report["sections"] if s["id"] == "surface")
-        return table_of(report, "gages"), " ".join(surface["summary"])
-
-    def test_columns_hidden_with_a_reason_when_no_gage_has_a_7q10(self):
-        table, summary = self.gage_table(None)
-        keys = [c["key"] for c in table["columns"]]
-        self.assertNotIn("q7_10_cfs", keys)
-        self.assertNotIn("request_pct_of_low_flow", keys)
-        self.assertIn("7Q10", summary)
-
-    def test_columns_shown_when_a_gage_has_a_7q10(self):
-        table, summary = self.gage_table(1000.0)
-        keys = [c["key"] for c in table["columns"]]
-        self.assertIn("q7_10_cfs", keys)
-        self.assertIn("request_pct_of_low_flow", keys)
-        self.assertNotIn("has not published", summary)
+        text = json.dumps(survey(SUGAR_CREEK, data, json.loads(FIXTURE.read_text())))
+        self.assertNotIn("1234.5", text)
+        self.assertNotIn("1,230", text)
 
 
 class TestSentenceDates(unittest.TestCase):
@@ -155,6 +168,8 @@ class TestSentenceDates(unittest.TestCase):
     def test_headline_and_summaries_use_written_dates(self):
         report = survey(SUGAR_CREEK, load(SUGAR_CREEK), json.loads(FIXTURE.read_text()))
         sentences = report["headline"] + [line for s in report["sections"] for line in s["summary"]]
+        sentences += [text for row in report["answers"] for text in [row["answer"] or "", *row["facts"]]]
+        sentences += [block["text"] for blocks in report["body"].values() for block in blocks if "text" in block]
         for line in sentences:
             self.assertIsNone(re.search(r"\d{4}-\d{2}-\d{2}", line), line)
             self.assertNotIn(") (", line)

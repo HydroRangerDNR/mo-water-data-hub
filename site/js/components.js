@@ -21,8 +21,7 @@
                    Overview's plate: the title, a serif italic subtitle
                    that says what the tab shows and the date of its data,
                    and a navy rule under them.
-    asOf, statRow  the "data as of" date line and a ruled row of numbers;
-                   summaryLoading, a placeholder of the same shape.
+    asOf, statRow  the "data as of" date line and a ruled row of numbers.
     mapKey         the map key that counts: a ruled table of the map's
                    classes, each with its symbol, its range and how many
                    records are in it (the Overview's "Explanation" key).
@@ -43,7 +42,7 @@
     explorer       puts it all together for a "map + table + details" tab.
 
   It needs (loaded earlier on the page): Leaflet (the global L), and
-  escapeHtml, formatCell and NOT_AVAILABLE from format.js.
+  escapeHtml, formatCell, withDecimals, calendarText and NOT_AVAILABLE from format.js.
   Everything is inside one function so its names cannot clash with the
   names in other script files.
 */
@@ -79,7 +78,7 @@
     if (isMissing(value)) return NA;
     if (typeof value !== "number") return String(value);
     if (digits === undefined) return formatCell("value", value);
-    return value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    return withDecimals(value, digits, digits);
   }
 
   /* "80.3%", or "not available". */
@@ -109,7 +108,7 @@
     if (isMissing(iso)) return NA;
     const when = new Date(`${String(iso).slice(0, 10)}T00:00:00Z`);
     if (Number.isNaN(when.getTime())) return String(iso);
-    return when.toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
+    return calendarText(when, { ...options, timeZone: "UTC" });
   }
 
   /* The date a number of days before a YYYY-MM-DD date. */
@@ -119,6 +118,9 @@
     if (Number.isNaN(when.getTime())) return null;
     return new Date(when.getTime() - days * 86400000).toISOString().slice(0, 10);
   }
+
+  // One kept comparer of words: making a new one for every pair was most of the time a sort took.
+  const inOrder = new Intl.Collator("en-US", { numeric: true, sensitivity: "base" });
 
   /* "1 lake" or "16 lakes". */
   function plural(count, one, many) {
@@ -131,6 +133,23 @@
     const v = Math.round(value);
     const end = v % 100 >= 11 && v % 100 <= 13 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[v % 10] || "th";
     return `${v}${end} percentile`;
+  }
+
+  /* A percentile in words, for a card: 0 and 100 are the ends of the record
+     for that day of the year (or round to them), so they say that. */
+  function rankWords(percentile) {
+    const ends = { 0: "lowest", 100: "highest" }[Math.round(percentile)];
+    return ends ? `at or near the ${ends} on record for this date` : ordinal(percentile);
+  }
+
+  /* How many days old a reading can be and still be "Current": the daily run's own limits
+     (STALE_HOURS in pipeline/sources/lakes.py, CURRENT_WITHIN_DAYS in pipeline/sources/obs_wells.py). */
+  const CURRENT_DAYS = { lake: 2, well: 14 };
+  /* A record's data status today. The file says what was true when the daily run wrote it; if no newer data have come
+     since, a reading written down as "Current" (of this day, a YYYY-MM-DD date) may have grown old. */
+  function statusNow(status, day, days) {
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+    return status === "Current" && !isMissing(day) && String(day).slice(0, 10) < daysBefore(today, days) ? "Stale" : status;
   }
 
   /* A record's data status ("Current", "Stale") as a word in a box: never color alone. */
@@ -154,13 +173,17 @@
   ];
 
   /*
-    The date a lookback value describes. The nightly job takes each lookback
+    The date a lookback value describes. The data refresh takes each lookback
     as the reading nearest to (data date minus N days), so that target date
     is what every lookback number is labelled with.
   */
   function lookbackDate(dataDate, lb) {
     return daysBefore(dataDate, lb.days);
   }
+
+  /* True for a reading at most a week older than its file's own day (or when the file gives no day to compare with). An
+     older one is still shown, with its date, but not counted or drawn as one of the newest. */
+  const readLately = (day, dataDate) => !isMissing(day) && (isMissing(dataDate) || String(day).slice(0, 10) >= lookbackDate(dataDate, LOOKBACKS[0]));
 
   /* "Dec 13", with the year added when it differs from the data date's
      ("Dec 20, 2025"), for column headers where space is short. */
@@ -170,6 +193,11 @@
     return dateText(iso, sameYear ? { month: "short", day: "numeric" } : undefined);
   }
 
+  /* A stop's date under a look-back figure: "Jul 1", and "Dec 2025" for a year
+     ago (key "1yr"). The other stops are less than a year back, so they need
+     no year, and in January six dates with years would run into each other. */
+  const stopWhen = (iso, key) => dateText(iso, { month: "short", [key === "1yr" ? "year" : "day"]: "numeric" });
+
   /* A lookback column header with its date: "1 wk ago (Dec 13)", or
      "1 wk ago (Dec 13), cfs" with a unit. Without a data date, just the
      lookback ("1 wk ago, cfs"). */
@@ -178,27 +206,32 @@
     return `${lb.short}${when ? ` (${shortDate(when, dataDate)})` : ""}${unit ? `, ${unit}` : ""}`;
   }
 
-  /* The lookback items for a details stat row: each value with its date.
-     valueOf(lb) gives the text for one lookback. */
-  function lookbackStats(dataDate, valueOf) {
-    return LOOKBACKS.map((lb) => ({ label: lb.label, value: valueOf(lb), note: dateText(lookbackDate(dataDate, lb)) }));
-  }
-
   // ---- Data ------------------------------------------------------------------
 
-  /* One data file, or null when it cannot be had (for example, it is not
-     published yet). The tab then says "not available" and keeps working. */
-  async function load(name) {
+  /* One data file, as { file, why }. When it cannot be had, file is null and
+     why says which case it is: "missing" (the site has no such file),
+     "offline" (no connection, and no saved copy) or "failed". */
+  async function loadOrWhy(name) {
     try {
       const hub = window.Hub || {};
-      if (typeof hub.file === "function") return await hub.file(name);
+      if (typeof hub.file === "function") return { file: await hub.file(name), why: null };
       const response = await fetch(`data/${name}`);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return await response.json();
+      if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
+      return { file: await response.json(), why: null };
     } catch (error) {
       console.info(`Data file not available: ${name} (${error.message})`);
-      return null;
+      return { file: null, why: error.status === 404 ? "missing" : navigator.onLine === false ? "offline" : "failed" };
     }
+  }
+
+  /* One data file, or null when it cannot be had. The tab then says "not
+     available" and keeps working. */
+  const load = async (name) => (await loadOrWhy(name)).file;
+
+  /* Why a file did not come (loadOrWhy), as a sentence. what: the file in plain words, "the lake group file". */
+  function whyWords(why, what) {
+    if (why === "offline") return `There is no internet connection, and this device has no saved copy of ${what}.`;
+    return `${what.replace(/^./, (c) => c.toUpperCase())} ${why === "failed" ? "could not be loaded" : "is not published yet"}.`;
   }
 
   /* The date a file's data describe (data_date), or else the day it was retrieved. */
@@ -220,15 +253,27 @@
   }
 
   /* Write the tab's address (for bookmarks) without adding a Back-button
-     step and without asking the shell to reopen the tab. */
+     step and without asking the shell to reopen the tab. Only while that tab
+     is open: data or a survey can finish after the visitor has gone to another.
+     The step of the browser's history is marked as one that says what the
+     tab shows (wroteAddress). */
   function setAddress(viewId, params) {
+    const open = location.hash.replace(/^#\//, "").split("?")[0].replace(/\/+$/, "").toLowerCase();
+    if (open !== viewId) return;
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(params || {})) {
       if (!isMissing(value)) query.set(key, value);
     }
     const text = query.toString();
     const hash = `#/${viewId}${text ? "?" + text : ""}`;
-    if (location.hash !== hash) history.replaceState(history.state, "", hash);
+    if (location.hash !== hash || !wroteAddress(viewId)) history.replaceState({ ...history.state, [viewId]: true }, "", hash);
+  }
+
+  /* True when the address on screen is one the tab wrote, so Back or Forward
+     has returned to it: a setting it doesn't name was not set then. In a link,
+     it only means that the link doesn't say. */
+  function wroteAddress(viewId) {
+    return Boolean(history.state && history.state[viewId]);
   }
 
   /* Read one setting from the parameters the shell passes in (a plain
@@ -291,7 +336,7 @@
     { below: 50, color: "#A6611A", label: "Under 50% full", sample: 35 },
     { below: 75, color: "#DFC27D", label: "50 to 75% full", sample: 62 },
     { below: 90, color: "#BDBDBD", label: "75 to 90% full", sample: 82 },
-    { below: 99.95, color: "#92C5DE", label: "90 to 99% full", sample: 95 },
+    { below: 99.95, color: "#92C5DE", label: "90 to under 100% full", sample: 95 },
     { below: Infinity, color: "#0571B0", label: "At or above the top of the conservation pool", sample: 100 },
   ];
 
@@ -366,11 +411,15 @@
   };
 
   // Groundwater: the 30-day trend of the water level, as arrows and words.
+  // Wells with none (the file's "Not enough data", or an old reading: see
+  // withTrendsOfNow) are counted on their own, apart from the rising, steady
+  // and falling wells a headline is about.
+  const NO_TREND_LABEL = "No 30-day trend";
   const TRENDS = [
     { name: "Rising", meaning: "water level up 0.1 ft or more in 30 days", color: "#0571B0", shape: "arrowUp" },
     { name: "Steady", meaning: "moved less than 0.1 ft in 30 days", color: "#F5F5F5", shape: "steady" },
     { name: "Falling", meaning: "water level down 0.1 ft or more in 30 days", color: "#A6611A", shape: "arrowDown" },
-    { name: "Not enough data", meaning: "no reading from about 30 days earlier", color: GRAY, shape: "dot" },
+    { name: NO_TREND_LABEL, meaning: "too few recent readings", color: GRAY, shape: "dot" },
   ];
   const trendScale = {
     trends: TRENDS,
@@ -378,6 +427,15 @@
       return TRENDS.find((t) => t.name === name) || TRENDS[3];
     },
   };
+
+  /* The well file as the tabs use it: a well that was not read lately has no 30-day trend, because its change is as old as
+     its reading. old_change_ft keeps that change for the well's own card, which dates it. */
+  function withTrendsOfNow(wellFile) {
+    const date = fileDate(wellFile);
+    const features = wellFile.features.map((f) => (readLately(f.properties.level_date, date) ? f
+      : { ...f, properties: { ...f.properties, trend: null, change_30d_ft: null, old_change_ft: f.properties.change_30d_ft } }));
+    return { ...wellFile, features };
+  }
 
   // Drought: the official U.S. Drought Monitor colors, always shown with
   // the category's name. "None" is the Drought Monitor's own word for no
@@ -446,19 +504,19 @@
 
   /*
     The head of a plate, as HTML text, drawn by HubAtlas.plateHead
-    (js/atlas.js): the plate number block (from the plate index), the
-    title "Plate N. <title>, <data date>", the sentence under it, and an
-    optional note at the right. Kept for the plates written before the
-    atlas helpers (they build their page as one piece of HTML text).
+    (js/atlas.js): the title "<title>, <data date>", the sentence under
+    it, and an optional note at the right. Kept for the plates written
+    before the atlas helpers (they build their page as one piece of HTML
+    text).
       id        the plate's id (its view id); the title is #<id>-title (the
                 shell moves focus there when the plate opens)
-      title     what the plate shows, without its number or date
+      title     what the plate shows, without its date
       subtitle  the sentence, written to run on into the data date
                 ("Percent full of each lake's conservation pool, readings of")
       aside     optional short note at the right (HTML written by the
                 plate's code, never data)
-      no        the plate number; default: the plate index's number for id
-                (About has none, and then no number block and no date in
+      no        the plate's internal number, never shown; default: the plate
+                index's number for id (About has none, and then no date in
                 its title)
     The date is filled in by fillHeadDate once the data arrive. Until then
     a gray bar as wide as a long date holds its place in the title and in
@@ -487,8 +545,8 @@
     return head.outerHTML;
   }
 
-  /* Put the data date into a plate's head: its title ("Plate 2. Lakes,
-     December 30, 2026") and its sentence. Without a date (the data could
+  /* Put the data date into a plate's head: its title ("Lakes in and
+     near Missouri, December 30, 2026") and its sentence. Without a date (the data could
      not be loaded) the title says the date is not available, and the
      sentence's last clause ("readings of") is replaced by a plain sentence
      saying so. */
@@ -634,7 +692,7 @@
       const inMap = ([lon, lat]) => { const p = map.latLngToContainerPoint([lat, lon]); return [p.x, p.y]; };
       atlas.graticule(crossLayer, inMap, step, { box: { x: 0, y: 0, width: w, height: h }, extent, ticks: false, figures: false });
     }
-    map.on("move zoom resize viewreset", draw);
+    map.on("move resize viewreset", draw); // (Leaflet sends "move" with every zoom too)
     map.whenReady(draw);
     return { draw };
   }
@@ -684,10 +742,10 @@
     mapLabel(map, latlng, options) sets a name (and a reading under it) on
     the map beside a place, the way a printed plate letters its map, and
     returns the Leaflet marker that holds it (remove it with marker.remove()).
-    Labels never take a click or the pointer: clicks pass through to the
-    symbols under them, so choosing a record works as before.
+    A label takes no click: clicks pass through to the symbols under it. One
+    with onSelect takes the click itself, for a box that hides what is under it.
       text    the name ("Table Rock Lake"); sub: an optional second line
-              ("76.9% full")
+              ("76.9% full"), or a list of lines
       kind    "water" (serif italic, water blue: rivers and lakes), "town"
               (Archivo), "callout" (a ruled white box with a leader, for the
               readings a plate calls out) or "chosen" (the chosen record's
@@ -699,14 +757,15 @@
       leader  true: a hairline from the label to the point, started on
               the drawn words or box (leaderStart; a callout always has one)
       ring    radius in pixels of a navy ring drawn round the point (callouts)
+      onSelect()  called when the label's words or box are clicked
     A label's place is chosen by the plate (as printed maps place names by
     hand); the plate keeps labels from overlapping.
   */
-  function mapLabel(map, latlng, { text, sub = null, kind = "water", side = "right", dx = 0, dy = 0, leader = false, ring = 0 } = {}) {
+  function mapLabel(map, latlng, { text, sub = null, kind = "water", side = "right", dx = 0, dy = 0, leader = false, ring = 0, onSelect = null } = {}) {
     let pane = map.getPane("at-labels");
     if (!pane) {
       // Above the symbols (600) so names stay readable, under the
-      // tooltips and popups; never clickable.
+      // tooltips and popups; only a label with onSelect takes the pointer.
       pane = map.createPane("at-labels");
       pane.style.zIndex = "620";
       pane.style.pointerEvents = "none";
@@ -718,11 +777,12 @@
       above: { x: dx, y: -gap + dy, shift: "translate(-50%, -100%)" },
       below: { x: dx, y: gap + dy, shift: "translate(-50%, 0)" },
     }[side] || { x: gap + dx, y: dy, shift: "translate(0, -50%)" };
-    const lines = `<span class="at-maplabel__name">${esc(text)}</span>${sub ? `<span class="at-maplabel__sub">${esc(sub)}</span>` : ""}`;
+    const lines = `<span class="at-maplabel__name">${esc(text)}</span>${[sub].flat().filter(Boolean).map((line) => `<span class="at-maplabel__sub">${esc(line)}</span>`).join("")}`;
     const html = `<svg class="at-maplabel__lines" width="1" height="1" aria-hidden="true" focusable="false"></svg>` +
-      `<span class="at-maplabel at-maplabel--${esc(kind)}" style="left:${place.x}px;top:${place.y}px;transform:${place.shift}">${lines}</span>`;
+      `<span class="at-maplabel at-maplabel--${esc(kind)}${onSelect ? " at-maplabel--click" : ""}" style="left:${place.x}px;top:${place.y}px;transform:${place.shift}">${lines}</span>`;
     const icon = L.divIcon({ html, className: "at-maplabel-anchor", iconSize: [0, 0], iconAnchor: [0, 0] });
-    const marker = L.marker(latlng, { icon, pane: "at-labels", interactive: false, keyboard: false }).addTo(map);
+    const marker = L.marker(latlng, { icon, pane: "at-labels", interactive: !!onSelect, keyboard: false }).addTo(map);
+    if (onSelect) marker.on("click", onSelect);
     const wantLeader = leader || kind === "callout";
     if (wantLeader || ring) {
       /* The leader runs from the label to the point (stopping at the
@@ -808,23 +868,6 @@
     return `<dl class="hub-stats"${label ? ` aria-label="${esc(label)}"` : ""}>${parts}</dl>`;
   }
 
-  /*
-    A summary while its data load: the same parts as the finished summary
-    (lead sentence, row of numbers with their labels, date line, help
-    text), with the loading message in place of the sentence and gray bars
-    in place of the numbers. Because it has the same shape and height, the
-    page does not move when the real summary replaces it.
-      text   loading message ("Loading lake readings")
-      items  the stat items with value left undefined (labels known ahead)
-      help   the help text under the summary, if any
-  */
-  function summaryLoading(text, items = [], help = "") {
-    return `<p class="hub-lead hub-lead--loading">${esc(text)}</p>
-      ${items.length ? statRow(items) : ""}
-      <p class="hub-asof"><span class="hub-skeleton hub-skeleton--inline" style="width:min(26rem, 80%)"></span></p>
-      ${help ? `<p class="hub-help">${esc(help)}</p>` : ""}`;
-  }
-
   /* A definition list of facts for the details panel: [[label, text], ...]. */
   function facts(rows) {
     return `<dl class="hub-facts">${rows.map(([label, text, html]) =>
@@ -838,12 +881,275 @@
     return `<div class="hub-loading${className ? " " + className : ""}"><p class="hub-loading__text">${esc(text)}</p>${bars}</div>`;
   }
 
-  /* An empty state that says what is missing and what to do next. */
-  function emptyHtml(title, text) {
-    return `<div class="hub-empty"><p class="hub-empty__title">${esc(title)}</p><p>${esc(text)}</p></div>`;
+  /* An empty state that says what is missing and what to do next. again: with a "Try again" button, for a file that did
+     not load (onTryAgain, below, makes it work). */
+  function emptyHtml(title, text, { again = false } = {}) {
+    return `<div class="hub-empty"><p class="hub-empty__title">${esc(title)}</p><p>${esc(text)}</p>` +
+      `${again ? '<p><button type="button" class="button button--secondary hub-again">Try again</button></p>' : ""}</div>`;
+  }
+
+  /* Make the "Try again" buttons in a tab work. ask() asks for the files once more, and its promise settles when the tab
+     has drawn what came. Each button goes with the message it is in, so the keyboard is then put on the button that took
+     its place, or else on the heading of that part of the tab. */
+  function onTryAgain(container, ask) {
+    const headingOf = (button) => button.closest("[aria-labelledby]").getAttribute("aria-labelledby");
+    container.addEventListener("click", async (event) => {
+      const button = event.target.closest(".hub-again");
+      if (!button || button.getAttribute("aria-disabled")) return;
+      const titleId = headingOf(button);
+      button.setAttribute("aria-disabled", "true");
+      button.textContent = "Trying again";
+      await ask();
+      const again = [...container.querySelectorAll(".hub-again")].find((b) => headingOf(b) === titleId);
+      if (again) announce("It did not load this time either.");
+      if (document.activeElement !== document.body) return; // the visitor has moved on
+      const title = document.getElementById(titleId);
+      if (!title.hasAttribute("tabindex")) title.tabIndex = -1;
+      (again || title).focus({ preventScroll: true });
+    });
   }
 
   // ---- Sortable table with row selection ----------------------------------------
+
+  /*
+    longTable(tableEl): a table with hundreds of rows that scrolls smoothly.
+    A browser lays out and paints a table as a whole, so 487 streamgages in
+    15 columns made every step of a scroll slow. In a long table each row is
+    laid out by itself (class hub-table--long, views.css), and the browser
+    skips the rows that are out of view ("content-visibility"). Every row is
+    still in the page, so find in page, the keyboard, screen readers and
+    printing reach all of them. Three things a table gives for free are then
+    done here:
+      - The columns' widths. They are measured as a table would set them,
+        from the headers and the longest texts of each column, and kept on
+        the table as --c1, --c2 ... (in rem), so the columns also hold still
+        while a filter changes the rows. They are measured again when the
+        text grows: a reader spaces it out, a browser translates the page.
+      - The roles (table, row, cell) that screen readers use, which a browser
+        may drop from a table that is not laid out as one.
+      - Copied rows: as plain text too, one line each, a tab between values.
+    Returns { makeRows(html), fit(rows), choose(row) }.
+  */
+  function longTable(tableEl) {
+    const box = tableEl.parentElement;
+    const [head, body] = [tableEl.tHead, tableEl.tBodies[0]];
+    tableEl.setAttribute("role", "table");
+    tableEl.setAttribute("aria-labelledby", tableEl.caption.id);
+    head.setAttribute("role", "rowgroup");
+    head.rows[0].setAttribute("role", "row");
+    body.setAttribute("role", "rowgroup");
+    let rows = [];
+    let widths = [];     // each column's, in rem
+    let chosen = null;   // the chosen row
+    let chosenWidth = 0; // what its name needs, in rem
+    const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+
+    /* For each column, the cells that could be its widest, one for each
+       different text: a text under three quarters of the longest one's
+       length never is. */
+    function widest() {
+      const columns = [...rows[0].children].map(() => new Map());
+      for (const tr of rows) {
+        let i = 0;
+        for (const cell of tr.children) columns[i++].set(cell.textContent, cell);
+      }
+      return columns.map((texts) => {
+        const most = Math.max(...[...texts.keys()].map((text) => text.length));
+        return [...texts].filter(([text]) => text.length >= 0.75 * most).map(([, cell]) => cell);
+      });
+    }
+
+    /* A hidden, ordinary table with the headers and one tall row: in each cell, its column's longest contents, one under another. */
+    function sizer() {
+      const copy = tableEl.cloneNode(false);
+      copy.removeAttribute("id");
+      copy.className = "hub-table hub-table--sizer";
+      const tr = document.createElement("tr");
+      for (const cells of widest()) {
+        const cell = tr.appendChild(cells[0].cloneNode(false));
+        cell.classList.remove("na"); // "not available" is in italics; each line below has its own cell's class
+        for (const one of cells) {
+          const line = cell.appendChild(document.createElement("div"));
+          line.className = one.className;
+          line.append(...one.cloneNode(true).childNodes);
+        }
+      }
+      copy.append(head.cloneNode(true), document.createElement("tbody"));
+      copy.tBodies[0].append(tr);
+      return copy;
+    }
+
+    /* What the chosen row's name needs, in rem. It is in bold, so a long one can need a wider column. */
+    function measureChosen() {
+      if (!chosen) return 0;
+      const [cell] = chosen.cells;
+      const space = getComputedStyle(cell);
+      return Math.ceil(cell.firstElementChild.offsetWidth + parseFloat(space.paddingLeft) + parseFloat(space.paddingRight)) / rem();
+    }
+
+    /* Give the columns these widths (in rem), the first one at least as wide as the chosen name. */
+    function setWidths() {
+      const shown = [Math.max(widths[0], chosenWidth), ...widths.slice(1)];
+      shown.forEach((w, i) => tableEl.style.setProperty(`--c${i + 1}`, w));
+      tableEl.style.setProperty("--c-all", shown.reduce((sum, w) => sum + w, 0));
+    }
+
+    // A hidden cell with a few characters in it: its width tells when the table's text has changed size.
+    // (It has no <tbody>, so nothing that counts the table's rows counts it.)
+    const gauge = document.createElement("table");
+    gauge.className = "hub-table-gauge";
+    gauge.setAttribute("aria-hidden", "true");
+    gauge.appendChild(document.createElement("tr")).appendChild(document.createElement("td")).textContent = "0 0";
+    box.append(gauge);
+    const gaugeWidth = () => gauge.getBoundingClientRect().width;
+    let measuredAt = 0; // the gauge's width when the columns were last measured; 0: they must be measured
+    const fontsHere = (then) => document.fonts.ready.then(then);
+    const asked = new Set();
+    /* Measure once ask (fontsHere or requestAnimationFrame) calls back; asking again before it has changes nothing. */
+    function measureAfter(ask) {
+      if (asked.has(ask)) return;
+      asked.add(ask);
+      ask(() => { asked.delete(ask); measure(); });
+    }
+
+    /* Measure the columns. Until the table can be measured (its tab may be hidden) it stays an ordinary table. */
+    function measure() {
+      measuredAt = rows.length ? gaugeWidth() : 0;
+      if (!measuredAt) return;
+      const copy = box.appendChild(sizer());
+      widths = [...copy.tHead.rows[0].cells].map((th) => Math.ceil(th.getBoundingClientRect().width) / rem());
+      copy.remove();
+      chosenWidth = measureChosen();
+      setWidths();
+      tableEl.classList.add("hub-table--long");
+      // Again once the page's own fonts are here: the italics, for one, are fetched only when a text needs them.
+      if (document.fonts && document.fonts.status === "loading") measureAfter(fontsHere);
+    }
+    // Measured when the table first shows, and again when its text changes size ...
+    if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (gaugeWidth() !== measuredAt) measure(); }).observe(gauge);
+    // ... and when its words change, as a browser's translation changes them
+    // a piece at a time: at most once a frame, and not for the rows and
+    // headers that table() puts in place itself, nor the link under a chosen name.
+    const ours = (change) => change.target === body || change.target === head.rows[0]
+      || [...change.addedNodes, ...change.removedNodes].some((node) => node.className === "hub-see-details");
+    const words = new MutationObserver((changes) => {
+      if (!changes.every(ours)) measureAfter(requestAnimationFrame);
+    });
+    for (const part of [head, body]) words.observe(part, { childList: true, characterData: true, subtree: true });
+
+    /* The part of a cell's text that is inside the selection. */
+    function selectedText(cell, selected) {
+      const part = document.createRange();
+      part.selectNodeContents(cell);
+      if (selected.compareBoundaryPoints(Range.START_TO_START, part) > 0) part.setStart(selected.startContainer, selected.startOffset);
+      if (selected.compareBoundaryPoints(Range.END_TO_END, part) < 0) part.setEnd(selected.endContainer, selected.endOffset);
+      return part.toString().trim();
+    }
+    // Copying a selection of two or more cells. One inside a cell, or one that
+    // runs past the table, is left to the browser.
+    tableEl.addEventListener("copy", (event) => {
+      const selection = getSelection();
+      if (selection.rangeCount !== 1) return;
+      const selected = selection.getRangeAt(0);
+      if (!tableEl.contains(selected.commonAncestorContainer)) return;
+      const lines = [...tableEl.rows].filter((tr) => selected.intersectsNode(tr))
+        .map((tr) => [...tr.cells].filter((cell) => selected.intersectsNode(cell)).map((cell) => selectedText(cell, selected)).filter(Boolean))
+        .filter((line) => line.length);
+      if (lines.flat().length < 2) return;
+      event.clipboardData.setData("text/plain", lines.map((line) => line.join("\t")).join("\n"));
+      event.clipboardData.setData("text/html", `<table>${lines.map((line) => `<tr>${line.map((text) => `<td>${esc(text)}</td>`).join("")}</tr>`).join("")}</table>`);
+      event.preventDefault();
+    });
+
+    return {
+      /* Rows (<tr>) from their HTML. */
+      makeRows(html) {
+        const holder = document.createElement("template");
+        holder.innerHTML = html;
+        return [...holder.content.children];
+      },
+      /* Fit the columns to these rows, which are all the rows the table has. */
+      fit(all) { rows = all; measure(); },
+      /* The chosen row (or null). */
+      choose(tr) {
+        const before = chosenWidth;
+        chosen = tr;
+        chosenWidth = measureChosen();
+        if (widths.length && chosenWidth !== before) setWidths();
+      },
+    };
+  }
+
+  /*
+    wheelAfterRest(box): the wheel over a table's own scroll box follows
+    the maps' rule (addWheelZoom, js/mapview.js). The wheel is the page's when
+    the pointer arrives, so a page scroll passes over the table. After half a
+    second with the wheel still, or at once after a press or keyboard focus in
+    the table, the wheel scrolls the table, until the pointer leaves it. A
+    scroll the browser has already given to one of them stays there to its
+    end. A turn sideways is always the table's.
+  */
+  const TABLE_WAKE_MS = 500;
+  function wheelAfterRest(box) {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let over = false;  // a mouse, trackpad or pen pointer is on the table
+    let awake = false; // the wheel scrolls the table
+    let timer = 0;
+    let aim = 0;       // where the page's scroll is going
+    let turned = -Infinity;
+
+    function wait() {
+      clearTimeout(timer);
+      timer = setTimeout(wake, TABLE_WAKE_MS);
+    }
+    function watchPage(on) {
+      for (const type of ["wheel", "scroll"]) {
+        if (on) window.addEventListener(type, wait, { capture: true, passive: true });
+        else window.removeEventListener(type, wait, { capture: true });
+      }
+    }
+    function enter(event) {
+      if (event.pointerType === "touch") return;
+      over = true;
+      awake = false;
+      watchPage(true);
+      wait();
+    }
+    function wake() {
+      if (!over) return;
+      clearTimeout(timer);
+      watchPage(false);
+      awake = true;
+    }
+    function leave() {
+      clearTimeout(timer);
+      watchPage(false);
+      over = false;
+      awake = false;
+    }
+    /* Scroll the page as the wheel would: a notch glides, a trackpad's small steps follow the fingers. */
+    function turnPage(event) {
+      const pixels = event.deltaY * [1, 20, window.innerHeight][event.deltaMode]; // it can count pixels, lines or pages
+      if (event.timeStamp - turned > 400) aim = window.scrollY;
+      turned = event.timeStamp;
+      aim = Math.max(0, Math.min(document.documentElement.scrollHeight - window.innerHeight, aim + pixels));
+      window.scrollTo({ top: aim, behavior: Math.abs(pixels) < 40 || calm.matches ? "instant" : "smooth" });
+    }
+
+    box.addEventListener("pointerenter", enter);
+    box.addEventListener("pointerleave", leave);
+    box.addEventListener("pointerdown", wake);
+    box.addEventListener("focusin", wake);
+    box.addEventListener("wheel", (event) => {
+      if (!over && box.matches(":hover")) enter(event); // the page opened under the pointer
+      if (awake || !event.cancelable || event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      // At the table's end, or with all its rows in view, the browser gives the wheel to the page itself.
+      const room = event.deltaY > 0 ? box.scrollHeight - box.clientHeight - box.scrollTop : box.scrollTop;
+      if (room < 1) return;
+      event.preventDefault();
+      turnPage(event);
+    }, { passive: false });
+  }
 
   /*
     table(container, options) draws a table and returns controls for it.
@@ -857,6 +1163,7 @@
                      value(row) for sorting, text(row) shown as text,
                      html(row) shown as HTML (already escaped),
                      csv(row) the value written to the CSV file (optional),
+                     sub      a second, lighter line under the label,
                      csvLabel the CSV column name when it should differ,
                      csvOnly  true for a column that is only in the CSV }]
                   The first column names the record: it becomes the row
@@ -870,6 +1177,9 @@
                   the file is <name>-<date>.csv
       selectText  what choosing a row does, for the help line (default
                   "to see it on the map with its details")
+      long        true for hundreds of rows: see longTable, above. Its
+                  rows are drawn once: after changing the records, call
+                  setColumns
     Controls: setRows(rows), select(id, { scroll }), setColumns(columns)
 
     Keyboard: the rows are one stop in the Tab order (a "roving tab stop"):
@@ -889,6 +1199,7 @@
     const tieBreaks = (options.sort && options.sort.then) || [];
     let selected = null;
     let active = null; // the row whose button is the table's one Tab stop
+    let rowById = new Map(); // each drawn row (<tr>) by its record's id; a long table also keeps the rows a filter hides
 
     const many = options.noun.many;
     container.innerHTML = `
@@ -911,8 +1222,12 @@
     const emptyEl = container.querySelector(".hub-table-empty");
     const downloadButton = container.querySelector(".hub-download");
 
+    const long = options.long ? longTable(container.querySelector("table")) : null;
+    wheelAfterRest(wrap);
+    const role = (name) => (long ? ` role="${name}"` : ""); // see longTable
+
     const shownColumns = () => columns.filter((c) => !c.csvOnly);
-    const colByKey = () => new Map(columns.map((c) => [c.key, c]));
+    const columnOf = (key) => columns.find((c) => c.key === key);
     const rawValue = (col, row) => (col.value ? col.value(row) : row[col.key]);
     const cellText = (col, row) => {
       if (col.text) return col.text(row);
@@ -924,25 +1239,31 @@
 
     // Missing values always sort last, in either direction, so the rows
     // with numbers stay together at the top.
-    function compareBy(key, dir, a, b) {
-      const col = colByKey().get(key);
-      if (!col) return 0;
-      const va = rawValue(col, a);
-      const vb = rawValue(col, b);
+    function compareValues(va, vb, dir) {
       const ma = isMissing(va);
       const mb = isMissing(vb);
       if (ma || mb) return ma === mb ? 0 : ma ? 1 : -1;
       const order = typeof va === "number" && typeof vb === "number"
         ? va - vb
-        : String(va).localeCompare(String(vb), "en-US", { numeric: true, sensitivity: "base" });
+        : inOrder.compare(String(va), String(vb));
       return dir === "ascending" ? order : -order;
     }
-    // Ties are broken by the table's tie-breakers (for example, the worse
-    // drought category first), then by name, so the order never looks random.
-    function compare(a, b) {
-      let order = compareBy(sortKey, sortDir, a, b);
-      for (const t of tieBreaks) order = order || compareBy(t.key, t.dir, a, b);
-      return order || compareBy(columns[0].key, "ascending", a, b);
+    /* The rows in the chosen order. Ties are broken by the table's tie-breakers
+       (for example, the worse drought category first), then by name, so the
+       order never looks random. Each row's values are worked out once, not
+       again for every pair compared. */
+    function inChosenOrder() {
+      const steps = [{ key: sortKey, dir: sortDir }, ...tieBreaks, { key: columns[0].key, dir: "ascending" }]
+        .map(({ key, dir }) => ({ col: columnOf(key), dir })).filter((step) => step.col);
+      const keyed = rows.map((row) => ({ row, values: steps.map((step) => rawValue(step.col, row)) }));
+      keyed.sort((a, b) => {
+        for (const [i, { dir }] of steps.entries()) {
+          const order = compareValues(a.values[i], b.values[i], dir);
+          if (order) return order;
+        }
+        return 0;
+      });
+      return keyed.map((k) => k.row);
     }
 
     /* Draw the header row: one sort button per shown column, with an arrow showing the sort order. */
@@ -951,40 +1272,59 @@
         const isSorted = col.key === sortKey;
         const cls = col.type === "number" ? ' class="num"' : "";
         const arrow = !isSorted ? "M5 6.5 L8 3 L11 6.5 M5 9.5 L8 13 L11 9.5" : sortDir === "ascending" ? "M4 10 L8 5 L12 10" : "M4 6 L8 11 L12 6";
-        return `<th scope="col"${cls}${isSorted ? ` aria-sort="${sortDir}"` : ""}>` +
+        return `<th scope="col"${role("columnheader")}${cls}${isSorted ? ` aria-sort="${sortDir}"` : ""}>` +
           `<button type="button" class="hub-sort${isSorted ? " is-sorted" : ""}" data-key="${esc(col.key)}">` +
-          `<span>${esc(col.label)}</span>` +
+          `<span>${esc(col.label)}${col.sub ? ` <span class="hub-th__sub">${esc(col.sub)}</span>` : ""}</span>` +
           `<svg class="hub-sort__icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="${arrow}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>` +
           `</button></th>`;
       }).join("");
     }
 
-    /* Draw the rows in the current sort order, keeping one row in the keyboard's Tab order. */
-    function drawBody() {
-      sorted = rows.slice().sort(compare);
-      const ids = sorted.map((row) => String(options.rowId(row)));
-      // Keep the Tab stop on the same row when it is still shown; else on
-      // the selected row; else on the first row.
-      if (!ids.includes(active)) active = ids.includes(selected) ? selected : (ids[0] ?? null);
+    /* These records' rows as HTML, one <tr> each. */
+    function rowsHtml(records) {
       const cols = shownColumns();
-      body.innerHTML = sorted.map((row, r) => {
-        const rid = ids[r];
+      return records.map((row) => {
+        const rid = String(options.rowId(row));
         const isSel = rid === selected;
         const cells = cols.map((col, i) => {
           const text = cellText(col, row);
           const html = col.html ? col.html(row) : textHtml(text);
           const cls = [col.type === "number" ? "num" : "", text === NA ? "na" : "", col.className || ""].filter(Boolean).join(" ");
           if (i === 0) {
-            return `<th scope="row"${cls ? ` class="${cls}"` : ""}><button type="button" class="hub-row-button" data-id="${esc(rid)}" aria-pressed="${isSel}" tabindex="${rid === active ? 0 : -1}">${html}</button></th>`;
+            return `<th scope="row"${role("rowheader")}${cls ? ` class="${cls}"` : ""}><button type="button" class="hub-row-button" data-id="${esc(rid)}" aria-pressed="${isSel}" tabindex="${rid === active ? 0 : -1}">${html}</button></th>`;
           }
-          return `<td${cls ? ` class="${cls}"` : ""}>${html}</td>`;
+          return `<td${role("cell")}${cls ? ` class="${cls}"` : ""}>${html}</td>`;
         }).join("");
-        return `<tr data-id="${esc(rid)}"${isSel ? ' class="is-selected"' : ""}>${cells}</tr>`;
+        return `<tr${role("row")} data-id="${esc(rid)}"${isSel ? ' class="is-selected"' : ""}>${cells}</tr>`;
       }).join("");
-      // Links inside rows (Plate 1's "Open in Streamflow") follow the row's
-      // one Tab stop: only the active row's links are in the Tab order, so
-      // the rows stay a single stop as the help above the table says.
-      for (const tr of body.rows) rowLinks(tr, tr.dataset.id === active);
+    }
+
+    /* Draw the rows in the current sort order, keeping one row in the keyboard's Tab order. */
+    function drawBody() {
+      sorted = inChosenOrder();
+      const ids = sorted.map((row) => String(options.rowId(row)));
+      // Keep the Tab stop on the same row when it is still shown; else on
+      // the selected row; else on the first row.
+      const stop = ids.includes(active) ? active : ids.includes(selected) ? selected : (ids[0] ?? null);
+      if (long) {
+        // Each row is made once; after that a sort or a filter only puts the made rows in place.
+        const fresh = sorted.filter((row, r) => !rowById.has(ids[r]));
+        for (const tr of fresh.length ? long.makeRows(rowsHtml(fresh)) : []) {
+          rowById.set(tr.dataset.id, tr);
+          rowLinks(tr, tr.dataset.id === active);
+        }
+        if (fresh.length) long.fit([...rowById.values()]);
+        body.replaceChildren(...ids.map((rid) => rowById.get(rid)));
+        setActive(stop);
+      } else {
+        active = stop;
+        body.innerHTML = rowsHtml(sorted);
+        rowById = new Map([...body.rows].map((tr) => [tr.dataset.id, tr]));
+        // Links inside rows (Overview's "Open in Streamflow") follow the row's
+        // one Tab stop: only the active row's links are in the Tab order, so
+        // the rows stay a single stop as the help above the table says.
+        for (const tr of body.rows) rowLinks(tr, tr.dataset.id === active);
+      }
       const total = options.total ? options.total() : rows.length;
       const all = options.totalText ? options.totalText(total) : plural(total, options.noun.one, many);
       captionEl.textContent = `${options.caption} (${rows.length === total ? all : `${rows.length.toLocaleString("en-US")} of ${all} shown`})`;
@@ -1005,14 +1345,18 @@
       drawBody();
       // Keep the keyboard focus on the header the visitor just used.
       const again = headRow.querySelector(`button[data-key="${CSS.escape(key)}"]`);
-      if (again) again.focus();
-      announce(`Sorted by ${colByKey().get(key).label}, ${sortDir}.`);
+      if (again) again.focus({ preventScroll: true }); // it was in sight, or it could not be pressed
+      wrap.scrollTop = 0; // the lowest or the highest first, from any place in the table
+      const { label, sub } = columnOf(key);
+      announce(`Sorted by ${label}${sub ? ` ${sub}` : ""}, ${sortDir}.`);
     });
 
     // A click anywhere in a row selects it; the name button gives the same
     // with Enter or Space. Links inside a row keep working as links.
     body.addEventListener("click", (event) => {
       if (event.target.closest("a")) return;
+      // The first click of a double click may have moved the page (select, in the explorer), and the second then falls on another row.
+      if (event.detail > 1) return;
       const row = event.target.closest("tr[data-id]");
       if (!row) return;
       setActive(row.dataset.id);
@@ -1047,11 +1391,12 @@
     /* Move the table's one Tab stop to this row (its name button and any links in it). */
     function setActive(rid) {
       if (rid === active) return;
-      const old = active === null ? null : body.querySelector(`.hub-row-button[data-id="${CSS.escape(active)}"]`);
-      if (old) { old.tabIndex = -1; rowLinks(old.closest("tr"), false); }
+      for (const [tr, on] of [[rowById.get(active), false], [rowById.get(rid), true]]) {
+        if (!tr) continue;
+        tr.querySelector(".hub-row-button").tabIndex = on ? 0 : -1;
+        rowLinks(tr, on);
+      }
       active = rid;
-      const now = body.querySelector(`.hub-row-button[data-id="${CSS.escape(rid)}"]`);
-      if (now) { now.tabIndex = 0; rowLinks(now.closest("tr"), true); }
     }
 
     /*
@@ -1101,17 +1446,16 @@
     /* Mark one row as selected. scroll: bring it into view inside the
        table's own scroll area (the page itself does not jump). */
     function select(rid, { scroll = false } = {}) {
+      const before = rowById.get(selected);
       selected = rid === null || rid === undefined ? null : String(rid);
-      for (const tr of body.querySelectorAll("tr.is-selected")) {
-        tr.classList.remove("is-selected");
-        const b = tr.querySelector(".hub-row-button");
-        if (b) b.setAttribute("aria-pressed", "false");
+      const tr = rowById.get(selected);
+      for (const [row, on] of [[before, false], [tr, true]]) {
+        if (!row) continue;
+        row.classList.toggle("is-selected", on);
+        row.querySelector(".hub-row-button").setAttribute("aria-pressed", String(on));
       }
-      if (selected === null) return;
-      const tr = body.querySelector(`tr[data-id="${CSS.escape(selected)}"]`);
-      if (!tr) return;
-      tr.classList.add("is-selected");
-      tr.querySelector(".hub-row-button").setAttribute("aria-pressed", "true");
+      if (long) long.choose(tr && tr.isConnected ? tr : null);
+      if (!tr || !tr.isConnected) return; // no such row, or a filter hides it
       // Tab into the rows lands on the chosen record.
       setActive(selected);
       if (scroll && wrap.scrollHeight > wrap.clientHeight) {
@@ -1161,7 +1505,7 @@
     drawBody();
     return {
       setRows(newRows) { rows = newRows; drawBody(); },
-      setColumns(newColumns) { columns = newColumns; if (!columns.some((c) => c.key === sortKey)) sortKey = columns[0].key; drawHead(); drawBody(); },
+      setColumns(newColumns) { columns = newColumns; rowById.clear(); if (!columns.some((c) => c.key === sortKey)) sortKey = columns[0].key; drawHead(); drawBody(); },
       select,
       csvText,
     };
@@ -1197,7 +1541,9 @@
   // ---- Filters ------------------------------------------------------------------
 
   /*
-    A drop-down filter with a visible label. options: [{ value, label }].
+    A drop-down filter with a visible label. options: [{ value, label, count }]:
+    count ("88 streamgages") is already in the label, and is kept apart too
+    for the head's sentence (sentenceBlanks, views/streamflow.js).
     The first choice ("All ...") has the value "".
   */
   function filterSelect({ id, label, allLabel, options, hint = null, disabled = false, onChange, className = "" }) {
@@ -1207,7 +1553,7 @@
     field.innerHTML = `<label for="${id}">${esc(label)}</label>
       <select id="${id}"${hintId ? ` aria-describedby="${hintId}"` : ""}${disabled ? " disabled" : ""}>
         <option value="">${esc(allLabel)}</option>
-        ${options.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("")}
+        ${options.map((o) => `<option value="${esc(o.value)}"${o.count ? ` data-count="${esc(o.count)}"` : ""}>${esc(o.label)}</option>`).join("")}
       </select>
       ${hint ? `<p class="help" id="${hintId}">${esc(hint)}</p>` : ""}`;
     const select = field.querySelector("select");
@@ -1215,14 +1561,16 @@
     return field;
   }
 
-  /* A search box with a visible label. Waits for a short pause in typing. */
-  function searchBox({ id, label, hint = null, onInput, className = "" }) {
+  /* A search box with a visible label. Waits for a short pause in typing.
+     hint is an example of what to type: under the box, or with hintInBox
+     in the box itself until something is typed. */
+  function searchBox({ id, label, hint = null, hintInBox = false, onInput, className = "" }) {
     const field = document.createElement("div");
     field.className = `field hub-field${className ? " " + className : ""}`;
-    const hintId = hint ? `${id}-hint` : null;
+    const hintId = hint && !hintInBox ? `${id}-hint` : null;
     field.innerHTML = `<label for="${id}">${esc(label)}</label>
-      <input id="${id}" type="search" autocomplete="off" spellcheck="false"${hintId ? ` aria-describedby="${hintId}"` : ""}>
-      ${hint ? `<p class="help" id="${hintId}">${esc(hint)}</p>` : ""}`;
+      <input id="${id}" type="search" autocomplete="off" spellcheck="false"${hintId ? ` aria-describedby="${hintId}"` : ""}${hint && hintInBox ? ` placeholder="${esc(hint)}"` : ""}>
+      ${hintId ? `<p class="help" id="${hintId}">${esc(hint)}</p>` : ""}`;
     const input = field.querySelector("input");
     let timer = null;
     input.addEventListener("input", () => {
@@ -1280,7 +1628,7 @@
 
   /* A month's short name for a chart axis ("Jan"), with the year when asked ("Jan 2026"). */
   function monthLabel(t, withYear) {
-    return new Date(t).toLocaleDateString("en-US", { month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
+    return calendarText(new Date(t), { month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
   }
 
   let chartCount = 0;
@@ -1428,6 +1776,14 @@
     return d;
   }
 
+  /* A log scale has no place for zero, so those days are gaps in the line: say how many, and that they are not missing. */
+  function zerosWords(values) {
+    const n = values.filter((v) => v <= 0).length;
+    if (!n) return "";
+    const what = values.some((v) => v < 0) ? "zero or negative flow" : "zero flow";
+    return `${plural(n, "day", "days")} with ${what} can't be drawn on a log scale; ${n === 1 ? "that gap is a reading" : "those gaps are readings"}, not missing data.`;
+  }
+
   /*
     lineChart(el, options): one history series, such as percent full or
     depth to water.
@@ -1435,6 +1791,7 @@
       title, yLabel, unit ("cfs", "ft", "%"), valueText(v)
       invert     larger values drawn lower, with a note saying so
       allowLog   offer a "log scale" button (for streamflow)
+      top        the highest tick, when values cannot pass it (100 percent)
       note       a line under the chart
       tableText(v)  text for a value in the chart's table of numbers
                  (default: the plain number)
@@ -1471,7 +1828,7 @@
         lo = ticks[0];
         hi = ticks[ticks.length - 1];
       } else {
-        ticks = niceTicks(lo, hi, 4);
+        ticks = niceTicks(lo, hi, 4).filter((v) => isMissing(options.top) || v <= options.top);
         lo = ticks[0];
         hi = ticks[ticks.length - 1];
       }
@@ -1495,7 +1852,7 @@
         invert: !!options.invert,
         log: useLog,
         describe,
-        note: options.note || null,
+        note: [options.note, useLog && zerosWords(values)].filter(Boolean).join(" ") || null,
         controls,
         drawData: (x, y) => {
           const d = pathWithGaps(points.map((p) => [x(p.t), p.value === null || (useLog && p.value <= 0) ? null : y(p.value)]));
@@ -1646,18 +2003,25 @@
       </div>`;
   }
 
+  // A record's card never pans the map: it finds its own place inside the frame (keepCardInside, js/mapview.js).
+  const CARD_OPTIONS = { autoPan: false, closeButton: true, maxWidth: 300, minWidth: 200 };
+  /* Give a marker its card (it opens on a click), or take the card away. */
+  function setCard(marker, on, html) {
+    if (!on) marker.closePopup().unbindPopup();
+    else if (!marker.getPopup()) marker.bindPopup(html, CARD_OPTIONS);
+  }
+
   /*
     pointLayer(map, records, options): one marker per record.
       latlng(r)  [lat, lon], or null to leave the record off the map
-      icon(r, selected)  SVG for a shaped symbol (drawn as HTML markers), or
-      circle(r, selected) Leaflet path style for a circle (radius in pixels)
+      icon(r, selected)  SVG for its symbol (drawn as an HTML marker)
       popup(r)   HTML for the popup that opens when the marker is clicked
       label(r)   short text shown next to the selected record on the map
                  (optional), so the chosen record can be found without
                  relying on its color
       zIndex(r)  stacking order for icon markers (higher is on top)
       onSelect(id)
-    Returns { show(idSet), select(id), reveal(id) }.
+    Returns { show(idSet), select(id), reveal(id), has(id), cards(on) }.
   */
   function pointLayer(map, records, options) {
     const group = L.layerGroup().addTo(map);
@@ -1667,14 +2031,9 @@
       const ll = options.latlng(r);
       if (!ll) continue;
       const rid = String(options.id(r));
-      let marker;
-      if (options.circle) {
-        marker = L.circleMarker(ll, { ...options.circle(r, false), bubblingMouseEvents: false });
-      } else {
-        marker = L.marker(ll, { icon: divIcon(options.icon(r, false)), keyboard: false, title: options.title ? options.title(r) : "", riseOnHover: true });
-        if (options.zIndex) marker.setZIndexOffset(options.zIndex(r));
-      }
-      marker.bindPopup(() => options.popup(r), { autoPan: false, closeButton: true, maxWidth: 300, minWidth: 200 });
+      const marker = L.marker(ll, { icon: divIcon(options.icon(r, false)), keyboard: false, title: options.title ? options.title(r) : "", riseOnHover: true });
+      if (options.zIndex) marker.setZIndexOffset(options.zIndex(r));
+      setCard(marker, true, () => options.popup(r));
       marker.on("click", () => options.onSelect(rid, "map"));
       marker.addTo(group);
       markers.set(rid, { marker, record: r });
@@ -1687,18 +2046,11 @@
       return L.divIcon({ html: svg, className: `map-symbol hub-symbol${chosen ? " hub-symbol--chosen" : ""}`, iconSize: [px, px], iconAnchor: [px / 2, px / 2], popupAnchor: [0, -px / 2] });
     }
 
-    /* Set one record's symbol to its plain or chosen look (on: chosen), raising a chosen circle
-       above its neighbours. */
+    /* Set one record's symbol to its plain or chosen look (on: chosen), raising a chosen one above its neighbours. */
     function style(entry, on) {
-      if (options.circle) {
-        entry.marker.setStyle(options.circle(entry.record, on));
-        // Only a circle that is on the map (not hidden by a filter) can be raised.
-        if (on && group.hasLayer(entry.marker)) entry.marker.bringToFront();
-      } else {
-        entry.marker.setIcon(divIcon(options.icon(entry.record, on), on));
-        const base = options.zIndex ? options.zIndex(entry.record) : 0;
-        entry.marker.setZIndexOffset(on ? base + 5000 : base);
-      }
+      entry.marker.setIcon(divIcon(options.icon(entry.record, on), on));
+      const base = options.zIndex ? options.zIndex(entry.record) : 0;
+      entry.marker.setZIndexOffset(on ? base + 5000 : base);
       showLabel(entry.marker, on ? options.label && options.label(entry.record) : null);
     }
 
@@ -1714,18 +2066,23 @@
       },
       select(rid) {
         const next = rid === null || rid === undefined ? null : String(rid);
-        if (selected && markers.has(selected)) style(markers.get(selected), false);
+        if (selected && markers.has(selected)) {
+          if (selected !== next) markers.get(selected).marker.closePopup(); // its card would cover the one chosen now
+          style(markers.get(selected), false);
+        }
         selected = next;
         if (selected && markers.has(selected)) style(markers.get(selected), true);
       },
-      /* Pan (without animation) so the record is in view; do nothing if it already is. */
+      /* Pan (without animation) just far enough that the record and the name
+         beside it are in view, so the rest of the map stays; do nothing if
+         it already is. */
       reveal(rid) {
         const entry = markers.get(String(rid));
-        if (!entry) return;
-        const ll = entry.marker.getLatLng();
-        if (!map.getBounds().pad(-0.05).contains(ll)) map.panTo(ll, { animate: false });
+        if (entry) map.panInside(entry.marker.getLatLng(), { padding: [48, 32], animate: false });
       },
       has(rid) { return markers.has(String(rid)); },
+      /* Whether a click also opens a record's card on the map. */
+      cards(on) { for (const { marker, record } of markers.values()) setCard(marker, on, () => options.popup(record)); },
     };
   }
 
@@ -1756,14 +2113,18 @@
         shapes.set(rid, { layer: lyr, feature: f });
         lyr.bindPopup(() => options.popup(f), { autoPan: false, maxWidth: 300, minWidth: 200 });
         lyr.on("click", () => options.onSelect(rid, "map"));
+        // The open card names the record, so its label waits until the card is closed.
+        lyr.on("popupopen", () => showLabel(lyr, null));
+        lyr.on("popupclose", () => showLabel(lyr, labelOf(rid)));
       },
     }).addTo(map);
+    const labelOf = (rid) => (rid === selected && options.label ? options.label(shapes.get(rid).feature) : null);
     const restyle = (rid) => {
       const entry = shapes.get(rid);
       if (!entry) return;
       entry.layer.setStyle(options.style(entry.feature, rid === selected, shown !== null && !shown.has(rid)));
       if (rid === selected) entry.layer.bringToFront();
-      showLabel(entry.layer, rid === selected && options.label ? options.label(entry.feature) : null);
+      showLabel(entry.layer, entry.layer.isPopupOpen() ? null : labelOf(rid));
     };
     return {
       show(ids) {
@@ -1773,6 +2134,7 @@
       select(rid) {
         const prev = selected;
         selected = rid === null || rid === undefined ? null : String(rid);
+        if (prev !== selected && shapes.has(prev)) shapes.get(prev).layer.closePopup(); // its card would cover the one chosen now
         if (prev) restyle(prev);
         if (selected) restyle(selected);
       },
@@ -1787,20 +2149,142 @@
     };
   }
 
+  // ---- A map that keeps its view ---------------------------------------------------------
+
+  /*
+    keepView(map, { padding, onResize }) fits Missouri in the map and keeps
+    the visitor's view after that (the data tabs and the Overview).
+    A hidden map has no size. When the window is resized while the tab is
+    hidden, Leaflet measures the map as 0 by 0 and moves it; measuring it
+    again when the tab returns would then keep the wrong corner and the map
+    would drift off Missouri. So the view (center and zoom) is remembered
+    whenever the map moves while it is visible, and put back when the tab is
+    shown again or the map's frame changes size. If the visitor never moved
+    the map away from Missouri, Missouri is fitted again at the new size.
+    padding is the room left around Missouri, [across, up and down] in
+    pixels, or a function that works it out as fitBounds options each time.
+    onResize() is called after the map has taken a new size.
+    Returns { visible(), fitted(), restore() }; call restore() when the tab
+    is shown.
+  */
+  function keepView(map, { padding = [10, 10], onResize = null } = {}) {
+    const el = map.getContainer();
+    let saved = null;   // the last view while visible: { center, zoom }
+    let home = null;    // the view right after fitting Missouri (null: not fitted yet)
+    let moved = false;  // whether the visitor has moved the map away from that view
+    const viewNow = () => ({ center: map.getCenter(), zoom: map.getZoom() });
+    const sameView = (a, b) => !!a && !!b && a.zoom === b.zoom && a.center.distanceTo(b.center) < 1;
+    // Whether the map has a size on the page (read from the page, for the
+    // moments before Leaflet is told the size changed).
+    const visible = () => el.clientWidth > 0 && el.clientHeight > 0;
+
+    function fit() {
+      map.fitBounds(MISSOURI, { ...(typeof padding === "function" ? padding() : { padding }), animate: false });
+      home = viewNow();
+      saved = home;
+      moved = false;
+    }
+    /* Measure the map again, then put back the view it had. */
+    function restore() {
+      if (!visible()) return;
+      const [view, away] = [saved, moved]; // measuring fires "moveend", which would change both
+      map.invalidateSize({ animate: false, pan: false });
+      if (home && away) map.setView(view.center, view.zoom, { animate: false });
+      else fit();
+    }
+
+    map.on("moveend", () => {
+      // Leaflet's own record of the size, which measures the page only when
+      // the size may have changed, so a pan or zoom reads no layout.
+      const size = map.getSize();
+      if (!size.x || !size.y) return;
+      saved = viewNow();
+      moved = !sameView(saved, home);
+    });
+    if (visible()) fit();
+
+    // The window was resized, or the frame took its final shape after the
+    // first paint.
+    if (typeof ResizeObserver === "function") {
+      let lastSize = `${el.clientWidth}x${el.clientHeight}`;
+      new ResizeObserver(() => {
+        const size = `${el.clientWidth}x${el.clientHeight}`;
+        if (size === lastSize || !visible()) return;
+        lastSize = size;
+        restore();
+        if (onResize) onResize();
+      }).observe(el);
+    }
+    return { visible, fitted: () => home !== null, restore };
+  }
+
+  // ---- A keyboard choice where the details are far from the table ----------------------------
+
+  /*
+    wayBack(title, from, top, words): for a record chosen without a pointer on a tab
+    whose details are far from its table (Drought, Lake groups). It puts the
+    focus on the details' title, in the window, and a link right after it, the
+    next Tab stop, that returns to the button the choice was made with. The link
+    is out of sight until it has the focus, like "Skip to main content".
+    title  the details' heading (with tabindex -1)
+    from() the button chosen, found anew each time because a table redraws its
+           rows, or what is in its place now, such as the words that no row
+           matches the filters; from null only takes an earlier choice's link away
+    top    how far down the window that button was when it was pressed
+           (keyboardTop): the link puts it there again
+    inSight  for a mouse choice that took the page away from its button (Lake
+           groups): the link always shows, and the focus stays where it is
+  */
+  function wayBack(title, from, top, words = "Back to the table", { inSight = false } = {}) {
+    const old = title.parentNode.querySelector(".hub-way-back");
+    if (old) old.remove();
+    if (!from) return;
+    const link = document.createElement("a");
+    link.className = inSight ? "link-button no-print hub-way-back" : "skip-link hub-way-back";
+    link.href = `#${title.id}`;
+    link.textContent = words;
+    link.addEventListener("click", (event) => {
+      event.preventDefault(); // the address names the tab and the record
+      const place = from();
+      if (!place.matches("button")) place.tabIndex = -1; // words can take the focus only so
+      place.scrollIntoView({ block: "nearest", behavior: "instant" }); // the table's own scroll box, if it has moved
+      window.scrollBy({ top: place.getBoundingClientRect().top - top, behavior: "instant" });
+      place.focus({ preventScroll: true });
+    });
+    title.after(link);
+    if (inSight) return;
+    const box = title.getBoundingClientRect();
+    if (box.top < 0 || box.bottom > window.innerHeight) title.scrollIntoView({ block: "start", behavior: "instant" });
+    title.focus({ preventScroll: true });
+  }
+
+  /* For a click no pointer made (Enter, Space, a screen reader: its detail is
+     0), how far down the window the button pressed is; null for the mouse. */
+  const keyboardTop = (event) => (event.detail === 0 ? event.target.getBoundingClientRect().top : null);
+
   // ---- Explorer: one map + table + details tab ----------------------------------------
+
+  /* What stands in a chart's place when its file (loadOrWhy) did not come:
+     the record's own words when there is no such file, else the true reason. */
+  function noChartHtml(why, { title, text }) {
+    if (why !== "offline" && why !== "failed") return emptyHtml(title, text);
+    return emptyHtml("This chart could not be loaded.", why === "offline"
+      ? "Charts open offline only for records you have already opened."
+      : "Choose this record again to try once more.");
+  }
 
   /*
     explorer(container, config) builds a whole data plate (Lakes,
     Streamflow, Groundwater, Drought) in the atlas's form:
-      the plate head (HubAtlas.plateHead: the plate number, the title
-      "Plate N. <title>, <data date>", the sentence, the note at the right);
-      the plate's body: Figure N.1, the map in its plate frame (neat line,
+      the plate head (HubAtlas.plateHead: the title "<title>, <data date>",
+      the sentence, the note at the right);
+      the plate's body: Figure 1, the map in its plate frame (neat line,
       degree ticks and figures, engraved crosses), filling the window
       below the head, and beside it the rail, which holds, in order, the
       answer (headline sentence and a few numbers), the filters, the map
       key that counts, the details of the chosen record, the plate's own
-      rail parts (railEl) and "Ask next" (the rail scrolls on its own
-      when it is longer than the map);
+      rail parts (railEl) and "Ask next" (detailsFirst, below, puts the
+      details at the top);
       under the body: the full row of numbers (latest back to a year ago),
       the table of the same records (a numbered figure, with the CSV
       download), any extra parts (extraEl: the drought chart), the notes
@@ -1809,22 +2293,49 @@
     Figures are numbered in reading order (HubAtlas.figure), so a figure a
     plate adds in railEl or extraEl takes its place in the count.
 
+    detailsFirst: true (Lakes, Streamflow, Groundwater) answers a click
+    without any scrolling:
+      - The chosen record's details are the first thing in the rail, in the
+        page's order too, so Tab and screen readers meet them right after
+        the map. Until a record is chosen the rail opens with the answer
+        and a one-line hint; the button beside the chosen record's name
+        ("All lakes") brings them, and the key under them, back.
+      - On wide screens the rail is as tall as the left column down to the
+        map's foot and stays beside it and the table under it (views.css).
+        Longer details scroll inside the rail, from their top at every
+        choice; the page stays still. "Past year", beside the card's
+        caption, brings the record's chart, which is after the facts, to
+        the top of the rail in one click.
+      - The search box, the count and "Clear filters" are one row between
+        the head's sentence and the map, so all of a tab's filters are
+        together in the first screen. The filter menus stay out of sight,
+        because the sentence has the same choices as its blanks, which set
+        them. A tab with no search box (Lakes) has no such row.
+      - Where the rail is under the map (1100 px and less) the details are
+        far above the table. A choice made there by keyboard goes to them
+        (wayBack); a click or tap keeps its place and puts a link, "See its
+        details", under the row's name.
+      - Beside the map the details already say what a record's map card
+        says, so the card (which covers its neighbors) opens on narrow
+        screens only.
+      - No choice moves the map. A record chosen in the table while it is
+        outside the part of the map shown gets a button that brings it in,
+        and brings the map into the window if the page is scrolled past it.
+
     config:
-      id, title, subtitle        the plate's view id, what it shows (the
-                                 title, without number or date) and the
-                                 sentence under it (it runs on into the
-                                 data date, "readings of")
-      sentence                   optional: the sentence as text, an element
-                                 or an array (blanks from HubAtlas.blank);
-                                 replaces subtitle, and then the data date
-                                 is not added to it
+      id, title                  the plate's view id and what it shows (the
+                                 title, without its date)
+      sentence                   the sentence under the title: text, an
+                                 element or an array (blanks from
+                                 HubAtlas.blank)
       meta                       optional: text or an element for the head's
                                  right side (under "Data of <date>")
       dateLabel                  optional: the words before the date on
                                  the right ("Readings of"); false: no date line
-      no                         optional: the plate number (default: from
-                                 the plate index)
-      noun                       { one, many } ("lake", "lakes")
+      no                         optional: the plate's internal number, never
+                                 shown (default: from the plate index)
+      noun                       { one, many } ("lake", "lakes"), and short where
+                                 a button needs a shorter word ("gages")
       totalText(n)               optional: how to say "all n records" when
                                  the plain plural is not accurate (drought:
                                  "114 counties and the City of St. Louis")
@@ -1836,7 +2347,7 @@
                                  for the placeholder); no items, no section
       help                       the help text in the notes
       mapLabel                   the map's accessible name
-      mapCaption                 optional: Figure N.1's caption, text or a
+      mapCaption                 optional: Figure 1's caption, text or a
                                  function (dataDate) -> text (default:
                                  mapLabel and how the map behaves)
       tableCaption               optional: the table figure's caption
@@ -1858,25 +2369,49 @@
                                  outsideLabel(filtered) (optional words
                                  for the other-states row), note(dataDate) }
       filters                    [{ key, label, allLabel, value(r), missingLabel, hint }]
-      search                     { label, hint, text(r) } or null
+      settings                   { <key in the address>: { get(), set(value) } } for the plate's own choices beside
+                                 the filters; null in both is the usual choice
+      search                     { label, hint, text(r) } or null (the hint is an
+                                 example: under the box, or in it with detailsFirst)
       columns, sort              for the table
+      longTable                  true: hundreds of rows (table's long)
       caption                    the table's name (for screen readers)
       tableTitle                 the table section's visible heading
-      emptyDetails               HTML for the details panel before a selection
+      detailsFirst               true: the layout described above
+      hint                       with detailsFirst: one line saying what a
+                                 click does, under the answer until then
+      emptyDetails               without it: HTML for the details panel
+                                 before a selection
       details(r, body)           fill the details panel for a record; returns its title
+      reading(r)                 the record's reading in a sentence or two,
+                                 spoken when it is chosen
       buildLayer(map, records, onSelect)  returns a pointLayer or areaLayer
       afterLayer(map, layer, records, dataDate)  optional: called once the
                                  map layer is drawn, for the plate's own
                                  map labels (mapLabel) and callouts
+      reload()                   load the data and call setData or fail again:
+                                 called when the visitor comes back to a tab
+                                 whose data did not load, or presses "Try
+                                 again" there; its promise settles when that
+                                 is done
+      refill()                   optional: the same for a smaller file the
+                                 tab was drawn without. It shows what came
+                                 with showParts or redrawRecords, and does
+                                 nothing when no file is missing
+      whyAbsent(id)              optional: { title, text } for a record that
+                                 is in the data but not on the tab, or null
+                                 for an id nobody knows
       onSelect(record, from)     optional: called after a record is chosen
                                  (from "map", "table" or "address"), for a
-                                 plate's own parts that follow the choice
+                                 plate's own parts that follow the choice;
+                                 record is null when the choice is cleared
     Returns { setData(records, { headline, summary, notes }, { dataDate }),
-      fail(html), params(p), shown(), map, layer(), headEl, railEl,
+      fail(html), showParts(parts), redrawRecords(), params(p), shown(),
+      map, layer(), headEl, railEl,
       belowMapEl, extraEl, mapFigure, tableFigure, selected() }.
       headEl      the plate head (HubAtlas.setDate(headEl, date) is done by setData)
       railEl      the plate's own rail parts, after the details
-      belowMapEl  under Figure N.1, in the body's left column. In the page
+      belowMapEl  under Figure 1, in the body's left column. In the page
                   it follows the rail (views.css places it under the map),
                   so Tab, screen readers and the figure numbers reach the
                   rail's controls before the rows they control
@@ -1896,9 +2431,10 @@
     // two by two, and an odd last one takes the whole width, so the fields
     // always fill their rows.
     const wideIf = (i) => (i === config.filters.length - 1 && config.filters.length % 2 === 1 ? " hub-field--wide" : "");
+    const detailsFirst = !!config.detailsFirst;
     const filterFields = (config.search ? `<div class="field hub-field hub-field--wide"><label for="${id}-search">${esc(config.search.label)}</label><input id="${id}-search" type="search" disabled>` +
-        `${config.search.hint ? `<p class="help">${esc(config.search.hint)}</p>` : ""}</div>` : "") +
-      config.filters.map((f, i) => `<div class="field hub-field${wideIf(i)}"><label for="${id}-filter-${f.key}">${esc(f.label)}</label>` +
+        `${config.search.hint && !detailsFirst ? `<p class="help">${esc(config.search.hint)}</p>` : ""}</div>` : "") +
+      config.filters.map((f, i) => `<div class="field hub-field${wideIf(i)}"${detailsFirst ? " hidden" : ""}><label for="${id}-filter-${f.key}">${esc(f.label)}</label>` +
       `<select id="${id}-filter-${f.key}" disabled><option>${esc(f.allLabel)}</option></select>${f.hint ? `<p class="help">${esc(f.hint)}</p>` : ""}</div>`).join("");
 
     // The map key. With split, its classes count records in Missouri (as
@@ -1907,47 +2443,70 @@
     const keyCfg = config.key;
     const Many = config.noun.many.replace(/^./, (c) => c.toUpperCase());
     // The details panel's title until a record is chosen ("Chosen
-    // streamgage"), as Plates 2 and 3 title theirs; a chosen record's own
+    // streamgage"), as Lakes and Lake groups title theirs; a chosen record's own
     // name replaces it.
     const chosenTitle = `Chosen ${config.noun.one}`;
     const keySpec = { id: `${id}-key`, classes: keyCfg.classes };
     const summaryItems = config.summaryItems || [];
 
+    // The two parts whose place depends on detailsFirst: the chosen record's
+    // details (top of the rail, or after the key) and the filters (one row
+    // over the map, or in the rail, folded on a phone).
+    const detailsHeading = `<h3 class="hub-panel-title at-rh" id="${id}-details-title" tabindex="-1">${esc(chosenTitle)}</h3>`;
+    const backWords = "Back to the answer and the map key";
+    const allWords = `All ${esc(config.noun.short || config.noun.many)}`;
+    const detailsHtml = `<section class="hub-details" aria-labelledby="${id}-details-title"${detailsFirst ? " hidden" : ""}>
+              ${detailsFirst ? `<div class="hub-details__head">${detailsHeading}
+                <button type="button" class="link-button hub-back" title="${backWords}" aria-label="${allWords}: ${backWords.toLowerCase()}">${allWords}</button></div>` : detailsHeading}
+              <div class="hub-details__note"></div>
+              <div class="hub-details__body">${detailsFirst ? "" : config.emptyDetails}</div>
+            </section>`;
+    const filtersTitle = `Filter ${esc(config.noun.many)}`;
+    const filterStatus = `<p class="hub-filter-status"><span class="hub-count" role="status">Loading ${esc(config.noun.many)}</span>
+                  <button type="button" class="link-button hub-clear" hidden>Clear filters</button></p>`;
+    const fieldsHtml = `<div class="hub-filter-fields" id="${id}-filter-fields">${filterFields}</div>`;
+    const filtersHtml = detailsFirst
+      ? `<section class="hub-filters hub-filters--row" aria-labelledby="${id}-filters-title"${config.search ? "" : " hidden"}>
+            <h3 class="visually-hidden" id="${id}-filters-title">${filtersTitle}</h3>
+            ${fieldsHtml}
+            ${filterStatus}
+          </section>`
+      : `<section class="hub-filters is-folded" aria-labelledby="${id}-filters-title">
+              <div class="hub-filters__head">
+                <h3 class="hub-panel-title at-rh" id="${id}-filters-title">${filtersTitle}</h3>
+                ${filterStatus}
+                <button type="button" class="button button--secondary hub-filters__toggle" aria-expanded="false" aria-controls="${id}-filter-fields">Show filters</button>
+              </div>
+              ${fieldsHtml}
+            </section>`;
+
     const atlas = window.HubAtlas;
     const plateNo = config.no !== undefined ? config.no : atlas.plateNo(id);
     container.innerHTML = `${config.defsHtml || ""}
-      <div class="hub-view hub-view--explorer at-plate" aria-busy="true">
+      <div class="hub-view hub-view--explorer${detailsFirst ? ` hub-view--details-first${config.search ? " hub-view--search" : ""}` : ""} at-plate" aria-busy="true">
         <div data-at-slot="head"></div>
         <div class="hub-hero at-body">
+          ${detailsFirst ? filtersHtml : ""}
           <div class="hub-mapcol">
             <div data-at-slot="map"></div>
           </div>
           <div class="hub-side at-rail">
+            ${detailsFirst ? detailsHtml : ""}
             <section class="hub-headline" aria-labelledby="${id}-headline-title">
-              <h3 class="visually-hidden" id="${id}-headline-title">In short</h3>
+              <h3 class="visually-hidden" id="${id}-headline-title"${detailsFirst ? ' tabindex="-1"' : ""}>In short</h3>
               <div class="hub-headline__body">
                 <p class="hub-lead hub-lead--loading">${esc(config.loadingText)}</p>
                 ${(config.headlineItems || []).length ? statRow(config.headlineItems) : ""}
               </div>
+              ${detailsFirst ? `<p class="hub-hint">${esc(config.hint)}</p>` : ""}
             </section>
-            <section class="hub-filters is-folded" aria-labelledby="${id}-filters-title">
-              <div class="hub-filters__head">
-                <h3 class="hub-panel-title at-rh" id="${id}-filters-title">Filter ${esc(config.noun.many)}</h3>
-                <p class="hub-filter-status"><span class="hub-count" role="status">Loading ${esc(config.noun.many)}</span>
-                  <button type="button" class="link-button hub-clear" hidden>Clear filters</button></p>
-                <button type="button" class="button button--secondary hub-filters__toggle" aria-expanded="false" aria-controls="${id}-filter-fields">Show filters</button>
-              </div>
-              <div class="hub-filter-fields" id="${id}-filter-fields">${filterFields}</div>
-            </section>
+            ${detailsFirst ? "" : filtersHtml}
             <section class="hub-keybox" aria-labelledby="${id}-key-title">
               <h3 class="hub-panel-title at-rh" id="${id}-key-title">${esc(keyCfg.title || "Map key")}</h3>
               ${mapKey({ ...keySpec, caption: keyCfg.caption || `${Many} on the map in each class`, countLabel: keyCfg.split ? "In Missouri" : Many, outside: !!keyCfg.split })}
               <p class="hub-key__note"><span class="hub-skeleton hub-skeleton--inline" style="width:90%"></span></p>
             </section>
-            <section class="hub-details" aria-labelledby="${id}-details-title">
-              <h3 class="hub-panel-title at-rh" id="${id}-details-title" tabindex="-1">${esc(chosenTitle)}</h3>
-              <div class="hub-details__body">${config.emptyDetails}</div>
-            </section>
+            ${detailsFirst ? "" : detailsHtml}
             <div class="hub-rail-more"></div>
             ${(config.askNext || []).length ? `<section class="hub-asknext" aria-labelledby="${id}-next-title">
               <h3 class="at-rh" id="${id}-next-title">Ask next</h3>
@@ -1978,21 +2537,9 @@
     // The plate head, the map figure and the table figure are built as
     // elements by the atlas helpers and put in their places.
     const slot = (name) => container.querySelector(`[data-at-slot="${name}"]`);
-    const usesSentence = config.sentence !== undefined && config.sentence !== null;
-    let sentence = config.sentence;
-    if (!usesSentence) {
-      // The older form: the subtitle runs on into the data date.
-      sentence = document.createElement("span");
-      sentence.id = `${id}-subtitle`;
-      sentence.append(`${config.subtitle} `);
-      const date = document.createElement("span");
-      date.className = "hub-head__date";
-      date.innerHTML = '<span class="at-skeleton" style="width:9.5em"></span>';
-      sentence.append(date);
-    }
     const headEl = atlas.plateHead({
-      no: plateNo, title: config.title, sentence, dataDate: undefined, id,
-      meta: config.meta || null, dateLabel: config.dateLabel === undefined ? (usesSentence ? "Data of" : false) : config.dateLabel,
+      no: plateNo, title: config.title, sentence: config.sentence, dataDate: undefined, id,
+      meta: config.meta || null, dateLabel: config.dateLabel,
     });
     slot("head").replaceWith(headEl);
     const frame = document.createElement("div");
@@ -2040,74 +2587,76 @@
     const keyNote = container.querySelector(".hub-key__note");
     const detailsPanel = container.querySelector(".hub-details");
     const detailsTitle = container.querySelector(`#${id}-details-title`);
+    const detailsNote = container.querySelector(".hub-details__note");
+    const hintEl = container.querySelector(".hub-hint"); // null without detailsFirst
+    const headlineTitle = container.querySelector(`#${id}-headline-title`);
     const detailsBody = container.querySelector(".hub-details__body");
     const tableSlot = container.querySelector(".hub-table-slot");
 
-    const state = { records: [], byId: new Map(), filters: {}, search: "", selected: null, pending: null, ready: false, token: 0, dataDate: null };
+    const state = { records: [], byId: new Map(), filters: {}, search: "", selected: null, pending: null, early: null, ready: false, failed: false, token: 0, dataDate: null, keyTop: null };
     let tbl = null;
     let layer = null;
 
     // The map is made right away so its basemap can start loading. If the
     // tab is hidden now, shown() fits it to Missouri once it is visible.
     const map = makeMap(mapEl);
-    let fitted = mapEl.clientWidth > 0;
     const ticks = frameTicks(map, container.querySelector(".hub-ticks"));
 
-    // On a phone the filters fold away behind a button, so the map key
-    // follows the map closely; on wider screens the button is hidden and
+    // On a phone the rail's filters fold away behind a button, so the map
+    // key follows the map closely; on wider screens the button is hidden and
     // the fields always show (views.css).
     const filterPanel = container.querySelector(".hub-filters");
     const filterToggle = container.querySelector(".hub-filters__toggle");
-    filterToggle.addEventListener("click", () => {
+    if (filterToggle) filterToggle.addEventListener("click", () => {
       const open = filterToggle.getAttribute("aria-expanded") !== "true";
       filterToggle.setAttribute("aria-expanded", String(open));
       filterToggle.textContent = open ? "Hide filters" : "Show filters";
       filterPanel.classList.toggle("is-folded", !open);
     });
 
-    /*
-      Keeping the map on Missouri while its tab is hidden.
-      A hidden map has no size. When the window is resized while the tab
-      is hidden, Leaflet measures the map as 0 by 0 and moves it; measuring
-      it again when the tab returns would then keep the wrong corner and
-      the map would drift off Missouri. So the view (center and zoom) is
-      remembered whenever the map moves while it is visible, and put back
-      when the tab is shown again. If the visitor never moved the map away
-      from the Missouri view, Missouri is fitted again at the new size.
-    */
-    let saved = null; // the last view while visible: { center, zoom }
-    let home = null; // the view right after fitting Missouri
-    // Whether the map has a size on the page (read from the page, for the
-    // moments before Leaflet is told the size changed) ...
-    const visible = () => mapEl.clientWidth > 0 && mapEl.clientHeight > 0;
-    // ... and by Leaflet's own record of it, which measures the page only
-    // when the size may have changed, so a pan or zoom reads no layout.
-    const visibleToMap = () => { const s = map.getSize(); return s.x > 0 && s.y > 0; };
-    const viewNow = () => ({ center: map.getCenter(), zoom: map.getZoom() });
-    const sameView = (a, b) => !!a && !!b && a.zoom === b.zoom && a.center.distanceTo(b.center) < 1;
     // A little padding, so symbols on the state line are not cut by the frame.
-    function fitMissouri() {
-      map.fitBounds(MISSOURI, { padding: [10, 10], animate: false });
-      home = viewNow();
-      saved = home;
+    // Where a row of filters shares the map's column there is less above and
+    // below (10 px each would draw Missouri a sixth smaller at 1280 by 800).
+    // If Missouri keeps its size with it, more of that is above, which leaves
+    // Iowa's name its place over the state line (basemap.js needs 18 px).
+    function missouriPadding() {
+      if (!detailsFirst || !config.search) return { padding: [10, 10] };
+      const zoomWith = (aboveAndBelow) => map.getBoundsZoom(MISSOURI, false, L.point(20, aboveAndBelow));
+      return zoomWith(18 + 6) === zoomWith(5 + 5)
+        ? { paddingTopLeft: [10, 18], paddingBottomRight: [10, 6] }
+        : { padding: [10, 5] };
     }
-    map.on("moveend", () => { if (visibleToMap()) saved = viewNow(); });
-    if (fitted) fitMissouri();
+    // The view outlasts a hidden tab and a resized window (keepView, above).
+    const mapView = keepView(map, { padding: missouriPadding, onResize: () => ticks.draw() });
+    map.on("moveend", () => { if (map.getSize().x > 0) drawNote(); });
 
-    // When the map's size changes while it is shown (the window is resized,
-    // or the frame takes its final shape after the first paint), Missouri
-    // is fitted again, unless the visitor has moved the map since.
-    if (typeof ResizeObserver === "function") {
-      let lastSize = `${mapEl.clientWidth}x${mapEl.clientHeight}`;
-      new ResizeObserver(() => {
-        const size = `${mapEl.clientWidth}x${mapEl.clientHeight}`;
-        if (size === lastSize || !visible()) return;
-        lastSize = size;
-        const atHome = !saved || sameView(saved, home);
-        map.invalidateSize({ animate: false, pan: false });
-        if (atHome) fitMissouri();
-        ticks.draw();
-      }).observe(mapEl);
+    /*
+      With detailsFirst: whether the rail is beside the map (above 1100 px,
+      as in plate.css) decides two things. There the rail scrolls by itself,
+      so it takes keyboard focus (the arrow keys then scroll it), and a click
+      on the map opens no card over the neighboring records.
+    */
+    const narrow = window.matchMedia("(max-width: 1100px)");
+    function fitRail() {
+      if (narrow.matches) sideEl.removeAttribute("tabindex");
+      else sideEl.tabIndex = 0;
+      // Its scroll bar stands in the page's margin, so its words end where the page's do (views.css).
+      if (sideEl.offsetWidth) sideEl.style.setProperty("--rail-bar", `${sideEl.offsetWidth - sideEl.clientWidth}px`);
+      if (layer) layer.cards(narrow.matches);
+    }
+    if (detailsFirst) {
+      sideEl.setAttribute("role", "region");
+      sideEl.setAttribute("aria-label", `${Many}: readings and map key`);
+      fitRail();
+      narrow.addEventListener("change", fitRail, { signal: window.Hub.life(container) }); // or each redraw would keep the whole old tab
+      // With the head above the window the rail stands alone beside the table, so it may be as tall as the window, as
+      // far as the table reaches (--rail-room; views.css).
+      const makeRoom = () => {
+        const alone = headEl.getBoundingClientRect().bottom <= 0;
+        sideEl.classList.toggle("is-alone", alone);
+        if (alone) sideEl.style.setProperty("--rail-room", `${Math.round(sideEl.parentElement.getBoundingClientRect().bottom) - 16}px`);
+      };
+      window.addEventListener("scroll", makeRoom, { passive: true, signal: window.Hub.life(container) });
     }
 
     /* The key counts the records the map shows (so it follows the filters):
@@ -2157,8 +2706,10 @@
        counts. */
     function applyFilters() {
       const shown = state.records.filter(matches);
-      tbl.setRows(shown);
-      tbl.select(state.selected);
+      if (tbl) { // a long table comes a moment after the map (setData)
+        tbl.setRows(shown);
+        tbl.select(state.selected);
+      }
       layer.show(new Set(shown.map((r) => String(r.id))));
       updateKey(shown);
       const total = state.records.length;
@@ -2167,18 +2718,60 @@
         : `Showing ${shown.length.toLocaleString("en-US")} of the ${totalText(total)}.`;
       const any = Object.values(state.filters).some(Boolean) || !!state.search;
       clearButton.hidden = !any;
+      drawNote();
+    }
+
+    // The plate's own choices beside the filters, by their keys in the address (config.settings).
+    const settings = Object.entries(config.settings || {});
+
+    /* The address says what the tab shows (filters and the plate's own choices by their keys, q for the search, id for the
+       chosen record), so a copied or bookmarked link brings it back. */
+    function writeAddress() {
+      const filters = config.filters.map((f) => [f.key, state.filters[f.key]]);   // in one order, so the same view has one address
+      const own = settings.map(([key, setting]) => [key, setting.get()]);
+      setAddress(id, { ...Object.fromEntries([...filters, ...own]), q: state.search, id: state.selected });
+    }
+
+    /* Show what an address asks for, then write all that is shown. An address that names a filter, a choice or a search sets
+       them all. One that names none leaves them, and the chosen record, as they are (a tab's own link), except when Back or
+       Forward has returned to an address the tab wrote: none was set there. id=none asks for no chosen record. Unknown names
+       and values are ignored. */
+    function takeAddress(p) {
+      const wrote = wroteAddress(id); // asked first: a filter put back below writes the address
+      const keys = config.filters.map((f) => f.key);
+      if ([...keys, ...settings.map(([key]) => key), "q"].some((key) => param(p, key)) || wrote) {
+        const box = fieldsEl.querySelector(`#${id}-search`);
+        if (box) state.search = box.value = (param(p, "q") || "").trim();
+        for (const key of keys) {
+          const menu = fieldsEl.querySelector(`#${id}-filter-${key}`), value = param(p, key) || "";
+          menu.value = [...menu.options].some((o) => o.value === value) ? value : "";
+          // As if the visitor had chosen it, so the plate's own sentence follows.
+          if (menu.value !== (state.filters[key] || "")) menu.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        for (const [key, setting] of settings) setting.set(param(p, key));
+        applyFilters();
+      }
+      const none = param(p, "id") === "none", rid = none ? null : param(p, "id");
+      if (!rid && (none || wrote) && state.selected) clearChoice(null); // no record was chosen there
+      if (rid && rid !== state.selected) select(rid, "address");
+      if (!rid || rid === state.selected) writeAddress();   // not when there is no such record: the details say so
     }
 
     /* Build the search box and the filter menus from the tab's settings. */
     function buildFilters() {
+      const option = (value, words, n) => {
+        const count = plural(n, config.noun.one, config.noun.many);
+        return { value, label: `${words}, ${count}`, count };
+      };
       fieldsEl.innerHTML = "";
       if (config.search) {
         fieldsEl.appendChild(searchBox({
           id: `${id}-search`,
           label: config.search.label,
           hint: config.search.hint,
+          hintInBox: detailsFirst, // one row over the map has no room under the box
           className: "hub-field--wide",
-          onInput: (value) => { state.search = value.trim(); applyFilters(); },
+          onInput: (value) => { state.search = value.trim(); applyFilters(); writeAddress(); },
         }));
       }
       for (const [i, f] of config.filters.entries()) {
@@ -2190,11 +2783,11 @@
           else counts.set(String(v), (counts.get(String(v)) || 0) + 1);
         }
         const opts = [...counts.entries()]
-          .sort((a, b) => (f.order ? f.order(a[0]) - f.order(b[0]) : 0) || a[0].localeCompare(b[0], "en-US", { numeric: true }))
-          .map(([value, count]) => ({ value, label: `${f.optionLabel ? f.optionLabel(value) : value}, ${plural(count, config.noun.one, config.noun.many)}` }));
-        if (missing && counts.size) opts.push({ value: "__none__", label: `${f.missingLabel || "Not available"}, ${plural(missing, config.noun.one, config.noun.many)}` });
+          .sort((a, b) => (f.order ? f.order(a[0]) - f.order(b[0]) : 0) || inOrder.compare(a[0], b[0]))
+          .map(([value, n]) => option(value, f.optionLabel ? f.optionLabel(value) : value, n));
+        if (missing && counts.size) opts.push(option("__none__", f.missingLabel || "Not available", missing));
         const unavailable = counts.size === 0;
-        fieldsEl.appendChild(filterSelect({
+        const field = fieldsEl.appendChild(filterSelect({
           id: `${id}-filter-${f.key}`,
           label: f.label,
           allLabel: f.allLabel,
@@ -2202,73 +2795,291 @@
           disabled: unavailable,
           hint: unavailable ? `${f.label}: not available yet in the published data.` : (f.hint || null),
           className: wideIf(i).trim(),
-          onChange: (value) => { state.filters[f.key] = value; applyFilters(); },
+          onChange: (value) => { state.filters[f.key] = value; applyFilters(); writeAddress(); },
         }));
+        field.hidden = detailsFirst; // the head's sentence shows this choice
       }
     }
 
-    clearButton.addEventListener("click", () => {
+    /* Show every record again. */
+    function clearFilters() {
       state.filters = {};
       state.search = "";
-      for (const s of fieldsEl.querySelectorAll("select")) s.value = "";
       for (const s of fieldsEl.querySelectorAll("input")) s.value = "";
+      for (const s of fieldsEl.querySelectorAll("select")) {
+        if (!s.value) continue;
+        s.value = "";
+        s.dispatchEvent(new Event("change", { bubbles: true })); // so the plate's own sentence follows
+      }
       applyFilters();
-      const first = fieldsEl.querySelector("select:not([disabled]), input");
+      writeAddress();
+    }
+    clearButton.addEventListener("click", () => {
+      clearFilters();
+      const first = fieldsEl.querySelector(".hub-field:not([hidden]) :is(select:not([disabled]), input)");
       if (first) first.focus();
     });
 
+    // "Clear filters" again where a filter's effect is read: in the note over a hidden record's details and in an empty
+    // table. (Lakes has no search, so its row of filters, with the button above, is out of sight.) The button goes once
+    // the filters do, so the keyboard goes to what it brought back.
+    const CLEAR_HERE = '<button type="button" class="link-button hub-clear-here">Clear filters</button>';
+    container.addEventListener("click", (event) => {
+      const button = event.target.closest(".hub-clear-here");
+      if (!button) return;
+      const inNote = detailsNote.contains(button);
+      clearFilters();
+      const place = inNote ? detailsTitle : tableSlot.querySelector(".hub-row-button");
+      if (place) place.focus({ preventScroll: true });
+      announce(countEl.textContent);
+    });
+
+    /* A record's place is outside the part of the map now shown. (Counties have no one place.) */
+    function outOfSight(r) {
+      return Array.isArray(r.coords) && !map.getBounds().contains([r.coords[1], r.coords[0]]);
+    }
+
+    /* Why the chosen record's symbol cannot be seen on the map, as a sentence, or "" when it can. */
+    function unseenWords(record) {
+      if (!matches(record)) return `This ${config.noun.one} is hidden by the current filters.`;
+      if (detailsFirst && outOfSight(record)) return `This ${config.noun.one} is outside the part of the map now shown.`;
+      return "";
+    }
+
+    /* A note over the chosen record's details when its symbol cannot be seen
+       on the map (unseenWords), with a button that brings a record outside
+       the part shown into view. Drawn again whenever the filters or the map
+       change. */
+    function drawNote() {
+      const record = state.selected ? state.byId.get(state.selected) : null;
+      const why = record ? unseenWords(record) : "";
+      const canShow = !!why && matches(record);
+      detailsNote.innerHTML = why ? `<p class="hub-note">${esc(why)} ${canShow ? '<button type="button" class="link-button">Show it on the map</button>' : CLEAR_HERE}</p>` : "";
+      if (canShow) detailsNote.querySelector("button").addEventListener("click", () => {
+        detailsTitle.focus({ preventScroll: true }); // the button goes once the record is in view
+        layer.reveal(state.selected);
+        // The visitor asked to see it, so the page comes back to the map when it is scrolled past it.
+        frame.scrollIntoView({ block: "nearest" });
+        announce(`${detailsTitle.textContent} is now shown on the map.`);
+      });
+    }
+
+    /* With detailsFirst: "Past year" at the end of the card's caption, which
+       brings the record's chart (after the facts, so below what the rail
+       shows at first) to the top of the rail, or of the window where the
+       rail does not scroll by itself, and puts the keyboard on it. Out of
+       sight until there is a chart to go to (views.css). */
+    function linkToChart() {
+      const caption = detailsBody.querySelector(".at-figure > .at-caption");
+      if (!detailsFirst || !caption) return;
+      const link = document.createElement("button");
+      link.type = "button";
+      link.className = "link-button hub-to-chart";
+      link.title = "Go to the chart of the past year, below the facts";
+      link.textContent = "Past year";
+      link.addEventListener("click", () => {
+        const chart = detailsBody.querySelector(".hub-chart");
+        if (narrow.matches) chart.scrollIntoView();
+        else sideEl.scrollTop += chart.getBoundingClientRect().top - sideEl.getBoundingClientRect().top;
+        chart.querySelector(".hub-chart__plot").focus({ preventScroll: true });
+      });
+      caption.append(" ", link);
+    }
+
+    /* With detailsFirst: open the details at the top of the rail, in place of the hint. */
+    function openDetails() {
+      if (!detailsFirst) return;
+      detailsPanel.hidden = false;
+      hintEl.hidden = true;
+      sideEl.scrollTop = 0;
+    }
+
+    /* Where the details are far above the table (always on Drought): after
+       a click or tap on a row, a link under the record's name that goes to
+       them (not by itself, so the reader can go on down the list). rid: the
+       record's id, or null to take an earlier row's link away. */
+    function linkToDetails(rid) {
+      for (const old of tableSlot.querySelectorAll(".hub-see-details")) old.remove();
+      if (rid === null) return;
+      const button = rowButton(rid);
+      const link = document.createElement("a");
+      link.className = "hub-see-details";
+      link.href = `#${detailsTitle.id}`;
+      link.textContent = "See its details";
+      link.addEventListener("click", (event) => {
+        event.preventDefault(); // the address names the tab and the record
+        wayBack(detailsTitle, () => rowButton(rid), button.getBoundingClientRect().top);
+      });
+      button.after(link);
+    }
+
+    /* With detailsFirst: no record chosen again, so the rail shows the answer, the hint and the key. */
+    function clearChoice(pressed) { // the click on "All lakes", or null when Back or Forward came to an address with no record
+      state.selected = null;
+      state.token += 1; // a chart still loading for the old record is not drawn
+      tbl.select(null);
+      linkToDetails(null);
+      layer.select(null);
+      drawNote();
+      detailsTitle.textContent = chosenTitle;
+      if (detailsFirst) {
+        detailsPanel.hidden = true;
+        detailsBody.replaceChildren();
+        hintEl.hidden = false;
+        sideEl.scrollTop = 0;
+      } else {
+        wayBack(detailsTitle, null);
+        detailsBody.innerHTML = config.emptyDetails;
+      }
+      atlas.renumber(document);
+      followChoice(null, "clear");
+      if (!pressed) return; // takeAddress writes the address, and the focus stays where it is
+      writeAddress(); // the filters stay as they are
+      headlineTitle.focus({ preventScroll: true }); // the button that was pressed is gone
+      announce(`No ${config.noun.one} selected. The answer for all ${config.noun.many} and the map key are shown again.`);
+    }
+    const backButton = container.querySelector(".hub-back");
+    if (backButton) backButton.addEventListener("click", clearChoice);
+
+    /* Tell the plate's own parts (config.onSelect) which record is chosen now, or null. */
+    function followChoice(record, from) {
+      if (typeof config.onSelect !== "function") return;
+      try { config.onSelect(record, from); } catch (error) { console.error(`The ${id} plate's onSelect failed:`, error); }
+    }
+
+    /* Write the chosen record's details and give their title. */
+    function fillDetails(record) {
+      const token = ++state.token;
+      const title = config.details(record, detailsBody, () => token === state.token);
+      detailsTitle.textContent = title;
+      linkToChart();
+      return title;
+    }
+
     /* Select a record. from: "table", "map" or "address" (a bookmarked link). */
     function select(rid, from) {
-      if (!state.ready) { state.pending = rid; return; }
+      if (!state.ready) { // a click on the map before the table is drawn: drawTable takes it up
+        state.early = [rid, from];
+        return;
+      }
       if (rid === null || rid === undefined || rid === "") return;
       const key = String(rid);
       const record = state.byId.get(key);
       if (!record) {
+        state.selected = null;
+        tbl.select(null);
+        layer.select(null);
+        drawNote();
+        openDetails();
         detailsTitle.textContent = chosenTitle;
-        detailsBody.innerHTML = emptyHtml(`No ${config.noun.one} has the ID "${key}".`,
-          `The link may be out of date. Choose a ${config.noun.one} from the map or the table.`);
+        const known = config.whyAbsent && config.whyAbsent(key); // { title, text }, or null for an id the tab's file does not have
+        const { title, text } = known || { title: `No ${config.noun.one} has the ID "${key}".`, text: "The link may be out of date." };
+        detailsBody.innerHTML = emptyHtml(title, `${text} Choose a ${config.noun.one} from the map or the table.`.trim());
         return;
       }
       state.selected = key;
       tbl.select(key, { scroll: from !== "table" });
       layer.select(key);
-      if (from !== "map") layer.reveal(key);
+      // A choice never moves the map (detailsFirst); opening a link to a
+      // record outside the part shown does, so the page opens on it.
+      if (detailsFirst ? from === "address" && outOfSight(record) : from !== "map") layer.reveal(key);
       // Where the clicked table row is on screen now. On narrower screens
       // the details panel is above the table, so filling it pushes the
       // row down; the page is then scrolled by the same amount, so the row
-      // the visitor chose stays under their pointer. (On wide screens the
-      // column beside the map has a fixed height and nothing moves.)
+      // the visitor chose stays under their pointer. (On wide screens only
+      // the map's caption can change its height.)
       const row = from === "table" ? container.querySelector(`#${id}-table tr[data-id="${CSS.escape(key)}"]`) : null;
       const rowTop = row ? row.getBoundingClientRect().top : 0;
-      const token = ++state.token;
-      const title = config.details(record, detailsBody, () => token === state.token);
-      detailsTitle.textContent = title;
-      // Beside the map (wide screens) the column scrolls on its own: bring
-      // the chosen record's details to its top. This scrolls the column
-      // only, never the page.
-      if (sideEl.scrollHeight > sideEl.clientHeight + 1 && getComputedStyle(sideEl).overflowY !== "visible") {
-        sideEl.scrollTop = detailsPanel.offsetTop; // the column is positioned, so this is the panel's place in it
-      }
+      openDetails();
+      const title = fillDetails(record);
+      drawNote();
+      followChoice(record, from);
       if (row) {
         const moved = row.getBoundingClientRect().top - rowTop;
         if (Math.abs(moved) >= 1) window.scrollBy(0, moved);
       }
-      if (from !== "address") setAddress(id, { id: key });
-      // The Details panel is beside the map on wide screens and below it on
-      // narrow ones, so the message names the panel, not where it is.
-      if (from === "map") announce(`${title} selected. Its details are in the Details panel, and its row is marked in the table.`);
-      else if (from === "table") announce(`${title} selected. Its details are in the Details panel, and it is marked on the map.`);
-      if (!matches(record)) {
-        detailsBody.insertAdjacentHTML("afterbegin", `<p class="hub-note">This ${esc(config.noun.one)} is hidden by the current filters.</p>`);
-      }
-      if (typeof config.onSelect === "function") {
-        try { config.onSelect(record, from); } catch (error) { console.error(`The ${id} plate's onSelect failed:`, error); }
-      }
+      // At the foot of the page the rail has stopped with the table's last
+      // rows, its top above the window: bring the name and the reading in.
+      const above = detailsFirst && !narrow.matches && from !== "address" ? parseFloat(getComputedStyle(sideEl).top) - sideEl.getBoundingClientRect().top : 0;
+      if (above >= 1) window.scrollBy({ top: -above, behavior: "instant" });
+      if (from !== "address") writeAddress();
+      const unseen = unseenWords(record);
+      loadAgain();
+      // Where the details are far from the table a keyboard choice goes to them (wayBack); a click or tap gets a link there.
+      const far = !detailsFirst || narrow.matches;
+      const goes = far && from === "table" && state.keyTop !== null;
+      const link = far && from === "table" && !goes;
+      if (far) wayBack(detailsTitle, goes ? () => rowButton(key) : null, state.keyTop);
+      linkToDetails(link ? key : null);
+      if (from === "address") return;
+      const where = detailsFirst && !goes ? " Its details come right after the map." : "";
+      const marked = unseen || (from === "map" ? "Its row is marked in the table." : "It is marked on the map.");
+      const next = goes ? " The next link goes back to the table." : link ? " The next link goes to its details." : "";
+      announce(`${title} selected. ${config.reading(record)}${where} ${marked}${next}`);
     }
+
+    /* A record's name button in the table; when a filter has hidden it, the table's first one, or the words that no record matches. */
+    function rowButton(key) {
+      return tableSlot.querySelector(`.hub-row-button[data-id="${CSS.escape(key)}"]`) || tableSlot.querySelector(".hub-row-button") || tableSlot.querySelector(".hub-empty");
+    }
+    // Noted on the way down, before the table acts on the click.
+    tableSlot.addEventListener("click", (event) => { state.keyTop = keyboardTop(event); }, true);
 
     /* A record was chosen in the table, on the map or from the address: mark it everywhere. */
     function onSelect(rid, from) {
       select(rid, from || "table");
+    }
+
+    /* Draw the table, the last part of the tab; from then on a record can be chosen. */
+    function drawTable() {
+      tableSlot.innerHTML = "";
+      tbl = table(tableSlot, {
+        id: `${id}-table`,
+        caption: config.caption,
+        noun: config.noun,
+        long: !!config.longTable,
+        columns: config.columns,
+        sort: config.sort,
+        rowId: (r) => r.id,
+        total: () => state.records.length,
+        totalText: config.totalText || null,
+        onSelect: (rid) => onSelect(rid, "table"),
+        download: { name: id, date: () => state.dataDate },
+        emptyHtml: () => state.records.length
+          ? `<div class="hub-empty"><p class="hub-empty__title">No ${esc(config.noun.many)} match these filters.</p><p>${CLEAR_HERE} to see every ${esc(config.noun.one)}.</p></div>`
+          : emptyHtml(`No ${config.noun.many} are in the published data.`, "The data refresh may not have run yet. The other tabs still work."),
+      });
+      state.ready = true;
+      applyFilters();
+      view.setAttribute("aria-busy", "false");
+      takeAddress(state.pending);
+      if (state.early) select(...state.early);
+      state.early = null;
+    }
+
+    /* Ask once more for what did not load the last time: all the tab's files, or a smaller one that the drawn tab lacks. */
+    async function askAgain() {
+      if (state.failed) {
+        state.failed = false;
+        await config.reload();
+      } else if (state.ready && config.refill) await config.refill();
+    }
+    let asking = null; // an ask under way; whoever asks meanwhile waits for the same one
+    /* The visitor is back on the tab, chose a record or pressed "Try again". */
+    function loadAgain() {
+      asking ??= askAgain().finally(() => { asking = null; });
+      return asking;
+    }
+    onTryAgain(container, loadAgain);
+
+    /* True when an address asks for a filter, a search, a record or one of the plate's own choices. */
+    const asksFor = (p) => [...config.filters.map((f) => f.key), ...Object.keys(config.settings || {}), "q", "id"].some((key) => param(p, key));
+
+    /* The tab's own words about its data: the answer, the row of numbers and the notes. */
+    function showParts(parts) {
+      headlineEl.innerHTML = parts.headline || "";
+      if (summaryEl) summaryEl.innerHTML = parts.summary || "";
+      notesEl.innerHTML = parts.notes || "";
     }
 
     return {
@@ -2291,12 +3102,11 @@
         state.records = records;
         state.byId = new Map(records.map((r) => [String(r.id), r]));
         state.dataDate = dataDate;
-        headlineEl.innerHTML = parts.headline || "";
-        if (summaryEl) summaryEl.innerHTML = parts.summary || "";
-        notesEl.innerHTML = parts.notes || "";
+        showParts(parts);
         fillHeadDate(container, id, dataDate);
         if (typeof config.mapCaption === "function") atlas.caption(mapFigure, config.mapCaption(dataDate));
         keyNote.textContent = keyCfg.note ? keyCfg.note(dataDate) : "";
+        if (hintEl) hintEl.hidden = false; // after a load that failed
         // A file published before in_missouri existed cannot say which
         // records are in Missouri, so the key does not pretend to.
         flagged = records.some((r) => typeof r.in_missouri === "boolean");
@@ -2304,37 +3114,21 @@
         drawStateLine(map);
         buildFilters();
         layer = config.buildLayer(map, records, (rid) => onSelect(rid, "map"));
+        if (detailsFirst) fitRail();
         if (typeof config.afterLayer === "function") {
           try { config.afterLayer(map, layer, records, dataDate); } catch (error) { console.error(`The ${id} plate's map labels failed:`, error); }
         }
-        tableSlot.innerHTML = "";
-        tbl = table(tableSlot, {
-          id: `${id}-table`,
-          caption: config.caption,
-          noun: config.noun,
-          columns: config.columns,
-          sort: config.sort,
-          rowId: (r) => r.id,
-          total: () => state.records.length,
-          totalText: config.totalText || null,
-          onSelect: (rid) => onSelect(rid, "table"),
-          download: { name: id, date: () => state.dataDate },
-          emptyHtml: () => state.records.length
-            ? `${emptyHtml(`No ${config.noun.many} match these filters.`, `Choose "All" in a filter, clear the search, or use Clear filters to see every ${config.noun.one}.`)}`
-            : emptyHtml(`No ${config.noun.many} are in the published data.`, "The nightly data refresh may not have run yet. The other tabs still work."),
-        });
-        state.ready = true;
-        applyFilters();
-        view.setAttribute("aria-busy", "false");
-        if (state.pending) {
-          const pending = state.pending;
-          state.pending = null;
-          select(pending, "address");
-        }
+        // A table of hundreds of rows is under the map and out of view, so
+        // the map, the answer and the key are painted first.
+        if (config.longTable) {
+          applyFilters();
+          requestAnimationFrame(() => setTimeout(drawTable));
+        } else drawTable();
       },
       /* The main data file is missing: say so, and say what still works. */
       fail(html) {
         headlineEl.innerHTML = html;
+        if (hintEl) hintEl.hidden = true;
         if (summaryEl) summaryEl.innerHTML = `<p class="na">${NA}: the data could not be loaded.</p>`;
         notesEl.innerHTML = config.help ? `<p class="hub-help">${esc(config.help)}</p>` : "";
         fieldsEl.innerHTML = `<p class="help">Filters appear when the data are available.</p>`;
@@ -2344,25 +3138,40 @@
         for (const cell of keyBox.querySelectorAll("td.num")) cell.innerHTML = `<span class="na">${NA}</span>`;
         tableSlot.innerHTML = html;
         state.ready = false;
+        state.failed = true;
         view.setAttribute("aria-busy", "false");
       },
-      /* A new address (#/<tab>?id=...) for this tab. */
+      /* A smaller file came after the rest (config.refill): write the tab's words again. */
+      showParts,
+      /* The same, when it gave the records new values: draw the table and the chosen record's details again. The map, the
+         filters and the visitor's place stay. */
+      redrawRecords() {
+        const row = tableSlot.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+        tbl.setColumns(config.columns);
+        tbl.select(state.selected);
+        if (row) tableSlot.querySelector(`.hub-row-button[data-id="${CSS.escape(row)}"]`).focus({ preventScroll: true });
+        const record = state.byId.get(state.selected);
+        if (record) fillDetails(record);
+      },
+      /* A new address (#/<tab>?county=...&id=...) for this tab; kept until the data arrive. One that asks for nothing (the
+         tab's own link) does not take the place of one still waiting. */
       params(p) {
-        const rid = param(p, "id");
-        if (rid && rid !== state.selected) select(rid, "address");
+        if (state.ready) takeAddress(p);
+        else if (!state.pending || asksFor(p)) state.pending = p;
+        loadAgain();
       },
       /* The tab became visible: let the map measure itself, then put back
-         the view it had (see "Keeping the map on Missouri" above). */
+         the view it had (keepView, above). */
       shown() {
-        if (!visible()) return;
-        const before = saved;
-        map.invalidateSize({ animate: false, pan: false });
-        if (!fitted) {
-          fitMissouri();
-          fitted = true;
-          if (state.selected && layer) layer.reveal(state.selected);
-        } else if (!before || sameView(before, home)) fitMissouri();
-        else map.setView(before.center, before.zoom, { animate: false });
+        loadAgain();
+        if (!mapView.visible()) return;
+        if (detailsFirst) fitRail();
+        const firstTime = !mapView.fitted();
+        mapView.restore();
+        if (firstTime) {
+          const chosen = state.byId.get(state.selected);
+          if (chosen && layer && (!detailsFirst || outOfSight(chosen))) layer.reveal(state.selected);
+        }
         // The degree ticks are measured from the map, which had no size while hidden.
         ticks.draw();
       },
@@ -2382,6 +3191,14 @@
       else unranked++;
     }
     return { total: active.length, counts, unranked, ranked: active.length - unranked };
+  }
+
+  /* The gages whose newest flow is not from the file's date, as a sentence for
+     a caption that gives that date, or "". where: what gives each gage's own
+     date ("list", "table"). */
+  function otherDays(records, date, where) {
+    const n = isMissing(date) ? 0 : records.filter((r) => !isMissing(r.flow_date) && r.flow_date !== date).length;
+    return n ? `At ${plural(n, "gage", "gages")} the newest flow is from another day; the ${where} gives each gage's date. ` : "";
   }
 
   /* Counts of observation wells by 30-day trend. */
@@ -2503,27 +3320,16 @@
   }
 
   /*
-    The headline sentence and the row of numbers for each topic. Each tab
+    The headline sentence and the row of numbers for the topics below. Each tab
     uses these, so the same numbers always read the same. Statewide
     headlines count only records inside Missouri (in_missouri), even though
     the maps also show gages, wells and lakes in neighboring states.
     Each returns { lead, items } for statRow (or null when the data are missing).
-    summaryItems.<topic>() gives the same items without values, for the
+    summaryItems.drought() gives the same items without values, for the
     loading placeholder, so the placeholder has the finished row's shape.
     Streamflow and groundwater have no row of numbers: their counts by
     class are in the map key, beside the map.
   */
-  const lakeItems = (group, keys) => [
-    { label: "Latest", value: group ? percent(group.pct_full) : undefined, note: group ? dateText(group.as_of) : true },
-    ...keys.map((k) => {
-      const lb = LOOKBACKS.find((l) => l.key === k);
-      return { label: lb.label, value: group ? percent(group[`lb_${k}`]) : undefined, note: group ? dateText(lookbackDate(group.as_of, lb)) : true };
-    }),
-    { label: "Lakes counted", value: !group ? undefined : isMissing(group.lakes_counted) ? NA : `${group.lakes_counted} of ${group.lakes_total}` },
-  ];
-  // Wells with no 30-day trend are counted on their own, apart from the
-  // rising, steady and falling wells the headline is about.
-  const NO_TREND_LABEL = "No 30-day trend (not enough data)";
   const fourWeekSpan = (date) => `${shortDate(daysBefore(date, 28), date)} to ${shortDate(date, date)}`;
   const droughtItems = (counties, state) => [
     { label: "Missouri's area in D1 to D4", value: state ? percent(state.latest.value) : undefined, note: state ? dateText(state.latest.date) : true },
@@ -2535,31 +3341,10 @@
     { label: "Counties better", value: !counties ? undefined : isMissing(counties.better) ? NA : String(counties.better), note: counties ? `index down, ${fourWeekSpan(counties.mapDate)}` : true, width: 2 },
   ];
   const summaryItems = {
-    lakes: (keys = ["1wk", "1mo", "1yr"]) => lakeItems(null, keys),
-    streamflow: () => [],
-    groundwater: () => [],
     drought: () => droughtItems(null, null),
   };
 
   const summaries = {
-    /*
-      Lakes, from lake_groups.json: the "Lakes in Missouri" group
-      (missouri_only, lakes whose dam is inside the state), or, in a file
-      published before that group existed, the first Statewide group,
-      named as it is ("Corps lakes in and near Missouri").
-      keys: which lookbacks to show.
-    */
-    lakes(groupsFile, keys = ["1wk", "1mo", "1yr"]) {
-      const all = (groupsFile && groupsFile.data) || [];
-      const group = all.find((g) => g && g.group_id === "missouri_only") || all.find((g) => g && g.group_type === "Statewide");
-      if (!group) return null;
-      const name = group.group_name || "Lakes in Missouri";
-      return {
-        group,
-        lead: isMissing(group.pct_full) ? `${name}: percent full ${NA}.` : `${name} are ${percent(group.pct_full)} full.`,
-        items: lakeItems(group, keys),
-      };
-    },
     /* Streamflow: active gages in Missouri by flow condition. */
     streamflow(gageFile) {
       if (!gageFile || !Array.isArray(gageFile.features)) return null;
@@ -2616,15 +3401,15 @@
   };
 
   window.HubUI = {
-    NA, isMissing, number, percent, withUnit, signed, dateText, longDate, daysBefore, plural, textHtml, ordinal, statusHtml, LOOKBACKS,
-    lookbackDate, shortDate, lookbackHeader, lookbackStats, token,
-    load, fileDate, fileSource, announce, setAddress, param,
+    NA, isMissing, number, percent, withUnit, signed, dateText, longDate, daysBefore, plural, textHtml, ordinal, rankWords, statusHtml, statusNow, CURRENT_DAYS, LOOKBACKS,
+    lookbackDate, readLately, shortDate, stopWhen, lookbackHeader, token,
+    load, loadOrWhy, whyWords, onTryAgain, noChartHtml, fileDate, fileSource, announce, setAddress, wroteAddress, param,
     symbol, swatch, legend, lakeScale, lakeGlyph, flowScale, trendScale, droughtScale,
-    headHtml, fillHeadDate, mapKey, fillMapKey, frameTicks, mapLabel, drawStateLine, popupHtml,
-    asOf, statRow, summaryLoading, facts, loadingHtml, emptyHtml,
+    headHtml, fillHeadDate, mapKey, fillMapKey, frameTicks, mapLabel, drawStateLine, popupHtml, setCard, wayBack, keyboardTop,
+    asOf, statRow, facts, loadingHtml, emptyHtml,
     table, csvCell, filterSelect, searchBox, lineChart, bandChart,
-    makeMap, pointLayer, areaLayer, explorer, MISSOURI,
-    flowCounts, trendCounts, countyDrought, droughtStatewide, droughtCounties, countiesText, inMissouri,
+    makeMap, keepView, pointLayer, areaLayer, explorer, MISSOURI,
+    flowCounts, otherDays, trendCounts, withTrendsOfNow, countyDrought, droughtStatewide, droughtCounties, countiesText, inMissouri,
     summaries, summaryItems, NO_TREND_LABEL,
   };
   // The shell lists the building blocks as Hub.ui.

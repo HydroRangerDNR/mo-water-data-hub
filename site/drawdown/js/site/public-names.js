@@ -8,7 +8,8 @@ const SWAPS = [
   [new RegExp(PERSON + "county workbook", "g"), "the DNR county workbook"],
   [new RegExp(PERSON + "county values?", "g"), "the DNR county workbook's value"],
   [new RegExp(PERSON + "(evidence )?scale", "g"), "the DNR county workbook's $1scale"],
-  [new RegExp(PERSON + "(codes|own value|central value|row|note|Methods sheet)", "g"), "the DNR county workbook's $1"]
+  [new RegExp(PERSON + "(codes|own value|central value|row|note|Methods sheet)", "g"), "the DNR county workbook's $1"],
+  [/\b(St\. Louis city) County\b/g, "$1"]          // the engine puts "County" after every name; this one is a city of its own
 ];
 /** The same text with public names. A swap at the start of a sentence gets a capital letter. */
 export function publicWords(text) {

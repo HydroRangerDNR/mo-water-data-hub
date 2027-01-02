@@ -1,11 +1,13 @@
 // One drawdown site result as a "run" for the review packet and the run receipt (ARCHITECTURE.md, section 7.3):
 //   { kind: "drawdown", title, made, engine_version, values_version, inputs, results, data_dates, sources, labels }
-// and the way back: the Plate 8 address that puts a run's inputs on the site screen again.
+// and the way back: the Drawdown address that puts a run's inputs on the site screen again.
 // Plain functions of the store's state, with no page work, so the same rules run in the browser and in a test.
 // Only key results go in, never whole grids or every well, so the receipt link stays short.
 // Owner: survey-packet.
 import { ENGINE_VERSION } from "../../engine/version.js";
+import { countyName } from "../../engine/names.js";
 import { disagreementItems } from "../../../packet/recheck.js";
+import { lowTName } from "../site/lead.js";
 
 const PRECISION = 6;   // significant figures kept for numbers that are not shown in full (the packet shows 3)
 
@@ -41,8 +43,8 @@ export function inputsOf(scenario, checkMile) {
 }
 
 // ---- results -----------------------------------------------------------------------------------------------------
-/** Feet to three significant figures with commas, for a sentence. */
-const feetWords = (v) => (+v.toPrecision(3)).toLocaleString("en-US");
+/** Feet to three significant figures with commas, for a sentence. A drop too small to measure is never written as 0. */
+const feetWords = (v) => (v < 0.01 ? "less than 0.01" : (+v.toPrecision(3)).toLocaleString("en-US"));
 /**
  * The county lead in words, or null: the same test as js/site/lead.js leadOf (a county workbook row, no values typed
  * by the reader, and a central value with its range), so the record leads with what the screen leads with.
@@ -51,8 +53,9 @@ function leadWords(result) {
   const m = result.mgs_method, c = m?.central, w = m?.worst;
   if (m?.values_used?.source !== "county_workbook" || result.values?.evidence?.typed?.length) return null;
   if (![c?.drop_ft_at_check, c?.range?.low_ft, c?.range?.high_ft, c?.at_mi].every(Number.isFinite)) return null;
-  const worst = Number.isFinite(w?.drop_ft_at_check) ? ` The worst case (low T) is ${feetWords(w.drop_ft_at_check)} feet.` : "";
-  return `Water drops ${feetWords(c.drop_ft_at_check)} feet ${mileWords(c.at_mi)} away by the DNR county workbook's central value, with a range of ${feetWords(c.range.low_ft)} to ${feetWords(c.range.high_ft)} feet.${worst}`;
+  const { low_ft: low, high_ft: high } = c.range, range = high < 0.01 ? "under 0.01" : `of ${feetWords(low)} to ${feetWords(high)}`;
+  const worst = Number.isFinite(w?.drop_ft_at_check) ? ` The ${lowTName(m).replace(/^./, (c) => c.toLowerCase())} is ${feetWords(w.drop_ft_at_check)} feet.` : "";
+  return `Water drops ${feetWords(c.drop_ft_at_check)} feet ${mileWords(c.at_mi)} away by the DNR county workbook's central value, with a range ${range} feet.${worst}`;
 }
 
 /**
@@ -69,10 +72,10 @@ export function resultsOf(result) {
     return { results, labels };
   }
   const h = result.headline ?? {}, well = result.well ?? {}, m = result.mgs_method;
-  // Where a DNR county workbook row fits, Plate 8 leads with its central value and shows the statewide map as the
+  // Where a DNR county workbook row fits, Drawdown leads with its central value and shows the statewide map as the
   // second answer (DEC-85, js/site/lead.js leadOf); the record keeps the same order and says which answer is which.
   const lead = leadWords(result);
-  if (lead) put("lead", "Answer Plate 8 leads with: the DNR county workbook's central value", lead);
+  if (lead) put("lead", "Answer the tool leads with: the DNR county workbook's central value", lead);
   put("answer", lead ? "Statewide map answer, in words (the second answer here)" : "Answer, in words", text(h.answer));
   put("range", lead ? "Statewide map: likely range, in words" : "Likely range, in words", text(h.range));
   put("aquifer", "Aquifer the well draws from", text(well.group_name));
@@ -87,9 +90,9 @@ export function resultsOf(result) {
     put("workbook_row", "County workbook row", text(m.values_used?.row_key));
     put("rating", "Evidence rating (1 is strongest, 5 weakest)", num(m.rating?.value));
     put("rating_words", "Evidence rating, in words", text(m.rating?.words));
-    put("worst_T", "Worst case (low T): transmissivity (square feet a day)", num(m.worst?.T));
-    put("worst_S", "Worst case (low T): storage coefficient", num(m.worst?.S));
-    put("worst_ft", "Worst case (low T): drop at the reading distance (feet)", num(m.worst?.drop_ft_at_check));
+    put("worst_T", `${lowTName(m)}: transmissivity (square feet a day)`, num(m.worst?.T));
+    put("worst_S", `${lowTName(m)}: storage coefficient`, num(m.worst?.S));
+    put("worst_ft", `${lowTName(m)}: drop at the reading distance (feet)`, num(m.worst?.drop_ft_at_check));
     put("central_T", "Central value: transmissivity (square feet a day)", num(m.central?.T));
     put("central_S", "Central value: storage coefficient", num(m.central?.S));
     put("central_ft", "Central value: drop at the reading distance (feet)", num(m.central?.drop_ft_at_check));
@@ -155,7 +158,7 @@ export function sourcesOf(result, { methods = null } = {}) {
     if (level?.name) add(`${level.name} observation well (${level.id ?? "id not available"}), drought water level`, level.link);
   }
   for (const w of m?.nearby_pumping?.available ? m.nearby_pumping.wells ?? [] : []) add(w.source, w.link, "Public pumping rates");
-  if (methods) add("Methods and math for Plate 8, Drawdown (docs/METHODS_DRAWDOWN.md)", methods);
+  if (methods) add("Methods and math for Drawdown (docs/METHODS_DRAWDOWN.md)", methods);
   return list;
 }
 
@@ -163,7 +166,7 @@ export function sourcesOf(result, { methods = null } = {}) {
 export function titleOf(result, scenario) {
   const lat = exact(scenario?.lat), lon = exact(scenario?.lon), county = text(result?.place?.county);
   const where = lat !== null && lon !== null ? `${lat}, ${lon}` : "Place not available";
-  return county ? `${where}, ${/\bcity$/i.test(county) ? county : `${county} County`}` : where;
+  return county ? `${where}, ${countyName(county)}` : where;
 }
 
 /** An ISO date and time to the second: "2026-12-31T05:40:12Z". */
@@ -191,7 +194,7 @@ export function drawdownRun(state, { made = new Date(), methods = null } = {}) {
   };
 }
 
-// ---- the way back: a run's inputs as a Plate 8 address ---------------------------------------------------------------
+// ---- the way back: a run's inputs as a Drawdown address ---------------------------------------------------------------
 // The tool's own short address names (js/store.js NUMBERS and readAddress; ARCHITECTURE.md section 7.2). The store
 // reads them with its usual rules, so a value from a receipt is checked the same way as a typed one.
 const SHORT = { rate_gpd: "rate", days: "days", depth_ft: "depth", casing_ft: "casing", bedrock_ft: "bedrock", limit_ft: "limit", radius_mi: "radius", T_override: "t", S_override: "s", leakance_override: "leak" };

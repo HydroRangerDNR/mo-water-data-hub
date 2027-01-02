@@ -65,8 +65,8 @@ class Disclaimers(helpers.CheckCase):
 
     def test_binding_without_draft(self):
         self.replace("site/index.html", '<span class="at-draft">Draft</span>', "")
-        # The plate index in the header still has "8 Drawdown Draft"; take that tag away too.
-        self.replace("site/index.html", "8 Drawdown <span>Draft</span>", "8 Drawdown")
+        # The plate index in the header still has "Drawdown Draft"; take that tag away too.
+        self.replace("site/index.html", ">Drawdown <span>Draft</span>", ">Drawdown")
         self.assertAnswer("disclaimers", "FAIL", contains=["the binding (<header>) has no Draft label"])
 
     def test_footer_without_draft(self):

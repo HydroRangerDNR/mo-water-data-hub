@@ -1,5 +1,5 @@
 // Can one well make the amount, and if not, how many wells would it take? Two kinds of proof are used: the formula, and what wells nearby already make.
-import { GROUPS, LOOSE_GROUPS, groupOf } from "./names.js";
+import { GROUPS, LOOSE_GROUPS, groupOf, withCommas } from "./names.js";
 import { makeField, fieldDropsForDraws, reachNeeded, dropAt } from "./drawdown.js";
 import { makeMixedField, mixedDrops, linesWithBed, MIDDLE_BED } from "./riverbed.js";
 import { largeDiameterDrop } from "./pumpingwell.js";
@@ -14,7 +14,7 @@ const SPACING_FT = { sand: 500, rock: 1320 };
 const CAN_USE = 1 / 2, MAY_USE = 2 / 3;      // rock: share of the water standing in the hole. In 2,242 public rock wells the pump sits at 36 percent of it (middle well)
 const SAND = { efficiency: 0.8, usable: 2 / 3 };      // sand: share of the drop that is the aquifer's own, and share of the standing water that can be used. data/value_sources.json carries the fitted rule
 const LISTED_WITHIN_MI = 5;
-const feet = (v) => Math.round(v).toLocaleString("en-US");
+const feet = (v) => withCommas(Math.round(v)), DECIMALS = [0, 1, 2].map((n) => new Intl.NumberFormat("en-US", { maximumFractionDigits: n }));
 const WATER = "water in the hole", RECORD = "no well on record has made that much";
 const KIND = { domestic: "home well", high_yield: "high-yield well", public_supply: "public well", observation: "observation well", multi_family: "shared home well", other: "well" };
 
@@ -33,7 +33,7 @@ const wellText = (w) => `a ${KIND[w.kind] ?? "well"} ${farText(w.dist_mi)}`;
 
 /** Two amounts in words, with enough digits that a reader can see which is larger. */
 function roughPair(a, b) {
-  const say = (v, n) => (v < 1 ? (v < 0.1 ? "under 0.1" : v.toFixed(1)) : v < 10 ? String(+v.toFixed(1)) : v >= 100 && n === 0 ? Math.round(+v.toPrecision(3)).toLocaleString("en-US") : v.toLocaleString("en-US", { maximumFractionDigits: n }));
+  const say = (v, n) => (v < 1 ? (v < 0.1 ? "under 0.1" : v.toFixed(1)) : v < 10 ? String(+v.toFixed(1)) : v >= 100 && n === 0 ? withCommas(Math.round(+v.toPrecision(3))) : DECIMALS[n].format(v));
   for (let n = 0; n < 3; n++) if (say(a, n) !== say(b, n) || a === b) return [n === 0 && a >= 0.5 ? feet(a) : say(a, n), say(b, n)];
   return [say(a, 2), say(b, 2)];
 }

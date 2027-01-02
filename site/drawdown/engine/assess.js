@@ -1,14 +1,14 @@
 // Turns a place and a well into the full answer. This is the one function the screens and the report call.
 // No page access and no network: `site` comes from loadSite().
 import { columnAt, sectionAt } from "./column.js";
-import { UNITS, WORKBOOK_FIRST, feetText } from "./names.js";
+import { UNITS, WORKBOOK_FIRST, feetText, withCommas } from "./names.js";
 import { ENGINE_VERSION } from "./version.js";
 import { feetFrom } from "./site.js";
 import { GROUPS, LOOSE_GROUPS, groupOf, groupName, chooseMethod, boundariesFor, nearFault, workbookRow, settingOf, prepareCounty, countyMethod } from "./method.js";
 import { valuesFor } from "./values.js";
 import { unitForDepth, noAquiferText, openHole, restingLevel, UNCONFINED_SAND } from "./pumpedwell.js";
 import { prepareWell, capacityOf, wellsFor, listedNearby, layoutOf, ringBearing, suggestRate, MOST_WELLS } from "./capacity.js";
-import { makeDraws, percentile, sensitivity } from "./ensemble.js";
+import { makeDraws, percentile, sortRows } from "./ensemble.js";
 import { makeMixedField, mixedDrops, linesWithBed, RIVERBED, RIVERBED_CHECK, MIDDLE_BED } from "./riverbed.js";
 import { dropAt } from "./drawdown.js";
 import { thinnedDrop } from "./thinning.js";
@@ -26,8 +26,9 @@ const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const behind = new WeakMap();               // result -> what dropsOnDay needs
 const lastPlaced = new WeakMap();           // site -> where its neighbors stand against the river and the valley walls
 const lastRun = new WeakMap();              // site -> the last set of drops, so moving the rate alone is fast
+const lastWell = new WeakMap();             // site -> the last well made ready (capacity.js prepareWell), which does not depend on the rate
 
-const whole = (v) => Math.round(v).toLocaleString("en-US");
+const whole = (v) => withCommas(Math.round(v));
 const tidy = (v) => (Math.abs(v) < 1e-6 ? 0 : +v.toPrecision(6));      // under a millionth of a foot is round-off, not a drop
 const three = (r) => r && { p10: tidy(r.p10), p50: tidy(r.p50), p90: tidy(r.p90) };
 const digits = (v) => +v.toPrecision(6), threeValues = (r) => r && { p10: digits(r.p10), p50: digits(r.p50), p90: digits(r.p90) };      // for T, S and leakance, where tiny numbers are real
@@ -76,12 +77,14 @@ const metaOf = (site) => ({ engine_version: ENGINE_VERSION, values_version: site
 /**
  * Rows of drops per draw, sorted, for a set of points. own = the new pumping at 1 gallon a minute in all, shared equally by the wells of the layout; rest = the other
  * pumping wells at their rates. Inside a field, water is read half a spacing from the nearest well.
+ * Many wells on record stand at one spot (the middle of a survey section), so each spot is worked out once; row = which row of drops each point reads.
  */
 function runDraws({ points, lines, draws, days, others, layout, onlyBed = null }) {
-  const at = { receptors: points, lines, draws, lastDay: days, onlyBed }, n = draws.length, mixed = makeMixedField({ wells: ownWells(layout, 1), ...at, minRadiusFt: nearestRead(layout) }), own = mixedDrops(mixed, days);
+  const rows = new Map(), spots = [], row = points.map((p) => { const spot = `${p.x},${p.y}`; if (!rows.has(spot)) { rows.set(spot, spots.length); spots.push(p); } return rows.get(spot); });
+  const at = { receptors: spots, lines, draws, lastDay: days, onlyBed }, n = draws.length, mixed = makeMixedField({ wells: ownWells(layout, 1), ...at, minRadiusFt: nearestRead(layout) }), own = mixedDrops(mixed, days);
   const rest = others.length ? mixedDrops(makeMixedField({ wells: [{ x: 0, y: 0, gpm: 0 }, ...others], ...at }), days) : null;
-  if (!rest) for (let i = 0; i < points.length; i++) own.subarray(i * n, (i + 1) * n).sort();
-  return { own, rest, sides: mixed.sides, nDraws: n, notes: mixed.notes };
+  if (!rest) sortRows(own, spots.length, n);
+  return { own, rest, row, sides: row.map((k) => mixed.sides[k]), nDraws: n, notes: mixed.notes };
 }
 /** The wells of the new pumping, sharing an amount. */
 const ownWells = (layout, gpm) => (layout ? layout.wells.map((w) => ({ ...w, gpm: gpm / layout.count })) : [{ x: 0, y: 0, gpm }]);
@@ -98,9 +101,9 @@ function riverStates(kept, { lines, draws, days, others, layout }, gpm, real, at
 
 /** Rising list of total drops at one point for a pumping rate, before thinning. */
 function totalsAt(run, i, gpm) {
-  const own = run.own.subarray(i * run.nDraws, (i + 1) * run.nDraws);
+  const from = run.row[i] * run.nDraws, own = run.own.subarray(from, from + run.nDraws);
   if (!run.rest) return { row: own, times: gpm };
-  const rest = run.rest.subarray(i * run.nDraws, (i + 1) * run.nDraws);
+  const rest = run.rest.subarray(from, from + run.nDraws);
   return { row: Float64Array.from(own, (v, d) => v * gpm + rest[d]).sort(), times: 1 };
 }
 
@@ -182,7 +185,7 @@ export function assess(input, site) {
   const placedKey = JSON.stringify([group, lines, scenario.radius_mi]), placedNow = lastPlaced.get(site)?.key === placedKey ? lastPlaced.get(site).placed : placeNeighbors(site, group, lines, reached); lastPlaced.set(site, { key: placedKey, placed: placedNow });
 
   // 4. The well itself: the formula, and what wells nearby already make. When one well is not enough, the drop is for a field of them: a line in sand, a block in rock.
-  const bearing = ringBearing(lines), listed = listedNearby(reached.map((w, i) => ({ ...w, side: placedNow[i].side })), scenario.depth_ft), prepared = prepareWell({ days, group, values, open, depth: scenario.depth_ft, level: level.ft, boundaries: lines, others, thickness, listed, sandRule: values.sand_rule });
+  const bearing = ringBearing(lines), listed = listedNearby(reached.map((w, i) => ({ ...w, side: placedNow[i].side })), scenario.depth_ft), prepared = wellOnce(site, { days, group, values, open, depth: scenario.depth_ft, level: level.ft, boundaries: lines, others, thickness, listed, sandRule: values.sand_rule });
   const capacity = capacityOf(prepared, gpm), suggest = suggestRate(capacity), possible = capacity.wells_needed !== null, layout = capacity.wells_needed > 1 ? layoutOf(capacity.wells_needed, prepared.plan) : null;
   const reachable = Math.min(layer.bot_ft, scenario.depth_ft);
   const known = { scenario, adjusted, well: { unit, unit_name: layer.name, group, group_name: pumpedName, open_from_ft: open.from, open_to_ft: Math.round(open.to), casing_known: open.known, casing_note: open.note, map_note: open.map_note, aquifer_top_ft: open.top, aquifer_bot_ft: open.bottom, reach_pct: Math.min(100, Math.max(1, Math.round(100 * openFeet(column, group, open.from, reachable, scenario.depth_ft) / groupFeet(column, group)))),
@@ -273,19 +276,57 @@ export function assess(input, site) {
   }
   const swings = spans({ wells: [...ownWells(layout, gpm), ...others], minRadiusFt: nearestRead(layout), point: along(READ_MI), day: days, lines, values, middle, river, real, best: ranges[RING_MI.indexOf(READ_MI)].full50 });
   const mgs_method = countyBlock({ kept, site, group, method, values, leaky, lines, layout, others, days, read_mi, along, reached, neighbors, gpm, real, check, placedKey });
-  const closest = closestBlock(neighbors, counts, left, scenario.limit_ft), peak = peakBlock(kept, film, along(read_mi), read_mi, days, check);
+  const closest = closestBlock(neighbors, counts, left, scenario.limit_ft);
 
   // 8. Words: headline, guardrails, cautions, notes.
   const checks = checkList({ adjusted, capacity, thickness, cap, rings, lines, run, bounds, leaky, column, group, level, open, left, saline }), cautions = cautionList({ adjusted, site, column, group, unit, values, thickness, saline, cell, workbook, capacity, place, states, fault, faultDrop: compare.find((c) => c.id === "fault_wall")?.p50, mileDrop: compare[0].p50 });
-  const result = { ok: true, problems: [], meta: metaOf(site), place, column, section: sectionAt(site, 90, { bedrock_ft: scenario.bedrock_ft }), ...known,
-    method: { ...known.method, river_states: states }, rings, profile, neighbors, counts, solve, stream, workbook, compare, checks, cautions, default_check_mi, second_answer: second, closest, peak, fault: fault && { name: fault.name, dist_mi: fault.dist_mi, drop_1mi: faultDropOf(compare) }, range_driver: driverOf(swings, values.evidence.typed), headline: headline({ days, read_mi, check, near: rings[0], capacity, counts, radius_mi: scenario.radius_mi, lines, second, fixedNote: values.every_value_typed ? (river ? "The values are all yours, so the only range left is the state of the riverbed." : values.range_note) : null }),
+  const result = { ok: true, problems: [], meta: metaOf(site), place, column, section: null, ...known,
+    method: { ...known.method, river_states: states }, rings, profile, neighbors, counts, solve, stream, workbook, compare, checks, cautions, default_check_mi, second_answer: second, closest, peak: null, fault: fault && { name: fault.name, dist_mi: fault.dist_mi, drop_1mi: faultDropOf(compare) }, range_driver: driverOf(swings, values.evidence.typed), headline: headline({ days, read_mi, check, near: rings[0], capacity, counts, radius_mi: scenario.radius_mi, lines, second, fixedNote: values.every_value_typed ? (river ? "The values are all yours, so the only range left is the state of the riverbed." : values.range_note) : null }),
     notes: noteIds({ column, group, unit, leaky, lines, stream, thickness, workbook }), sensitivity: swings, mgs_method };
-  // The time chart (result.time) is built the first time it is read, by the time player or the report, not on every
-  // result: it is about half the work of a new number of days, and section 7.4 and the packet never read it.
-  let time = null;
-  Object.defineProperty(result, "time", { enumerable: true, configurable: true, get: () => (time ??= timeBlock(filmNow, film, days)), set: (value) => { time = value; } });
+  // Three parts that few screens read are built the first time they are read, not on every result: the time chart (about
+  // half the work of a new number of days), the drop after the pump stops, and the rock section. Each keeps the film this
+  // answer was made with, so a part read late is still this answer's own.
+  const filmHere = { film: kept.film, filmId: kept.filmId, peaks: (kept.peaks ??= {}) };
+  whenRead(result, "time", () => timeBlock(filmNow, film, days));
+  whenRead(result, "peak", () => peakBlock(filmHere, film, along(read_mi), read_mi, days, check));
+  whenRead(result, "section", () => sectionAt(site, 90, { bedrock_ft: scenario.bedrock_ft }));
   behind.set(result, film);
   return result;
+}
+
+/** The parts of a result that are worked out when they are first read. A copy of a result (between a worker and the page) cannot hold them. */
+const WHEN_READ = ["time", "peak", "section"];
+/** A result as plain values, ready to be copied. Nothing is worked out for it: the parts above are null. */
+export function toCopy(result) {
+  return Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(result)).map(([name, part]) => [name, "value" in part ? part.value : null]));
+}
+const filmDay = new WeakMap();              // copied result -> { day, drops }: dropsOnDay for the one day that came with it
+/**
+ * A copied result, whole again at its place: a part that was not copied is worked out here the first time it is read.
+ * film = { day, drops }: what dropsOnDay gave for the day on the screen, when it was worked out with the result.
+ */
+export function fromCopy(copy, site, film = null) {
+  if (film) filmDay.set(copy, film);
+  if (copy.ok) for (const name of WHEN_READ) if (copy[name] === null) whenRead(copy, name, () => runAgain(copy, site)[name]);
+  return copy;
+}
+const ranAgain = new WeakMap();             // copied result -> the same answer, worked out here
+function runAgain(copy, site) {
+  if (!ranAgain.has(copy)) ranAgain.set(copy, assess(copy.scenario, site));
+  return ranAgain.get(copy);
+}
+
+/** Gives the result a part that is worked out the first time it is read, then kept. */
+function whenRead(result, name, make) {
+  let made = null;
+  Object.defineProperty(result, name, { enumerable: true, configurable: true, get: () => (made ??= make()), set: (value) => { made = value; } });
+}
+
+/** The well made ready for its capacity. It does not depend on the rate, so a step of the rate alone reads the last one. */
+function wellOnce(site, asked) {
+  const key = JSON.stringify(asked);
+  if (lastWell.get(site)?.key !== key) lastWell.set(site, { key, well: prepareWell(asked) });
+  return lastWell.get(site).well;
 }
 
 /**
@@ -356,7 +397,7 @@ const AFTER = [0.05, 0.15, 0.3, 0.5, 0.75, 1];      // days looked at after the 
 
 /** The largest middle drop at the reading distance, up to twice the pumping time. Far from the well it can come after the pump stops. */
 function peakBlock(kept, { times, real }, point, at_mi, days, check) {
-  kept.peaks ??= {}; const id = `${kept.filmId}/${at_mi}`;
+  const id = `${kept.filmId}/${at_mi}`;
   if (!kept.peaks[id]) {
     const one = makeFilm({ ...kept.film, points: [point] }), tried = new Map(); one.wells = kept.film.wells;
     const at = (after) => { const day = Math.round(days + after); if (!tried.has(day)) tried.set(day, middleOnDay(one, day)[0]); return tried.get(day); }, end = at(0);
@@ -437,7 +478,8 @@ function timeBlock({ film, points }, { times, real }, days) {
  */
 export function dropsOnDay(result, site, day) {
   if (!result.ok) return { neighbors: [], profile: { mi: [], p50: [] }, rings: [], inside_well_ft: null };
-  if (!behind.has(result)) behind.set(result, behind.get(assess(result.scenario, site)));
+  if (filmDay.get(result)?.day === day) return filmDay.get(result).drops;
+  if (!behind.has(result)) behind.set(result, behind.get(runAgain(result, site)));
   const { film, middle, times, real, inside, ids } = behind.get(result), drops = frame(film, day).map((v) => real(v * times)), n = RING_MI.length;
   return { neighbors: ids.map(([id, i]) => ({ id, p50: drops[i] })), profile: { mi: PROFILE_MI, p50: Array.from(drops.subarray(n, n + PROFILE_MI.length)) }, rings: RING_MI.map((mi, i) => ({ mi, p50: drops[i] })),
     inside_well_ft: Math.min(inside * wellShare(film, middle, day), Math.max(inside, 0)) };

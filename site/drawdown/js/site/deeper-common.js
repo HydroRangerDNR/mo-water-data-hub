@@ -1,5 +1,5 @@
-// Small parts the four longer questions share: the numbered figure caption, the "not available" sentence, the colors of the
-// drawings and river names inside a sentence. The figure numbers ("Figure 8.8.") are filled in by deeper.js, which counts the
+// Small parts the longer questions share: the numbered figure caption, the "not available" sentence, the colors of the
+// drawings and river names inside a sentence. The figure numbers ("Figure 5.") are filled in by deeper.js, which counts the
 // figures of the whole site screen in reading order, so each question only marks where its number goes.
 
 /** A figure caption in the atlas look: the number in bold (deeper.js writes it), then the words. */

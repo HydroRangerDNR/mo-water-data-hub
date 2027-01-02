@@ -60,9 +60,29 @@ export function placeNames(spots, styles, solid, grid, { small = false, avoid = 
 
 /** The names as SVG text, each line centered on its box. Stand pixels, before the cut shifts them. */
 export function svgNames(names) {
-  return names.map((n) => `<text class="ul${n.size >= SIZE.big ? " big" : ""}" x="${n.x.toFixed(1)}" text-anchor="middle" style="font-size:${n.size}px;font-weight:${n.weight}" opacity="${(n.alpha ?? 1).toFixed(2)}">`
+  return names.map((n) => `<text class="ul${n.size >= SIZE.big ? " big" : ""}" x="${n.x.toFixed(1)}" text-anchor="middle" style="font-size:${n.size}px;font-weight:${n.weight}">`
     + n.text.map((t, k) => `<tspan x="${n.x.toFixed(1)}" y="${(n.y + (k - (n.text.length - 1) / 2) * n.size * 1.15 + n.size * 0.36).toFixed(1)}">${safe(t)}</tspan>`).join("") + "</text>").join("");
 }
+
+const GLIDE = 0.5, FADE = 0.2, FAR = 90;          // share of the way a name goes each frame, how fast it fades in, and the step in pixels too long to glide
+/**
+ * Names glide to their new places as the cut moves, and fade in where they are new. Every name already has its place at the
+ * end (x, y); dx, dy and alpha say how far from it, and how faint, it is drawn until then.
+ *   start(names, before, still)   sets the names off from where the same names are drawn now; still = true puts them in place at once
+ *   step(names)            one frame of the way; true while any is still under way
+ */
+export const glide = {
+  start(names, before, still) {
+    const was = new Map(before.map((n) => [n.i, n]));
+    if (still) { for (const n of names) Object.assign(n, { dx: 0, dy: 0, alpha: 1 }); return; }
+    for (const n of names) { const old = was.get(n.i), dx = old ? old.x + old.dx - n.x : Infinity, dy = old ? old.y + old.dy - n.y : Infinity, near = Math.hypot(dx, dy) <= FAR; Object.assign(n, near ? { dx, dy, alpha: old.alpha } : { dx: 0, dy: 0, alpha: 0.35 - FADE }); }
+  },
+  step(names) {
+    let moving = false;
+    for (const n of names) { if (Math.hypot(n.dx, n.dy) > 0.6) { n.dx *= 1 - GLIDE; n.dy *= 1 - GLIDE; moving = true; } else n.dx = n.dy = 0; n.alpha = Math.min(1, n.alpha + FADE); if (n.alpha < 1) moving = true; }
+    return moving;
+  }
+};
 
 /**
  * Where a town's dot and name go. The name stands right of the dot, or left of it near the east edge and on the Mississippi;

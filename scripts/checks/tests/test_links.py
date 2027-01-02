@@ -57,11 +57,14 @@ class Links(helpers.CheckCase):
         self.assertAnswer("links", "PASS")
 
     def test_plate_named_differently_on_the_spine(self):
-        self.replace("site/drawdown/index.html", "7 Site survey</a>", "7 Survey</a>")
-        self.assertAnswer("links", "FAIL", contains=["the hub index has ('7 Site survey'", "the Plate 8 spine has ('7 Survey'"])
+        self.replace("site/drawdown/index.html", "Site survey</a>", "Survey</a>")
+        self.assertAnswer("links", "FAIL", contains=["the hub index has ('Site survey'", "the Plate 8 spine has ('Survey'"])
+        # A number in front of a name is no difference: both lists are compared by name.
+        self.replace("site/drawdown/index.html", ">Survey</a>", '><span class="no">7</span> Site survey</a>')
+        self.assertAnswer("links", "PASS")
 
     def test_plate_missing_from_the_spine(self):
-        self.replace("site/drawdown/index.html", '<a href="../index.html#/survey">7 Site survey</a>', "")
+        self.replace("site/drawdown/index.html", '<a href="../index.html#/survey">Site survey</a>', "")
         self.assertAnswer("links", "FAIL", contains=["plate 2 of the lists differs"])
 
     def test_plate_pointing_somewhere_else(self):
@@ -69,7 +72,7 @@ class Links(helpers.CheckCase):
         self.assertAnswer("links", "FAIL", contains=["site/index.html#/about"])
 
     def test_spine_missing(self):
-        self.replace("site/drawdown/index.html", '<a href="../index.html#/overview">1 Overview</a>', '<a href="../index.html">Hub</a>')
+        self.replace("site/drawdown/index.html", '<a href="../index.html#/overview">Overview</a>', '<a href="../index.html">Hub</a>')
         self.assertAnswer("links", "FAIL", contains=["no plate spine"])
 
     def test_lychee_missing_on_ci(self):

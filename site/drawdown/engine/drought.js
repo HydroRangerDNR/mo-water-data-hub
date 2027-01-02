@@ -48,7 +48,7 @@
 //   Published precedent for estimating a pump intake that well records do not hold: Pauloo and others (2020),
 //   Environmental Research Letters 15, 044010 (https://doi.org/10.1088/1748-9326/ab6f10).
 import { aquiferKey, isNorth } from "./normal.js";
-import { groupOf } from "./names.js";
+import { groupOf, withCommas } from "./names.js";
 import { milesBetween } from "./site.js";
 
 export const LEVELS_PATH = "data/drought/levels.json";
@@ -284,7 +284,7 @@ export function methodNotes(levels) {
   ];
   if (rule?.bins?.length) {
     const first = rule.bins[0], last = rule.bins[rule.bins.length - 1];
-    notes.push(`Pump depth is an estimate, never a record: no public record gives the pump depth of a private well. Missouri's public drinking water well records do, and in ${rule.records_used.toLocaleString("en-US")} of them the pump sits a share of the way from the recorded water level to the bottom of the well, from a median of ${Math.round(first.share * 100)} percent where under ${first.to_ft} ft of water stands in the well to ${Math.round(last.share * 100)} percent where over ${last.from_ft} ft does. The same shares are used for every neighboring well. Half of those public wells have the pump set shallower than this, and private wells may be set differently; no public record shows how.`);
+    notes.push(`Pump depth is an estimate, never a record: no public record gives the pump depth of a private well. Missouri's public drinking water well records do, and in ${withCommas(rule.records_used)} of them the pump sits a share of the way from the recorded water level to the bottom of the well, from a median of ${Math.round(first.share * 100)} percent where under ${first.to_ft} ft of water stands in the well to ${Math.round(last.share * 100)} percent where over ${last.from_ft} ft does. The same shares are used for every neighboring well. Half of those public wells have the pump set shallower than this, and private wells may be set differently; no public record shows how.`);
     if (rule.checked) notes.push(`Casing is not used in the estimate: in the same records, a rule built on casing missed the water above the pump by a median of ${rule.checked.casing_rule.median_miss_pct} percent, against ${rule.checked.water_column_rule.median_miss_pct} percent for the rule used.`);
   } else notes.push(`Pump depth ${NOT}: the pump-depth rule is not loaded.`);
   notes.push("A neighboring well counts as affected when this withdrawal's high-case drop, with any nearby public pumping added, is at least the water above its estimated pump at drought water levels, and the nearby pumping alone is not. That is the well condition in rule I (a site test is needed when the high case affects a well). Wells already at or below the estimated pump at drought levels, before any new pumping, and wells the nearby pumping alone takes there are listed apart and do not call for a site test: rule I is about the proposed withdrawal.");

@@ -7,7 +7,7 @@ well (pipeline/sources/water_wells.py: no record ids, 3 decimals). Public water 
 observation wells are public records with their places (DEC-70) and are left alone.
 
 Four looks, each reported by file and count, never by the id or the place:
-1. The well squares of Plate 8 (site/drawdown/data/wells/<row>_<col>.json, one list per column, kinds named in
+1. The well squares of Drawdown (site/drawdown/data/wells/<row>_<col>.json, one list per column, kinds named in
    index.json): every record that is not a public supply or observation well must have an opaque id
    (w<row>_<col>_<n>, written by site/drawdown/tools/make_public_wells.py) and at most 3 decimals.
 2. Every text file under site/ and docs/: no state reference number anywhere (data, code, tests, reports, notes).
@@ -17,7 +17,7 @@ Four looks, each reported by file and count, never by the id or the place:
    3 decimals and must not carry a reference number as its id. A proposed well in a run's inputs is not a record.
 4. One place per well across the site. The hub's own well layer (site/data/water_wells/, rows of lat, lon, type,
    depth, water level, yield and year) publishes the same Missouri certified home, high-yield and multi-family wells
-   as the Plate 8 squares. When a Plate 8 record matches hub records that all sit at one place (same kind, depth,
+   as the Drawdown squares. When a Drawdown record matches hub records that all sit at one place (same kind, depth,
    water level, yield and year, within MATCH_DEGREES of its published place on both axes), it must give that same
    place. Two different 3-decimal places for one well pin it to a band about 5 m wide, though each file alone passes
    look 1. (site/drawdown/tools/make_public_wells.py applies the same rule; this look is written separately so it
@@ -132,7 +132,7 @@ def load_hub(root):
 
 
 def cross_layer_problems(name, data, kinds, sources, hub):
-    """(problems, matched): Plate 8 private records that match one place in the hub's layer but give another."""
+    """(problems, matched): Drawdown private records that match one place in the hub's layer but give another."""
     if not isinstance(data, dict) or not all(isinstance(data.get(k), list) for k in ("id", "lat", "lon", "kind")):
         return [], 0
     columns = ("depth_ft", "water_ft", "yield_gpm", "year", "source")

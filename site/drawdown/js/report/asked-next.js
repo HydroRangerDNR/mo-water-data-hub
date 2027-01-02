@@ -1,39 +1,25 @@
-// The four longer questions, each with one paragraph and one small drawing for the report. The numbers come from the same engine files the site screen uses.
+// The three longer questions, each with one paragraph and one small drawing for the report. The numbers come from the same engine files the site screen uses.
 // A question whose files are missing, or that has no answer here, is left out without a word. Nothing here is worked out twice.
 import { getFile } from "../store.js";
-import { riverName } from "../../engine/names.js";
 import { feet, feetShort, whole, miles, mileWords, directionWord, safe, plural } from "../lib/format.js";
 import { text, line, svg, INK, WATER, PALE, PUMP } from "./figures.js";
-import { ringAt } from "./words.js";
+import { ringAt, sheetLead } from "./words.js";
 
 const num = (v) => v.toFixed(1), rect = (x, y, w, h, fill, more = "") => `<rect x="${num(x)}" y="${num(y)}" width="${num(Math.max(0, w))}" height="${num(Math.max(0, h))}" fill="${fill}" ${more}/>`, edge = `stroke="${INK}" stroke-width="1.1"`;
 const ft = (v) => (v < 0.01 ? "under 0.01 ft" : `${feet(v)} ft`), rest = () => new Promise((next) => setTimeout(next, 12));
 
 // ---- Is that a big drop for this place? ---------------------------------------------------------------------------
-/** The drop beside what the nearest measured well in the same aquifer does in a usual year. */
+/** The drop beside what the nearest measured well in the same aquifer does in a usual year. The drop is the one sheet 1 leads with, as on the screen. */
 async function normal({ r, site, checkMile, deep }) {
   const [engine, index] = await Promise.all([import("../../engine/normal.js"), getFile("data/normal/index.json")]);
   const found = engine.nearestWells(index.wells, site.point, r.well.group, engine.isNorth(site)); if (!found.wells.length) return null;
-  const well = found.wells.find((w) => +w.id.split("-")[1] === deep.normal_well) ?? found.wells[0], rows = engine.yearRows(await getFile(`data/normal/${well.id}.json`)), drop = ringAt(r, checkMile).p50, other = r.second_answer?.here?.p50 ?? null;
+  const well = found.wells.find((w) => +w.id.split("-")[1] === deep.normal_well) ?? found.wells[0], rows = engine.yearRows(await getFile(`data/normal/${well.id}.json`)), lead = sheetLead(r, checkMile), drop = lead?.best ?? ringAt(r, checkMile).p50, other = lead ? null : r.second_answer?.here?.p50 ?? null;
   const lay = engine.layDrop(well, rows, drop), where = engine.againstLowest(lay.past_low_ft), away = `${miles(well.dist_mi)} miles ${directionWord(well.direction)}`, low = Math.max(0, well.lowest - well.usual);
   const html = `At the ${safe(well.name)} well, ${away}, water in the same aquifer moves about <b>${ft(well.swing)}</b> in a usual year. This pumping would add <b>${ft(drop)}</b> at ${mileWords(checkMile)}${other !== null ? " by well tests" : ""}, ${engine.timesWords(lay.times)}${other !== null ? `, or ${ft(other)} by the USGS model's rock values` : ""}. A drop that size would leave the water there ${where === "at" ? "about as low as the lowest on record" : `${ft(Math.abs(lay.past_low_ft))} ${where} the lowest on record`}. The record covers ${whole(lay.years_all)} full years.`;
   const bars = [["Usual year", well.swing, WATER], ["This drop", drop, PUMP], ["Record low", low, PALE]];
   return { html, note: found.far ? `That well is far away. None in this aquifer is within ${engine.NEAR_MI} miles, so water here may behave differently.` : "", figure: ({ W, fs }) => {
     const top = fs * 3.4, H = fs * 13, most = Math.max(...bars.map((b) => b[1])) || 1, each = W / 3, wide = each * 0.5;
     return svg(W, H, bars.map(([name, v, fill], i) => text(i * each, fs * 1.1, name) + text(i * each, fs * 2.6, ft(v), { b: 1, size: fs * 1.1 }) + rect(i * each + 1, top, wide, Math.max(2, v / most * (H - top - 4)), fill, edge)).join("") + line(0, top, W, top, INK, 1.8), "Three lengths below the usual water level: a usual year, this drop, and the lowest on record.", fs);
-  } };
-}
-
-// ---- How does that amount compare with the streams? ---------------------------------------------------------------
-/** The pumping beside the flow of the stream gage that matters most here. */
-async function streams({ r, site }) {
-  const engine = await import("../../engine/streams-near.js"), index = await getFile("data/streams/index.json");
-  const basins = await Promise.all(engine.basinsAround(index, site.point).map((code) => getFile(`data/streams/basin_${code}.json`))), shed = engine.watershedAt(basins, site.point), gage = shed ? engine.mainGage(engine.chooseGages(shed, index, site.point)) : null; if (!gage) return null;
-  const amount = engine.gpdToCfs(r.scenario.rate_gpd), bars = [["This pumping", amount, PUMP], gage.low && ["Driest week in ten years", gage.low.cfs, WATER], gage.august && ["Usual August day", gage.august.middle, WATER]].filter(Boolean);
-  const html = `${safe(engine.answerSentence(r.scenario.rate_gpd, gage))} ${r.stream ? `About ${whole(r.stream.share_pct)} percent of the pumping would come from ${safe(riverName(r.stream.name))} by day ${whole(r.stream.days)}.` : "This compares amounts. It does not say the stream loses that much."}`;
-  return { html, figure: ({ W, fs }) => {
-    const most = Math.max(...bars.map((b) => b[1])), tall = fs * 3.3;
-    return svg(W, bars.length * tall + fs * 1.3, bars.map(([name, v, fill], i) => text(0, i * tall + fs * 1.05, `${name}: <tspan style="font-weight:680">${engine.flowText(v)}</tspan>`) + (v < 0.005 ? line(1, i * tall + fs * 1.45, 1, i * tall + fs * 2.5, INK, 1.4) + text(6, i * tall + fs * 2.3, "dry") : rect(1, i * tall + fs * 1.45, Math.max(2, v / most * (W - 3)), fs * 1.05, fill, edge))).join("") + text(0, bars.length * tall + fs * 0.9, "Cubic feet a second, one scale", { size: fs * 0.94 }), "The pumping and the stream's flows as bars on one scale.", fs);
   } };
 }
 
@@ -80,7 +66,7 @@ async function elsewhere({ r, deep, alive }) {
   return { html: words.answer(sum, here, reach, s.limit_ft), note: "Each spot has its own rock, well depth and neighbors. The spots compare numbers only; roads, land and permission are not looked at.", figure };
 }
 
-const QUESTIONS = [{ id: "normal", ask: "Is that a big drop for this place?", work: normal }, { id: "streams", ask: "How does that amount compare with the streams?", work: streams }, { id: "years", ask: "What if it pumps for years?", work: years }, { id: "elsewhere", ask: "Would another spot pull less from the neighbors?", work: elsewhere, slow: true }];
+const QUESTIONS = [{ id: "normal", ask: "Is that a big drop for this place?", work: normal }, { id: "years", ask: "What if it pumps for years?", work: years }, { id: "elsewhere", ask: "Would another spot pull less from the neighbors?", work: elsewhere, slow: true }];
 /**
  * Works through the questions one after the other and gives back those that have an answer.
  * have = answers already in hand; tell(list) hears about each new one; slow = also run the one that takes a while; alive() turns false when the well has changed.

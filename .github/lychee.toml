@@ -59,7 +59,7 @@ exclude = [
   # (pages.yml) adds them: the background map (site/basemap/missouri.pmtiles,
   # about 180 MB, built monthly), the Python analysis code (copied from
   # analysis/ into site/py/analysis/) and the chart histories
-  # (site/data/history/, from the nightly refresh). They are not in the
+  # (site/data/history/, from the data refresh). They are not in the
   # repository, so a link to them cannot be checked here.
   '^file://.*/site/basemap/missouri\.pmtiles([?#]|$)',
   '^file://.*/site/py/analysis/',
@@ -76,8 +76,8 @@ exclude = [
   '^https://github\.com/login',
   # Data service addresses listed in docs/DATA_SOURCES.md. They are not web
   # pages: they answer only properly formed data requests, so a plain visit
-  # can return an error even when the service is working. The nightly data
-  # job is what checks these services every night.
+  # can return an error even when the service is working. The data refresh
+  # job is what checks these services every day.
   '^https://api\.water\.noaa\.gov/',
   '^https://api\.water\.usgs\.gov/',
   '^https://api\.waterdata\.usgs\.gov/',

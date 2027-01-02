@@ -14,6 +14,8 @@ Chromium (Playwright) through both kinds of run, as a reviewer would:
       holds the exact DRAFT sentence, the inputs, results, data dates,
       engine and values versions, sources and the receipt link; the run in
       the receipt is the result on screen;
+    - saved as a PDF, the packet holds the whole receipt link as a link, on
+      one page (so does the Site survey's packet);
     - the receipt link, opened in a fresh browser, puts the same inputs
       back on the site screen and shows the saved results;
     - "Re-check with today's data" sets the saved run and today's run side
@@ -238,6 +240,26 @@ def packet_checks(run, packet, kind, label, expect_receipt_start):
     return link, saved, text
 
 
+def pdf_links(pdf):
+    """The web links on each page of a PDF that Chromium made, as [[address, ...], ...]. Chromium leaves everything but the
+    drawing itself as plain text: a page lists its links by object number, and each link object holds its address."""
+    objects = dict(re.findall(rb"\n(\d+) 0 obj\n(.*?)\nendobj", pdf, re.S))
+    pages = []
+    for body in objects.values():
+        if body.startswith(b"<</Type /Page\n"):
+            listed = re.search(rb"/Annots \[([^\]]*)\]", body)
+            links = [re.search(rb"/URI \((.*?)(?<!\\)\)", objects[n]) for n in re.findall(rb"(\d+) 0 R", listed[1])] if listed else []
+            pages.append([re.sub(rb"\\(.)", rb"\1", found[1]).decode("latin-1") for found in links if found])
+    return pages
+
+
+def check_pdf(run, packet, label, link):
+    """Saved as a PDF, the packet still opens its run with a click, and no page foot cuts the receipt in two."""
+    pages = pdf_links(packet.pdf(prefer_css_page_size=True))
+    holding = [number for number, links in enumerate(pages, 1) if link in links]
+    run.check(f"{label}: the saved PDF holds the whole receipt link, on one page", len(holding) == 1, f"on pages {holding} of {len(pages)}; {sum(map(len, pages))} links in all")
+
+
 def open_packet(ctx, page, selector):
     with ctx.expect_page(timeout=30000) as info:
         page.click(selector)
@@ -258,6 +280,7 @@ def drawdown(run):
     packet = open_packet(ctx, page, ".rt__packet")
     link, saved, text = packet_checks(run, packet, "drawdown", "drawdown", "drawdown/index.html#/site?run=")
     run.shot(packet, "drawdown_packet", full=True)
+    check_pdf(run, packet, "drawdown", link)
     want = {"lat": 38.0191, "lon": -94.2937, "rate_gpd": 1000000, "days": 180, "depth_ft": 1050}
     got = {k: saved["inputs"].get(k) for k in want}
     run.check("drawdown: the receipt holds the inputs on screen", got == want and saved["inputs"].get("check_mi") == state["checkMile"], f"{got}, check_mi {saved['inputs'].get('check_mi')}")
@@ -373,7 +396,7 @@ def drawdown_failures(run, survey_link):
     p.goto(f"{run.base}drawdown/index.html#/site?run={survey_link.split('run=', 1)[1]}")
     p.wait_for_selector("#rt-open [role=alert]", timeout=60000)
     to = p.locator("#rt-open a.solid")
-    run.check("drawdown: a Site survey's receipt points to Plate 7", "for a Site survey" in p.inner_text("#rt-open") and to.count() == 1
+    run.check("drawdown: a Site survey's receipt points to the Site survey", "for a Site survey" in p.inner_text("#rt-open") and "Open it on the Site survey" in p.inner_text("#rt-open") and to.count() == 1
               and to.get_attribute("href") == survey_link, to.get_attribute("href") if to.count() else "no link")
     p.close()
     # A receipt that carries HTML (anyone can make a receipt with a good check number).
@@ -425,6 +448,7 @@ def survey(run):
     packet = open_packet(ctx, page, "#survey-packet-tools button")
     link, saved, text = packet_checks(run, packet, "survey", "survey", "index.html#/survey?run=")
     run.shot(packet, "survey_packet", full=True)
+    check_pdf(run, packet, "survey", link)
     run.check("survey: the receipt holds the scenario as entered", saved["inputs"] == current["scenario"], f"{saved['inputs']} against {current['scenario']}")
     run.check("survey: the receipt holds the key results", saved["results"] == current["summary"] and saved["title"] == current["title"], f"{saved['title']}")
     run.check("survey: data dates, the engine version and sources are recorded",

@@ -7,10 +7,10 @@ The drawdown sentence, exactly:
 must be
   - HubDraft.DRAWDOWN in site/js/draft.js and DRAWDOWN_DRAFT in
     site/drawdown/js/lib/draft.js (the two must match);
-  - on every Plate 8 screen: the shell's DRAFT band (id="draft" in
+  - on every Drawdown screen: the shell's DRAFT band (id="draft" in
     site/drawdown/index.html, filled by js/main.js from lib/draft.js);
   - in section 7.4 (site/js/survey-drawdown.js uses HubDraft.DRAWDOWN);
-  - on the report sheets: the Plate 8 report (site/drawdown/js/report/) uses
+  - on the report sheets: the Drawdown report (site/drawdown/js/report/) uses
     DRAWDOWN_DRAFT, and the survey report (site/report.html or
     site/js/report.js) uses HubDraft.DRAWDOWN;
   - in the review packet (site/packet/packet.html and packet.js) and on the

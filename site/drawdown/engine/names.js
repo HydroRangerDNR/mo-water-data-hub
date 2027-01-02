@@ -33,6 +33,9 @@ export const GROUPS = {
 /** Groups made of loose sand, gravel or clay rather than rock. */
 export const LOOSE_GROUPS = ["ALV", "DRF", "BVD", "WLX", "MCN"];
 
+/** "Vernon County" from "Vernon". The City of St. Louis is in no county and keeps its own name ("St. Louis city"). */
+export const countyName = (name) => (/\bcity$/i.test(name) ? name : `${name} County`);
+
 /** The aquifer group a rock unit belongs to, or null for layers that give no water. */
 export const groupOf = (unit) => Object.keys(GROUPS).find((g) => GROUPS[g].units.includes(unit)) ?? null;
 
@@ -64,15 +67,22 @@ export const riverName = (name) => {
 /** The same with a capital letter, for the start of a sentence. */
 export const RiverName = (name) => { const words = riverName(name); return words ? words[0].toUpperCase() + words.slice(1) : words; };
 
+const NUMBER = new Intl.NumberFormat("en-US");
+/**
+ * A number with commas ("12,500"), at most three decimals. One kept formatter: toLocaleString makes a new one on every call
+ * (about 16 microseconds in Chrome, against under 1), and a step of a dial writes a few hundred numbers.
+ */
+export const withCommas = (v) => NUMBER.format(v);
+
 /** Feet as a reader expects them: more digits only when the number is small. null or not a number reads "not available". */
 export function feetText(v) {
   if (v === null || v === undefined || !Number.isFinite(v)) return "not available";
   if (v < 0.01) return "under 0.01";
-  return v < 1 ? v.toFixed(2) : v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString("en-US");
+  return v < 1 ? v.toFixed(2) : v < 10 ? v.toFixed(1) : withCommas(Math.round(v));
 }
 
 /** Transmissivity as the workbook writes it: whole numbers with commas from 100 up, 3 significant digits below. */
-export const tText = (T) => (T >= 100 ? Math.round(T).toLocaleString("en-US") : String(Number(T.toPrecision(3))));
+export const tText = (T) => (T >= 100 ? withCommas(Math.round(T)) : String(Number(T.toPrecision(3))));
 
 /** Storage (or leakance) as the workbook writes it: plain decimals, never an exponent ("0.00016", "0.0000025"). */
 export const sText = (S) => Number(S.toPrecision(3)).toFixed(12).replace(/0+$/, "").replace(/\.$/, "");

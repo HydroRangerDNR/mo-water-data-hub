@@ -341,6 +341,40 @@ def is_in_missouri(lon, lat, shapes):
     return bool(features_containing(lon, lat, shapes))
 
 
+# The county outlines kept for deciding which county a place is in (about 10 m).
+DETAILED_COUNTIES_FILE = "missouri_counties_detailed.geojson"
+# A place this close to the county USGS records for it stays there: many
+# gages stand on a river that is the county line.
+COUNTY_LINE_MILES = 0.1
+
+
+def load_county_outlines():
+    """The detailed county outlines; an empty list if they have not been built yet."""
+    try:
+        with open(DATA_DIR / DETAILED_COUNTIES_FILE, encoding="utf-8") as f:
+            return json.load(f)["features"]
+    except (OSError, ValueError, KeyError):
+        return []
+
+
+def county_where_it_stands(lon, lat, county, outlines):
+    """
+    The county of a place in Missouri: the one USGS records ("St. Louis
+    County, MO", from county_label), unless the place is over COUNTY_LINE_MILES
+    outside it and inside another. USGS files three River Des Peres gages in
+    the City of St. Louis under St. Louis County. outlines: load_county_outlines().
+    """
+    def label(outline):
+        """An outline's name as USGS writes it: "St. Louis city" is "St. Louis City, MO"."""
+        return outline["properties"]["name"].replace(" city", " City") + ", MO"
+
+    recorded = [outline for outline in outlines if label(outline) == county]
+    found = features_containing(lon, lat, outlines)
+    if not found or not recorded or miles_outside_missouri(lon, lat, recorded) <= COUNTY_LINE_MILES:
+        return county
+    return label(found[0])
+
+
 def outline_rings(outline_features):
     """Every ring (closed line) of the state outline, for miles_outside_missouri."""
     rings = []
@@ -358,7 +392,8 @@ def miles_outside_missouri(lon, lat, outline_features):
     """
     How far a point is outside the Missouri state line, in miles, measured
     to the nearest point of the state outline; 0 for a point inside.
-    outline_features: the features of missouri_outline.geojson.
+    outline_features: the features of missouri_outline.geojson. (With the
+    outline of one county instead: how far outside that county.)
     """
     if features_containing(lon, lat, outline_features):
         return 0.0

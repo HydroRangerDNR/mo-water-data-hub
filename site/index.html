@@ -9,7 +9,7 @@
   #/lakes?id=HAST), so every plate can be bookmarked and the browser's Back
   button works. js/shell.js reads the address, shows the right plate and
   builds it the first time it is opened. Each plate's code is in js/views/
-  (the Site survey, Plate 7, is js/survey.js); the shared plate frame is
+  (the Site survey is js/survey.js); the shared plate frame is
   js/atlas.js and css/atlas/. See docs/FRONTEND.md, ARCHITECTURE.md
   section 4, and DESIGN.md for the look.
 
@@ -29,8 +29,10 @@
   <!-- Security policy: the browser may load code only from this site, and may
        contact only the three public data services the survey uses. The
        service worker (offline use, sw.js) and the app manifest (installing
-       the hub as an app) may come only from this site. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://api.water.usgs.gov https://api.water.noaa.gov https://api.waterdata.usgs.gov; object-src 'none'; base-uri 'self'; form-action 'self'">
+       the hub as an app) may come only from this site. The policy does not
+       reach Python's Worker (js/engine-worker.js), which keeps to this site
+       by its own code (js/worker-guard.js). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self'; manifest-src 'self'; connect-src 'self' https://api.water.usgs.gov https://api.water.noaa.gov https://api.waterdata.usgs.gov; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Missouri Water Data Hub (MoDNR Water Resources Center public-data pilot)</title>
   <meta name="description" content="Missouri lakes, streamflow, groundwater and drought from public data, and a site survey for water available near a point. A Missouri Department of Natural Resources Water Resources Center public-data pilot.">
   <meta name="theme-color" content="#1E3A62">
@@ -55,7 +57,7 @@
   <link rel="stylesheet" href="css/report-graphics.css">
   <!-- The State water atlas design system (css/atlas/, shared by every
        plate: the binding, and the plate frame), each plate's own rules
-       (css/plates/), Plate 7 (survey.css) and the first-visit agreement
+       (css/plates/), the Site survey (survey.css) and the first-visit agreement
        box. See ARCHITECTURE.md section 4. -->
   <link rel="stylesheet" href="css/atlas/binding.css">
   <link rel="stylesheet" href="css/atlas/plate.css">
@@ -73,7 +75,7 @@
   <noscript><p class="agree-noscript">DRAFT. This site is a draft built from public data. It is not to be used for any purpose yet.</p></noscript>
   <a class="skip-link" href="#main">Skip to main content</a>
 
-  <!-- The binding: the navy cloth masthead and the numbered plate index. -->
+  <!-- The binding: the navy cloth masthead and the plate index: one tab per plate, by name. -->
   <header class="at-binding">
     <div class="at-cloth">
       <div class="at-mark">
@@ -91,12 +93,14 @@
           <p class="at-mark__sub">A living atlas of Missouri's water. MoDNR Water Resources Center public-data pilot</p>
         </div>
       </div>
-      <!-- Filled in by js/shell.js ("Data refreshed ..." or "Offline: data as of ..."). -->
+      <!-- Filled in by js/shell.js ("Daily data refreshed ..." or "Offline: data as of ..."). -->
       <p id="data-status" class="at-fresh">Data refresh time loading</p>
     </div>
-    <!-- The plate index. Each plate is an ordinary link; js/shell.js reads
-         the views from the links whose address starts with "#/" and marks
-         the open one (aria-current="page"). Plate 8, Drawdown, is its own
+    <!-- The plate index. Each plate is an ordinary link, shown by its name
+         alone (data-plate is its internal number, which only the code
+         reads); js/shell.js reads the views from the links whose address
+         starts with "#/" and marks
+         the open one (aria-current="page"). Drawdown is its own
          module and page (drawdown/), loaded only when opened: a plain
          link, not a view of this page. After the list, the "Install app"
          button, hidden unless the browser offers to install the hub as an
@@ -104,14 +108,14 @@
     <div class="at-index">
       <nav class="at-index__nav" aria-label="Hub sections">
         <ul class="at-index__list">
-          <li><a class="at-index__link" href="#/overview" data-plate="1"><span class="at-index__no"><span class="visually-hidden">Plate </span>1</span> <span class="at-index__name">Overview</span></a></li>
-          <li><a class="at-index__link" href="#/lakes" data-plate="2"><span class="at-index__no"><span class="visually-hidden">Plate </span>2</span> <span class="at-index__name">Lakes</span></a></li>
-          <li><a class="at-index__link" href="#/groups" data-plate="3"><span class="at-index__no"><span class="visually-hidden">Plate </span>3</span> <span class="at-index__name">Lake groups</span></a></li>
-          <li><a class="at-index__link" href="#/streamflow" data-plate="4"><span class="at-index__no"><span class="visually-hidden">Plate </span>4</span> <span class="at-index__name">Streamflow</span></a></li>
-          <li><a class="at-index__link" href="#/groundwater" data-plate="5"><span class="at-index__no"><span class="visually-hidden">Plate </span>5</span> <span class="at-index__name">Groundwater</span></a></li>
-          <li><a class="at-index__link" href="#/drought" data-plate="6"><span class="at-index__no"><span class="visually-hidden">Plate </span>6</span> <span class="at-index__name">Drought</span></a></li>
-          <li><a class="at-index__link" href="#/survey" data-plate="7"><span class="at-index__no"><span class="visually-hidden">Plate </span>7</span> <span class="at-index__name">Site survey</span></a></li>
-          <li><a class="at-index__link at-index__link--module" href="drawdown/index.html" data-plate="8"><span class="at-index__no"><span class="visually-hidden">Plate </span>8</span> <span class="at-index__name">Drawdown</span> <span class="at-draft">Draft</span></a></li>
+          <li><a class="at-index__link" href="#/overview" data-plate="1"><span class="at-index__name">Overview</span></a></li>
+          <li><a class="at-index__link" href="#/lakes" data-plate="2"><span class="at-index__name">Lakes</span></a></li>
+          <li><a class="at-index__link" href="#/groups" data-plate="3"><span class="at-index__name">Lake groups</span></a></li>
+          <li><a class="at-index__link" href="#/streamflow" data-plate="4"><span class="at-index__name">Streamflow</span></a></li>
+          <li><a class="at-index__link" href="#/groundwater" data-plate="5"><span class="at-index__name">Groundwater</span></a></li>
+          <li><a class="at-index__link" href="#/drought" data-plate="6"><span class="at-index__name">Drought</span></a></li>
+          <li><a class="at-index__link" href="#/survey" data-plate="7"><span class="at-index__name">Site survey</span></a></li>
+          <li><a class="at-index__link at-index__link--module" href="drawdown/index.html" data-plate="8"><span class="at-index__name">Drawdown</span> <span class="at-draft">Draft</span></a></li>
           <li class="at-index__end"><a class="at-index__link" href="#/about"><span class="at-index__name">About</span></a></li>
         </ul>
       </nav>
@@ -141,7 +145,7 @@
        own foot names its sources, so they are not repeated here. -->
   <footer class="at-colophon">
     <p class="at-colophon__draft" id="site-draft"></p>
-    <p><b>About this atlas.</b> The Missouri Water Data Hub puts public data on lakes, rivers, groundwater and drought in one place, refreshed each night. It is a pilot of the Missouri Department of Natural Resources Water Resources Center. Missing values say "not available"; they are never shown as zero. The hub describes conditions; it does not rate or approve any water use.</p>
+    <p><b>About this atlas.</b> The Missouri Water Data Hub puts public data on lakes, rivers, groundwater and drought in one place, refreshed every day, with streamflow about every 4 hours. It is a pilot of the Missouri Department of Natural Resources Water Resources Center. Missing values say "not available"; they are never shown as zero. The hub describes conditions; it does not rate or approve any water use.</p>
     <p><a href="#/about">About the data, methods and accessibility</a></p>
   </footer>
 
@@ -155,6 +159,8 @@
   <script src="js/mapview.js"></script>
   <!-- The atlas design system's helpers (window.HubAtlas). -->
   <script src="js/atlas.js"></script>
+  <!-- Newer data in a window left open: the shell's helpers (window.HubFresh). -->
+  <script src="js/fresh.js"></script>
   <!-- The shell: defines window.Hub; starts showing plates once every script below has run. -->
   <script src="js/shell.js"></script>
   <!-- The data plates (1 to 6). -->
@@ -165,13 +171,15 @@
   <script src="js/views/streamflow.js"></script>
   <script src="js/views/groundwater.js"></script>
   <script src="js/views/drought.js"></script>
-  <!-- Plate 7, the Site survey (Python itself is loaded only when the plate opens). -->
+  <!-- The Site survey (Python itself is loaded only when the plate opens). -->
   <script src="js/data.js"></script>
   <script src="js/engine.js"></script>
   <!-- Report graphics (window.HubGraphics) and saved surveys (window.HubReviews); both need format.js. -->
   <script src="js/graphics.js"></script>
   <script src="js/reviews.js"></script>
   <script src="js/render.js"></script>
+  <!-- A Tab stop only for tables that scroll (Site survey and About). -->
+  <script src="js/scroll-boxes.js"></script>
   <script src="js/survey.js"></script>
   <!-- Section 7.4 (drawdown, the shared engine) and the review packet for the survey. -->
   <script src="js/survey-drawdown.js"></script>

@@ -1,9 +1,10 @@
-// Tests for the shared river-name rule: node --test tests/names.test.js
+// Tests for the shared rules for the names of rivers and counties: node --test tests/names.test.js
 // A creek takes no "the" ("Wears Creek gives"), a river does ("the Osage River"). The engine's sentences and the
 // screens share engine/names.js riverName, so this is checked once here and once through a real engine sentence.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { riverName, RiverName } from "../names.js";
+import { readFileSync } from "node:fs";
+import { riverName, RiverName, countyName } from "../names.js";
 import { wordsFor } from "../years.js";
 
 test("a river takes 'the', a creek, branch or slough does not", () => {
@@ -15,6 +16,14 @@ test("a river takes 'the', a creek, branch or slough does not", () => {
   assert.equal(riverName("The Sny"), "the Sny");
   assert.equal(RiverName("Wears Creek"), "Wears Creek");
   assert.equal(RiverName("Missouri River"), "The Missouri River");
+});
+
+test("the City of St. Louis is in no county, and a county's name has the word", () => {
+  assert.equal(countyName("St. Louis city"), "St. Louis city");
+  assert.equal(countyName("St. Louis"), "St. Louis County");
+  assert.equal(countyName("Vernon"), "Vernon County");
+  // Written by hand, the word would also follow "St. Louis city".
+  for (const file of ["../method.js", "../../js/run/run-of.js", "../../js/site/block-engraved.js", "../../js/site/site.js", "../../../js/survey-drawdown.js"]) assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), "utf8"), /\} County\b/, file);
 });
 
 // The smallest one-year answer wordsFor reads, with the river holding the drop up.

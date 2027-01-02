@@ -1,7 +1,6 @@
 """
-Checks on the water system service area file. If any check fails, the
-nightly job turns red and the new data is not saved, so the website keeps
-the last good copy.
+Checks on the water system service area file. If any check fails, this source
+keeps its last good files.
 
 Checks:
   counts   - a sensible number of water systems
@@ -17,7 +16,7 @@ import re
 import unittest
 
 from pipeline.sources import service_areas
-from pipeline.tests.helpers import FORBIDDEN_FIELD_WORDS, age_days, load
+from pipeline.tests.helpers import FORBIDDEN_FIELD_WORDS, age_days, check_no_column_went_blank, load
 from pipeline.tests.shape_checks import MAX_FILE_BYTES, features_containing, file_bytes
 
 # Places that must be on public water, as (longitude, latitude).
@@ -70,6 +69,9 @@ class TestServiceAreas(unittest.TestCase):
             polygons = [geometry["coordinates"]] if geometry["type"] == "Polygon" else geometry["coordinates"]
             for lon, lat in (p for rings in polygons for ring in rings for p in ring):
                 self.assertTrue(BOX_WEST <= lon <= BOX_EAST and BOX_SOUTH <= lat <= BOX_NORTH, (lon, lat))
+
+    def test_no_column_went_blank(self):
+        check_no_column_went_blank(self, service_areas.OUTPUT_FILE)
 
     def test_only_public_fields(self):
         for feature in self.features:

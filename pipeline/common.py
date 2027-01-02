@@ -1,5 +1,5 @@
 """
-Shared helpers for the nightly data pipeline.
+Shared helpers for the data pipeline.
 
 Every data source script in pipeline/sources/ uses these helpers to:
   1. download data from a public web address (with a few retries, because
@@ -28,7 +28,7 @@ SITE_DIR = REPO_ROOT / "site"
 DATA_DIR = SITE_DIR / "data"
 
 # A polite, honest description of who is asking, sent with every request.
-USER_AGENT = "MoDNR-WRC-public-data-pilot (GitHub Actions nightly refresh)"
+USER_AGENT = "MoDNR-WRC-public-data-pilot (GitHub Actions data refresh)"
 
 
 def read_site_config():
@@ -116,7 +116,7 @@ def fetch_json(base_url, params=None, tries=3, wait_seconds=10):
             print(f"  try {attempt} of {tries} failed: {error}")
             if attempt < tries:
                 time.sleep(wait_seconds)
-    # All tries failed: stop the run so the nightly job shows red, not stale data.
+    # All tries failed: stop this source, so it keeps its last good files (last_good.py).
     raise RuntimeError(f"Could not download {base_url}: {last_error}")
 
 
@@ -185,7 +185,7 @@ def write_grid_points(folder_name, fields, rows, source):
     assert fields[0] == "lat" and fields[1] == "lon", "lat and lon must come first"
     folder = DATA_DIR / folder_name
     folder.mkdir(parents=True, exist_ok=True)
-    # Remove last night's squares first, so no out-of-date square is left behind.
+    # Remove the last run's squares first, so no out-of-date square is left behind.
     for old in folder.glob("*.json"):
         old.unlink()
 

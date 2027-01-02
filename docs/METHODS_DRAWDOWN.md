@@ -2,13 +2,13 @@
 
 DRAFT. This drawdown tool is still being built and checked. Its results are not to be used for any purpose yet.
 
-This is the supplement for technical reviewers of Plate 8, Drawdown, of the Missouri Water Data Hub, and of section 7.4
-of the Site survey report, which runs the same engine. It writes out every equation the tool uses, the county rules A to
+This is the supplement for technical reviewers of Drawdown, a tool of the Missouri Water Data Hub, and of the
+Drawdown section of the Site survey report, which runs the same engine. It writes out every equation the tool uses, the county rules A to
 I, and two cases worked step by step so that a reviewer can redo them by hand. Each section names the file and the
 function that carries the math, so the code can be read beside the text.
 
 The page on the site, `site/drawdown/methods.html`, is made from `docs/METHODS_DRAWDOWN.md` by
-`scripts/make_methods_page.py`. It is reached from Plate 8's "How this was made" screens and from the report's "Methods and math" line.
+`scripts/make_methods_page.py`. It is reached from Drawdown's "How this was made" screens and from the report's "Methods and math" line.
 
 Worked with engine version `2026.12.31.5` and values version `mgs-2026-12-30.2`. Every number in the worked cases comes
 from `site/drawdown/engine/tests/golden/cases.json`, which records those two versions. Every number in the small checks

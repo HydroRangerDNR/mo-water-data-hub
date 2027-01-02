@@ -25,6 +25,7 @@ import unittest
 import warnings
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 from pipeline.drawdown_values import ingest, privacy
 from pipeline.drawdown_values.read_workbook import (
@@ -290,6 +291,11 @@ class TestTinyWorkbook(SchemaChecks, unittest.TestCase):
 
     def setUp(self):
         self.folder = tempfile.mkdtemp(prefix="tiny-workbook-")
+        # These tests state exactly which private words are known, so this computer's own internal-terms list (from
+        # INTERNAL_TERMS_FILE or its usual place) must not join in: the setting names a file that does not exist.
+        no_list = mock.patch.dict(os.environ, {"INTERNAL_TERMS_FILE": os.path.join(self.folder, "no-list.txt")})
+        no_list.start()
+        self.addCleanup(no_list.stop)
         self.path = make_tiny_workbook(os.path.join(self.folder, "tiny.xlsx"))
         self.wb = read_workbook(self.path)
         self.terms = privacy.load_terms(self.wb)

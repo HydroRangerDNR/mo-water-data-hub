@@ -1,5 +1,5 @@
-/* The site screen's figures: the engraved block (Figure 8.4), the maps from above (8.6 and "From above"), the range
-   scale, the time chart (8.5) and the wells at true depth (8.7). Each SVG is drawn at its width in pixels, so these
+/* The site screen's figures: the engraved block (Figure 1), the maps from above (Figure 3 and "From above"), the range
+   scale, the time chart (Figure 2) and the wells at true depth (Figure 4). Each SVG is drawn at its width in pixels, so these
    sizes are the sizes on screen: none is under 11 px. Colors are the plate's own (css/site.css). */
 .site svg text { font-family: var(--sans); font-variant-numeric: lining-nums tabular-nums; }
 .site .halo { paint-order: stroke; stroke: var(--paper-hi); stroke-width: 3.2px; stroke-linejoin: round; }
@@ -12,6 +12,20 @@ svg.block { display: block; max-width: 100%; height: auto; overflow: visible; to
 .block .key-n { font: 650 12.5px var(--sans); fill: var(--ink); }
 .block .key-d { font: 400 12px var(--sans); fill: var(--ink-2); } .block .key-d.open { fill: var(--red); font-weight: 600; }
 .block .nb { cursor: pointer; } .block .nb:hover :is(path, circle) { stroke-width: 2; }
+
+/* The 3D model (js/site/block-3d.js): the picture, the marks and words over it, and the buttons that turn it. */
+.m3-stage { position: relative; max-width: 100%; }
+.m3-view { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; } .m3-view.turning { cursor: grabbing; }
+.m3-view:focus-visible { outline-offset: -2px; }
+.m3-view :is(canvas, .tags) { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.m3 .tag { position: absolute; left: 0; top: 0; padding: 1px 5px 2px; background: rgba(250, 247, 240, .9); color: var(--ink); font: 600 12.5px/1.25 var(--sans); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.m3 .tag span { font-weight: 500; font-size: 12px; } .m3 .tag.key { font-size: 14.5px; font-weight: 750; border: 1px solid var(--ink); }
+.m3 .tag:is(.town, .way, .land) { background: none; padding: 0 2px; font-weight: 600; font-size: 12px; text-shadow: 0 0 2px var(--paper-hi), 0 0 3px var(--paper-hi), 0 0 4px var(--paper-hi), 0 0 5px var(--paper-hi); }
+.m3-wait { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font: 600 15px var(--sans); color: var(--ink-2); }
+.m3-wait.said { top: 0; text-align: left; color: var(--ink); z-index: 1; } .m3.is-flat .m3-view { top: 30px; cursor: default; }
+.m3-tools { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.m3-tools button { min-height: 30px; padding: 4px 8px; border: 1px solid var(--rule); background: var(--paper-hi); font: 600 13px/1.3 var(--sans); } .m3-tools button:hover { background: #fff; }
+.m3-tools [data-act=reset] { margin-left: 6px; }
 
 /* Maps from above. */
 .wmap .w { cursor: pointer; } .wmap .w:hover :is(path, circle, polygon) { stroke-width: 2.2; }
@@ -42,7 +56,7 @@ svg.block { display: block; max-width: 100%; height: auto; overflow: visible; to
 .well-grip:not([data-where])::after { display: none; }
 
 /* While a place loads, its rock is laid down bed by bed. */
-.laying { position: absolute; inset: 0; z-index: 4; text-align: center; padding-top: var(--g4); background: var(--paper); }          /* covers the old drawing while the new place loads */
+.laying { position: absolute; inset: 0; z-index: 7; text-align: center; padding-top: var(--g4); background: var(--paper); }          /* covers the old drawing while the new place loads */
 .laying canvas { display: block; margin: 0 auto; width: min(560px, 90%); height: auto; }
 .laying p { margin-top: 12px; font: 600 15px var(--sans); color: var(--ink-2); }
 .nodraw { padding: 12vh var(--g5); text-align: center; font-weight: 600; }

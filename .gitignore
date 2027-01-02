@@ -17,14 +17,14 @@ accessibility-report.json
 # bill of materials is docs/sbom.cdx.json, which is not ignored.
 /sbom.cdx.json
 .lycheecache
-# Downloaded statistics kept between nightly runs by GitHub's cache step
+# Downloaded statistics kept between runs by GitHub's cache step
 # (public USGS data, re-downloaded if missing; never published)
 pipeline/cache/
 # Python analysis files are copied into the site when it is published
 site/py/
 # Local hook tools downloaded by .githooks/setup.sh
 .githooks/bin/
-# Daily history series for the charts. Rebuilt in full every night and handed
+# Daily history series for the charts. Rebuilt in full every day and handed
 # to the publish job through GitHub's cache, so they never fill up the history.
 site/data/history/
 # The offline download package, if built on a laptop (offline/build_offline_zip.py).

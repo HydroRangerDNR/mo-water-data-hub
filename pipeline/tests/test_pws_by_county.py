@@ -1,7 +1,6 @@
 """
-Checks on the public water systems by county file. If any check fails, the
-nightly job turns red and the new data is not saved, so the website keeps
-the last good copy.
+Checks on the public water systems by county file. If any check fails, this
+source keeps its last good files.
 """
 
 import unittest
@@ -66,7 +65,7 @@ class TestPwsByCounty(unittest.TestCase):
         self.assertLessEqual((DATA_DIR / pws_by_county.OUTPUT_FILE).stat().st_size, 5 * 1024 * 1024)
 
     def test_date(self):
-        # Refreshed every 30 days, plus 2 days of slack for missed nights.
+        # Refreshed every 30 days, plus 2 days of slack for missed runs.
         self.assertLess(age_days(self.doc), pws_by_county.REFRESH_DAYS + 2)
 
 

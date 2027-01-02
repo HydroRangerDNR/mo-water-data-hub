@@ -7,7 +7,7 @@ import { safe, feetShort } from "../lib/format.js";
 import { rockSwatch } from "../lib/rocks.js";
 import { plateTitle } from "../lib/screen.js";
 import { showFigure } from "./figure.js";
-import { showChain } from "./chain.js";
+import { showChain, valueWords } from "./chain.js";
 import { open, nav, list, part, resultTable, sourceList, contents, near, foldSide } from "./kit.js";
 import { workbookPage } from "./workbook.js";
 import { countyComparison, comparisonResult } from "./values.js";
@@ -20,12 +20,13 @@ const inside = () => /^#\/notes(\/|\?|$)/.test(location.hash) || !location.hash;
 function front(el, { notes, pages, chain, credit }) {
   const rows = notes.map((n) => [`<a href="#/notes/${n.id}">${safe(n.title)}</a>`, safe(n.tested.head[0]), n.id === "workbook" ? '<span data-live="workbook">Working it out.</span>' : safe(n.tested.head[1])]);
   el.innerHTML = `${nav("", credit)}<header class="nt-head"><h1>How this was made</h1><p>${safe(pages.intro)}</p></header><div class="nt-chainbox"></div>
-    <p class="nt-scale"><b>Figure 1.</b> A real slice of the map and real well logs, 79 miles from Greene County to Bates County by way of Dade, Cedar and Vernon. The well is an example, in Vernon County. Depth is drawn many times taller than distance, and one foot of drop is drawn as 55 feet of rock.</p>
+    <p class="nt-scale"><b>Figure 1.</b> A real slice of the map and real well logs, 79 miles from Greene County to Bates County by way of Dade, Cedar and Vernon. The well is an example, in Vernon County. The values labeled in the rock are the statewide map's. <span data-live="value"></span> Depth is drawn many times taller than distance, and one foot of drop is drawn as 55 feet of rock. At that scale the curve would run below the well, so it is cut off at the foot of the well. The water does not fall that far.</p>
     <section class="nt-check"><h2>A separate check, and what stays open</h2><p>${safe(pages.review.front)}</p><p><a href="#/notes/review">All 15 issues and what was done</a></p></section>
     <section class="nt-tested"><h2>What each test found</h2><p>Values were checked against wells, logs and tests the map had not seen. Formulas were checked against separate programs. Storage and leakage rates could not be tested this way, because well records do not measure them.</p>${resultTable(rows, ["Note", "What was checked", "Result"])}</section>`;
   // The workbook's line is worked out from the reviewed values file, so it can never disagree with the workbook page.
   countyComparison().then((c) => { const spot = el.querySelector('[data-live="workbook"]'); if (spot) spot.textContent = comparisonResult(c); });
-  return showChain(el.querySelector(".nt-chainbox"), chain, pages, notes);
+  // The value behind the answer comes with the answer, from the values file (data/values/county_values.json).
+  return showChain(el.querySelector(".nt-chainbox"), chain, pages, notes, (result) => { const spot = el.querySelector('[data-live="value"]'); if (spot) spot.textContent = valueWords(result); });
 }
 
 const EXTRA = { "river-edge": "riverbed" };            // a second, smaller figure inside "How we made it"

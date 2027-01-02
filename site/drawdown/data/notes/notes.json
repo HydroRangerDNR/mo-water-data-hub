@@ -450,7 +450,7 @@
     ]
    },
    "limits": [
-    "South-central karst (Oregon, Ozark, Howell, Carter and Ripley Counties), where the USGS regional model runs 6 to 18 times higher than the wells suggest. The tool shows both answers.",
+    "South-central karst (Oregon, Ozark, Howell, Carter and Ripley Counties), where the USGS regional model runs 6 to 18 times higher than the statewide map, which follows the tested wells, and 8 to 109 times higher than the county workbook's central values. The tool shows both answers.",
     "Springfield, where the measured cones ran deeper than the best estimate.",
     "Pennsylvanian shale and the St. Francois aquifer, where tests are few.",
     "North of the Missouri River and in the far northwest, where tests are few.",
@@ -1149,7 +1149,7 @@
    "id": "workbook",
    "step": "answer",
    "title": "The DNR county workbook",
-   "one": "The reviewed county values that drive each answer, set beside the tool's statewide grid.",
+   "one": "The reviewed county values that drive each answer, set beside the tool's statewide map.",
    "short": "The DNR county workbook, reviewed by Missouri Geological Survey staff on December 30, 2026, gives each county and aquifer a low, central and high value, an evidence rating and the reports behind it. Its values drive the worst case, the central value and its range, the rating and the site-test flag. The statewide grid at the point runs as a second answer. Where the two differ by more than 3 times, both are shown.",
    "what": [
     "The DNR county workbook, Well drawdown methods and values for Missouri, by county, sets out which method fits which county. It holds 360 rows of county and aquifer values with low, central and high transmissivity and storage, an evidence rating from 1 to 5, and the reports behind each row. Missouri Geological Survey staff reviewed it on December 30, 2026."

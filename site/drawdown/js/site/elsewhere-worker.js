@@ -1,4 +1,5 @@
 // Runs the comparison of other spots away from the page, so the page never freezes. It reads the same files and the same engine as the page.
+import "../../../js/worker-guard.js";         // first: from here on the Worker can ask only this site
 import { tryAll } from "../../engine/elsewhere.js";
 
 const APP = new URL("../../", import.meta.url);

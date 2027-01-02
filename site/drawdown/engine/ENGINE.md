@@ -17,12 +17,21 @@ the confining layer, 1/day (null or 0 = none). x is feet east and y feet north o
 `loadSite({ lat, lon }, { radius_mi, get })` (site.js) loads everything `assess(scenario, site)` (assess.js) needs, so
 `assess` stays synchronous: the rock grid, wells, rivers and valleys, and three newer inputs. A file that cannot be opened
 reads as "not available" and the answer still comes, from the statewide map alone, with the method notes saying so.
-- `site.workbook`: this county's rows of `data/values/county_values.json` (values.js `countyValuesFor`), the county
+- `site.workbook`: this county's rows of `data/values/county_values.json` (values.js `countyValuesFor`), read from the
+  county's own small file (`countyFile`, cut from it by `tools/make_slim_files.mjs`): the county
   values of the DNR county workbook, reviewed by Missouri Geological Survey staff, made by `pipeline/drawdown_values`.
   The older `data/county_workbook.json` (from a draft of the workbook) is retired.
 - `site.drought`: `data/drought/levels.json` (drought.js), with only the observation wells that can matter within reach.
 - `site.pumping[group]`: the wells with a public pumping rate within 10 miles, for each aquifer group (nearby-pumping.js
   `nearbyPumping`, with its method note).
+
+**Quick steps.** A dial asks for many answers in a row, so `assess` keeps what the next one can use again: the drops while
+only the rate changes, the well's own numbers, the tables of each draw. Three parts few screens read are worked out the first
+time they are read: `result.time`, `result.peak` and `result.section`. While a dial is turned the site screen runs the engine in
+a worker (`js/answers.js`, `js/answer-worker.js`). A result goes between the two as `toCopy(result)` and is made whole with
+`fromCopy(copy, site)`. A part that did not come along would be worked out on the page, so the worker is told what the open view
+reads (`view` in `js/answer-worker.js`) and sends it: `result.peak`, `result.section`, or the drops on the film's day.
+None of this changes a digit: `tests/quick.test.js` compares each way with an answer worked out afresh.
 
 **Two value sources** (ARCHITECTURE 5.4, DEC-85). The statewide map (`data/grid`: the calibrated rock and sand maps) is run
 at the point as the second answer, with its 400-draw range (`result.headline`, `rings`, `profile`, `time` and everything the

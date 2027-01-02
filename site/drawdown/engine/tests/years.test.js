@@ -62,6 +62,14 @@ test("leakage and a river stop the drop; without them it keeps falling, and the 
   const [seep] = await words("farmington", { years: 10 }); assert.equal(seep.holds, null, "leakage too small to matter is not called a stop");
 });
 
+test("where the best estimate reaches the bottom of the aquifer, the words say so and not that it keeps falling", async () => {
+  // River sand in Scott County: the low point stands still at 57 feet, the bottom of the sand, from year 8.
+  const spot = { lat: 37.1, lon: -89.6, depth_ft: 69, rate_gpd: 1e6, days: 180, limit_ft: 10 }, site = await loadSite(spot, { radius_mi: 5, get }), main = assess(spot, site), words = (plan) => { const a = yearsAnswer(main, site, plan); return [a, wordsFor(a)]; };
+  const [deep, w1] = words({ years: 10 }), lows = deep.lows[0].map((l) => l.p50), first = lows.findIndex((v) => v === lows[9]) + 1; assert.ok(first > 1 && first < 10); assert.equal(deep.bottom_year, first);
+  assert.equal(w1.going, `By year ${first} the low point is at the bottom of the aquifer, so it falls no further.`); assert.equal(w1.bottom, "", "the high end is not said on top of it");
+  const [early, w2] = words({ years: 3 }); assert.equal(early.bottom_year, null); assert.match(w2.going, /keeps falling/); assert.match(w2.bottom, /^At the high end/);
+});
+
 test("where Ozark rock is at the surface, streams can only make later years smaller, and year 1 stays the main answer", async () => {
   for (const id of ["rolla", "west_plains"]) for (const plan of [{ years: 10 }, { years: 10, months: 5 }]) {
     const [s, site] = await siteOf(id), a = yearsAnswer(assess(s, site), site, plan); assert.ok(a.streams, id); assert.equal(a.tested.years, 1);

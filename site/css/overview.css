@@ -1,15 +1,15 @@
 /*
-  Plate 1, Overview (site/js/views/overview.js): its own rules.
+  Overview (site/js/views/overview.js): its own rules.
 
   The plate is set like every plate of the State water atlas (the
   approved V2 design; css/atlas/plate.css draws the shared parts): the
-  plate head, then the body with Figure 1.1 (the map in the atlas's frame)
-  and Figure 1.2 (the lowest rivers) at the left and the rail at the
-  right (the answer, "Plates in this atlas", the ruled key, "Ask next"),
-  then Figure 1.3 (the map's records as a list) and the plate's foot.
+  plate head, then the body with Figure 1 (the map in the atlas's frame)
+  and Figure 2 (the lowest rivers) at the left and the rail at the
+  right (the answer, the ruled key, "In this atlas", "Ask next"),
+  then Figure 3 (the map's records as a list) and the plate's foot.
 
-  Only what Plate 1 adds is here: the gold survey button in the head, the
-  map's height, the "Plates in this atlas" list, the key's caption, the
+  Only what Overview adds is here: the gold survey button in the head, the
+  map's height, the "In this atlas" list, the key's caption, the
   hover names, the river names drawn along the rivers, the chosen symbol,
   the details card, and the list. Every value comes from the tokens
   (css/atlas/tokens.css) and the one spacing scale (4, 8, 12, 16, 24, 32,
@@ -22,14 +22,17 @@
 .ov-survey { display: grid; justify-items: end; gap: var(--space-2); }
 .ov-survey__go { min-height: 2.5rem; white-space: nowrap; }
 .ov-survey__note { margin: 0; }
-/* The sentence keeps room for two lines on desktop screens: the layers'
-   sentences differ in length, so choosing another layer never moves the
-   map up or down. */
-@media (min-width: 721px) {
+/* Choosing another layer never moves the map up or down. At 1280 px and
+   wider every layer's sentence fits one line, with the longest date and
+   with a scrollbar's 15 px taken out (the drought sentence is the longest:
+   912 px of the 1,024 px it has at 1280), because the survey button's note
+   is no wider than the button. In narrower windows some sentences take two
+   lines, so there all of them keep room for two. */
+@media (min-width: 721px) and (max-width: 1279px) {
   .ov .at-sentence { min-height: calc(2 * 1.55em); }
 }
 
-/* ---- Figure 1.1: the map's height ---------------------------------------------------------
+/* ---- Figure 1: the map's height ---------------------------------------------------------
    The frame (views.css section 3) is as tall as the window below the
    binding and the plate head, so all of Missouri is in the first screen
    at 1440 by 900 and 1280 by 800; never shorter than 26rem or taller than
@@ -37,7 +40,19 @@
    narrower screens' own shapes. */
 .ov { --hub-hero-height: clamp(26rem, calc(100vh - 17rem), 60rem); }
 .ov-body > * { min-width: 0; }
-.ov-mapfig { display: block; }
+/* In the page's order the rail comes right after the map, and then Figure 2.
+   Above 1100 px the rail stands beside both; below it (plate.css) everything
+   follows in that order in one column. */
+@media (min-width: 1101px) {
+  .ov-body { grid-template-rows: auto 1fr; }
+  .ov-main { grid-column: 1; grid-row: 1; }
+  .ov-rail { grid-column: 2; grid-row: 1 / span 2; }
+  .ov-lowest { grid-column: 1; grid-row: 2; }
+  /* Room for the longest layer's answer (drought: three lines and three
+     more under them), so the key stays put when the layer changes. */
+  .ov-answer { min-height: calc(3 * 1.38 * var(--text-answer) + var(--space-2) + 3 * 1.5 * var(--text-table)); }
+}
+.ov-mapfig { display: block; scroll-margin-top: var(--space-2); }
 .ov-map:focus-visible { outline-offset: 3px; }
 
 /* Rivers: the one moving moment. The first time the map is drawn the
@@ -66,6 +81,11 @@
 .leaflet-tooltip-left.ov-hover::before { border-left-color: var(--navy); }
 .leaflet-tooltip-right.ov-hover::before { border-right-color: var(--navy); }
 
+/* The pointer meets a symbol's box, not the drawing in it. Each zoom draws
+   the symbols anew inside the same boxes, and a browser never says the
+   pointer has left a drawing that is gone: its name stayed on the map. */
+.ov-symbol svg { pointer-events: none; }
+
 /* The chosen record on the map: a gold disc behind its symbol (gold is
    the site's mark for "chosen"), edged in navy. */
 .ov-symbol.is-selected::before {
@@ -78,35 +98,33 @@
 .ov-pop p { margin: 0; }
 .ov-pop__name { font-size: var(--text-table); font-weight: 700; color: var(--navy); line-height: 1.3; padding-right: var(--space-4); }
 .ov-pop__status { margin-top: var(--space-1) !important; white-space: normal; font-weight: 600; }
-.ov-pop__facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--space-3); margin: var(--space-2) 0; }
+/* A long label wraps before it takes the room its value needs. */
+.ov-pop__facts { display: grid; grid-template-columns: fit-content(55%) minmax(0, 1fr); gap: 0 var(--space-3); margin: var(--space-2) 0; }
 .ov-pop__facts > div { display: contents; }
 .ov-pop__facts dt, .ov-pop__facts dd { margin: 0; padding: var(--space-1) 0; border-top: var(--rule-line) solid var(--rule-soft); }
 .ov-pop__facts dt { color: var(--ink-soft); }
-.ov-pop__link { font-weight: 650; }
-.ov-pop__link a { display: inline-flex; align-items: center; min-height: 1.75rem; }
+.ov-pop__link { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); font-weight: 650; }
+.ov-pop__link > * { display: inline-flex; align-items: center; min-height: 1.75rem; }
+.ov-pop__back { font-weight: 650; }
 
-/* ---- Figure 1.2: which rivers are lowest ---------------------------------------------------- */
+/* ---- Figure 2: which rivers are lowest ---------------------------------------------------- */
 .ov-lowest__table tbody th { font-weight: 600; }
+.ov-lowest__date { font-weight: 400; color: var(--ink-soft); white-space: nowrap; }
 .ov-lowest__none { margin: 0; font-size: var(--text-table); color: var(--ink); }
 .ov-more { margin: var(--space-2) 0 0; font-size: var(--text-sm); font-weight: 600; }
 
 /* ---- The rail -----------------------------------------------------------------------------------
-   The answer, then "Plates in this atlas": one ruled row per plate, its
-   number in a small ruled box, its name and date, its headline under
-   them, and at the right "Show on map" (or "On the map" for the layer
-   shown, on a gold wash inside a navy rule) and "Open Plate N". */
+   The answer, the key, then "In this atlas": one ruled row per tab, its name and
+   date, its headline under them, and at the right "Show on map" (or "On
+   the map" for the layer shown, on a gold wash inside a navy rule) and
+   "Open Lakes", "Open Streamflow" and so on. */
 .ov-answer .at-answer .at-skeleton { height: 0.9em; }
 .ov-plates { margin: var(--space-3) 0 0; padding: 0; list-style: none; border-top: var(--rule-line) solid var(--navy); }
 .ov-plate {
-  display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; column-gap: var(--space-3); align-items: start;
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-1); border-bottom: var(--rule-line) solid var(--rule);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-2); align-items: start;
+  padding: var(--space-2); border-bottom: var(--rule-line) solid var(--rule);
 }
 .ov-plate.is-on { background: var(--gold-soft); outline: var(--rule-line) solid var(--navy); outline-offset: -1px; }
-.ov-plate__no {
-  display: grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-top: 1px;
-  border: var(--rule-line) solid var(--navy); font: 400 var(--text-sm)/1 var(--font-plate); color: var(--navy);
-}
-.ov-plate.is-on .ov-plate__no { background: var(--navy); color: var(--on-navy); }
 .ov-plate__words { min-width: 0; }
 .ov-plate__name { font: 700 var(--text-base)/1.2 var(--font-plate); color: var(--navy); }
 .ov-plate__date { margin-left: var(--space-1); font: 400 var(--text-xs)/1.2 var(--font-ui); color: var(--ink-soft); white-space: nowrap; }
@@ -125,21 +143,23 @@
    heading names the key). */
 .ov-key .at-key__title { padding-bottom: var(--space-2); font: 400 var(--text-xs)/1.45 var(--font-ui); color: var(--ink-soft); }
 
-/* ---- Figure 1.3: the map's records, as a list ------------------------------------------------ */
+/* ---- Figure 3: the map's records, as a list ------------------------------------------------ */
 .ov-records:focus { outline: none; }
 .ov-records__intro { margin: 0 0 var(--space-3); color: var(--ink-soft); max-width: 72ch; }
 .ov-records .hub-table-wrap { background: var(--panel); }
 .ov-open-link { white-space: nowrap; }
+/* After a keyboard choice: the link to the map, under the row's name. */
+.ov-see-map { display: flex; align-items: center; width: fit-content; min-height: 1.5rem; font-weight: 600; }
 
 /* ---- Narrower windows ---------------------------------------------------------------------------
    Below 1100 px the rail goes under the map (plate.css). */
 @media (max-width: 720px) {
   .ov-survey { justify-items: start; }
-  /* Figure 1.2's cells wrap on a phone, so the table fits the screen. */
+  /* Figure 2's cells wrap on a phone, so the table fits the screen. */
   .ov .ov-lowest__table :is(thead, tbody) :is(th, td), .ov .ov-lowest__table .hub-with-symbol { white-space: normal; }
   .ov .ov-lowest__table :is(thead, tbody) :is(th, td) { padding-left: var(--space-1); padding-right: var(--space-1); }
-  .ov-plate { grid-template-columns: 1.5rem minmax(0, 1fr); }
-  .ov-plate__go { grid-column: 2; justify-items: start; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin-top: var(--space-1); }
+  .ov-plate { grid-template-columns: minmax(0, 1fr); }
+  .ov-plate__go { justify-items: start; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin-top: var(--space-1); }
 }
 
 @media print {

@@ -1,17 +1,17 @@
 <!doctype html>
 <!--
-  Printable site survey report (Plate 7). Shows the last survey run on
-  Plate 7, Site survey (index.html#/survey), kept in this browser tab's
-  session storage, laid out for paper: a cover with the scenario, the map
-  (Figure 7.1) and the facts at a glance, then the report by review
-  question, numbered 7.1 to 7.9 as on the plate (js/report.js), with
-  section 7.4 drawn by the drawdown engine shared with Plate 8
+  Printable site survey report. Shows the last survey run on the Site survey
+  tab (index.html#/survey), kept in this browser tab's session storage, laid
+  out for paper: page one with the six answers and what is missing, then
+  sections 1 to 6 and appendices A to E (js/report.js, js/render.js), with
+  the drawdown section drawn by the Drawdown tool's engine
   (js/survey-drawdown.js).
 
   Draft notices: the sitewide sentence (HubDraft.SITE) sits under the
-  masthead and in the colophon; the drawdown sentence (HubDraft.DRAWDOWN)
-  heads every printed page, because the report is set in one table whose
-  head row browsers repeat on each page (css/report-graphics.css, section 4).
+  masthead on screen and in the colophon; it and the drawdown sentence
+  (HubDraft.DRAWDOWN) head every printed page, because the report is set in
+  one table whose head row browsers repeat on each page
+  (css/report-graphics.css, section 4).
 
   "Save as PDF or print" opens the browser's print dialog, where "Save as
   PDF" (or "Microsoft Print to PDF") creates the PDF file. The review
@@ -23,10 +23,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Security policy: the browser may load code only from this site, and may
-       contact only the three public data services the survey uses. The
+       contact only this site: the finished survey needs nothing more. The
        service worker (offline use, sw.js) and the app manifest (installing
        the hub as an app) may come only from this site. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://api.water.usgs.gov https://api.water.noaa.gov https://api.waterdata.usgs.gov; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; worker-src 'self'; manifest-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Site survey report: Missouri Water Data Hub (MoDNR Water Resources Center public-data pilot)</title>
   <meta name="theme-color" content="#1E3A62">
   <!-- Installing the hub as an app: its name, icons and colors
@@ -41,7 +41,7 @@
   <!-- The head, map frame, map key and ruled tables, drawn as on the plates. -->
   <link rel="stylesheet" href="css/views.css">
   <!-- The atlas: the masthead and colophon (binding.css) and the plate
-       frame (plate.css: plate head, figures, captions, the draft notice). -->
+       frame (plate.css: figures, captions, the draft notice). -->
   <link rel="stylesheet" href="css/atlas/binding.css">
   <link rel="stylesheet" href="css/atlas/plate.css">
   <!-- The report graphics (border ruler, river strip, flow chart, wells,
@@ -67,14 +67,16 @@
             <h1 class="at-mark__name">Missouri Water Data Hub</h1>
             <span class="at-draft">Draft</span>
           </div>
-          <p class="at-mark__sub">Plate 7, Site survey report. MoDNR Water Resources Center public-data pilot</p>
+          <p class="at-mark__sub">Site survey report. MoDNR Water Resources Center public-data pilot</p>
         </div>
       </div>
     </div>
   </header>
   <main id="main" class="print-main">
     <div class="button-row no-print rp-tools">
-      <button type="button" id="print" class="button button--primary">Save as PDF or print</button>
+      <button type="button" id="print" class="button button--primary" aria-describedby="print-wait">Save as PDF or print</button>
+      <!-- Says why the button waits, while the drawdown is worked out. -->
+      <span id="print-wait" class="help" role="status"></span>
       <a class="button button--secondary" href="index.html#/survey">Back to the site survey</a>
       <!-- The review packet's button (js/survey-packet.js). -->
       <span id="report-packet-tools" class="sv-packet-tools"></span>
@@ -82,13 +84,13 @@
     <p class="help no-print">In the print dialog, choose "Save as PDF" (or "Microsoft Print to PDF") as the printer.</p>
     <!-- The sitewide draft sentence (HubDraft.SITE), written in by js/report.js. -->
     <p class="rp-site-draft" id="report-site-draft"></p>
-    <!-- The report's frame: its head row (the drawdown draft sentence,
-         HubDraft.DRAWDOWN) is repeated at the top of every printed page. -->
+    <!-- The report's frame: its head row (the draft sentences, written by
+         js/report.js) is repeated at the top of every printed page. -->
     <table class="rp-frame" role="presentation">
       <thead><tr><td id="report-page-head"></td></tr></thead>
       <tbody><tr><td>
         <div id="report-root">
-          <p class="empty-state">No survey to show yet. <a href="index.html#/survey">Run a site survey</a> first; the report opens here.</p>
+          <p class="empty-state">No survey to show here yet. <a href="index.html#/survey">Run a site survey</a> first; the report opens here.</p>
         </div>
       </td></tr></tbody>
     </table>
@@ -103,7 +105,7 @@
   <script src="js/basemap.js"></script>
   <script src="js/format.js"></script>
   <script src="js/mapview.js"></script>
-  <!-- The atlas helpers (window.HubAtlas): the plate head and figure numbers. -->
+  <!-- The atlas helpers (window.HubAtlas): elements, figures and keys for the drawdown section. -->
   <script src="js/atlas.js"></script>
   <!-- data.js reads the state line for the map's 30-mile band; graphics.js
        and reviews.js draw the graphics and the "What changed" table. -->
@@ -111,10 +113,12 @@
   <script src="js/graphics.js"></script>
   <script src="js/reviews.js"></script>
   <script src="js/render.js"></script>
-  <!-- Section 7.4 (the shared drawdown engine) and the review packet. -->
+  <!-- The drawdown section (the Drawdown tool's engine) and the review packet. -->
   <script src="js/survey-drawdown.js"></script>
   <script src="js/survey-packet.js"></script>
   <script src="js/report.js"></script>
+  <!-- A Tab stop only for tables that scroll. -->
+  <script src="js/scroll-boxes.js" data-watch></script>
   <!-- Offline use (the service worker; this page has no Install app button). -->
   <script src="js/installable.js"></script>
   <script src="js/agreement.js"></script>

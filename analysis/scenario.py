@@ -17,14 +17,19 @@ application. It can hold:
 
 Checks are gentle: a value that cannot be used is either reported as a
 problem (when the survey cannot run without it) or left out with a plain
-note saying so. Nothing is silently changed.
+note saying so. Nothing is silently changed. Entries that don't agree with
+each other get a plain note too, and never stop the survey.
 """
+
+from analysis.geo import distance_miles
 
 GALLONS_PER_DAY_PER_CFS = 646_317       # 1 cubic foot per second = 646,317 gallons per day
 GALLONS_PER_MINUTE_PER_CFS = 448.831    # 1 cubic foot per second = 448.831 gallons per minute
 MAX_MORE_WITHDRAWALS = 4                # besides the main withdrawal point
 DEFAULT_DRAWDOWN_DAYS = 180             # how long the well is assumed to pump, unless the visitor changes it
 MAX_DRAWDOWN_DAYS = 36_500              # 100 years
+SAME_PLACE_MILES = 0.01                 # two points this close (about 50 feet) are one place
+ROUNDED_PEAK = 0.99                     # a peak this close to the daily amount is the same rate, rounded
 
 # The answers the form offers, and how each reads in the report.
 SOURCE_TYPES = {
@@ -39,6 +44,7 @@ TRANSPORT_TYPES = {
     "not stated": "Not stated",
 }
 MONTH_NAMES = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+MONTH_DAYS = (31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
 
 
 def _number(value):
@@ -157,6 +163,24 @@ def _drawdown_settings(raw, notes):
     }
 
 
+def _disagreements(points, gpd, peak_gpm, months, pumping_days):
+    """One sentence for each pair of entries that don't agree with each other. None of them stops the survey."""
+    said = []
+    if gpd and peak_gpm is not None and peak_gpm * 1440 < ROUNDED_PEAK * gpd:
+        said.append(f"The peak rate entered, {peak_gpm:,.10g} gallons a minute, is {peak_gpm * 1440:,.0f} gallons over a whole day, "
+                    f"less than the {gpd:,.0f} gallons a day entered.")
+    days = sum(MONTH_DAYS[month - 1] for month in months)
+    if pumping_days and pumping_days > days and len(months) < 12:
+        said.append(f"The {pumping_days:,.0f} days of pumping entered are more than the {days} days in the months of use "
+                    f"({months_text(months)}).")
+    places = [p for p in points if p["role"] == "withdrawal"]
+    for i, place in enumerate(places):
+        twin = next((p for p in places[:i] if distance_miles(p["lat"], p["lon"], place["lat"], place["lon"]) <= SAME_PLACE_MILES), None)
+        if twin:
+            said.append(f"{place['label']} is at the same place as {twin['label']}.")
+    return said
+
+
 def read_scenario(request, main_lat, main_lon, gpd):
     """
     Turn the visitor's scenario into one tidy dictionary, plus a list of
@@ -184,7 +208,7 @@ def read_scenario(request, main_lat, main_lon, gpd):
     if end_use not in (None, "", {}):
         place = _point(end_use)
         if place is None or not (-90 <= place[0] <= 90 and -180 <= place[1] <= 180):
-            problems.append("End use: enter a latitude and a longitude, or leave both blank.")
+            problems.append("Place of use: enter a latitude and a longitude, or leave both blank.")
         else:
             points.append({"label": "End use", "role": "end_use", "lat": place[0], "lon": place[1], "main": False})
     description = str(request.get("end_use_description") or "").strip()[:300] or None
@@ -196,8 +220,9 @@ def read_scenario(request, main_lat, main_lon, gpd):
 
     months = _months(request.get("months"), notes)
     source = _choice(request.get("source_type"), SOURCE_TYPES, "Source type", notes)
-    transport = _choice(request.get("transport"), TRANSPORT_TYPES, "Transport", notes)
+    transport = _choice(request.get("transport"), TRANSPORT_TYPES, "How the water would be moved", notes)
     drawdown = _drawdown_settings(request.get("drawdown"), notes)
+    notes += _disagreements(points, gpd, peak_gpm, months, _number(request.get("pumping_days")))
 
     scenario = {
         "points": points,

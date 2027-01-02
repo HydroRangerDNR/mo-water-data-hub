@@ -1,7 +1,6 @@
 """
-Checks on the census block population files. If any check fails, the
-nightly job turns red and the new data is not saved, so the website keeps
-the last good copy.
+Checks on the census block population files. If any check fails, this source
+keeps its last good files.
 """
 
 import json

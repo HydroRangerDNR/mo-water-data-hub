@@ -6,7 +6,7 @@
 #
 # The version and the checksum (fingerprint) of the official release file are
 # fixed below. The checksum is the one published with the release:
-#   https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_checksums.txt
+#   https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_checksums.txt
 # To upgrade, change both lines and take the new checksum from the new
 # release's published checksums file.
 #
@@ -15,8 +15,8 @@
 # by name.
 set -euo pipefail
 
-version="1.7.7"
-sha256="023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757"
+version="1.7.12"
+sha256="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
 
 name="actionlint_${version}_linux_amd64.tar.gz"
 url="https://github.com/rhysd/actionlint/releases/download/v${version}/${name}"

@@ -7,9 +7,7 @@
 #                        the 115-county drawdown sweep; the publish waits for it
 #   check-tests          the tests of the checks themselves (each catches a
 #                        planted problem) and of these workflow files
-#   ui-tests             the browser tests of the agreement box, section 7.4's
-#                        handoff to Plate 8, the review packet and the deeper
-#                        questions
+#   ui-tests             the browser tests: every tests/ui/test_*.py
 #   secret-scan          passwords, keys or tokens anywhere in the history
 #   internal-terms-scan  words that must never be published
 #   accessibility        automatic WCAG 2.2 Level AA scan of every web page
@@ -53,7 +51,12 @@ on:
         required: false
         default: false
       check_data_age:
-        description: "Count the data-date tests even when the committed data is over a day old (CHECK_DATA_AGE=1). pages.yml sets it after a nightly refresh, when the data is new."
+        description: "Count the data-date tests even for a source that is overdue for a refresh (CHECK_DATA_AGE=1). pages.yml sets it after a full refresh, when every source was just tried. A source whose last good files were kept is still excused."
+        type: boolean
+        required: false
+        default: false
+      check_charts:
+        description: "Fail when the chart histories are missing (CHECK_CHARTS=1). pages.yml sets it after every data refresh, which hands them over."
         type: boolean
         required: false
         default: false
@@ -71,14 +74,16 @@ permissions:
 
 jobs:
   # ---- Every project check: the same run as the pre-push hook --------------
-  # scripts/check_all.sh runs the project's 14 checks ("bash
+  # scripts/check_all.sh runs the project's 16 checks ("bash
   # scripts/check_all.sh --list" names them): the data pipeline tests, the
   # analysis and offline tests, the drawdown engine tests with the golden
   # math cases, the review packet and run receipt tests, the drawdown rules
   # tests, the Vernon County and Rolla cases with the sweep and the published
   # pumping measurements, the DRAFT notices, the agreement box, no em dash,
-  # file sizes, the offline exclusions, privacy, links and the methods page.
-  # Each prints PASS, FAIL or SKIP; any FAIL fails this job.
+  # file sizes, the offline exclusions, privacy, links, the methods page, the
+  # browser tests (SKIP here; the ui-tests job runs them) and the list of what
+  # guards each version 1.2 change. Each prints PASS, FAIL or SKIP; any FAIL
+  # fails this job.
   check-all:
     name: All project checks (scripts/check_all.sh)
     runs-on: ubuntu-latest
@@ -105,7 +110,7 @@ jobs:
           if [ -n "$WANTED" ]; then
             # pages.yml always names a full commit id. A branch name could
             # move while the checks run, so it is not accepted.
-            if ! printf '%s' "$WANTED" | grep -Eq '^[0-9a-f]{40}$'; then
+            if [[ ! "$WANTED" =~ ^[0-9a-f]{40}$ ]]; then
               echo "::error title=Not a commit id::The commit to check must be a full 40-character commit id, not \"$WANTED\"."
               exit 1
             fi
@@ -121,15 +126,15 @@ jobs:
         with:
           python-version: "3.12"
 
-      # The nightly pipeline uses only Python's standard library; the drawdown
+      # The data pipeline uses only Python's standard library; the drawdown
       # values pipeline also needs openpyxl. Both are pinned to exact versions
       # in pipeline/requirements.txt.
       - name: Install the Python packages the pipelines use
         run: python -m pip install --disable-pip-version-check -r pipeline/requirements.txt
 
       # The drawdown engine tests, the packet tests, the golden cases and the
-      # service worker check run on Node.js. No check opens a browser, so no
-      # browser is installed here: a download that fails cannot hold back a
+      # service worker check run on Node.js. browser-tests is the only check that
+      # opens a browser, and it is skipped here, so no browser is installed: a download that fails cannot hold back a
       # publish. The browser tests run in the ui-tests job below.
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -138,13 +143,14 @@ jobs:
 
       # ---- Chart histories ---------------------------------------------------
       # The daily chart histories (site/data/history/) are never committed.
-      # The nightly refresh (refresh.yml) keeps them in GitHub's cache, named
+      # The data refresh (refresh.yml) keeps them in GitHub's cache, named
       # after a fingerprint of the data files they were made with. Eight
       # pipeline tests compare the histories with those data files, so only
       # the histories made with this commit's data are restored (the newest
       # ones could belong to newer data and fail for no real reason). If there
       # are none, those eight tests are reported as SKIP and a warning says
-      # so; every other test still runs. pages.yml finds the histories it
+      # so; every other test still runs. Only after a data refresh
+      # (check_charts) is that a failure. pages.yml finds the histories it
       # publishes with the same name.
       - name: Name the chart histories made with this commit's data
         id: history-name
@@ -159,7 +165,7 @@ jobs:
 
       - name: Warn if there are no matching chart histories
         if: steps.history.outputs.cache-hit != 'true'
-        run: echo "::warning title=No chart histories for this data::No chart histories made with this commit's data are in the cache, so the eight chart-history tests are reported as SKIP. They run once the nightly refresh (refresh.yml) has made histories for this data."
+        run: echo "::warning title=No chart histories for this data::No chart histories made with this commit's data are in the cache, so the eight chart-history tests are reported as SKIP (or, after a data refresh, the checks fail). They run once the data refresh (refresh.yml) has made histories for this data."
 
       # ---- The checks ----------------------------------------------------------
       # The DNR county workbook is never on GitHub (it holds per-well internal
@@ -173,16 +179,19 @@ jobs:
       # CHECK_RUN_SWEEP=1: the golden-cases check also reruns the whole
       # 115-county drawdown sweep (about 10 minutes), which the pre-push hook
       # leaves to this job; it must find 0 problems.
-      # CHECK_DATA_AGE: on a push or pull request the ten data-date pipeline
-      # tests are reported as SKIP when the committed data is over a day old
-      # (merge main or run the nightly refresh); a code change is not stopped
-      # by old data. pages.yml sets check_data_age after a nightly refresh,
-      # when the data has just been downloaded and those tests must pass.
+      # CHECK_DATA_AGE: on a push, a pull request or a publish after a
+      # streamflow or drought refresh, a data-date test is reported as SKIP
+      # when its source is overdue for a refresh; a code change is not stopped
+      # by old data. pages.yml sets check_data_age after a full refresh, when
+      # every source was just tried and all those tests must pass, but for a
+      # source whose last good files were kept (see refresh.yml).
+      # CHECK_CHARTS: after any data refresh the chart histories must be there.
       - name: Run every check (scripts/check_all.sh)
         env:
           CHECK_LYCHEE: "0"
           CHECK_RUN_SWEEP: "1"
           CHECK_DATA_AGE: ${{ inputs.check_data_age && '1' || '0' }}
+          CHECK_CHARTS: ${{ inputs.check_charts && '1' || '0' }}
           INTERNAL_TERMS: ${{ secrets.INTERNAL_TERMS }}
         run: |
           unset MGS_WORKBOOK
@@ -256,17 +265,15 @@ jobs:
         run: python .github/scripts/test_workflows.py
 
   # ---- Browser tests ----------------------------------------------------------
-  # The first-visit agreement box, section 7.4's handoff to Plate 8 and back,
-  # the review packet with its run receipt and re-check, and Plate 8's deeper
-  # questions, each opened in Chromium by Playwright for Python (fixed to one
-  # version here). They serve site/ themselves on this runner and refuse
-  # requests to other websites. They do not hold back a publish.
+  # Every tests/ui/test_*.py, each opened in Chromium by Playwright for Python
+  # (fixed to one version here). They serve site/ themselves on this runner
+  # and refuse requests to other websites. They do not hold back a publish.
   ui-tests:
-    name: Browser tests (agreement box, section 7.4 handoff, review packet, deeper questions, Plate 8 router)
+    name: Browser tests (every test in tests/ui)
     # Not needed when pages.yml calls this file just before a publish.
     if: ${{ !inputs.only_check_all }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 120
     steps:
       - name: Get the repository files
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -288,19 +295,21 @@ jobs:
           python -m pip install --disable-pip-version-check "playwright==$PLAYWRIGHT_VERSION"
           python -m playwright install --with-deps --only-shell chromium
 
-      # Runs all five, then fails if any failed, so one run shows every problem.
+      # The same check as in the pre-push hook ("browser-tests" in
+      # scripts/check_all.sh). It finds every tests/ui/test_*.py by itself, so
+      # a new test needs no change here, runs them all and fails if any
+      # failed, so one run shows every problem. --must-run: here a missing
+      # browser is a failure, not a SKIP. The five files named first have to
+      # be there, so a test that was moved or lost cannot go unnoticed.
       - name: Run the browser tests
         run: |
-          failed=""
           for test in tests/ui/test_agreement.py tests/ui/test_survey_handoff.py tests/ui/test_packet.py tests/ui/test_deeper.py tests/ui/test_router.py; do
-            echo "::group::$test"
-            if ! python "$test"; then failed="$failed $test"; fi
-            echo "::endgroup::"
+            if [ ! -f "$test" ]; then
+              echo "::error title=Browser test missing::$test is not in the repository."
+              exit 1
+            fi
           done
-          if [ -n "$failed" ]; then
-            echo "::error title=Browser tests failed::These browser tests failed:$failed"
-            exit 1
-          fi
+          python scripts/checks/browser_tests.py --must-run
 
   secret-scan:
     name: Secret scan (whole history)
@@ -403,13 +412,13 @@ jobs:
 
       # Opens every published .html page in site/ (not site/vendor/ or the
       # drawdown tool's developer tools and tests) at desktop width and at 390
-      # pixels (phone width), then Plate 8 (drawdown/index.html: the statewide
+      # pixels (phone width), then Drawdown (drawdown/index.html: the statewide
       # screen, a site result and its report), the review packet and the
-      # methods page at 1440 by 900. The first-visit agreement is accepted
+      # methods page at 1440 by 900 and at phone width. The first-visit agreement is accepted
       # first, as a visitor would, and the agreement box itself is tested once.
       # Each page gets at most 60 seconds to finish loading, then axe-core
       # tests it. Any problem fails this check. See .github/a11y/scan.mjs.
-      - name: Scan every page at desktop and phone widths, and Plate 8 at 1440 by 900
+      - name: Scan every page, and Drawdown's screens, at desktop and phone widths
         working-directory: .github/a11y
         env:
           SITE_URL: http://127.0.0.1:8000/
@@ -417,8 +426,11 @@ jobs:
         run: node scan.mjs
 
       # Runs a whole survey with the keyboard only (Tab, typing, Enter) and
-      # checks the focus order. See .github/a11y/keyboard.mjs.
-      - name: Keyboard-only survey test
+      # checks the focus order. Then checks that a record chosen by keyboard
+      # leads to its details, that every button of Drawdown's This site
+      # leaves the focus where it shows, and that no card crosses the frame
+      # of its map (under 3 minutes). See .github/a11y/keyboard.mjs.
+      - name: Keyboard-only test, and the cards on the maps
         working-directory: .github/a11y
         env:
           SITE_URL: http://127.0.0.1:8000/
@@ -450,7 +462,7 @@ jobs:
         run: bash .github/scripts/install_lychee.sh
 
       # Checks the links in README.md, docs/*.md and every published page in
-      # site/ (the hub, its report, Plate 8, the methods page and the review
+      # site/ (the hub, its report, Drawdown, the methods page and the review
       # packet): links to files must stay inside this repository and exist,
       # and links to other websites must answer. Skipped: this computer
       # (localhost), pages that need a signed-in browser, and the large files

@@ -7,6 +7,11 @@
      If the browser cannot (an old browser, or a page not served over
      HTTPS), the hub works as before, online only.
 
+     Also tells js/shell.js whether the hub's own files have changed since
+     the page was opened (window.HubApp, and the event "hub-replaced" on the
+     window when newer files take over), so an app left open does not mix old
+     code with new.
+
   2. The "Install app" button at the right of the tab bar (index.html).
      It stays hidden unless the browser says the hub can be installed
      (the browser's "beforeinstallprompt" event; Microsoft Edge and Google
@@ -35,6 +40,45 @@
       });
     });
   }
+
+  // The service worker changes only when the hub's own files do (its version
+  // is made from them, .github/scripts/stamp_service_worker.sh). A page
+  // opened with one and now run by another was opened with older code.
+  let replaced = false;
+  if ("serviceWorker" in navigator) {
+    let had = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (had) {
+        replaced = true;
+        window.dispatchEvent(new Event("hub-replaced"));
+      }
+      had = true;
+    });
+  }
+
+  /* Ask the server for a newer service worker. True when there is one, or
+     when one took over after this page was opened. */
+  async function codeChanged() {
+    if (replaced || !("serviceWorker" in navigator) || !navigator.serviceWorker.controller) return replaced;
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration) return replaced;
+    await Promise.race([registration.update().catch(() => {}), new Promise((resolve) => { setTimeout(resolve, 10000); })]);
+    return replaced || Boolean(registration.installing || registration.waiting);
+  }
+
+  /* Resolves when the newer service worker has saved the new files and taken
+     over, so a reload gets them; or after this many seconds without it. True
+     when it has taken over. */
+  async function codeReady(seconds = 20) {
+    for (let i = 0; i < seconds * 5 && "serviceWorker" in navigator; i++) {
+      const registration = await navigator.serviceWorker.getRegistration();
+      const active = registration && registration.active;
+      if (!registration || !(registration.installing || registration.waiting || (active && active.state !== "activated"))) break;
+      await new Promise((resolve) => { setTimeout(resolve, 200); });
+    }
+    return replaced;
+  }
+  window.HubApp = { codeChanged, codeReady };
 
   // ---- 2. The Install app button --------------------------------------------------------
   const button = document.getElementById("install-app");

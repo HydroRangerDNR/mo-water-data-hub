@@ -282,7 +282,8 @@ class SecurityPolicyTests(unittest.TestCase):
             html = (SITE / page).read_text(encoding="utf-8")
             policy = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', html).group(1)
             rules = dict(rule.strip().split(" ", 1) for rule in policy.split(";") if rule.strip())
-            self.assertIn("'self'", rules["worker-src"].split(), page)
+            # The service worker and Python's Worker (js/engine-worker.js) are this site's own files; nothing else may be one.
+            self.assertEqual(rules["worker-src"], "'self'", page)
             self.assertEqual(rules["manifest-src"], "'self'", page)
             self.assertEqual(rules["default-src"], "'self'", page)
 

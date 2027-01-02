@@ -1,0 +1,3959 @@
+{
+ "made": "2026-12-31",
+ "note": "7-day, 10-year low flows (cfs) published by USGS. gagestats: the value in USGS GageStats (streamstats.usgs.gov/gagestatsservices), with kind \"regression estimate\" when it equals the prediction in table 17 of Scientific Investigations Report 2013-5090, \"gage record\" when it cites a report of statistics computed from gage records, and null when GageStats does not say. report_2013: the values computed from gage records in table 11 of that report, with the periods in its table 10.",
+ "source_url": "https://pubs.usgs.gov/sir/2013/5090/",
+ "gages": {
+  "03611260": {
+   "gagestats": {
+    "q7_10_cfs": 0.14,
+    "kind": "gage record",
+    "period": "1972-04-01 to 1993-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2010-5217"
+   }
+  },
+  "05473400": {
+   "gagestats": {
+    "q7_10_cfs": 1.59,
+    "kind": "gage record",
+    "period": "1978-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 1.566,
+     "kind": "gage record",
+     "period": "1978-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05474000": {
+   "gagestats": {
+    "q7_10_cfs": 49.7,
+    "kind": "gage record",
+    "period": "1954-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 37.87,
+     "kind": "gage record",
+     "period": "1914-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 66.375,
+     "kind": "gage record",
+     "period": "1957-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05489500": {
+   "gagestats": {
+    "q7_10_cfs": 266,
+    "kind": "gage record",
+    "period": "1969-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   }
+  },
+  "05490500": {
+   "gagestats": {
+    "q7_10_cfs": 310,
+    "kind": "gage record",
+    "period": "1969-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   }
+  },
+  "05495000": {
+   "gagestats": {
+    "q7_10_cfs": 0.358,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.098,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.229,
+     "kind": "gage record",
+     "period": "1956-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05496000": {
+   "gagestats": {
+    "q7_10_cfs": 0.417,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1933-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.38,
+     "kind": "gage record",
+     "period": "1975-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05497150": {
+   "gagestats": {
+    "q7_10_cfs": 0.517,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   }
+  },
+  "05500000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.259,
+     "kind": "gage record",
+     "period": "1935-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.307,
+     "kind": "gage record",
+     "period": "1938-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05501000": {
+   "gagestats": {
+    "q7_10_cfs": 0.584,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.282,
+     "kind": "gage record",
+     "period": "1935-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.318,
+     "kind": "gage record",
+     "period": "1937-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05502000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1939-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1956-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05502300": {
+   "gagestats": {
+    "q7_10_cfs": 0.77,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 1.01,
+     "kind": "gage record",
+     "period": "1975-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 1.032,
+     "kind": "gage record",
+     "period": "1976-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05502500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1934-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1940-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05503800": {
+   "gagestats": {
+    "q7_10_cfs": 0.064,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1980-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05504800": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1940-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.0,
+     "kind": "gage record",
+     "period": "1958-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05506100": {
+   "gagestats": {
+    "q7_10_cfs": 0.121,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1995-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05506350": {
+   "gagestats": {
+    "q7_10_cfs": 0.34,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.276,
+     "kind": "gage record",
+     "period": "1999-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05506800": {
+   "gagestats": {
+    "q7_10_cfs": 0.37,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.143,
+     "kind": "gage record",
+     "period": "1969-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.698,
+     "kind": "gage record",
+     "period": "1995-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05507600": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1980-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05507800": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 18.245,
+     "kind": "gage record",
+     "period": "1980-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 24.054,
+     "kind": "gage record",
+     "period": "1981-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05508000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 4.752,
+     "kind": "gage record",
+     "period": "1923-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 22.321,
+     "kind": "gage record",
+     "period": "1979-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05508805": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.092,
+     "kind": "gage record",
+     "period": "1976-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05514500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.634,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05514840": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.331,
+     "kind": "gage record",
+     "period": "2000-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05514860": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.694,
+     "kind": "gage record",
+     "period": "2000-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "05587450": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 22764,
+     "kind": "gage record",
+     "period": "1933-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 25570,
+     "kind": "gage record",
+     "period": "1964-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06806500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 1.765,
+     "kind": "gage record",
+     "period": "1950-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 3.323,
+     "kind": "gage record",
+     "period": "1957-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06807000": {
+   "gagestats": {
+    "q7_10_cfs": 12300,
+    "kind": "gage record",
+    "period": "1968-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 5560.7,
+     "kind": "gage record",
+     "period": "1930-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 11680,
+     "kind": "gage record",
+     "period": "1965-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06808500": {
+   "gagestats": {
+    "q7_10_cfs": 55.8,
+    "kind": "gage record",
+    "period": "1968-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 37.9,
+     "kind": "gage record",
+     "period": "1949-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 71.5,
+     "kind": "gage record",
+     "period": "1971-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06809500": {
+   "gagestats": {
+    "q7_10_cfs": 26.8,
+    "kind": "gage record",
+    "period": "1967-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 18.606,
+     "kind": "gage record",
+     "period": "1919-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 35.571,
+     "kind": "gage record",
+     "period": "1971-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06810000": {
+   "gagestats": {
+    "q7_10_cfs": 88.7,
+    "kind": "gage record",
+    "period": "1967-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 40.023,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 108.49,
+     "kind": "gage record",
+     "period": "1969-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06811500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 10.698,
+     "kind": "gage record",
+     "period": "1950-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06813000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.714,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06813500": {
+   "gagestats": {
+    "q7_10_cfs": 13100,
+    "kind": "gage record",
+    "period": "1969-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 8003.4,
+     "kind": "gage record",
+     "period": "1950-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 12722,
+     "kind": "gage record",
+     "period": "1967-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06814000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.04,
+     "kind": "gage record",
+     "period": "1949-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06815000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 13.446,
+     "kind": "gage record",
+     "period": "1944-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06817000": {
+   "gagestats": {
+    "q7_10_cfs": 12.3,
+    "kind": "gage record",
+    "period": "1956-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 7.431,
+     "kind": "gage record",
+     "period": "1919-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 15.279,
+     "kind": "gage record",
+     "period": "1968-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06817500": {
+   "gagestats": {
+    "q7_10_cfs": 25.103,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 6.887,
+     "kind": "gage record",
+     "period": "1922-04-01 to 1983-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 11.267,
+     "kind": "gage record",
+     "period": "1940-04-01 to 1983-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06817700": {
+   "gagestats": {
+    "q7_10_cfs": 28.853,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 29.609,
+     "kind": "gage record",
+     "period": "1983-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06818000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 5375.8,
+     "kind": "gage record",
+     "period": "1929-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 13602,
+     "kind": "gage record",
+     "period": "1973-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06819185": {
+   "gagestats": {
+    "q7_10_cfs": 0,
+    "kind": "gage record",
+    "period": "1984-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1984-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06819500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.183,
+     "kind": "gage record",
+     "period": "1933-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06820500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 3.069,
+     "kind": "gage record",
+     "period": "1925-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 4.997,
+     "kind": "gage record",
+     "period": "1956-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06821080": {
+   "gagestats": {
+    "q7_10_cfs": 0.025,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "2000-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06821150": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.503,
+     "kind": "gage record",
+     "period": "1966-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 2.61,
+     "kind": "gage record",
+     "period": "1978-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06821190": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 21.357,
+     "kind": "gage record",
+     "period": "1979-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06889200": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.101,
+     "kind": "gage record",
+     "period": "1959-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06889500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1930-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.479,
+     "kind": "gage record",
+     "period": "1949-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06892000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.0,
+     "kind": "gage record",
+     "period": "1930-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.028,
+     "kind": "gage record",
+     "period": "1937-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06893000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 5877.8,
+     "kind": "gage record",
+     "period": "1929-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 14759,
+     "kind": "gage record",
+     "period": "1970-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06893080": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1975-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06893300": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1963-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 9.316,
+     "kind": "gage record",
+     "period": "1991-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06893500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 1.504,
+     "kind": "gage record",
+     "period": "1940-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 13.267,
+     "kind": "gage record",
+     "period": "1984-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06893557": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.1,
+     "kind": "gage record",
+     "period": "1999-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06894000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 1.296,
+     "kind": "gage record",
+     "period": "1948-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 3.088,
+     "kind": "gage record",
+     "period": "1957-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06895000": {
+   "gagestats": {
+    "q7_10_cfs": 0.053,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1948-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06895500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 6404.4,
+     "kind": "gage record",
+     "period": "1929-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 16031,
+     "kind": "gage record",
+     "period": "1971-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06896000": {
+   "gagestats": {
+    "q7_10_cfs": 0.626,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.495,
+     "kind": "gage record",
+     "period": "1948-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06897000": {
+   "gagestats": {
+    "q7_10_cfs": 0.043,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1934-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1946-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06897500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 7.426,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 8.542,
+     "kind": "gage record",
+     "period": "1940-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06898000": {
+   "gagestats": {
+    "q7_10_cfs": 1.65,
+    "kind": "gage record",
+    "period": "1919-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 1.715,
+     "kind": "gage record",
+     "period": "1919-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 1.584,
+     "kind": "gage record",
+     "period": "1939-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06899500": {
+   "gagestats": {
+    "q7_10_cfs": 9.481,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 7.806,
+     "kind": "gage record",
+     "period": "1929-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 10.01,
+     "kind": "gage record",
+     "period": "1940-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06899700": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.186,
+     "kind": "gage record",
+     "period": "1958-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06900050": {
+   "gagestats": {
+    "q7_10_cfs": 1.029,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 1.937,
+     "kind": "gage record",
+     "period": "2001-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06901500": {
+   "gagestats": {
+    "q7_10_cfs": 2.011,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.974,
+     "kind": "gage record",
+     "period": "1929-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 1.264,
+     "kind": "gage record",
+     "period": "1951-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06902000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 43.843,
+     "kind": "gage record",
+     "period": "1925-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 51.997,
+     "kind": "gage record",
+     "period": "1940-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06903400": {
+   "gagestats": {
+    "q7_10_cfs": 0,
+    "kind": "gage record",
+    "period": "1966-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1966-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06903700": {
+   "gagestats": {
+    "q7_10_cfs": 0.06,
+    "kind": "gage record",
+    "period": "1968-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.058,
+     "kind": "gage record",
+     "period": "1968-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06903900": {
+   "gagestats": {
+    "q7_10_cfs": 10.5,
+    "kind": "gage record",
+    "period": "1971-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.715,
+     "kind": "gage record",
+     "period": "1957-04-01 to 2006-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06904010": {
+   "gagestats": {
+    "q7_10_cfs": 19.3,
+    "kind": "gage record",
+    "period": "1980-04-01 to 2006-03-31",
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2012-5171"
+   }
+  },
+  "06904500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 3.349,
+     "kind": "gage record",
+     "period": "1931-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 16.891,
+     "kind": "gage record",
+     "period": "1968-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06905500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 12.637,
+     "kind": "gage record",
+     "period": "1930-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 24.686,
+     "kind": "gage record",
+     "period": "1964-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06906000": {
+   "gagestats": {
+    "q7_10_cfs": 0.256,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.149,
+     "kind": "gage record",
+     "period": "1949-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06906150": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1996-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06906200": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1972-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 3.863,
+     "kind": "gage record",
+     "period": "1982-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06906800": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 1.44,
+     "kind": "gage record",
+     "period": "1988-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06908000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.506,
+     "kind": "gage record",
+     "period": "1923-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 1.003,
+     "kind": "gage record",
+     "period": "1964-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06909000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 7340.1,
+     "kind": "gage record",
+     "period": "1926-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 17975,
+     "kind": "gage record",
+     "period": "1971-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06909500": {
+   "gagestats": {
+    "q7_10_cfs": 0.039,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1948-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1952-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06910230": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.0,
+     "kind": "gage record",
+     "period": "1967-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1974-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06910750": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.62,
+     "kind": "gage record",
+     "period": "1948-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.58,
+     "kind": "gage record",
+     "period": "1950-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06910800": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1970-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06911490": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "2000-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06911900": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1960-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06912500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1940-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06914000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1940-04-01 to 2001-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06914950": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.032,
+     "kind": "gage record",
+     "period": "1994-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06914990": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.056,
+     "kind": "gage record",
+     "period": "1994-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06915000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1959-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.848,
+     "kind": "gage record",
+     "period": "1990-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06917000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1949-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1957-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06917060": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1989-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06917500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.388,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06918440": {
+   "gagestats": {
+    "q7_10_cfs": 10.121,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 8.853,
+     "kind": "gage record",
+     "period": "1967-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06918460": {
+   "gagestats": {
+    "q7_10_cfs": 10.339,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 12.853,
+     "kind": "gage record",
+     "period": "1966-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06918493": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.517,
+     "kind": "gage record",
+     "period": "1997-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06918740": {
+   "gagestats": {
+    "q7_10_cfs": 6.006,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 4.172,
+     "kind": "gage record",
+     "period": "1969-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06919020": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 49.762,
+     "kind": "gage record",
+     "period": "1974-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06919500": {
+   "gagestats": {
+    "q7_10_cfs": 0.326,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1924-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1949-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06919900": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 55.313,
+     "kind": "gage record",
+     "period": "1975-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06921070": {
+   "gagestats": {
+    "q7_10_cfs": 1.692,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 2.447,
+     "kind": "gage record",
+     "period": "1969-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06921200": {
+   "gagestats": {
+    "q7_10_cfs": 0.04,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1958-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06921350": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 6.055,
+     "kind": "gage record",
+     "period": "1961-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06921500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.278,
+     "kind": "gage record",
+     "period": "1922-04-01 to 1965-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.138,
+     "kind": "gage record",
+     "period": "1928-04-01 to 1965-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06921590": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1970-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06921600": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1961-04-01 to 1969-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06921720": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1961-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06923500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 70.696,
+     "kind": "gage record",
+     "period": "1929-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 78.902,
+     "kind": "gage record",
+     "period": "1954-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06923950": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 21.626,
+     "kind": "gage record",
+     "period": "1996-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 57.759,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06926000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 376.6,
+     "kind": "gage record",
+     "period": "1926-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 376.99,
+     "kind": "gage record",
+     "period": "1929-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06926510": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 470.85,
+     "kind": "gage record",
+     "period": "1997-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06927000": {
+   "gagestats": {
+    "q7_10_cfs": 3.949,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.297,
+     "kind": "gage record",
+     "period": "1948-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.256,
+     "kind": "gage record",
+     "period": "1953-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06928000": {
+   "gagestats": {
+    "q7_10_cfs": 100.271,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 33.066,
+     "kind": "gage record",
+     "period": "1929-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 30.091,
+     "kind": "gage record",
+     "period": "1952-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06928300": {
+   "gagestats": {
+    "q7_10_cfs": 8.448,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 1.349,
+     "kind": "gage record",
+     "period": "2000-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06930000": {
+   "gagestats": {
+    "q7_10_cfs": 83.447,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 85.319,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 85.772,
+     "kind": "gage record",
+     "period": "1928-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06930060": {
+   "gagestats": {
+    "q7_10_cfs": 91.52,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 109.17,
+     "kind": "gage record",
+     "period": "2000-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06932000": {
+   "gagestats": {
+    "q7_10_cfs": 22.002,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 30.531,
+     "kind": "gage record",
+     "period": "1929-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 36.581,
+     "kind": "gage record",
+     "period": "1972-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06933500": {
+   "gagestats": {
+    "q7_10_cfs": 371.502,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 351.81,
+     "kind": "gage record",
+     "period": "1904-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 351.76,
+     "kind": "gage record",
+     "period": "1920-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06934000": {
+   "gagestats": {
+    "q7_10_cfs": 338.241,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 360.86,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06934500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 11576,
+     "kind": "gage record",
+     "period": "1929-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 20469,
+     "kind": "gage record",
+     "period": "1967-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06935755": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1999-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06935770": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.212,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06935830": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 3.887,
+     "kind": "gage record",
+     "period": "1997-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06935850": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.061,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06935890": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.424,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06935955": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.333,
+     "kind": "gage record",
+     "period": "1997-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06935965": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 23503,
+     "kind": "gage record",
+     "period": "2000-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06935980": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.087,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.111,
+     "kind": "gage record",
+     "period": "2000-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06935997": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.058,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06936475": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 1.737,
+     "kind": "gage record",
+     "period": "1997-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "06936530": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07001910": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.0,
+     "kind": "gage record",
+     "period": "2000-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07005000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.251,
+     "kind": "gage record",
+     "period": "1979-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07010000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 38295,
+     "kind": "gage record",
+     "period": "1963-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07010022": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07010030": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07010035": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.039,
+     "kind": "gage record",
+     "period": "2003-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07010055": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "2002-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07010086": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.321,
+     "kind": "gage record",
+     "period": "1979-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.321,
+     "kind": "gage record",
+     "period": "1997-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07010090": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.032,
+     "kind": "gage record",
+     "period": "2003-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07010094": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.003,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07010180": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.348,
+     "kind": "gage record",
+     "period": "1997-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07010208": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.166,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.171,
+     "kind": "gage record",
+     "period": "1999-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07010350": {
+   "gagestats": {
+    "q7_10_cfs": 26.393,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 8.574,
+     "kind": "gage record",
+     "period": "1966-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07013000": {
+   "gagestats": {
+    "q7_10_cfs": 71.3,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 97.463,
+     "kind": "gage record",
+     "period": "1923-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 99.38,
+     "kind": "gage record",
+     "period": "1940-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07014000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 28.073,
+     "kind": "gage record",
+     "period": "2007-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07014500": {
+   "gagestats": {
+    "q7_10_cfs": 186.439,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 182.54,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 182.06,
+     "kind": "gage record",
+     "period": "1943-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07015720": {
+   "gagestats": {
+    "q7_10_cfs": 0.245,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.045,
+     "kind": "gage record",
+     "period": "1966-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.056,
+     "kind": "gage record",
+     "period": "1975-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07016500": {
+   "gagestats": {
+    "q7_10_cfs": 12.482,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 20.932,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07017200": {
+   "gagestats": {
+    "q7_10_cfs": 5.53,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 3.494,
+     "kind": "gage record",
+     "period": "1966-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07018100": {
+   "gagestats": {
+    "q7_10_cfs": 37.308,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 49.283,
+     "kind": "gage record",
+     "period": "1950-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07018500": {
+   "gagestats": {
+    "q7_10_cfs": 45.056,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 60.628,
+     "kind": "gage record",
+     "period": "1923-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 61.604,
+     "kind": "gage record",
+     "period": "1933-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07019000": {
+   "gagestats": {
+    "q7_10_cfs": 268.697,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 311.11,
+     "kind": "gage record",
+     "period": "1904-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 363.12,
+     "kind": "gage record",
+     "period": "1964-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07019072": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.684,
+     "kind": "gage record",
+     "period": "1997-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07019090": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.321,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07019150": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07019175": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.057,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07019185": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.349,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07019195": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.157,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07019220": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.185,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07020500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 52014,
+     "kind": "gage record",
+     "period": "1943-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 57383,
+     "kind": "gage record",
+     "period": "1963-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07020550": {
+   "gagestats": {
+    "q7_10_cfs": 3.426,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 3.172,
+     "kind": "gage record",
+     "period": "1999-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07021000": {
+   "gagestats": {
+    "q7_10_cfs": 34.781,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 30.659,
+     "kind": "gage record",
+     "period": "1920-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 31.335,
+     "kind": "gage record",
+     "period": "1921-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07022000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 50631,
+     "kind": "gage record",
+     "period": "1933-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 60398,
+     "kind": "gage record",
+     "period": "1963-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07024000": {
+   "gagestats": {
+    "q7_10_cfs": 7.2,
+    "kind": null,
+    "period": null,
+    "publication": "USGS GageStats"
+   }
+  },
+  "07024500": {
+   "gagestats": {
+    "q7_10_cfs": 80.301,
+    "kind": null,
+    "period": null,
+    "publication": "USGS GageStats"
+   }
+  },
+  "07025400": {
+   "gagestats": {
+    "q7_10_cfs": 71.4,
+    "kind": null,
+    "period": null,
+    "publication": "USGS GageStats"
+   }
+  },
+  "07026500": {
+   "gagestats": {
+    "q7_10_cfs": 0.1,
+    "kind": null,
+    "period": null,
+    "publication": "USGS GageStats"
+   }
+  },
+  "07028960": {
+   "gagestats": {
+    "q7_10_cfs": 45.2,
+    "kind": null,
+    "period": null,
+    "publication": "USGS GageStats"
+   }
+  },
+  "07030050": {
+   "gagestats": {
+    "q7_10_cfs": 315,
+    "kind": null,
+    "period": null,
+    "publication": "USGS GageStats"
+   }
+  },
+  "07035000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.913,
+     "kind": "gage record",
+     "period": "1939-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 1.157,
+     "kind": "gage record",
+     "period": "1973-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07035800": {
+   "gagestats": {
+    "q7_10_cfs": 9.658,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 2.731,
+     "kind": "gage record",
+     "period": "1987-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07036100": {
+   "gagestats": {
+    "q7_10_cfs": 16.095,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 8.278,
+     "kind": "gage record",
+     "period": "1984-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 7.808,
+     "kind": "gage record",
+     "period": "1987-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07037500": {
+   "gagestats": {
+    "q7_10_cfs": 36.024,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 17.265,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07039500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 28.123,
+     "kind": "gage record",
+     "period": "1941-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 25.235,
+     "kind": "gage record",
+     "period": "1978-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07043500": {
+   "gagestats": {
+    "q7_10_cfs": 21.308,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 37.125,
+     "kind": "gage record",
+     "period": "1946-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07047980": {
+   "gagestats": {
+    "q7_10_cfs": 0.132,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   }
+  },
+  "07048550": {
+   "gagestats": {
+    "q7_10_cfs": 0.402,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "2002-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07048600": {
+   "gagestats": {
+    "q7_10_cfs": 0.795,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.777,
+     "kind": "gage record",
+     "period": "1964-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07049000": {
+   "gagestats": {
+    "q7_10_cfs": 2.217,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 2.682,
+     "kind": "gage record",
+     "period": "1953-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07050500": {
+   "gagestats": {
+    "q7_10_cfs": 2.302,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 2.496,
+     "kind": "gage record",
+     "period": "1939-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 2.361,
+     "kind": "gage record",
+     "period": "1948-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07050690": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 1.384,
+     "kind": "gage record",
+     "period": "2000-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07050700": {
+   "gagestats": {
+    "q7_10_cfs": 4.898,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 3.087,
+     "kind": "gage record",
+     "period": "1956-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07052000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.943,
+     "kind": "gage record",
+     "period": "1933-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.836,
+     "kind": "gage record",
+     "period": "1999-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07052100": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1973-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07052250": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 45.981,
+     "kind": "gage record",
+     "period": "1973-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07052345": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 8.767,
+     "kind": "gage record",
+     "period": "2002-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07052500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 51.089,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07053250": {
+   "gagestats": {
+    "q7_10_cfs": 3.798,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 2.527,
+     "kind": "gage record",
+     "period": "1994-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07053810": {
+   "gagestats": {
+    "q7_10_cfs": 2.023,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.72,
+     "kind": "gage record",
+     "period": "1995-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.661,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07054080": {
+   "gagestats": {
+    "q7_10_cfs": 16.975,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 18.218,
+     "kind": "gage record",
+     "period": "1995-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07055646": {
+   "gagestats": {
+    "q7_10_cfs": 0.09,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1994-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1999-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07055875": {
+   "gagestats": {
+    "q7_10_cfs": 0,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.0,
+     "kind": "gage record",
+     "period": "1996-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07056000": {
+   "gagestats": {
+    "q7_10_cfs": 16.8,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 16.666,
+     "kind": "gage record",
+     "period": "1940-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 17.466,
+     "kind": "gage record",
+     "period": "1960-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07057500": {
+   "gagestats": {
+    "q7_10_cfs": 225.044,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 233.73,
+     "kind": "gage record",
+     "period": "1945-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07058000": {
+   "gagestats": {
+    "q7_10_cfs": 141.771,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 113.15,
+     "kind": "gage record",
+     "period": "1945-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 111.84,
+     "kind": "gage record",
+     "period": "1950-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07060500": {
+   "gagestats": {
+    "q7_10_cfs": 977.3,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 916.94,
+     "kind": "gage record",
+     "period": "1940-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 1012,
+     "kind": "gage record",
+     "period": "1960-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07060710": {
+   "gagestats": {
+    "q7_10_cfs": 1.808,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 1.714,
+     "kind": "gage record",
+     "period": "1966-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 1.43,
+     "kind": "gage record",
+     "period": "1987-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07061500": {
+   "gagestats": {
+    "q7_10_cfs": 64.174,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 79.835,
+     "kind": "gage record",
+     "period": "1940-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 94.079,
+     "kind": "gage record",
+     "period": "1969-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07061900": {
+   "gagestats": {
+    "q7_10_cfs": 17.178,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.942,
+     "kind": "gage record",
+     "period": "1995-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07062500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 160.93,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07063000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 271.13,
+     "kind": "gage record",
+     "period": "1937-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 293.06,
+     "kind": "gage record",
+     "period": "1965-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07064440": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 40.921,
+     "kind": "gage record",
+     "period": "2007-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07064533": {
+   "gagestats": {
+    "q7_10_cfs": 64.381,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 129.79,
+     "kind": "gage record",
+     "period": "2002-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07065200": {
+   "gagestats": {
+    "q7_10_cfs": 13.598,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 16.142,
+     "kind": "gage record",
+     "period": "2006-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07065495": {
+   "gagestats": {
+    "q7_10_cfs": 46.769,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 29.525,
+     "kind": "gage record",
+     "period": "1993-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 28.966,
+     "kind": "gage record",
+     "period": "1994-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07066000": {
+   "gagestats": {
+    "q7_10_cfs": 94.492,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 93.243,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 97.111,
+     "kind": "gage record",
+     "period": "1942-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07067000": {
+   "gagestats": {
+    "q7_10_cfs": 670.357,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 556.58,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 561.52,
+     "kind": "gage record",
+     "period": "1938-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07067500": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 260.15,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07068000": {
+   "gagestats": {
+    "q7_10_cfs": 800.656,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 980.29,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07068510": {
+   "gagestats": {
+    "q7_10_cfs": 22.702,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 28.402,
+     "kind": "gage record",
+     "period": "1981-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07069000": {
+   "gagestats": {
+    "q7_10_cfs": 1306,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 1292.2,
+     "kind": "gage record",
+     "period": "1936-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 1270,
+     "kind": "gage record",
+     "period": "1952-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07069305": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 197.24,
+     "kind": "gage record",
+     "period": "2002-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07069500": {
+   "gagestats": {
+    "q7_10_cfs": 286.9,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 290.03,
+     "kind": "gage record",
+     "period": "1936-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07071000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 129.67,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07071500": {
+   "gagestats": {
+    "q7_10_cfs": 261.537,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 199.02,
+     "kind": "gage record",
+     "period": "1922-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07072000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 306.87,
+     "kind": "gage record",
+     "period": "1930-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07072500": {
+   "gagestats": {
+    "q7_10_cfs": 2059,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 2057.3,
+     "kind": "gage record",
+     "period": "1930-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 2056.4,
+     "kind": "gage record",
+     "period": "1939-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07074500": {
+   "gagestats": {
+    "q7_10_cfs": 4188,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   }
+  },
+  "07075000": {
+   "gagestats": {
+    "q7_10_cfs": 0,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   }
+  },
+  "07075300": {
+   "gagestats": {
+    "q7_10_cfs": 0,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   }
+  },
+  "07077380": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1965-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1994-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07164600": {
+   "gagestats": {
+    "q7_10_cfs": 0.5,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07165562": {
+   "gagestats": {
+    "q7_10_cfs": 0,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07165565": {
+   "gagestats": {
+    "q7_10_cfs": 0,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07165570": {
+   "gagestats": {
+    "q7_10_cfs": 376,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07171000": {
+   "gagestats": {
+    "q7_10_cfs": 9.97,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07174400": {
+   "gagestats": {
+    "q7_10_cfs": 4.04,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07175500": {
+   "gagestats": {
+    "q7_10_cfs": 14.6,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07176000": {
+   "gagestats": {
+    "q7_10_cfs": 16.4,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07176500": {
+   "gagestats": {
+    "q7_10_cfs": 1.84,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07177500": {
+   "gagestats": {
+    "q7_10_cfs": 19.3,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07177650": {
+   "gagestats": {
+    "q7_10_cfs": 0,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07177800": {
+   "gagestats": {
+    "q7_10_cfs": 0,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07178000": {
+   "gagestats": {
+    "q7_10_cfs": 60.7,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07178200": {
+   "gagestats": {
+    "q7_10_cfs": 80.8,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07184000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1939-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 0.0,
+     "kind": "gage record",
+     "period": "1966-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07185000": {
+   "gagestats": {
+    "q7_10_cfs": 16.9,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07185095": {
+   "gagestats": {
+    "q7_10_cfs": 0.45,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.326,
+     "kind": "gage record",
+     "period": "1984-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07185700": {
+   "gagestats": {
+    "q7_10_cfs": 27.36,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 27.023,
+     "kind": "gage record",
+     "period": "1958-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07185765": {
+   "gagestats": {
+    "q7_10_cfs": 36.878,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 29.771,
+     "kind": "gage record",
+     "period": "1967-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07186000": {
+   "gagestats": {
+    "q7_10_cfs": 28.394,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 24.932,
+     "kind": "gage record",
+     "period": "1925-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 25.073,
+     "kind": "gage record",
+     "period": "1938-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07187000": {
+   "gagestats": {
+    "q7_10_cfs": 57.561,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 47.476,
+     "kind": "gage record",
+     "period": "1942-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07188000": {
+   "gagestats": {
+    "q7_10_cfs": 80.2,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07188653": {
+   "gagestats": {
+    "q7_10_cfs": 5.443,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 3.88,
+     "kind": "gage record",
+     "period": "2001-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07188838": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 12.669,
+     "kind": "gage record",
+     "period": "2005-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07188885": {
+   "gagestats": {
+    "q7_10_cfs": 31.217,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 19.088,
+     "kind": "gage record",
+     "period": "2001-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07189000": {
+   "gagestats": {
+    "q7_10_cfs": 114.72,
+    "kind": "regression estimate",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2013-5090"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 34.046,
+     "kind": "gage record",
+     "period": "1940-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07189100": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.088,
+     "kind": "gage record",
+     "period": "2001-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07189540": {
+   "gagestats": {
+    "q7_10_cfs": 1.41,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 1.452,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 1.527,
+     "kind": "gage record",
+     "period": "2000-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07189542": {
+   "gagestats": {
+    "q7_10_cfs": 3.82,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 4.127,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07190500": {
+   "gagestats": {
+    "q7_10_cfs": 20.8,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07191000": {
+   "gagestats": {
+    "q7_10_cfs": 0.36,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07191160": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 6.617,
+     "kind": "gage record",
+     "period": "2002-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07191179": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 8.846,
+     "kind": "gage record",
+     "period": "2002-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07191220": {
+   "gagestats": {
+    "q7_10_cfs": 5.36,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 5.481,
+     "kind": "gage record",
+     "period": "1962-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07191222": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 0,
+     "kind": "gage record",
+     "period": "1999-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07191288": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 13.658,
+     "kind": "gage record",
+     "period": "2002-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07191500": {
+   "gagestats": {
+    "q7_10_cfs": 116,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07194500": {
+   "gagestats": {
+    "q7_10_cfs": 571,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07194800": {
+   "gagestats": {
+    "q7_10_cfs": 3.654,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 3.695,
+     "kind": "gage record",
+     "period": "1980-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 5.494,
+     "kind": "gage record",
+     "period": "1995-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07195000": {
+   "report_2013": [
+    {
+     "q7_10_cfs": 17.162,
+     "kind": "gage record",
+     "period": "1951-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07195400": {
+   "gagestats": {
+    "q7_10_cfs": 65.7,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 54.842,
+     "kind": "gage record",
+     "period": "1980-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07195500": {
+   "gagestats": {
+    "q7_10_cfs": 46.6,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07195800": {
+   "gagestats": {
+    "q7_10_cfs": 1.194,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.551,
+     "kind": "gage record",
+     "period": "1962-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07195855": {
+   "gagestats": {
+    "q7_10_cfs": 1.59,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 1.661,
+     "kind": "gage record",
+     "period": "1980-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07195865": {
+   "gagestats": {
+    "q7_10_cfs": 3.14,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 3.361,
+     "kind": "gage record",
+     "period": "1997-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 4.28,
+     "kind": "gage record",
+     "period": "1999-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07196000": {
+   "gagestats": {
+    "q7_10_cfs": 6.51,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 6.727,
+     "kind": "gage record",
+     "period": "1956-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07196500": {
+   "gagestats": {
+    "q7_10_cfs": 29,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 31.77,
+     "kind": "gage record",
+     "period": "1936-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 80.284,
+     "kind": "gage record",
+     "period": "1966-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07196900": {
+   "gagestats": {
+    "q7_10_cfs": 0.007,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 0.002,
+     "kind": "gage record",
+     "period": "1958-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07197000": {
+   "gagestats": {
+    "q7_10_cfs": 6.72,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 6.946,
+     "kind": "gage record",
+     "period": "1949-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 10.505,
+     "kind": "gage record",
+     "period": "1968-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07197360": {
+   "gagestats": {
+    "q7_10_cfs": 3.44,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 3.851,
+     "kind": "gage record",
+     "period": "1998-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07198000": {
+   "gagestats": {
+    "q7_10_cfs": 23,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   },
+   "report_2013": [
+    {
+     "q7_10_cfs": 24.871,
+     "kind": "gage record",
+     "period": "1924-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    },
+    {
+     "q7_10_cfs": 22.023,
+     "kind": "gage record",
+     "period": "1949-04-01 to 2010-03-31",
+     "publication": "USGS Scientific Investigations Report 2013-5090, table 11"
+    }
+   ]
+  },
+  "07243500": {
+   "gagestats": {
+    "q7_10_cfs": 4.24,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07249985": {
+   "gagestats": {
+    "q7_10_cfs": 0,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2009-5135"
+   }
+  },
+  "07250935": {
+   "gagestats": {
+    "q7_10_cfs": 0,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   }
+  },
+  "07250965": {
+   "gagestats": {
+    "q7_10_cfs": 0,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   }
+  },
+  "07250974": {
+   "gagestats": {
+    "q7_10_cfs": 0,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   }
+  },
+  "07252000": {
+   "gagestats": {
+    "q7_10_cfs": 0.004,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   }
+  },
+  "07257006": {
+   "gagestats": {
+    "q7_10_cfs": 0,
+    "kind": "gage record",
+    "period": null,
+    "publication": "USGS GageStats, from USGS Scientific Investigations Report 2008-5065"
+   }
+  }
+ }
+}

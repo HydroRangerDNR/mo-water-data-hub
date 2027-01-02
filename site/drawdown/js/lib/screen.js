@@ -7,5 +7,5 @@ export const isStage = () => STAGE.matches;
 export const isPhone = () => PHONE.matches;
 /** Turns a stylesheet on or off at once. (Switching a link with "disabled" makes the browser fetch it again, which shows an unstyled page for a moment.) */
 export const turnCss = (link, on) => { link.media = on ? "all" : "not all"; };
-/** The browser tab's title for a screen of Plate 8: "This site | Plate 8. Drawdown (draft) | Missouri Water Data Hub". No name gives the plate's own title. */
-export const plateTitle = (screenName) => `${screenName ? screenName + " | " : ""}Plate 8. Drawdown (draft) | Missouri Water Data Hub`;
+/** The browser tab's title for a screen of the tool: "This site | Drawdown (draft) | Missouri Water Data Hub". No name gives the tool's own title. */
+export const plateTitle = (screenName) => `${screenName ? screenName + " | " : ""}Drawdown (draft) | Missouri Water Data Hub`;

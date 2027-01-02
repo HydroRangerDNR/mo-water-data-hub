@@ -6,12 +6,13 @@ import { safe, feet, feetShort, whole, miles, range, longDate } from "../lib/for
 import { wellIcon, wellFill, wellKind, pumpIcon, EDGES } from "../lib/symbols.js";
 import { overlay, layered, frame } from "./areamap.js";
 import { wellDown, dropUnderMap, evidenceSteps, indexMap } from "./brief-figures.js";
-import { leavesOut, aquiferName, foot, mileWord } from "./words.js";
+import { leavesOut, aquiferName, foot, mileWord, sheetLead } from "./words.js";
 import { mileShort, WATER, OVER, INK, PUMP, TAKEN } from "./figures.js";
 import { sheetHead, methodsLine, SHEET } from "./sheet.js";
 import { publicWords, PUBLISHER } from "./public.js";
 import { methodStrip } from "./results.js";
-import { leadOf, leadCurve } from "../site/lead.js";
+import { leadOf, leadCurve, workbookWords } from "../site/lead.js";
+import { hardestFirst } from "../site/findings.js";
 
 export const BRIEF_MAP = { W: 340, H: 340 };            // the map and the drop under it share this width and scale, as in the D1 sheet
 const BELOW_HEAD = 92;                                        // where the rock strip starts, under the running head and the draft line
@@ -34,8 +35,8 @@ function answer(r, w, mi) {
   const big = (v) => `<b>${v < 0.01 ? "less than 0.01 foot" : `${feet(v)} ${feetWord(v)}`}</b>`, at = mi === 1 ? "1 mile away" : `${mileWord(mi)} away`, valley = w.valley ? " along the valley" : "", field = r.capacity.field?.wells;
   // Where a county row fits, the DNR county workbook's central value leads (DEC-85, js/site/lead.js), as on the site
   // screen and in section 7.4; the statewide map follows as the second answer.
-  const lead = leadOf(r);
-  if (lead && Math.abs(lead.at_mi - mi) < 1e-9 && !r.hypothetical) {
+  const lead = sheetLead(r, mi);
+  if (lead) {
     const map = w.other ? `${feet(w.here.p50)} by well tests or ${feet(w.other.p50)} by the USGS model's rock values` : `${feet(w.here.p50)} ${feetWord(w.here.p50)}`;
     const worst = lead.worst === null ? "" : ` The worst case (low T) is ${feet(lead.worst)} ${feetWord(lead.worst)}.`;
     const spread = `That is the DNR county workbook's central value. Its range is ${plainRange({ p10: lead.low, p90: lead.high })}.${worst} The statewide map, the second answer, gives ${map}, likely ${plainRange(r.headline.at_mi === mi && r.headline.p90 !== null ? r.headline : w.here)}.`;
@@ -53,7 +54,7 @@ function answer(r, w, mi) {
 const wellName = (q) => (q.name ? q.name.replace(/\b[A-Z]{4,}\b/g, (t) => t[0] + t.slice(1).toLowerCase()) : wellKind(q.kind).name);
 /** The hardest-hit wells as rows: what each one is, how far, its drop and the range. */
 function wellRows(r, count) {
-  const list = r.neighbors.filter((q) => q.drop).sort((a, b) => b.drop.p50 - a.drop.p50 || a.dist_mi - b.dist_mi).slice(0, count), limit = r.scenario.limit_ft;
+  const list = hardestFirst(r, (q) => q.drop.p50).slice(0, count), limit = r.scenario.limit_ft;
   return list.map((q) => `<tr${q.drop.p50 > limit ? ' class="over"' : ""}><td class="k">${wellIcon(q.kind, wellFill(q, limit), 11)}</td><td>${safe(wellName(q)).replace(/ (\S{1,3})$/, "&nbsp;$1")}</td><td class="n">${miles(q.dist_mi)} ${safe(q.bearing)}</td><td class="n best">${feetShort(q.drop.p50)}${q.likely_less ? "*" : ""}</td><td class="n">${q.drop.p90 < 0.01 ? "&lt;0.01" : `${feetShort(q.drop.p10)} to ${feetShort(q.drop.p90)}`}</td></tr>`).join("");
 }
 
@@ -83,7 +84,7 @@ const riverBlock = (r, w, extra) => (r.stream ? `<section><h2>${safe(w.riverHead
  */
 function evidenceBlock(r, w, W, extra) {
   const e = r.values.evidence, other = w.rating.source === "county_workbook" && e.rated !== false && e.rating !== w.rating.value && e.rating ? ` The statewide map's own rating here is ${e.rating}.` : "", missing = (e.not_measured ?? []).map((t) => t.split(/ was not measured| were not measured/)[0].toLowerCase()).filter((t) => t.length < 40);
-  const not = missing.length ? ` Not measured here: ${missing.join(" and ")}.` : "", book = extra && r.workbook?.text ? ` ${publicWords(r.workbook.text)}` : "";
+  const not = missing.length ? ` Not measured here: ${missing.join(" and ")}.` : "", book = extra && r.workbook?.text ? ` ${publicWords(workbookWords(r, r.workbook.text))}` : "";
   return `<section><h2>${safe(w.evidenceHead)}</h2>${e.rated === false ? "" : evidenceSteps(w.rating.value, { W: W - 2 })}<p>${safe(`${e.why}${w.capped ? ` ${w.capped}` : ""}${other}${not}${book}`)}</p></section>`;
 }
 
@@ -119,18 +120,28 @@ function settings(r) {
   return `Settings: ${whole(s.rate_gpd)} gallons a day, ${whole(s.days)} ${s.days === 1 ? "day" : "days"}, ${whole(s.depth_ft)} ft deep, open ${whole(r.well.open_from_ft)} to ${whole(r.well.open_to_ft)} ft in the ${aquiferName(r.well.group_name)}. Wells compared with ${s.limit_ft} ft.${own.length ? ` Typed in: ${own.join(", ")}.` : ""}${more ? ` ${more} more pumping ${more === 1 ? "well is" : "wells are"} counted.` : ""} Method ${r.method.code}: ${r.method.equation}. Engine ${r.meta.engine_version}, values ${r.meta.values_version ?? "not available"}, data of ${longDate(r.meta.data_date)}.`;
 }
 
-/** Puts the page together once, with a given amount of optional text. */
-function compose(r, w, { map, wells, states, checkMile, site, towns }, plan) {
-  const a = answer(r, w, checkMile), side = 248, index = indexMap(states, r.scenario), lead = leadOf(r);
+/** Puts the page together once, with a given amount of optional text. The well and the map are left out: drawPictures puts them in. */
+function compose(r, w, { wells, checkMile, index }, plan) {
+  const a = answer(r, w, checkMile), side = 248, lead = leadOf(r);
   const water = lead ? "Cream with gold hatching is the water taken, by the DNR county workbook's central value; the paler band reaches to the dotted worst case (low T)." : "Cream with gold hatching is the water taken, by the best estimate; the paler band reaches to the dotted high end.";
-  return make(`<section class="sheet brief${plan.close ? " close" : ""}" id="sheet-1" aria-label="One-page report">${sheetHead(w)}<div class="core">${wellDown(r, { W: CORE.W, H: SHEET.H - BELOW_HEAD - CORE.below, land: 34 })}</div>
+  return make(`<section class="sheet brief${plan.close ? " close" : ""}" id="sheet-1" aria-label="One-page report">${sheetHead(w)}<div class="core"></div>
   <div class="page"><div class="lead${index ? " with-index" : ""}"><div><p class="place"><b>${safe(w.where)}</b>, ${safe(w.spot)}. ${safe(w.setting.length > 70 ? w.setting.split(/(?<=\.) /)[0] : w.setting)}</p>
     <p class="question">${safe(question(r)).replace(/a [\d,]+-foot/, (t) => `<span class="one-line">${t}</span>`)}</p><h1 class="${a.long ? "long" : ""}">${a.first ? `<span>${safe(a.first)}</span> ` : ""}${a.main}.</h1><p class="spread">${safe(a.spread)}${w.after ? ` ${safe(w.after)}` : ""}</p></div>${index ? `<figure class="sidx">${index}<figcaption>Index map</figcaption></figure>` : ""}</div>
   ${plan.side ? "" : methodStrip(r, { size: "short" })}
-  <div class="middle"><div class="plan"><div class="themap" style="width:${BRIEF_MAP.W}px;height:${BRIEF_MAP.H}px">${layered(map, overlay(r, { ...BRIEF_MAP, wells, states, fs: 10.5, dot: 0.8, site, towns, scaleBar: true }))}</div><div class="side"></div><p class="cap"><b>Figure 1.</b> Wells on record within 10 miles, and the drop seen from the side at the map's scale. ${water}</p>${distances(r, lead)}${mapKey(r, wells)}</div>
+  <div class="middle"><div class="plan"><div class="themap" style="width:${BRIEF_MAP.W}px;height:${BRIEF_MAP.H}px"></div><div class="side"></div><p class="cap"><b>Figure 1.</b> Wells on record within 10 miles, and the drop seen from the side at the map's scale. ${water}</p>${distances(r, lead)}${mapKey(r, wells)}</div>
     <div class="tell">${plan.side ? methodStrip(r, { size: "side" }) : ""}${neighborsBlock(r, w, plan.wells)}${riverBlock(r, w, plan.extra)}${wellBlock(r, w, plan.extra)}${plan.side ? "" : evidenceBlock(r, w, side, plan.extra)}${plan.beside ? `<section class="beside-leaves">${leavesBlock(r, plan.leaves)}</section>` : ""}</div></div>
   ${plan.beside ? "" : `<div class="leaves">${leavesBlock(r, plan.leaves)}</div>`}
   <footer class="sfoot"><p>${safe(settings(r))}</p><p><b>Screening estimate.</b> ${safe(w.run)}. ${safe(PUBLISHER)}. Map: © OpenStreetMap contributors, USGS, Mapzen, U.S. Census Bureau.</p>${methodsLine(true)}<p class="count">Sheet 1 of 1</p></footer></div></section>`);
+}
+
+/**
+ * The well down the left edge and the map. They cost far more than the words (the map has a mark for every well, thousands
+ * in some places), and they change no fit: .core stands outside the page's flow and .themap has a fixed size. So they are
+ * drawn once, on the layout chosen, and not for every layout tried.
+ */
+function drawPictures(sheet, r, { map, wells, states, site, towns }) {
+  sheet.querySelector(".core").innerHTML = wellDown(r, { W: CORE.W, H: SHEET.H - BELOW_HEAD - CORE.below, land: 34 });
+  sheet.querySelector(".themap").innerHTML = layered(map, overlay(r, { ...BRIEF_MAP, wells, states, fs: 10.5, dot: 0.8, site, towns, scaleBar: true }));
 }
 
 /**
@@ -145,24 +156,35 @@ const PLANS = [
 ];
 
 /**
+ * The layout chosen last for an answer, and what it was chosen with. The sheet is set again when the map's picture and the
+ * towns come in. They change no word on it, so the layouts that did not fit before are not all tried again.
+ */
+const chosen = new WeakMap();          // result -> { with: what the words and their sizes come from, n: which of the tries }
+const fontsIn = () => [...document.fonts].filter((font) => font.status === "loaded").length;
+
+/**
  * Builds the page inside `paper` and gives back how it came out. The county method's four numbers go under the answer; when no
  * plan fits with them there, they move to the top of the right column (side), where the plans can make room by listing less.
  * There they also stand in for the evidence part, since they carry the rating with its words.
  */
 export function buildBrief(r, w, given, paper) {
-  const tries = [false, true].flatMap((side) => PLANS.map((plan, i) => ({ ...plan, side, i })));
-  for (const [n, plan] of tries.entries()) {
-    const i = plan.i, last = n === tries.length - 1, sheet = compose(r, w, given, plan); paper.append(sheet);
+  const tries = [false, true].flatMap((side) => PLANS.map((plan, i) => ({ ...plan, side, i }))), index = indexMap(given.states, r.scenario);
+  const from = [given.wells, given.states, given.checkMile, fontsIn()], before = chosen.get(r);
+  let first = before?.with.every((v, k) => v === from[k]) ? before.n : 0;
+  for (let n = first; n < tries.length; n++) {
+    const plan = tries[n], i = plan.i, last = n === tries.length - 1, sheet = compose(r, w, { ...given, index }, plan); paper.append(sheet);
     const page = sheet.querySelector(".page"), middle = sheet.querySelector(".middle"), side = sheet.querySelector(".side"), column = sheet.querySelector(".tell");
     side.style.height = LEAST_SIDE + "px";
     const need = Math.max(...[...middle.children].map((el) => el.scrollHeight)), spare = middle.clientHeight - need, fits = spare >= -0.5 && page.scrollHeight <= page.clientHeight + 0.5;
-    if (!fits && !last) { sheet.remove(); continue; }
+    if (!fits && !last) { sheet.remove(); if (first && n === first) { first = 0; n = -1; } continue; }          // the one chosen before no longer fits: all of them, from the top
+    chosen.set(r, { with: from, n });
     const plan_ = sheet.querySelector(".plan"), tall = Math.min(MOST_SIDE, LEAST_SIDE + Math.max(0, middle.clientHeight - plan_.scrollHeight)); side.style.height = tall + "px";
     const lead = leadOf(r), curve = lead && given.site ? leadCurve(r, given.site, lead) : null;
     side.innerHTML = dropUnderMap(r, { W: BRIEF_MAP.W, H: tall, mile: frame(r.scenario, BRIEF_MAP.W, BRIEF_MAP.H).mile, curve });
     // When the words at the right are shorter than the drawings, they spread out to end level with them.
     column.style.minHeight = Math.min(plan_.scrollHeight, column.scrollHeight + 100) + "px";
-    return { sheet, plan: i, strip: plan.side ? "side" : "short", fits, side: tall, spare: middle.clientHeight - column.scrollHeight };
+    const left = middle.clientHeight - column.scrollHeight; drawPictures(sheet, r, given);          // last, so nothing is measured again with the pictures in
+    return { sheet, plan: i, strip: plan.side ? "side" : "short", fits, side: tall, spare: left };
   }
   return null;
 }

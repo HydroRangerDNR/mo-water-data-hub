@@ -26,9 +26,11 @@ for commit in $(git rev-list --all); do
   fi
 done
 
-# 2. Commit messages.
+# 2. Commit messages. Each is read whole first: piped straight into "grep -q",
+#    which stops at the first match, a long message counted as no match.
 for commit in $(git rev-list --all); do
-  if git log -1 --format=%B "$commit" | grep -q -i -w -F -f "$terms_file"; then
+  message="$(git log -1 --format=%B "$commit")"
+  if grep -q -i -w -F -f "$terms_file" <<< "$message"; then
     echo "Found in the message of commit $commit"
     found=1
   fi

@@ -31,9 +31,9 @@
        And it tests the graphics test page (fixtures/graphics-fixture.html,
        every report graphic drawn from test data, and the saved-surveys
        panel), which is handed to the browser as if it were in site/.
-       Then, at 1440 by 900 (the project's main desktop size), Plate 8
-       (drawdown/index.html): its statewide screen, a site result and that
-       site's report, for the Vernon County case; the review packet
+       Then, at 1440 by 900 (the project's main desktop size) and at phone
+       width, Drawdown (drawdown/index.html): its statewide screen, a site
+       result and that site's report, for the Vernon County case; the review packet
        (packet/packet.html) of a sample drawdown run; and the printable
        methods page (drawdown/methods.html) (step 4d).
        The "Install app" button, which appears only when a browser offers
@@ -66,7 +66,7 @@
                              (default all of them): pages (step 1 to 4),
                              survey (4b), graphics (4c), plate8 (4d),
                              agreement (4e). For example SCAN_PARTS=plate8
-                             tests only Plate 8, the packet and the methods
+                             tests only Drawdown, the packet and the methods
                              page. GitHub always runs all of them.
 */
 
@@ -110,8 +110,8 @@ const SCREEN_SIZES = [
 ];
 
 // The larger of the project's two desktop sizes (1440 by 900 and 1280 by 800,
-// the sizes scripts/ui_check.py measures; see DESIGN.md), used for Plate 8,
-// the review packet and the methods page (step 4d).
+// the sizes scripts/ui_check.py measures; see DESIGN.md), used with the phone's
+// for Drawdown, the review packet and the methods page (step 4d).
 const WIDE_SCREEN = { name: "wide desktop", options: { viewport: { width: 1440, height: 900 } } };
 
 // The parts to run (SCAN_PARTS, default all).
@@ -210,7 +210,7 @@ function criteriaOf(tags) {
 // ---- 2 to 4. Open, wait for and test one page at one screen size -------------
 
 // How a page says it has finished setting itself up. The hub's pages add an
-// element with id="app-ready". Plate 8 (drawdown/index.html) marks its
+// element with id="app-ready". Drawdown (drawdown/index.html) marks its
 // screen instead; see PLATE8_PAGES in step 4d. A sign is a CSS selector, or a
 // function run in the page that returns true when it is ready.
 const APP_READY = { sign: "#app-ready", words: 'an element with id="app-ready"' };
@@ -273,7 +273,7 @@ async function scanPage(browser, pagePath, size, options = {}) {
     //   - "network idle": no downloads for half a second (data files,
     //     Pyodide and its packages), and
     //   - the page's ready sign: an element with id="app-ready", which the
-    //     page adds when it has finished setting itself up (Plate 8 has
+    //     page adds when it has finished setting itself up (Drawdown has
     //     signs of its own, see readySignFor).
     const [idle, isReady] = await Promise.allSettled([
       page.waitForLoadState("networkidle", { timeout: timeLeft() }),
@@ -284,7 +284,7 @@ async function scanPage(browser, pagePath, size, options = {}) {
     if (!result.app_ready) {
       notes.push(`No sign of being ready (${ready.words}) within ${READY_TIMEOUT_MS / 1000} seconds; tested the page as it was.`);
     }
-    // Screens that draw after their data arrives (Plate 8) get one more
+    // Screens that draw after their data arrives (Drawdown) get one more
     // moment, so the scan sees the finished screen.
     if (ready.settleMs) await page.waitForTimeout(ready.settleMs);
     // The saved agreement must keep the agreement box closed. If it is open,
@@ -479,8 +479,8 @@ async function scanGraphicsFixture(browser, size) {
   return result;
 }
 
-// ---- 4d. Plate 8, the review packet and the methods page at 1440 by 900 ------
-// Plate 8 (drawdown/index.html) is the drawdown tool, a page of its own with
+// ---- 4d. Drawdown, the review packet and the methods page, desktop and phone --
+// Drawdown (drawdown/index.html) is a page of its own with
 // screens chosen by the part of the address after "#": the statewide screen
 // (#/), a site result (#/site?...) and that site's printable report
 // (#/report?...). Each screen marks itself when it has drawn; the scan waits
@@ -516,12 +516,12 @@ const SAMPLE_RUN = {
 const PLATE8_PAGES = [
   {
     page: "drawdown/index.html",
-    label: "drawdown/index.html (Plate 8, statewide screen)",
+    label: "drawdown/index.html (Drawdown, statewide screen)",
     ready: { sign: '#stage .screen-home[data-ready="yes"]', words: 'the statewide screen marked data-ready="yes"', settleMs: 500 },
   },
   {
     page: `drawdown/index.html#/site?${VERNON_CASE}`,
-    label: "drawdown/index.html#/site (Plate 8, site result, Vernon County case)",
+    label: "drawdown/index.html#/site (Drawdown, site result, Vernon County case)",
     ready: {
       // The line under the sentence is filled in when the result has arrived.
       sign: () => {
@@ -535,7 +535,7 @@ const PLATE8_PAGES = [
   },
   {
     page: `drawdown/index.html#/report?${VERNON_CASE}`,
-    label: "drawdown/index.html#/report (Plate 8, report, Vernon County case)",
+    label: "drawdown/index.html#/report (Drawdown, report, Vernon County case)",
     ready: { sign: '#stage .screen-report[data-ready="yes"]', words: 'the report marked data-ready="yes"', settleMs: 500 },
   },
   {
@@ -567,10 +567,13 @@ async function receiptFor(context, run) {
   }
 }
 
+// The phone matters as much here: these screens fold into one column there.
+const PLATE8_SIZES = [WIDE_SCREEN, SCREEN_SIZES.find((size) => size.name === "phone")];
+
 async function scanPlate8(browser) {
   const results = [];
   for (const entry of PLATE8_PAGES) {
-    results.push(await scanPage(browser, entry.page, WIDE_SCREEN, entry));
+    for (const size of PLATE8_SIZES) results.push(await scanPage(browser, entry.page, size, entry));
   }
   return results;
 }
@@ -647,7 +650,7 @@ async function main() {
     console.log(`Testing ${pages.length} page(s) and tab(s) at ${SCREEN_SIZES.length} screen sizes against ${SITE_URL}`);
   }
   if (wanted("plate8")) {
-    console.log(`Testing ${PLATE8_PAGES.length} Plate 8, packet and methods page(s) at ${WIDE_SCREEN.options.viewport.width} by ${WIDE_SCREEN.options.viewport.height}`);
+    console.log(`Testing ${PLATE8_PAGES.length} Drawdown, packet and methods page(s) at ${PLATE8_SIZES.map((size) => `${size.options.viewport.width} by ${size.options.viewport.height}`).join(" and ")}`);
   }
   console.log(`Rule groups: ${RULE_GROUPS.join(", ")}\n`);
 

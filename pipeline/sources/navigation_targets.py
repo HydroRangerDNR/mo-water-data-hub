@@ -36,8 +36,8 @@ out and why).
 import re
 
 from pipeline.reference_check import (check_https_url, check_iso_date, check_required,
-                                      check_text, load_reference, stop_if_problems,
-                                      write_checked_copy)
+                                      check_text, load_reference, same_as_published,
+                                      stop_if_problems, write_checked_copy)
 
 SOURCE = {
     "name": "Missouri River navigation flow targets (Master Water Control Manual, 2018 revision)",
@@ -49,8 +49,11 @@ REFERENCE_FILE = "navigation_targets.json"
 OUTPUT_FILE = "navigation_targets.json"
 CHECK_FILE = OUTPUT_FILE
 
-# The targets change only when the Manual is revised; checked every 30 days.
+# The targets change only when the Manual is revised; checked every 30 days, and after every edit (is_published).
 REFRESH_DAYS = 30
+
+# What the published file takes from the table: all of it.
+FIELDS = ("as_of", "note", "service_levels_cfs", "targets", "season_at_mouth", "citations", "not_verified")
 
 # The four target locations the Manual names, upstream to downstream.
 LOCATIONS = ("Sioux City, Iowa", "Omaha, Nebraska", "Nebraska City, Nebraska", "Kansas City, Missouri")
@@ -64,20 +67,26 @@ def build():
     print("Navigation targets: checking the hand-kept table")
     document = load_reference(REFERENCE_FILE)
     stop_if_problems(validate(document), REFERENCE_FILE)
-    body = {key: document[key] for key in ("as_of", "note", "service_levels_cfs", "targets",
-                                           "season_at_mouth", "citations", "not_verified")}
-    path = write_checked_copy(OUTPUT_FILE, body, SOURCE, len(document["targets"]),
+    path = write_checked_copy(OUTPUT_FILE, published_fields(document), SOURCE, len(document["targets"]),
                               data_date=document["as_of"])
     print(f"Navigation targets: published {len(document['targets'])} locations to {path.name}")
     return {"file": OUTPUT_FILE, "records": len(document["targets"]), **SOURCE}
 
 
+def published_fields(document):
+    """What the published file takes from the table."""
+    return {name: document[name] for name in FIELDS}
+
+
+def is_published():
+    """False if the table was edited since it was published. Every kind of run then checks and publishes it (build_all.py)."""
+    return same_as_published(OUTPUT_FILE, lambda day: published_fields(load_reference(REFERENCE_FILE)))
+
+
 def validate(document):
     """Every problem with the hand-kept table, as plain sentences (empty means fine)."""
     problems = []
-    check_required(problems, "the table", document,
-                   ("as_of", "note", "service_levels_cfs", "targets", "season_at_mouth",
-                    "citations", "not_verified"))
+    check_required(problems, "the table", document, FIELDS)
     check_iso_date(problems, "the table", "as_of", document.get("as_of"))
     check_text(problems, "the table", "note", document.get("note"))
 

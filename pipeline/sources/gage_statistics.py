@@ -1,6 +1,7 @@
 """
 Source: long-term flow statistics for the streamgages in and near Missouri,
-from the USGS Water Data Statistics API.
+worked out from each gage's approved daily mean flows (USGS Water Data API),
+with the record low from the USGS Water Data Statistics API.
 
 What it is used for: the site survey's flow context shows, for a gage near
 a site, how today's flow compares with the gage's whole record: typical
@@ -31,8 +32,10 @@ What is saved: site/data/gage_statistics.json with
                  record_low_repeated (true if the record low occurred on
                  more than one day of the record),
                  begin_year, end_year (first and last calendar year with
-                 approved daily flows), statistics_date (the day these
-                 statistics were downloaded),
+                 approved daily flows), days (how many approved daily
+                 flows the percentiles and the median are made from),
+                 statistics_date (the day these statistics were
+                 downloaded),
                  regulated (Missouri River main-stem gages only; see
                  below)}}
 plus the usual metadata block.
@@ -50,64 +53,59 @@ gives the same statistics for approved daily flows since October 1, 1967:
               record_low_cfs, record_low_date (the most recent day it
               occurred), record_low_repeated, note (the Master Manual
               statement and its source), source_url}
-These come from USGS approved daily mean flows (one download of about
-22,000 days per gage, a few seconds each), with the same method as the
-whole record: for each calendar day, the percentile of that day's flows
-over the years (Weibull plotting position, as USGS uses), then the median
-over the days of the month.
+They come from the same download as the whole record, with the same method.
 
 How the numbers are made (also written into the file as "method"):
-  - USGS publishes, for each calendar day (January 1, January 2, ...), the
-    percentiles of the gage's approved daily mean flows on that day in all
-    past years ("day-of-year normals"). The pipeline already keeps these
-    for the Streamflow tab (pipeline/cache/streamgage_normals.json), so
-    this source shares that saved copy.
+  - Each gage's whole record of daily mean flows is downloaded and the
+    approved values are kept, all of them.
+  - A month's p10 is the flow that 10% of all those daily flows in that
+    month were below, all years together (rank = 0.1 x (n + 1), the Weibull
+    plotting position USGS uses for daily statistics), and so on for p25 to
+    p90. median_cfs is the middle one of all the daily flows.
+  - Until January 2027 a month's p10 was the median of USGS's 28 to 31
+    percentiles for its calendar days, and median_cfs the median of the 365
+    daily medians. Those are other numbers: at 134 of the 325 gages with a
+    median above zero, that one was more than 10% off. Do not go back to it to save downloads.
   - USGS's month-of-year statistics are percentiles of one monthly median
-    per year, not of daily flows, so they are not used. Instead, a month's
-    p10 is the median of that month's daily p10 values (and so on for p25
-    to p90), leaving out February 29. Checked against the full daily
-    record in December 2026, this came within about 5% of the true
-    percentile of all daily flows in the month for the Missouri River at
-    Kansas City, and within about 11% at the 90th percentile for a small
-    creek (Bear Creek at Hannibal).
-  - years: the fewest years of record behind any day used for that month.
-    A day needs at least 10 years, and each month at least 25 such days,
-    or the gage is left out.
-  - median_cfs: the median of the daily medians over the year.
+    per year, not of daily flows, so they are not used.
+  - years: the fewest years of record behind any calendar day counted for
+    that month (February 29 left out). A day counts with at least 10 years,
+    and each month needs at least 25 such days, or the gage is left out.
   - record_low_cfs: the lowest of USGS's daily minimums (the lowest
     approved daily mean on record). USGS's monthly minimums give the most
     recent month in which the flow fell that low (record_low_month); the
     daily minimums give the calendar days on which it has, so the date is
     known when only one of those days falls in that month. When several
     do (often a stream that stopped flowing for days in a row, with a
-    record low of 0), the date is null and the month is given. Dating
-    those to the day would take one request per gage, which the USGS limit
-    on requests (1,000 an hour per computer without a key) does not allow
-    every month.
+    record low of 0), the date is null and the month is given.
   - Percentiles and medians are rounded to 3 significant figures; the
     record low is kept as USGS publishes it.
 
-Nightly budget: the statistics change only when USGS approves more data,
-so this source runs every 30 days. A run makes about 20 requests for the
-day-of-year statistics (none if the Streamflow tab's saved copy is fresh),
-about 8 for the monthly minimums (50 gages per request, with a pause
-between) and one per Missouri River main-stem gage for the regulated
-period (7 gages in December 2026, about 3.5 MB each): a few minutes at
-most.
+Request budget: the statistics change only when USGS approves more data,
+so this source runs every 30 days, as part of the daily run that must have
+new data on the site by 7:00 AM Central. One download per gage takes 2 to 3
+seconds, so a run does not redo all of them: it starts with the gages whose
+statistics are oldest and stops asking after TIME_BUDGET_SECONDS, about 130
+gages. The others keep their published entry and come first in the next run,
+so every gage is redone about every three months. Besides that a run makes
+about 20 requests for the day-of-year statistics (none if the Streamflow
+tab's saved copy is fresh) and about 8 for the monthly minimums (50 gages per
+request, with a pause between). To redo every gage at once, by hand:
+    python -c "from pipeline.sources import gage_statistics as g; g.TIME_BUDGET_SECONDS = 3600; g.build()"
 
-If the statistics service does not answer: each gage it could not be
-asked about takes its entry from the reference copy in
+If USGS does not answer for a gage, or sends no flows for it, the gage keeps
+its entry from the file as last published, or else from the reference copy in
 pipeline/reference/gage_statistics.json (made with
 "python -m pipeline.save_reference_copies"); that
-entry's statistics_date shows how old it is. The run stops, publishing
-nothing, if fewer than 150 gages in Missouri end up with statistics. If
-the daily values for a main-stem gage cannot be downloaded, its regulated
-block is taken from the reference copy (or left out, never filled in).
+entry's statistics_date shows how old it is. An entry without "days" was made
+the old way (see above) and is not used. The run stops, publishing
+nothing, if fewer than 150 gages in Missouri end up with statistics.
 """
 
 import json
 import math
 import time
+from collections import Counter
 from datetime import date
 from statistics import median
 
@@ -120,7 +118,7 @@ from pipeline.usgs_water_data import (NORMALS_URL, OGC_BASE, PAUSE_SECONDS, coll
 SOURCE = {
     "name": "Streamgage flow statistics: monthly percentiles, median and record low",
     "publisher": "U.S. Geological Survey",
-    "url": NORMALS_URL,
+    "url": OGC_BASE + "daily/items",
 }
 
 # The monthly minimums (to find when the record low occurred).
@@ -139,6 +137,11 @@ OUTLINE_FILE = "missouri_outline.geojson"
 
 # Gages outside Missouri are included up to this far from the state line.
 NEAR_MILES = 30
+
+# A run stops asking for daily records after this long; the gages not reached keep their entry (see the top).
+TIME_BUDGET_SECONDS = 6 * 60
+# Stop asking after this many failed downloads in a row: USGS is down.
+FAILURES_TO_STOP = 2
 
 # USGS code for stream discharge (flow).
 DISCHARGE = "00060"
@@ -163,7 +166,7 @@ REGULATED_START = "1967-10-01"
 # Gages whose USGS name starts with this are on the Missouri River main stem
 # ("Missouri River at Kansas City, MO"); tributaries are named for themselves.
 MAINSTEM_NAME = "Missouri River "
-DAILY_URL = OGC_BASE + "daily/items"
+DAILY_URL = SOURCE["url"]
 MASTER_MANUAL_URL = ("https://www.nwd-mr.usace.army.mil/rcc/reports/mmanual/"
                      "MissouriMainstemMasterManual2018text.pdf")
 REGULATED_NOTE = (
@@ -173,21 +176,19 @@ REGULATED_NOTE = (
     "October 1, 1967 on (final, reviewed values only); the whole-record statistics include the years before."
 )
 
-# Where each statistic sits in a day's row of the saved day-of-year normals:
+# Where the two numbers used here sit in a day's row of the saved day-of-year normals:
 # [years, lowest, p5, p10, p25, p50, p75, p90, p95, highest].
 ROW_YEARS, ROW_LOW = 0, 1
-PERCENTILE_POSITIONS = {"p10": 3, "p25": 4, "p50": 5, "p75": 6, "p90": 7}
+PERCENTILES = {"p10": 10, "p25": 25, "p50": 50, "p75": 75, "p90": 90}
 
 METHOD = (
-    "monthly p10 to p90: for each calendar day, USGS's percentile of the gage's approved daily mean "
-    "flows on that day across all years of record; the value given for a month is the median of those "
-    "daily percentiles over the days of the month (February 29 left out). This approximates the "
-    "percentile of all daily flows in the month: in a December 2026 check against the full daily "
-    "record it came within about 5% for the Missouri River at Kansas City and within about 11% at the "
-    "90th percentile for Bear Creek at Hannibal. USGS's own month-of-year percentiles are of monthly "
-    "medians (one per year), so they are not used. years: the fewest years of record behind any day "
-    "used for the month; a day needs at least 10 years and a month at least 25 such days. "
-    "median_cfs: the median of the 365 daily medians. record_low_cfs: the lowest approved daily mean "
+    "monthly p10 to p90: the flow that 10% (25%, 50%, 75%, 90%) of the gage's approved daily mean flows in "
+    "that month were below, all years of record together (Weibull plotting position, rank = p x (n + 1)). "
+    "USGS's own month-of-year percentiles are of monthly "
+    "medians (one per year), so they are not used. years: the fewest years of record behind any calendar day "
+    "counted for the month (February 29 left out); a day needs at least 10 years and a month at least 25 such days. "
+    "median_cfs: the middle one of all the gage's approved daily mean flows. days: how many daily flows the "
+    "percentiles and the median are made from. record_low_cfs: the lowest approved daily mean "
     "flow on record (the lowest of USGS's daily minimums); record_low_month: the most recent month in "
     "which the flow fell to it (from USGS's monthly minimums); record_low_date: the day, when only one "
     "calendar day in that month has reached it, otherwise null; record_low_repeated: true when it "
@@ -195,9 +196,8 @@ METHOD = (
     "year with approved daily flows. Only approved data are used, so the most recent months, which are "
     "still provisional, are not included. Percentiles and medians are rounded to 3 significant "
     "figures; the record low is as USGS publishes it. regulated (Missouri River main-stem gages whose "
-    "record began before October 1967): the same statistics from USGS approved daily mean flows since "
-    "October 1, 1967, when the Corps of Engineers' main-stem reservoir system had filled; each calendar "
-    "day's percentiles use the Weibull plotting position (rank = p x (n + 1)), and the record low's date "
+    "record began before October 1967): the same statistics from the daily mean flows since "
+    "October 1, 1967, when the Corps of Engineers' main-stem reservoir system had filled; the record low's date "
     "is the most recent day it occurred."
 )
 
@@ -209,44 +209,61 @@ def build():
     gages = gages_to_describe()
     print(f"Gage statistics: {len(gages)} gages in Missouri or within {NEAR_MILES} miles of it")
 
+    earlier = earlier_entries()
+    # Gages without an entry come first, then the ones whose statistics are oldest.
+    order = sorted(gages, key=lambda site_id: (earlier.get(site_number(site_id), {}).get("statistics_date", ""), site_id))
     normals = day_of_year_normals(list(gages), DISCHARGE, "streamgage_normals", today)
     lows_by_month, failed = monthly_lows(sorted(gages))
-    reference = load_reference_copy()
 
-    described, omitted, from_reference = {}, {}, 0
-    for site_id in sorted(gages):
-        site_no = site_id.split("-", 1)[1]
-        if site_id not in normals or site_id in failed:
-            # USGS could not be asked about this gage tonight: use the reference copy.
-            if site_no in reference:
-                described[site_no] = reference[site_no]
-                from_reference += 1
-            else:
-                omitted[site_id] = "statistics service did not answer and no reference copy"
+    described, omitted, kept, no_answer, failures = {}, {}, 0, 0, 0
+    for site_id in order:
+        site_no = site_number(site_id)
+        if site_id in normals and not enough_record(normals[site_id]):
+            omitted[site_id] = f"fewer than {MIN_YEARS} years of record in some month"
             continue
-        entry, reason = describe_gage(normals[site_id], lows_by_month.get(site_id, []))
+        out_of_time = time.monotonic() - started > TIME_BUDGET_SECONDS
+        flows = None
+        if site_id in normals and site_id not in failed and not out_of_time and failures < FAILURES_TO_STOP:
+            try:
+                flows = approved_daily_flows(site_id)
+                failures = 0
+            except RuntimeError as error:
+                failures += 1
+                print(f"  {site_id}: {error}")
+            time.sleep(PAUSE_SECONDS)
+        if flows is None or (not flows and site_no in earlier):
+            # Not asked about, no answer, or an empty answer for a gage that has a record: keep what it has.
+            no_answer += not out_of_time
+            if site_no in earlier:
+                described[site_no] = {**earlier[site_no], **gages[site_id]}
+                kept += 1
+            else:
+                omitted[site_id] = "not downloaded, and no earlier entry"
+            continue
+        entry, reason = describe_gage(normals[site_id], lows_by_month.get(site_id, []), flows)
         if entry is None:
             omitted[site_id] = reason
             continue
         entry.update({"id": site_id, **gages[site_id], "statistics_date": today.isoformat()})
+        if is_mainstem_before_1967(entry):
+            entry["regulated"] = regulated_statistics(flows)
         described[site_no] = order_fields(entry)
-
-    add_regulated_periods(described, reference, today)
 
     in_missouri = sum(1 for g in described.values() if g["in_missouri"])
     if in_missouri < MIN_MISSOURI_GAGES:
         raise RuntimeError(f"Only {in_missouri} Missouri gages have flow statistics "
                            f"(at least {MIN_MISSOURI_GAGES} expected); nothing was published")
-    if from_reference:
-        print(f"::warning title=Gage statistics::{from_reference} gages use the reference copy "
-              f"because the USGS statistics service did not answer")
+    # Gages left for the next run because time was up are normal, so only an outage is a warning.
+    if no_answer:
+        print(f"::warning title=Gage statistics::USGS did not answer for {no_answer} gages; "
+              f"those that have statistics from before keep them")
 
-    path = save(described, today)
+    path = save(described)
     reasons = {}
     for reason in omitted.values():
         reasons[reason] = reasons.get(reason, 0) + 1
     print(f"Gage statistics: saved {len(described)} gages ({in_missouri} in Missouri, "
-          f"{from_reference} from the reference copy) to {path.name}; left out {len(omitted)}: "
+          f"{kept} as they were) to {path.name}; left out {len(omitted)}: "
           f"{reasons}; {time.monotonic() - started:.0f} s")
     return {"file": OUTPUT_FILE, "records": len(described), **SOURCE}
 
@@ -254,6 +271,11 @@ def build():
 # ---------------------------------------------------------------------------
 # Which gages
 # ---------------------------------------------------------------------------
+
+def site_number(site_id):
+    """ "06893000" from "USGS-06893000": the key of a gage in the file. """
+    return site_id.split("-", 1)[1]
+
 
 def gages_to_describe():
     """
@@ -298,7 +320,7 @@ def monthly_lows(site_ids):
         if failed:
             # The service failed on an earlier batch (an outage, or our
             # hourly request limit used up): stop asking for tonight, so the
-            # run is not held up; these gages use the reference copy.
+            # run is not held up; these gages keep the entry they have.
             failed.update(batch)
             continue
         try:
@@ -347,33 +369,78 @@ def interval_pages(site_ids):
 # One gage's numbers
 # ---------------------------------------------------------------------------
 
-def describe_gage(series_list, month_blocks):
+def enough_record(series_list):
+    """
+    True if a gage's saved day-of-year normals show enough years for this
+    file (MIN_YEARS years on MIN_DAYS_PER_MONTH days of every month), so that
+    its daily flows are worth downloading.
+    """
+    series = pick_normals(series_list)
+    if series is None:
+        return False
+    days = Counter(int(key[:2]) for key, row in series["days"].items() if key != "02-29" and row[ROW_YEARS] >= MIN_YEARS)
+    return all(days[month] >= MIN_DAYS_PER_MONTH for month in range(1, 13))
+
+
+def approved_daily_flows(site_id):
+    """
+    One gage's approved daily mean flows, {date: cfs}. Provisional days (the
+    most recent months) and blanks are left out. A few gages have two flow
+    series, from two instruments or places; the one with the most approved
+    days is used, never a mix of both. (Chariton River near Rathbun, Iowa, has
+    one series for the river and one that adds a fish hatchery's outflow.)
+    gage_low_flow.py uses this too, so both files describe the same record.
+    """
+    records = collection_items("daily", {
+        "monitoring_location_id": site_id,
+        "parameter_code": DISCHARGE,
+        "statistic_id": "00003",
+        "properties": "time,value,approval_status,time_series_id",
+        "skipGeometry": "true",
+    })
+    series = {}
+    for record in records:
+        props = record.get("properties", {})
+        value = number_or_none(props.get("value"))
+        if value is not None and props.get("approval_status") == "Approved":
+            flows = series.setdefault(props.get("time_series_id"), {})
+            flows[date.fromisoformat(props["time"][:10])] = value
+    return max(series.values(), key=len) if series else {}
+
+
+def record_percentiles(flows):
+    """
+    The percentiles of each calendar month and the median of all days, from
+    every daily flow in {date: cfs}: {"monthly", "median_cfs"}. None if a month
+    has too little record (MIN_YEARS years on MIN_DAYS_PER_MONTH of its days).
+    """
+    years_of_day = Counter((day.month, day.day) for day in flows)
+    monthly = {}
+    for month in range(1, 13):
+        years = [count for (in_month, day), count in years_of_day.items()
+                 if in_month == month and (month, day) != (2, 29) and count >= MIN_YEARS]
+        if len(years) < MIN_DAYS_PER_MONTH:
+            return None
+        values = sorted(flow for day, flow in flows.items() if day.month == month)
+        monthly[str(month)] = {**{name: three_figures(weibull_percentile(values, percent))
+                                  for name, percent in PERCENTILES.items()}, "years": min(years)}
+    return {"monthly": monthly, "median_cfs": three_figures(median(flows.values()))}
+
+
+def describe_gage(series_list, month_blocks, flows):
     """
     The statistics for one gage, or (None, reason) if it has too little
-    record. series_list: the gage's saved day-of-year normals;
-    month_blocks: its monthly minimums.
+    record. series_list: the gage's saved day-of-year normals and
+    month_blocks: its monthly minimums, for the record low; flows: every
+    approved daily mean flow, {date: cfs}, for the percentiles and the median.
     """
     series = pick_normals(series_list)
     if series is None:
         return None, "no statistics published"
     days = series["days"]
-
-    monthly = {}
-    for month in range(1, 13):
-        rows = [row for key, row in days.items()
-                if int(key[:2]) == month and key != "02-29" and row[ROW_YEARS] >= MIN_YEARS
-                and all(row[i] is not None for i in PERCENTILE_POSITIONS.values())]
-        if len(rows) < MIN_DAYS_PER_MONTH:
-            return None, f"fewer than {MIN_YEARS} years of record in some month"
-        values = {name: three_figures(median(row[i] for row in rows))
-                  for name, i in PERCENTILE_POSITIONS.items()}
-        if list(values.values()) != sorted(values.values()):
-            return None, "percentiles out of order"
-        monthly[str(month)] = {**values, "years": min(row[ROW_YEARS] for row in rows)}
-
-    daily_medians = [row[PERCENTILE_POSITIONS["p50"]] for key, row in days.items()
-                     if key != "02-29" and row[ROW_YEARS] >= MIN_YEARS
-                     and row[PERCENTILE_POSITIONS["p50"]] is not None]
+    percentiles = record_percentiles(flows)
+    if percentiles is None:
+        return None, f"fewer than {MIN_YEARS} years of record in some month"
     lows = [(row[ROW_LOW], key) for key, row in days.items() if row[ROW_LOW] is not None]
     if not lows:
         return None, "no daily minimums published"
@@ -384,8 +451,8 @@ def describe_gage(series_list, month_blocks):
     years = sorted({year for year, _ in block["months"]}) if block else []
     low_date, low_month, repeated = record_low_when(record_low, low_days, block)
     return {
-        "monthly": monthly,
-        "median_cfs": three_figures(median(daily_medians)),
+        **percentiles,
+        "days": len(flows),
         "record_low_cfs": whole_if_possible(record_low),
         "record_low_month": low_month,
         "record_low_date": low_date,
@@ -456,7 +523,7 @@ def order_fields(entry):
     """Put a gage's fields in a fixed, readable order."""
     keys = ("id", "name", "in_missouri", "monthly", "median_cfs", "record_low_cfs",
             "record_low_month", "record_low_date", "record_low_repeated",
-            "begin_year", "end_year", "statistics_date")
+            "begin_year", "end_year", "days", "statistics_date")
     ordered = {key: entry.get(key) for key in keys}
     if entry.get("regulated"):
         ordered["regulated"] = entry["regulated"]  # only Missouri River main-stem gages have it
@@ -478,56 +545,6 @@ def is_mainstem_before_1967(entry):
             and isinstance(begin, int) and begin <= 1967)
 
 
-def add_regulated_periods(described, reference, today):
-    """
-    Add the "regulated" block (statistics since October 1, 1967) to every
-    Missouri River main-stem gage whose record began before then. One
-    download per gage; a gage whose download fails keeps the block from
-    the reference copy, or goes without one (never made up).
-    """
-    for site_no, entry in sorted(described.items()):
-        if not is_mainstem_before_1967(entry):
-            continue
-        block = None
-        try:
-            block = regulated_statistics(approved_daily_means(entry["id"], today))
-        except RuntimeError as error:
-            print(f"  regulated period for {entry['id']}: download failed ({error})")
-        if block is None:
-            block = (reference.get(site_no) or {}).get("regulated")
-            if block:
-                print(f"::warning title=Gage statistics::{entry['id']} regulated period taken from the reference copy")
-        if block:
-            entry["regulated"] = block
-        else:
-            entry.pop("regulated", None)
-        time.sleep(PAUSE_SECONDS)
-
-
-def approved_daily_means(site_id, today):
-    """
-    One gage's approved daily mean flows since October 1, 1967, as
-    [(date text YYYY-MM-DD, cfs)], oldest first. Provisional days (the most
-    recent months) and blanks are left out.
-    """
-    records = collection_items("daily", {
-        "monitoring_location_id": site_id,
-        "parameter_code": DISCHARGE,
-        "statistic_id": "00003",
-        "datetime": f"{REGULATED_START}/{today.isoformat()}",
-        "properties": "time,value,approval_status",
-        "skipGeometry": "true",
-    })
-    values = {}
-    for record in records:
-        props = record.get("properties", {})
-        value = number_or_none(props.get("value"))
-        day = str(props.get("time") or "")[:10]
-        if value is not None and props.get("approval_status") == "Approved" and day >= REGULATED_START:
-            values[day] = value
-    return sorted(values.items())
-
-
 def weibull_percentile(sorted_values, percent):
     """
     The percent-th percentile of a sorted list, by the Weibull plotting
@@ -545,40 +562,26 @@ def weibull_percentile(sorted_values, percent):
     return sorted_values[low - 1] + (rank - low) * (sorted_values[low] - sorted_values[low - 1])
 
 
-def regulated_statistics(days):
+def regulated_statistics(flows):
     """
-    Statistics for the regulated period from approved daily means
-    [(YYYY-MM-DD, cfs)]: the same fields and the same method as the whole
-    record (monthly medians of daily percentiles, at least 10 years per
-    day and 25 days per month), plus the record low's exact date. None if
+    Statistics for the regulated period from a gage's approved daily means
+    {date: cfs}: the days since October 1, 1967, with the same fields and the
+    same method as the whole record, plus the record low's exact date. None if
     there are too few days.
     """
-    if not days:
+    flows = {day: flow for day, flow in flows.items() if day.isoformat() >= REGULATED_START}
+    percentiles = record_percentiles(flows)
+    if percentiles is None:
         return None
-    by_day = {}
-    for day, value in days:
-        if day[5:] != "02-29":
-            by_day.setdefault(day[5:], []).append(value)
-    monthly = {}
-    for month in range(1, 13):
-        rows = [sorted(values) for key, values in by_day.items()
-                if int(key[:2]) == month and len(values) >= MIN_YEARS]
-        if len(rows) < MIN_DAYS_PER_MONTH:
-            return None
-        values = {name: three_figures(median(weibull_percentile(row, int(name[1:])) for row in rows))
-                  for name in PERCENTILE_POSITIONS}
-        monthly[str(month)] = {**values, "years": min(len(row) for row in rows)}
-    daily_medians = [median(values) for values in by_day.values() if len(values) >= MIN_YEARS]
-    record_low = min(value for _, value in days)
-    low_days = [day for day, value in days if value == record_low]
+    record_low = min(flows.values())
+    low_days = [day for day, flow in flows.items() if flow == record_low]
     return {
-        "period": f"{days[0][0]} to {days[-1][0]}",
-        "begin_year": int(days[0][0][:4]),
-        "end_year": int(days[-1][0][:4]),
-        "monthly": monthly,
-        "median_cfs": three_figures(median(daily_medians)),
+        "period": f"{min(flows)} to {max(flows)}",
+        "begin_year": min(flows).year,
+        "end_year": max(flows).year,
+        **percentiles,
         "record_low_cfs": whole_if_possible(record_low),
-        "record_low_date": low_days[-1],
+        "record_low_date": max(low_days).isoformat(),
         "record_low_repeated": len(low_days) > 1,
         "note": REGULATED_NOTE,
         "source_url": MASTER_MANUAL_URL,
@@ -589,7 +592,7 @@ def regulated_statistics(days):
 # Saving, and the reference copy
 # ---------------------------------------------------------------------------
 
-def save(described, today):
+def save(described):
     """Write site/data/gage_statistics.json with its metadata and descriptions."""
     retrieved = now_utc_text()
     document = {
@@ -599,15 +602,15 @@ def save(described, today):
             "source_url": SOURCE["url"],
             "retrieved_utc": retrieved,
             "record_count": len(described),
-            "data_date": today.isoformat(),
+            "data_date": max(entry["statistics_date"] for entry in described.values()),
         },
         "retrieved": retrieved,
-        "source": ("USGS Water Data Statistics API: day-of-year statistics and monthly minimums "
-                   "of approved daily mean flows"),
-        "url": NORMALS_URL,
-        "urls": {"day_of_year_statistics": NORMALS_URL,
+        "source": ("USGS Water Data API: approved daily mean flows; Water Data Statistics API: daily and "
+                   "monthly minimums, for the record low"),
+        "url": DAILY_URL,
+        "urls": {"daily_values": DAILY_URL,
+                 "day_of_year_statistics": NORMALS_URL,
                  "monthly_minimums": INTERVALS_URL,
-                 "daily_values_regulated_period": DAILY_URL,
                  "reservoir_system_master_manual": MASTER_MANUAL_URL},
         "method": METHOD,
         "gages": dict(sorted(described.items())),
@@ -616,6 +619,18 @@ def save(described, today):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(document, f, separators=(",", ":"))
     return path
+
+
+def earlier_entries():
+    """
+    The entry each gage has now, {site number: entry}: from the file as last
+    published, else from the reference copy. Entries from before January 2027
+    have no "days": their percentiles and median were made another way (see
+    the top), so they are not used.
+    """
+    path = DATA_DIR / OUTPUT_FILE
+    published = json.loads(path.read_text(encoding="utf-8")).get("gages", {}) if path.exists() else {}
+    return {site_no: entry for site_no, entry in {**load_reference_copy(), **published}.items() if entry.get("days")}
 
 
 def load_reference_copy():
@@ -636,8 +651,8 @@ def save_reference_copy():
         published = json.load(f)
     copy = {
         "saved": published["retrieved"][:10],
-        "note": ("Copy of site/data/gage_statistics.json, used only for gages the USGS statistics "
-                 "service could not be asked about on a given night. Each entry's statistics_date "
+        "note": ("Copy of site/data/gage_statistics.json, used only for gages that USGS does not answer for "
+                 "and that have no entry in the published file. Each entry's statistics_date "
                  "says when it was downloaded."),
         "method": published["method"],
         "gages": published["gages"],

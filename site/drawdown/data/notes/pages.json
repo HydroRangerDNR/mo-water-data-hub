@@ -14,7 +14,7 @@
   {
    "id": "values",
    "title": "Give the rock its values",
-   "say": "Tested wells say how easily water moves and how much is stored."
+   "say": "Tested wells say how easily water moves. Storage comes from tests and models in USGS reports."
   },
   {
    "id": "drop",
@@ -24,7 +24,7 @@
   {
    "id": "answer",
    "title": "Check the answer",
-   "say": "Set beside the USGS model, the DNR county workbook and real pumping."
+   "say": "Set beside the statewide map's answer. The method was checked against the USGS model and real pumping."
   }
  ],
  "methods": {
@@ -439,7 +439,7 @@
   "rows": [
    {
     "title": "Which value fits the south-central karst",
-    "say": "In Oregon, Ozark, Howell, Carter and Ripley Counties the USGS regional model runs 6 to 18 times higher than the wells suggest. The wells may miss the conduits that feed the big springs. The tool shows both answers. A site test there would show which is closer.",
+    "say": "In Oregon, Ozark, Howell, Carter and Ripley Counties the USGS regional model runs 6 to 18 times higher than the statewide map, which follows the tested wells, and 8 to 109 times higher than the county workbook's central values. The wells may miss the conduits that feed the big springs. The tool shows both answers. A site test there would show which is closer.",
     "gain": "every drop in those five counties"
    },
    {
@@ -449,7 +449,7 @@
    },
    {
     "title": "Pump tests at the Missouri Geological Survey",
-    "say": "The Missouri Geological Survey receives pump tests for community water wells (PUB3025). Those files were not used here. Each one would replace an estimate with a test.",
+    "say": "The Missouri Geological Survey receives pump tests for community water wells (PUB3025). The statewide map was made without them. The county workbook does use the Survey's tests: 73 of its 360 county and aquifer rows cite the pumping-test list or the Pump Test Chart. On the map, each one would replace an estimate with a test.",
     "gain": "how tight the range is near community wells"
    },
    {
@@ -459,12 +459,12 @@
    },
    {
     "title": "What six Survey reports hold",
-    "say": "Water Resources Reports 30, 34, 36, 41, 43 and 46 could not be opened from here. Report 43 holds the original Fulbright test, 34 the Springfield tests, and 46 storage by aquifer and county.",
+    "say": "Water Resources Reports 30, 34, 36, 41, 43 and 46 could not be opened for the statewide map. The county workbook cites four of them: Report 46 in 28 rows, 36 in 4, and 41 and 43 in 1 each. Report 43 holds the original Fulbright test, 34 the Springfield tests, and 46 storage by aquifer and county.",
     "gain": "whether the USGS summaries match the originals"
    },
    {
     "title": "The Wilcox, and the upper Mississippi sand",
-    "say": "No aquifer test was found for the Wilcox in Missouri, or on the Missouri side of the upper Mississippi River sand.",
+    "say": "For the statewide map, no aquifer test was found for the Wilcox in Missouri, or on the Missouri side of the upper Mississippi River sand. The county workbook has pumped-well tests of the river sand in Cape Girardeau, Clark and Marion Counties. It calls the Clark County result uncertain.",
     "gain": "the value and the range used for both sands"
    },
    {

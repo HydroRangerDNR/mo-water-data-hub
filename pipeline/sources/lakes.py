@@ -6,8 +6,10 @@ tagged by river basin, watershed and county.
 What the data is: for 15 large lakes in or touching Missouri (13 Corps of
 Engineers lakes, plus Lake of the Ozarks and Lake Taneycomo, which power
 companies own and whose levels the Corps also publishes):
-  - the latest lake level (feet above sea level) and the day's average
-    release through the dam (cubic feet per second),
+  - the latest lake level (feet above sea level),
+  - the average release through the dam (cubic feet per second) on the newest
+    day the Corps has posted, and that day: usually a day or two before the
+    level's,
   - "percent full": how much of the lake's conservation pool holds water.
     The conservation pool is the part of the lake kept for water supply,
     recreation, hydropower and river flows. Water above it is flood storage,
@@ -25,7 +27,7 @@ the Missouri state line (inside the state outline or a Missouri county
 outline saved in site/data/). Bull Shoals and Norfork dams are just over
 the line in Arkansas, so those two lakes are false, although most of Bull
 Shoals Lake lies in Missouri. Two statewide groups follow from this:
-  "Corps lakes in and near Missouri" (group statewide): all 15 lakes;
+  "Lakes in and near Missouri" (group statewide): all 15 lakes;
   "Lakes in Missouri" (group missouri_only): only lakes with in_missouri
       true, the figure a "Missouri water today" headline should use.
 
@@ -62,21 +64,37 @@ fields themselves stay YYYY-MM-DD.
 
 Files written in site/data/:
   lakes.geojson               one point per lake (fields in docs/DATA_CONTRACT.md)
-  lake_groups.json            statewide, river basin and Corps district totals
+  lake_groups.json            statewide, river basin and Corps district totals,
+                              then the six Upper Missouri River reservoirs
+                              (read by upper_missouri.py; in no other total)
   history/lakes/<lake_id>.json  one value per day for the last 400 days
                               (percent full, or lake level in feet when
                               storage is not published)
 
-If one lake's data does not answer, that lake is kept with empty (null)
-values and the status "not available". The run stops, keeping last night's
-files, if fewer than 8 lakes have a percent full.
+Bad readings are skipped, and the reading before is used: a level or storage
+the lake cannot have, a level that jumps, and storage that does not fit the
+level (good_levels and good_storage). A lake at or above the top of its
+conservation pool counts as full even when its storage reads a little low
+(full_times); Pomme de Terre Lake is the exception.
+
+If a lake does not answer, or its answer ends before last night's reading, it
+keeps last night's readings, dates and chart, for up to 10 days; its status
+comes from its reading's date. So does a lake whose pool size has changed by
+over 5 percent since the last file (pool_size_changed). If the lakes
+that did not answer hold over 10 percent of a group's capacity, the group
+keeps its last total too (kept: true), so an outage never looks like a
+change in the water. The run stops, keeping last night's files, if fewer
+than 8 lakes answer with a percent full. These rules are in docs/METHODS.md,
+section 11.
 """
 
 import json
 import time
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
+from statistics import median
 
 from pipeline.common import DATA_DIR, now_utc_text, write_geojson, write_json
 from pipeline.hub_tabs import (LOOKBACKS, is_in_missouri, load_missouri_shapes, reading_near,
@@ -100,7 +118,7 @@ CHECK_FILE = "lakes.geojson"
 GROUPS_FILE = "lake_groups.json"
 HISTORY_FOLDER = DATA_DIR / "history" / "lakes"
 
-# Lake levels change daily; download every night.
+# Lake levels change daily; download every day.
 REFRESH_DAYS = 1
 # The chart histories are not kept in the repository (see .gitignore), so this
 # source also runs whenever its history folder is missing.
@@ -124,11 +142,49 @@ STALE_HOURS = 48
 # The run fails (and keeps last night's files) below this many lakes with a percent full.
 MIN_LAKES_WITH_PERCENT = 8
 
+# Levels outside this range (feet above sea level) are instrument errors: the
+# lakes stand between about 355 (Wappapello) and 915 feet (Table Rock).
+LEVEL_RANGE_FT = (200, 2000)
+# So is a level this many feet from the last good one, for each hour between
+# them. In the 400 days to December 2026 no lake moved faster than 3.3 feet an
+# hour (Clearwater, in the July 10 flood), and no other faster than 0.7.
+MOST_FEET_AN_HOUR = 5
+# Storage this far from what the lake usually holds at the same level is an
+# error. The Corps works storage out from the level, so good readings at one
+# level agree within a few tenths of a percent. "Usually" needs readings at
+# that level on this many days.
+STORAGE_TOLERANCE = 0.02
+MIN_DAYS_AT_LEVEL = 3
+# Storage that cannot be compared that way may not move the lake by more than
+# this share of its pool a day. The fastest real change in those 400 days,
+# below the top of the pool, was 0.067 (Clearwater, May 1).
+MOST_POOL_A_DAY = 0.10
+# A lake at the top of its pool counts as full only if its storage reading is
+# at least this share of the pool (else its level is wrong) and its usual
+# storage at that level is within STORAGE_TOLERANCE of full.
+MIN_SHARE_WHEN_FULL = 0.90
+
+# A group keeps its last total when the lakes that did not answer hold more
+# than this share of its capacity.
+MOST_CAPACITY_MISSING = 0.10
+
+# A lake's pool (its conservation capacity) may differ by at most this share
+# from the size the last file has for the same day. A published limit that
+# is wrong, such as ten times too big, would move the lake and every total it
+# is in, and the past figures with them. Seasonal pools do change by more (up
+# to a third at Clearwater Lake), so sizes are compared day for day.
+MOST_POOL_CHANGE = 0.05
+
+# What a lake keeps from the last file when its level, or its storage, does
+# not answer. The first field of each is the reading's date.
+LEVEL_FIELDS = ("obs_date", "elev_ft", "top_cons_ft", "ft_above_cons_top")
+PERCENT_FIELDS = ("pct_date", "pct_full", "cons_storage_af", "cons_capacity_af")
+
 # Be polite to the Corps' server: at most 3 lakes are read at the same time,
 # each one request after another.
 LAKES_AT_ONCE = 3
 # Stop asking for more readings after this many seconds, so a slow or broken
-# server cannot hold up the whole nightly job; lakes not read are "not available".
+# server cannot hold up the whole data refresh; lakes not read are "not available".
 TIME_BUDGET_SECONDS = 180
 
 DAY_MS = 86_400_000
@@ -238,12 +294,17 @@ def build():
         rows = list(pool.map(lambda lake: read_lake_safely(lake, deadline), LAKES))
     rows.sort(key=lambda row: row["lake_name"])
 
+    # Counted before anything is kept from last night: these lakes answered.
     with_percent = [row for row in rows if row["pct_full"] is not None]
     if len(with_percent) < MIN_LAKES_WITH_PERCENT:
         # Too few lakes to make honest totals. Stop before saving anything, so
         # the website keeps last night's files.
         raise RuntimeError(f"Only {len(with_percent)} lakes have a percent full "
                            f"(at least {MIN_LAKES_WITH_PERCENT} are needed)")
+
+    last_lakes, last_groups = last_files()
+    for row in rows:
+        keep_last_readings(row, last_lakes.get(row["lake_id"]), central_today())
 
     tag_places(rows)
     # The data date: the day most lakes' latest readings are from. The
@@ -252,21 +313,27 @@ def build():
     add_lookbacks(rows, data_date)
     for row in rows:
         row["headline"] = lake_headline(row)
-    groups = build_groups(rows)
+    # Imported here because upper_missouri.py uses this file's download functions.
+    from pipeline.sources import upper_missouri
+    # The reservoirs upstream of Missouri are a group of their own, last in
+    # the list: they are in none of the totals above it.
+    groups = build_groups(rows, last_groups) + [upper_missouri.read_group(last_groups.get(upper_missouri.GROUP_ID))]
 
     features = [lake_feature(row) for row in rows]
     lakes_path = write_geojson(CHECK_FILE, features, SOURCE)
     add_data_date(lakes_path, data_date)
 
     groups_path = write_json(GROUPS_FILE, groups, SOURCE, record_count=len(groups))
-    statewide = groups[0]
-    add_data_date(groups_path, statewide["as_of"])
+    # The file is dated by its first group, the statewide total, which pages
+    # show as "today". When that total is kept from an earlier day, so is the
+    # date. Every other group's own date is its as_of.
+    add_data_date(groups_path, groups[0]["as_of"])
 
     write_history_files(rows)
 
     for row in rows:
         print(f"  {row['lake_name']:<22} {row['data_status']:<14} level {row['elev_ft']} ft, "
-              f"{row['pct_full']}% full, 1 year ago {row['lb_1yr']}%, outflow {row['outflow_cfs']} cfs")
+              f"{row['pct_full']}% full, 1 year ago {row['lb_1yr']}%, outflow {row['outflow_cfs']} cfs ({row['outflow_date']})")
     for group in groups:
         print(f"  {group['group_type']:<15} {group['group_name']:<34} {group['pct_full']}% "
               f"({group['lakes_counted']} of {group['lakes_total']} counted)")
@@ -291,13 +358,18 @@ def empty_row(lake):
         "lake": lake, "lake_id": lake["lake_id"], "lake_name": lake["lake_name"],
         "elev_ft": None, "obs_date": None, "top_cons_ft": None, "ft_above_cons_top": None,
         "cons_storage_af": None, "cons_capacity_af": None, "pct_full": None, "pct_date": None,
-        "outflow_cfs": None, "data_status": "not available",
+        "outflow_cfs": None, "outflow_date": None, "data_status": "not available",
+        # True when last night's percent full stands in for tonight's.
+        "percent_kept": False,
         # {date: (conservation storage, capacity)} from the last reading of
         # each day: the one series behind both the lookbacks and the history.
         "daily_parts": {},
         "lookback_parts": {key: None for key, _ in LOOKBACKS}, "history": [],
         # Percent full where storage is published, else lake level in feet.
+        # The kind is "percent", "level", "lost" (the lake is silent and there
+        # is no earlier chart to keep) or "none".
         "history_unit": "percent" if lake["storage"] else "ft", "history_kind": "none",
+        "history_retrieved": None,  # set only when last night's chart is kept
     }
     for key, _ in LOOKBACKS:
         row["lb_" + key] = None
@@ -312,8 +384,8 @@ def read_lake(lake, deadline):
     row = empty_row(lake)
     limits = fetch_pool_limits(lake, deadline)
     # A full 400 days of levels: they become the history for lakes without storage.
-    levels = fetch_series(lake["office"], lake["elevation"], deadline)
-    storage = fetch_series(lake["office"], lake["storage"], deadline) if lake["storage"] else []
+    levels = good_levels(fetch_series(lake["office"], lake["elevation"], deadline))
+    storage_sent = fetch_series(lake["office"], lake["storage"], deadline) if lake["storage"] else []
     outflow = None
     if lake["outflow"] and time.monotonic() < deadline:
         outflow = latest_value(lake["office"], lake["outflow"], daily_average=True,
@@ -323,11 +395,24 @@ def read_lake(lake, deadline):
     now_ms = now.timestamp() * 1000
     recent_ms = now_ms - LATEST_DAYS * DAY_MS
 
+    storage, full = good_storage(storage_sent, levels, limits, recent_ms)
+    left_out = (sum(stamp_ms >= recent_ms for stamp_ms, _ in storage_sent)
+                - sum(stamp_ms >= recent_ms for stamp_ms, _ in storage))
+    if left_out:
+        # Night after night, this line can mean the Corps changed the lake's storage table.
+        print(f"  {lake['lake_name']}: {left_out} storage readings of the last {LATEST_DAYS} days "
+              f"are left out (zero, or they do not fit the lake's level)")
+
     def conservation(stamp_ms, storage_af):
         """(conservation storage, conservation capacity) for one storage reading."""
-        return conservation_parts(limits, storage_af, ms_to_utc(stamp_ms))
+        parts = conservation_parts(limits, storage_af, ms_to_utc(stamp_ms))
+        return (parts[1], parts[1]) if parts and stamp_ms in full else parts
 
-    row["outflow_cfs"] = None if outflow is None else round(outflow["value"])
+    if outflow is not None:
+        # The average of one whole day, which latest_value() dates by that day
+        # and not by the midnight at its end.
+        row["outflow_cfs"] = round(outflow["value"])
+        row["outflow_date"] = outflow["date"].isoformat()
 
     # The top of the conservation pool is taken for the time of the latest
     # level reading (some lakes' tops change with the season), so that
@@ -355,7 +440,9 @@ def read_lake(lake, deadline):
             row["cons_capacity_af"] = round(cap)
             row["pct_full"] = percent_full(parts)
             row["pct_date"] = central_date_text(stamp_ms)
-        newest_ms = max(newest_ms or 0, stamp_ms)
+            # The status is the percent full's own: a lake whose storage has
+            # been out of line for days is "Stale", however new its level is.
+            newest_ms = stamp_ms
 
     if newest_ms is None:
         row["data_status"] = "not available"
@@ -372,7 +459,9 @@ def read_lake(lake, deadline):
         parts = conservation(stamp_ms, value)
         if parts:
             row["daily_parts"][to_central_date(ms_to_utc(stamp_ms))] = parts
-    if row["daily_parts"]:
+    # Storage that stopped over LATEST_DAYS ago gives no percent full. The lake
+    # then shows its level and a chart of its level, like one with no storage.
+    if row["daily_parts"] and (row["pct_full"] is not None or row["elev_ft"] is None):
         percent_days = [[day.isoformat(), percent_full(parts)]
                         for day, parts in sorted(row["daily_parts"].items())]
         row.update(history=percent_days, history_unit="percent", history_kind="percent")
@@ -381,6 +470,259 @@ def read_lake(lake, deadline):
                             for stamp_ms, value in last_reading_each_day(levels, first_day)],
                    history_unit="ft", history_kind="level")
     return row
+
+
+# ---- Bad readings ------------------------------------------------------------------
+
+def good_levels(readings):
+    """
+    The level readings worth using: inside LEVEL_RANGE_FT, and not a jump away
+    from the last good one. The distance allowed grows with the hours between
+    the two, so a level that really has moved is followed again within hours.
+    """
+    good = []
+    for stamp_ms, value in readings:
+        if not LEVEL_RANGE_FT[0] < value < LEVEL_RANGE_FT[1]:
+            continue
+        if good:
+            hours = max(1, (stamp_ms - good[-1][0]) / HOUR_MS)
+            if abs(value - good[-1][1]) > MOST_FEET_AN_HOUR * hours:
+                continue
+        good.append((stamp_ms, value))
+    return good
+
+
+def good_storage(storage, levels, limits, recent_ms):
+    """
+    (the storage readings worth using, the times the lake counts as full).
+
+    A reading above 0 is used if the lake counts as full at that time (see
+    full_times), or if it passes these checks:
+      - It fits the lake's level: within 2 percent of what the lake usually
+        holds at that level. At a level the lake has hardly ever been at, no
+        more than 2 percent under what it holds at the nearest usual level
+        below, or over what it holds at the nearest one above.
+      - With no level beside it, or at such a rare level: within 10 percent of
+        the pool a day of the last good reading.
+
+    If not one reading since recent_ms (the last 10 days) passes, the Corps
+    has most likely changed the lake's storage table, so all are kept.
+    """
+    storage = [(stamp_ms, value) for stamp_ms, value in storage if value > 0]
+    level_at = dict(levels)
+    usual = usual_storage(storage, level_at)
+    usual_levels = sorted(usual)
+    full = full_times(storage, levels, usual, limits)
+    good = []
+
+    def fits_level(level, value):
+        """True if this storage lies between the usual storage just below and just above this level."""
+        below, above = bisect_right(usual_levels, level) - 1, bisect_left(usual_levels, level)
+        return ((below < 0 or value >= (1 - STORAGE_TOLERANCE) * usual[usual_levels[below]])
+                and (above == len(usual_levels)
+                     or value <= (1 + STORAGE_TOLERANCE) * usual[usual_levels[above]]))
+
+    def near_last_good(stamp_ms, value):
+        """True if the lake could have moved here since the last good reading."""
+        now = conservation_parts(limits, value, ms_to_utc(stamp_ms))
+        if not good or now is None:
+            return True
+        last_ms, last_value = good[-1]
+        last = conservation_parts(limits, last_value, ms_to_utc(last_ms))
+        days = max(1, (stamp_ms - last_ms) / DAY_MS)
+        return abs(now[0] / now[1] - last[0] / last[1]) <= MOST_POOL_A_DAY * days
+
+    for stamp_ms, value in storage:
+        level = round(level_at[stamp_ms], 1) if stamp_ms in level_at else None
+        if stamp_ms in full or ((level is None or fits_level(level, value))
+                                and (level in usual or near_last_good(stamp_ms, value))):
+            good.append((stamp_ms, value))
+
+    if storage and storage[-1][0] >= recent_ms and not (good and good[-1][0] >= recent_ms):
+        return storage, full
+    return good, full
+
+
+def usual_storage(storage, level_at):
+    """
+    What the lake usually holds at each level: {level to a tenth of a foot:
+    the median of its storage there}, for levels it stood at on at least 3
+    days. One reading a day is counted, so that a sensor that fails for some
+    hours is outvoted by the other days.
+    """
+    at_level = {}
+    for stamp_ms, value in storage:
+        if stamp_ms in level_at:
+            at_level.setdefault(round(level_at[stamp_ms], 1), {})[stamp_ms // DAY_MS] = value
+    return {level: median(by_day.values()) for level, by_day in at_level.items()
+            if len(by_day) >= MIN_DAYS_AT_LEVEL}
+
+
+def full_times(storage, levels, usual, limits):
+    """
+    The times the lake counts as full although its storage may read a little
+    low (Truman Lake's read 95 to 97 percent for a week in December 2026 with
+    the lake above the top of its pool). All of these must be true:
+      - its level is at or above the top of the conservation pool, at this
+        reading and the one before (one high level alone can be an error);
+      - its storage reading is at least 90 percent of the pool, so that a
+        wrong level cannot fill a lake that is not nearly full;
+      - with the level at the top, its storage usually is within 2 percent of
+        full. At Pomme de Terre Lake it is about 92 percent of the pool size
+        the Corps publishes, so that lake keeps the percent its storage gives.
+    """
+    storage_at = dict(storage)
+    full = set()
+    above_before = False
+    for stamp_ms, level in levels:
+        moment = ms_to_utc(stamp_ms)
+        top = pick_limit(limits, "Elev", TOP_OF_POOL, moment)
+        above = top is not None and round(level, 2) >= round(top, 2)
+        if above and above_before and stamp_ms in storage_at:
+            now = conservation_parts(limits, storage_at[stamp_ms], moment)
+            at_the_top = conservation_parts(limits, usual.get(round(top, 1), 0), moment)
+            if now and now[0] >= MIN_SHARE_WHEN_FULL * now[1] \
+                    and at_the_top[0] >= (1 - STORAGE_TOLERANCE) * at_the_top[1]:
+                full.add(stamp_ms)
+        above_before = above
+    return full
+
+
+# ---- When a lake does not answer: last night's readings --------------------------
+
+def last_files():
+    """({lake_id: fields}, {group_id: group}) from the last saved files; empty if there are none."""
+    try:
+        with open(DATA_DIR / CHECK_FILE, encoding="utf-8") as f:
+            lakes = {feature["properties"]["lake_id"]: feature["properties"]
+                     for feature in json.load(f)["features"]}
+        with open(DATA_DIR / GROUPS_FILE, encoding="utf-8") as f:
+            groups = {group["group_id"]: group for group in json.load(f)["data"]}
+    except (OSError, ValueError, KeyError):
+        return {}, {}
+    return lakes, groups
+
+
+def last_chart(lake_id, unit, today):
+    """
+    The lake's last saved chart, without the days now too old to show:
+    ({date: value}, when it was retrieved). Empty if there is none in this unit.
+    """
+    try:
+        with open(HISTORY_FOLDER / f"{lake_id}.json", encoding="utf-8") as f:
+            chart = json.load(f)
+    except (OSError, ValueError):
+        return {}, None
+    if chart["metadata"]["unit"] != unit:
+        return {}, None
+    first_day = today - timedelta(days=HISTORY_DAYS - 1)
+    by_day = {date.fromisoformat(day): value for day, value in chart["series"]}
+    return {day: value for day, value in by_day.items() if day >= first_day}, chart["metadata"]["retrieved_utc"]
+
+
+def keep_last_readings(row, last, today):
+    """
+    Fill what this lake did not answer tonight from the last saved file (last
+    is its fields there, or None): its level, its percent full and its chart,
+    each with its own dates. The same goes for an answer that ends before the
+    last file's reading, and for a percent full worked out with another pool
+    size (pool_size_changed). A reading over LATEST_DAYS old is not kept, so a
+    pool size that the Corps did change is used after that many days.
+
+    The charts are not in the repository (see NEEDS_FOLDERS), so there can be
+    a last reading but no last chart. The lake then keeps its reading, has an
+    empty chart that says why, and takes its look-backs from the last file.
+    """
+    if last is None:
+        return
+    silent = row["obs_date"] is None and row["pct_date"] is None
+    oldest = (today - timedelta(days=LATEST_DAYS)).isoformat()
+    if (last["pct_date"] or "") >= oldest and pool_size_changed(row, last):
+        print(f"::warning title=Pool size of {row['lake_name']}::The Corps' pool limits now give "
+              f"{row['cons_capacity_af']:,} acre-feet, and the last file has {last['cons_capacity_af']:,}. The percent "
+              f"full of {last['pct_date']} is kept. The new size is used once that reading is over {LATEST_DAYS} days old.")
+        row.update(dict.fromkeys(PERCENT_FIELDS), daily_parts={}, history=[])
+    kept, newer = [], set()  # newer: the dates of readings kept although the lake answered, with older ones
+    for what, fields in (("level", LEVEL_FIELDS), ("percent full", PERCENT_FIELDS)):
+        day = fields[0]
+        if (last[day] or "") >= oldest and (row[day] is None or last[day] > row[day]):
+            newer |= {day} if row[day] is not None else set()
+            row.update({field: last[field] for field in fields})
+            kept.append(what)
+    row["percent_kept"] = "percent full" in kept
+    if row["top_cons_ft"] is None and row["elev_ft"] is not None and last["top_cons_ft"] is not None:
+        # The level answered but the pool limits did not.
+        row["top_cons_ft"] = last["top_cons_ft"]
+        row["ft_above_cons_top"] = round(row["elev_ft"] - row["top_cons_ft"], 2)
+
+    # The release, with its own day. (A file from before version 1.2 has no day for it.)
+    last_release = last.get("outflow_date") or ""
+    if last_release >= oldest and (silent if row["outflow_date"] is None else last_release > row["outflow_date"]):
+        row.update(outflow_cfs=last["outflow_cfs"], outflow_date=last["outflow_date"])
+
+    if kept:
+        newest = date.fromisoformat(row["pct_date"] or row["obs_date"])
+        row["data_status"] = "Stale" if (today - newest).days * 24 > STALE_HOURS else "Current"
+        print(f"  {row['lake_name']}: no newer answer for its {' and '.join(kept)}; "
+              f"the last reading, of {newest}, is kept")
+
+    # The chart: percent full, or the level for a lake that shows only its
+    # level (no storage published, or none for over LATEST_DAYS).
+    level_only = not row["lake"]["storage"] or (row["pct_full"] is None and row["elev_ft"] is not None)
+    unit, day, value = ("ft", "obs_date", "elev_ft") if level_only else ("percent", "pct_date", "pct_full")
+    if level_only:
+        own = {date.fromisoformat(d): level for d, level in row["history"]} if row["history_unit"] == "ft" else {}
+    else:
+        own = {d: percent_full(parts) for d, parts in row["daily_parts"].items()}
+    if own and day not in newer and row["history_unit"] == unit:
+        return  # tonight's own
+    chart, retrieved = last_chart(row["lake_id"], unit, today)
+    if own:
+        # Tonight's chart ends before the reading that is kept: the days after it are last night's.
+        later = {**{d: v for d, v in chart.items() if d > max(own)}, date.fromisoformat(row[day]): row[value]}
+        chart, retrieved = {**own, **later}, None
+    if chart:
+        row.update(history=[[d.isoformat(), v] for d, v in sorted(chart.items())],
+                   history_unit=unit, history_kind="percent" if unit == "percent" else "level",
+                   history_retrieved=retrieved)
+    elif kept:
+        row.update(history=[], history_unit=unit, history_kind="lost")
+        chart = last_lookbacks(last) if row["percent_kept"] else {}
+    if unit == "percent":
+        # The saved chart has no acre-feet, so each day's storage is worked
+        # back from its percent and the lake's capacity (any number will do
+        # for a lake with no percent full: no total counts it).
+        capacity = row["cons_capacity_af"] or 100
+        row["daily_parts"] = {**{d: (v / 100 * capacity, capacity) for d, v in chart.items()}, **row["daily_parts"]}
+
+
+def pool_size_changed(row, last):
+    """
+    True if tonight's pool limits give this lake another size than the last
+    file has for the day of its percent full, by over MOST_POOL_CHANGE. The
+    days beside it count too: a seasonal pool can change size during a day.
+    """
+    if row["cons_capacity_af"] is None or last["cons_capacity_af"] is None:
+        return False
+    that_day = date.fromisoformat(last["pct_date"])
+    sizes = [size for day, (_, size) in row["daily_parts"].items() if abs((day - that_day).days) <= 1]
+    return bool(sizes) and all(abs(size / last["cons_capacity_af"] - 1) > MOST_POOL_CHANGE for size in sizes)
+
+
+def last_lookbacks(last):
+    """
+    {date: percent full} for the days the last file's look-backs describe.
+
+    They are counted back from the lake's last reading, which stays the same
+    while the lake is silent. So add_lookbacks() finds them (within its 3
+    days) for 3 days after that reading and then leaves them blank; it never
+    passes them on as the look-backs of a later day.
+    """
+    newest = date.fromisoformat(last["pct_date"])
+    days = {newest - timedelta(days=days_back): last["lb_" + key]
+            for key, days_back in LOOKBACKS if last["lb_" + key] is not None}
+    days[newest] = last["pct_full"]
+    return days
 
 
 # ---- Talking to the Corps' data service ----------------------------------------
@@ -723,6 +1065,7 @@ def lake_feature(row):
         properties["lb_" + key] = row["lb_" + key]
     properties.update({
         "outflow_cfs": row["outflow_cfs"],
+        "outflow_date": row["outflow_date"],  # the day outflow_cfs is the average of
         "data_status": row["data_status"],
         "headline": row["headline"],
     })
@@ -733,23 +1076,28 @@ def lake_feature(row):
     }
 
 
-def build_groups(rows):
+def build_groups(rows, last_groups):
     """
-    Group totals: all 15 lakes ("Corps lakes in and near Missouri"), the
+    Group totals: all 15 lakes ("Lakes in and near Missouri"), the
     lakes whose dams are inside Missouri ("Lakes in Missouri"), each river
     basin, and each Corps district. The all-lakes group is always first.
 
     The all-lakes group includes Bull Shoals and Norfork, whose dams are in
     Arkansas (about a third of the counted capacity in December 2026), so
-    its name says "in and near Missouri"; most of its lakes are Corps lakes
-    (Lake of the Ozarks and Lake Taneycomo are listed but not counted,
-    having no published storage). A headline about Missouri alone should
+    its name says "in and near Missouri". It is not named for the Corps: Lake
+    of the Ozarks and Lake Taneycomo belong to power companies (they are
+    listed but not counted, having no published storage). A headline about Missouri alone should
     use the "Lakes in Missouri" group.
+
+    last_groups: last night's groups by id. A group keeps its last total when
+    too much of its capacity did not answer (see too_much_missing), for as
+    long as a lake would keep its last reading. Only such a group has the
+    field "kept" (true).
     """
     in_missouri = [row for row in rows if row["in_missouri"]]
     groups = [
-        make_group("statewide", "Statewide", "Corps lakes in and near Missouri",
-                   "Corps lakes in and near Missouri", rows),
+        make_group("statewide", "Statewide", "Lakes in and near Missouri",
+                   "Lakes in and near Missouri", rows),
         make_group("missouri_only", "Statewide", "Lakes in Missouri",
                    "Lakes in Missouri", in_missouri),
     ]
@@ -763,7 +1111,26 @@ def build_groups(rows):
         members = [row for row in rows if row["lake"]["district"] == code]
         groups.append(make_group(f"district_{code.lower()}", "Corps district", district,
                                  f"{district} lakes", members))
+    by_id = {row["lake_id"]: row for row in rows}
+    oldest = (central_today() - timedelta(days=LATEST_DAYS)).isoformat()
+    for position, group in enumerate(groups):
+        last = last_groups.get(group["group_id"])
+        if last and last["members"] == group["members"] and (last["as_of"] or "") >= oldest \
+                and too_much_missing([by_id[lake_id] for lake_id in group["members"]]):
+            print(f"  {group['group_name']}: too many lakes did not answer; the total of {last['as_of']} is kept")
+            groups[position] = {**last, "kept": True}
     return groups
+
+
+def too_much_missing(members):
+    """
+    True when the lakes that did not answer tonight hold over 10 percent of
+    these lakes' capacity. Adding their last readings to the others' new ones
+    would then mix days too much.
+    """
+    capacity = sum(row["cons_capacity_af"] or 0 for row in members)
+    missing = sum(row["cons_capacity_af"] for row in members if row["percent_kept"])
+    return missing > MOST_CAPACITY_MISSING * capacity
 
 
 def make_group(group_id, group_type, group_name, subject, members):
@@ -789,10 +1156,11 @@ def make_group(group_id, group_type, group_name, subject, members):
         "members": [row["lake_id"] for row in members],
         "as_of": as_of,
     }
-    # The same ratio of sums at each look-back date, over the lakes with a
-    # reading near that date.
+    # The same ratio of sums at each look-back date, over the counted lakes
+    # with a reading near that date. A lake not counted today is left out of
+    # the past too, or the total would seem to rise or fall.
     for key, _ in LOOKBACKS[1:]:
-        parts = [row["lookback_parts"][key] for row in members if row["lookback_parts"][key]]
+        parts = [row["lookback_parts"][key] for row in counted if row["lookback_parts"][key]]
         total_capacity = sum(cap for _, cap in parts)
         group["lb_" + key] = (round(100 * sum(cons for cons, _ in parts) / total_capacity, 1)
                               if parts and total_capacity else None)
@@ -829,6 +1197,10 @@ def write_history_files(rows):
                    else "storage readings were not available on this run")
             label = (f"{name}: lake level in feet above sea level (last reading of each day). "
                      f"Percent full is not available because {why}.")
+        elif row["history_kind"] == "lost":
+            series_name = lake["storage"] or lake["elevation"]
+            label = (f"{name}: the daily chart is not available because the Corps' readings for this lake "
+                     f"did not arrive on this run")
         else:
             series_name = lake["storage"] or lake["elevation"]
             label = f"{name}: lake data are not available right now"
@@ -838,7 +1210,7 @@ def write_history_files(rows):
                 "publisher": SOURCE["publisher"],
                 "source_url": build_url(CWMS + "timeseries",
                                         {"office": lake["office"], "name": series_name}),
-                "retrieved_utc": now_utc_text(),
+                "retrieved_utc": row["history_retrieved"] or now_utc_text(),
                 "record_count": len(row["history"]),
                 "data_date": row["history"][-1][0] if row["history"] else None,
                 "unit": row["history_unit"],

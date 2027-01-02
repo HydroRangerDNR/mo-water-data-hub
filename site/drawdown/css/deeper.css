@@ -1,5 +1,5 @@
 /* The longer questions under the site screen, in the survey-atlas look of the rest of the tool: an ink rule over each question,
-   the question and the answers in the serif of the plate, figures with numbered captions ("Figure 8.8." follows the site screen's
+   the question and the answers in the serif of the plate, figures with numbered captions ("Figure 5." follows the site screen's
    own figures; js/site/deeper.js writes the numbers), and data, tables and controls in the app's own face. Sizes come from the
    one spacing scale in tokens.css. Each question has its own file for what stands inside. */
 .deeper {
@@ -33,4 +33,4 @@
 /* On arrival the rule above the question is drawn once more, thicker, so the eye finds which question was asked for. */
 .deep::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 3px; background: var(--ink); transform: scaleX(0); transform-origin: left; pointer-events: none; }
 .deep.arrived::before { animation: arrived 1.5s var(--ease); } @keyframes arrived { 60% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
-@media print { .deep { break-inside: avoid-page; } .deep .up { display: none; } }
+@media print { .deep { break-inside: avoid-page; } .deep .up, .deep:has(> .is-coming) { display: none; } }          /* a question whose answer has not been loaded is left off the paper */

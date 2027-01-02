@@ -6,9 +6,9 @@
   that uses this file (index.html and report.html) has them.
 
   The hub is set as a state water atlas: the navy binding (masthead and
-  plate index, css/atlas/binding.css) holds numbered plates (css/atlas/
-  plate.css) on the endpaper, each with its maps, figures, ruled keys and
-  tables. This file holds what every page shares underneath: fonts, base
+  plate index, css/atlas/binding.css) holds the plates, one to a tab
+  (css/atlas/plate.css), on the endpaper, each with its maps, figures,
+  ruled keys and tables. This file holds what every page shares underneath: fonts, base
   text, forms, buttons, tables and the map library's own controls.
 
   What is in this file, in order:
@@ -40,7 +40,7 @@
    Source Serif 4 Italic: the names of rivers and lakes, on the maps and
    in the tables, the way printed maps set water names (tokens.css
    --font-water). The atlas's upright serif (--font-plate, the Century
-   Schoolbook stack Plate 8 uses) is not downloaded.
+   Schoolbook stack Drawdown uses) is not downloaded.
    Each family is split in two files: basic Latin, and accented Latin that
    is downloaded only if a page uses those letters ("unicode-range").
    "swap" shows the text at once in the fallback font, then in the real
@@ -263,29 +263,17 @@ input[aria-invalid="true"] { border: 2px solid var(--red); }
 .at-statename.is-shown { visibility: visible; }
 .leaflet-control-attribution { font: var(--text-map)/1.4 var(--font-ui); color: var(--ink-soft); background: rgba(255, 255, 255, 0.9) !important; padding: 1px var(--space-2) !important; }
 .leaflet-control-attribution a { color: var(--blue); }
-/* The "click to zoom with the wheel" line (mapview.js): one line of
-   small text above the scale bar, on the same pale paper as the scale bar,
-   so it reads cleanly even where it lies over map symbols. It appears only
-   while the pointer is over the map or the map has keyboard focus
-   (mapview.js), so it never competes with the map at rest. */
-.map-wheel-hint {
-  margin-bottom: 2px !important; max-width: 24rem; padding: 0 var(--space-1);
-  color: var(--ink); font-size: var(--text-map); font-weight: 600; line-height: 1.4;
-  background: color-mix(in srgb, var(--panel) 88%, transparent);
-  opacity: 0; transition: opacity var(--fast) ease-out;
-}
-.leaflet-container:hover .map-wheel-hint, .leaflet-container:focus-within .map-wheel-hint { opacity: 1; }
 /* Popups: a white card with a thin navy edge, like a map's inset note. */
 .leaflet-popup-content-wrapper { border-radius: var(--radius); box-shadow: var(--shadow-float); border: 1px solid var(--navy); }
 .leaflet-popup-content { margin: var(--space-3) var(--space-4); font: var(--text-sm)/1.45 var(--font-ui); color: var(--ink); }
 .leaflet-popup-tip { box-shadow: none; border: 1px solid var(--navy); }
+/* On a phone an open card can need the place of a map control (keepCardInside, js/mapview.js). */
+.leaflet-control.is-under-card { visibility: hidden; }
 .leaflet-container a.leaflet-popup-close-button { width: 1.75rem; height: 1.75rem; font: 1.25rem/1.75rem var(--font-ui); color: var(--ink-soft); }
 .leaflet-container a.leaflet-popup-close-button:hover { color: var(--navy); }
 
 /* Findings */
 .findings-title { font-size: var(--text-md); font-weight: 700; color: var(--navy); margin: 0 0 var(--space-2); }
-.headline { margin: 0 0 var(--space-4); padding-left: 1.1rem; }
-.headline li { margin-bottom: var(--space-1); }
 .empty-state { color: var(--ink-soft); margin: 0; }
 
 /* Tables */
@@ -312,6 +300,8 @@ tbody th { font-weight: 400; }
 .table-wrap--fit { width: fit-content; max-width: 100%; }
 .table-wrap table { border-collapse: separate; border-spacing: 0; background: var(--panel); }
 .table-wrap caption { padding: var(--space-2) var(--space-3); }
+/* A table wider than its box scrolls under its title, which stays in view (--frame: js/scroll-boxes.js). */
+@media screen { :is(.table-wrap, .about-table)[tabindex] caption { position: sticky; left: 0; box-sizing: border-box; width: var(--frame, auto); } }
 .table-wrap th, .table-wrap td {
   border: 0; border-bottom: 1px solid var(--rule); border-right: 1px solid var(--tint);
   padding: var(--space-1) var(--space-2); height: 2.25rem; vertical-align: middle;
@@ -340,6 +330,7 @@ tbody th { font-weight: 400; }
 .sources summary { cursor: pointer; color: var(--blue); font-weight: 600; min-height: 1.5rem; }
 
 .nowrap { white-space: nowrap; }
+.lines { white-space: pre; }   /* keeps the line breaks in its text, and adds none */
 .definitions { margin: 0; }
 .definitions dt { font-weight: 650; color: var(--navy); margin-top: var(--space-4); }
 .definitions dt:first-child { margin-top: 0; }
@@ -397,10 +388,30 @@ tbody th { font-weight: 400; }
   /* Turned on its side, a table of one or two records is long and narrow:
      it runs in two columns, its header row repeated at the top of each. */
   .table-wrap--turned:has(tbody tr:nth-child(7)):not(:has(thead th:nth-child(4))) { columns: 2; column-gap: 12pt; border: 0; }
-  .table-wrap--turned:has(tbody tr:nth-child(7)):not(:has(thead th:nth-child(4))) table { border: 1px solid var(--rule); }
   .table-wrap--turned:has(tbody tr:nth-child(7)):not(:has(thead th:nth-child(4))) :is(th, td):first-child { width: 44%; }
   /* So does a list of items and values (two columns) of six rows or more. */
   .table-wrap:not(.table-wrap--turned):has(tbody tr:nth-child(6)):not(:has(thead th:nth-child(3))) { width: 100%; columns: 2; column-gap: 12pt; border: 0; }
-  .table-wrap:not(.table-wrap--turned):has(tbody tr:nth-child(6)):not(:has(thead th:nth-child(3))) table { width: 100%; border: 1px solid var(--rule); }
+  .table-wrap:not(.table-wrap--turned):has(tbody tr:nth-child(6)):not(:has(thead th:nth-child(3))) table { width: 100%; }
+  /* A table in two columns has no box: one would stand open at the foot of the first column. A rule under each row, the last one too, closes both. */
+  :is(.table-wrap--turned:has(tbody tr:nth-child(7)):not(:has(thead th:nth-child(4))), .table-wrap:not(.table-wrap--turned):has(tbody tr:nth-child(6)):not(:has(thead th:nth-child(3)))) tbody tr:last-child > * { border-bottom: 1px solid var(--rule); }
   a { color: var(--ink); }
+}
+
+/* High contrast modes (a Windows contrast theme, for example). There the
+   browser repaints words, borders and backgrounds in the reader's own colors
+   and leaves the lines of a drawing as they are, so navy ticks and labels
+   would stand on black. On the screen in such a mode, a figure keeps its own
+   paper and ink, and the current tab and a pressed button get a thick border
+   in the reader's highlight color, as their background is lost. On a figure's
+   paper that border is in ink: a highlight made for a black page is hard to
+   see there. The sentence's menus get the browser's own arrow, as the chevron
+   is a drawing in navy. Nothing here applies in any other mode, nor on paper. */
+@media screen and (forced-colors: active) {
+  figure { forced-color-adjust: none; background: var(--ground); color: var(--ink); }
+  figure text { forced-color-adjust: none; } /* a browser treats the words of a drawing apart from it */
+  :is([aria-pressed="true"], [aria-current="page"]) { border: 3px solid Highlight !important; } /* over each one's own border */
+  figure :is([aria-pressed="true"], [aria-current="page"]) { border-color: var(--ink) !important; }
+  select.at-blank { appearance: auto !important; background-image: none !important; } /* over each tab's own look for them */
+  button.sv-blank { background-image: none !important; } /* the survey's months: a menu of its own, with an arrow in the words' color */
+  button.sv-blank::after { content: "\25BE"; }
 }

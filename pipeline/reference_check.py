@@ -14,10 +14,11 @@ Python's built-in standard library only; nothing extra to install.
 """
 
 import json
-from datetime import date
+from datetime import date, datetime
 
 from pipeline.common import DATA_DIR, now_utc_text
 from pipeline.hub_tabs import REFERENCE_DIR
+from pipeline.source_tools import to_central_date
 
 
 def load_reference(filename):
@@ -73,6 +74,22 @@ def stop_if_problems(problems, table_name):
         listing = "\n  - ".join(problems)
         raise RuntimeError(f"{table_name} has {len(problems)} problem(s); "
                            f"nothing was published:\n  - {listing}")
+
+
+def same_as_published(filename, fields_on):
+    """
+    True if site/data/<filename> holds what the hand-kept table holds now, so
+    nobody has edited the table since. fields_on(day): the fields the table
+    publishes on that day (Missouri's). The day is the one it was published
+    on: an order that has ended since is not an edit.
+    """
+    try:
+        with open(DATA_DIR / filename, encoding="utf-8") as f:
+            published = json.load(f)
+        checked = datetime.fromisoformat(published["checked"].replace("Z", "+00:00"))
+        return all(published[name] == value for name, value in fields_on(to_central_date(checked)).items())
+    except Exception:  # not published yet, or a table too broken to read: the source's own run says what is wrong
+        return False
 
 
 def write_checked_copy(filename, body, source, record_count, data_date=None):

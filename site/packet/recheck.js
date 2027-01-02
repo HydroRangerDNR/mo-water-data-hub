@@ -89,6 +89,15 @@ function wordsFor(part) {
   return bits.join(" ") + (unit !== null ? ` (${unit})` : "");
 }
 
+/**
+ * A receipt carries the words of the version that made it. Those made before version 1.2 call a survey's drawdown part
+ * "Section 7.4", which no report has now: the same labels in today's words.
+ */
+export function todaysLabels(labels) {
+  const today = (words) => words.replace(/^Section 7\.4, drawdown$/, "Drawdown (draft)").replace(/^Section 7\.4, drawdown, /, "Drawdown ").replace(/^Section 7\.4: /, "Drawdown: ");
+  return labels && Object.fromEntries(Object.entries(labels).map(([key, words]) => [key, typeof words === "string" ? today(words) : words]));
+}
+
 /** The words for an item: a label the run carries, else one built from the parts of its name. */
 export function labelFor(group, path, labels = null) {
   const key = path.join(".");
@@ -208,6 +217,15 @@ export function formatValue(value, { mode = "exact", key = "" } = {}) {
   if (Array.isArray(value)) return value.length ? value.map((v) => formatValue(v, { mode, key })).join(", ") : "none";
   if (typeof value === "object") return Object.keys(value).length ? JSON.stringify(value) : "none";
   return plainText(value);
+}
+
+// The drops in a drawdown run (site/drawdown/js/run/run-of.js). One under 0.01 ft is written "less than 0.01", as on the
+// screen, never as 0 or as digits no one can measure. The comparison keeps the digits, since it is about small differences.
+// (A survey keeps them under section_7_4.)
+const DROP_KEYS = /^(?:section_7_4\.)?(worst|central|central_low|central_high|second|also_second|karst_low_S|karst_high_S|nearby_added|statewide_\w+)_ft$/;
+/** formatValue for the packet and a reopened run: the same words, with a drop too small to measure said so. */
+export function formatResult(value, { mode = "exact", key = "" } = {}) {
+  return DROP_KEYS.test(key) && typeof value === "number" && value >= 0 && value < 0.01 ? "less than 0.01" : formatValue(value, { mode, key });
 }
 
 /**
@@ -366,9 +384,10 @@ const NEUTRAL_MARK = "&#9679;";
  * marked edge, so a change never depends on color. Options: saved and fresh
  * (the two runs, for the column heads: when each was made and its versions),
  * heading (default "What changed since this run was saved"), level (heading
- * level, default 2).
+ * level, default 2), note (a sentence to read before the count, such as which
+ * public service did not answer today).
  */
-export function comparisonHtml(rows, { saved = null, fresh = null, heading = "What changed since this run was saved", level = 2 } = {}) {
+export function comparisonHtml(rows, { saved = null, fresh = null, heading = "What changed since this run was saved", level = 2, note = "" } = {}) {
   tables += 1;
   const id = `rc-title-${tables}`;
   const h = Math.min(6, Math.max(2, Number(level) || 2));
@@ -396,10 +415,11 @@ export function comparisonHtml(rows, { saved = null, fresh = null, heading = "Wh
   }).join("");
   return `<section class="rc" aria-labelledby="${id}">` +
     `<h${h} class="rc__title" id="${id}">${escapeHtml(heading)}</h${h}>` +
+    (note ? `<p class="rc__said">${escapeHtml(note)}</p>` : "") +
     `<p class="rc__summary">${changed} of ${total} items changed.${changed ? " Each changed item is marked Changed." : " Nothing changed."}</p>` +
     `<p class="rc__rule">${escapeHtml(ROUNDING_RULE)}</p>` +
-    `<div class="rc__scroll"><table class="rc__table">` +
-    `<caption class="rc__caption">The saved run and today's run, side by side</caption>` +
+    `<div class="rc__scroll" role="region" aria-labelledby="${id}-table" tabindex="0"><table class="rc__table">` +
+    `<caption class="rc__caption" id="${id}-table">The saved run and today's run, side by side</caption>` +
     `<thead><tr><th scope="col">Item</th><th scope="col">${head("Saved run", saved)}</th><th scope="col">${head("Today's run", fresh)}</th>` +
     `<th scope="col">Changed?</th><th scope="col">Note</th></tr></thead>${body}</table></div></section>`;
 }

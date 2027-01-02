@@ -1,5 +1,5 @@
-/* Shared look for every screen of Plate 8: colors, type, sizes. Change a value here and the whole tool follows.
-   Plate 8 is printed in D1's inks on D1's warm paper (the approved "survey atlas" look, ref/mockups/D1 and V2 views 4 to 6).
+/* Shared look for every screen of Drawdown: colors, type, sizes. Change a value here and the whole tool follows.
+   Drawdown is printed in D1's inks on D1's warm paper (the approved "survey atlas" look, ref/mockups/D1 and V2 views 4 to 6).
    The binding above it (the atlas spine) keeps the hub's WDH navy and gold, so the visitor can see they are still in the atlas. */
 @font-face { font-family: "Commissioner"; src: url(../fonts/commissioner.woff2) format("woff2"); font-weight: 100 900; font-style: oblique 0deg 12deg; font-display: swap; }
 @font-face { font-family: "Commissioner Fallback"; src: local("Arial"); size-adjust: 102%; }
@@ -50,9 +50,9 @@
   --edge: 32px;            /* page side margin */
   /* The top of the page (css/shell.css): the spine, the plate's own masthead and the DRAFT band.
      js/main.js measures them and writes the real total into --head, so these are only the first guess. */
-  --stick: 52px;           /* the spine, which stays at the top while the page scrolls: use it for sticky and fixed parts */
-  --mast: 62px;            /* the plate's masthead: name, place finder, screens */
-  --head: 155px;           /* everything above the screen: spine + masthead + DRAFT band (+ the strip from Plate 7) */
+  --stick: 46px;           /* the spine, which stays at the top while the page scrolls: use it for sticky and fixed parts */
+  --mast: 46px;            /* the plate's masthead: name, place finder, screens */
+  --head: 124px;           /* everything above the screen: spine + masthead + DRAFT band (+ the strip from the Site survey) */
   --ease: cubic-bezier(.16, 1, .3, 1);
 }
 @media (max-width: 1360px) { :root { --edge: 24px; } }
@@ -102,3 +102,21 @@ button:disabled { opacity: .45; cursor: default; }
 @media (pointer: coarse) { .dial .track { height: 30px; bottom: -23px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 @media print { * { print-color-adjust: exact; -webkit-print-color-adjust: exact; } body { background-image: none; } }
+
+/* ---- High contrast modes (a Windows contrast theme, for example) ----------------------------------------------------
+   There the browser repaints words, borders and backgrounds in the reader's own colors and leaves the lines of a drawing
+   as they are, so ink labels would stand on black. In such a mode, on the screen:
+     a figure keeps its own paper and ink (every drawing of the tool is in a <figure>, but for the range scale);
+     the small marks beside words keep the paper they are drawn on;
+     the chosen button, screen or tab gets a thick border in the reader's highlight color, as its background is lost;
+     on a figure's paper that border is in ink, as a highlight made for a black page is hard to see there.
+   Each screen's own sheet adds what only it has. Nothing here applies in any other mode, nor on paper. */
+@media screen and (forced-colors: active) {
+  figure, .rscale { forced-color-adjust: none; background: var(--paper); color: var(--ink); box-shadow: 0 0 0 6px var(--paper); }
+  :is(figure, .rscale) text { forced-color-adjust: none; }          /* a browser treats the words of a drawing apart from it */
+  svg:is(.si, .sw, .mk, .mark, .pi) { forced-color-adjust: none; background: var(--paper-hi); }
+  :is([aria-pressed=true], [aria-selected=true], [aria-current=page]) { border: 3px solid Highlight !important; }          /* over each button's own border */
+  figure :is([aria-pressed=true], [aria-selected=true], [aria-current=page]) { border-color: var(--ink) !important; }
+  input[type=checkbox] { accent-color: auto !important; }          /* its tick is drawn in black, unseen on a box filled with ink */
+  .dial:not(figure *) .track { --ink: CanvasText; forced-color-adjust: none; }          /* the line and the gold dot under a number */
+}

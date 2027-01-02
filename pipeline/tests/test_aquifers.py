@@ -1,7 +1,6 @@
 """
 Checks on the principal aquifer file and the alluvium file. If any check
-fails, the nightly job turns red and the new data is not saved, so the
-website keeps the last good copy.
+fails, this source keeps its last good files.
 
 Checks:
   counts   - a sensible number of areas
@@ -90,7 +89,7 @@ class TestAquifers(unittest.TestCase):
             self.assertEqual(set(feature["properties"]), {"name"})
 
     def test_dates(self):
-        # Refreshed every 180 days, plus 2 days of slack for a missed night.
+        # Refreshed every 180 days, plus 2 days of slack for a missed run.
         limit = aquifers.REFRESH_DAYS + 2
         for document in (self.aquifers, self.alluvium):
             self.assertLessEqual(age_days(document), limit)

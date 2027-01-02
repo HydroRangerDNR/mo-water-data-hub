@@ -2,9 +2,9 @@
 //
 //   node scripts/checks/sw_harness.mjs site/sw.js
 //
-// Why: Plate 8 (drawdown/) must never be saved for offline use. Reading sw.js for the word "drawdown" cannot prove
+// Why: Drawdown (drawdown/) must never be saved for offline use. Reading sw.js for the word "drawdown" cannot prove
 // that; running it can. This file plays the browser: it loads sw.js, sends it the install and activate events, then
-// asks it for Plate 8 pages, scripts and data (online and with no connection) and for a few hub files, and records
+// asks it for Drawdown pages, scripts and data (online and with no connection) and for a few hub files, and records
 // every answer it saves in its caches. It prints one JSON object: { saved: [addresses], answered: [...], errors: [...] }.
 // The check (offline_exclusions.py) fails if any saved address is under drawdown/. Nothing here reaches the network:
 // the stand-in fetch answers every request itself.

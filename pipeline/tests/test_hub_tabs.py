@@ -11,6 +11,7 @@ web requests are made.
 import json
 import tempfile
 import unittest
+from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
@@ -92,7 +93,7 @@ class TestWatershedLabels(unittest.TestCase):
 
 
 class TestDailyValueCache(unittest.TestCase):
-    """daily_values_with_history: first download, nightly merge, trimming."""
+    """daily_values_with_history: first download, daily merge, trimming."""
 
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
@@ -104,20 +105,24 @@ class TestDailyValueCache(unittest.TestCase):
         self.patch_dir.stop()
         self.folder.cleanup()
 
-    def run_night(self, today, records):
-        """Run the cache for one night, with records as the download; return (result, query)."""
+    def run_night(self, today, records, **options):
+        """
+        Run the cache for one night, with records as the download: (site, day,
+        value) or (site, day, value, remarks). Return (result, query).
+        """
         asked = {}
 
         def fake_download(collection, params):
             asked.update(params)
             return [{"properties": {"monitoring_location_id": site, "statistic_id": "00003",
-                                    "time_series_id": "ts1", "time": day, "value": value}}
-                    for site, day, value in records]
+                                    "time_series_id": "ts1", "time": day, "value": value,
+                                    "qualifier": remarks[0] if remarks else None}}
+                    for site, day, value, *remarks in records]
 
         with mock.patch.object(usgs_water_data, "collection_items", fake_download), \
                 mock.patch("builtins.print"):
             result = usgs_water_data.daily_values_with_history(
-                "test_cache", self.params, today, recent_days=30, keep_days=405)
+                "test_cache", self.params, today, recent_days=30, keep_days=405, **options)
         return result, asked
 
     def test_first_run_then_only_recent_days(self):
@@ -143,6 +148,27 @@ class TestDailyValueCache(unittest.TestCase):
         self.assertEqual(result["USGS-1"]["00003"]["values"],
                          {date(2025, 12, 1): 10.0, date(2026, 12, 19): 21.0,
                           date(2026, 12, 20): 22.0})
+
+    def test_a_blank_with_a_remark_counts_as_an_answer(self):
+        today = date(2026, 12, 20)
+        self.run_night(today, [("USGS-1", "2026-12-19", "20")])
+        before = (Path(self.folder.name) / "test_cache.json").read_bytes()
+        month = [(today - timedelta(days=n)).isoformat() for n in range(1, 31)]
+
+        # Ice at both sites all month: no flows, but USGS answered for both.
+        iced = [(site, day, None, ["ICE"]) for site in ("USGS-1", "USGS-2") for day in month]
+        posted = Counter()
+        unfinished = [("USGS-1", today.isoformat(), "9")]  # today's record is not counted
+        self.run_night(today, iced + unfinished, min_per_day=2, posted=posted)
+        self.assertEqual(posted, {date.fromisoformat(day): 2 for day in month})
+
+        # Blanks with no remark, or too few records, are not an answer: the
+        # run stops, and the saved copy is left as it was.
+        (Path(self.folder.name) / "test_cache.json").write_bytes(before)
+        for records in ([(site, day, None) for site, day, _, _ in iced], iced[:30]):
+            with self.assertRaisesRegex(RuntimeError, "daily records for an average day"):
+                self.run_night(today, records, min_per_day=2)
+            self.assertEqual((Path(self.folder.name) / "test_cache.json").read_bytes(), before)
 
     def test_old_values_dropped_and_whole_period_reloaded_monthly(self):
         self.run_night(date(2026, 12, 20), [("USGS-1", "2025-11-12", "5"),

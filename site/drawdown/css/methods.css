@@ -2,7 +2,7 @@
   The printable methods page (methods.html, made from docs/METHODS_DRAWDOWN.md by scripts/make_methods_page.py).
   Owner: infra-docs.
 
-  The page is printed in Plate 8's D1 inks on D1's warm paper, like the rest of the drawdown tool. It brings its own copy
+  The page is printed in D1's inks on D1's warm paper, like the rest of the drawdown tool. It brings its own copy
   of the few colors and fonts it needs instead of loading css/tokens.css, so a change to the tool's screens cannot move
   this page, and every class starts with "mt-" so nothing here can touch the agreement box (css/agreement.css).
 
@@ -12,7 +12,7 @@
 
   Sizes: body text 16 px on screen, nothing under 12 px; on paper body text 10.5 px and nothing under 9 px.
   Colors, with contrast (WCAG) on the paper #F2EDE2: ink #1D1A15 14.9:1, second voice #4F483D 7.7:1, links #1D4F7A
-  7.3:1, the Draft tag #A3271B 6.3:1; the DRAFT band's #7A1D14 on #F5E4DC 8.5:1; white on the navy plate number 11.4:1.
+  7.3:1, the Draft tag #A3271B 6.3:1; the DRAFT band's #7A1D14 on #F5E4DC 8.5:1.
 */
 
 @font-face { font-family: "Commissioner"; src: url(../fonts/commissioner.woff2) format("woff2"); font-weight: 100 900; font-style: oblique 0deg 12deg; font-display: swap; }
@@ -31,7 +31,6 @@
   --mt-red-tint: #F5E4DC;   /* the DRAFT band */
   --mt-link: #1D4F7A;
   --mt-hydro: #1F5F8B;      /* focus rings */
-  --mt-navy: #1E3A62;       /* the plate number, as in the atlas binding */
   --mt-serif: "Century Schoolbook", "C059", "New Century Schoolbook", "TeX Gyre Schola", Georgia, serif;
   --mt-sans: "Commissioner", Arial, sans-serif;
   --mt-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
@@ -94,7 +93,6 @@
   gap: var(--mt-s3) var(--mt-s5);
 }
 .mt-hub { margin: 0; display: flex; align-items: center; gap: var(--mt-s2); font-weight: 650; font-size: 15px; }
-.mt-no { display: inline-block; min-width: 28px; padding: 2px 6px; background: var(--mt-navy); color: #FFFFFF; text-align: center; font-weight: 750; }
 .mt-tag { border: 1px solid var(--mt-red); color: var(--mt-red); padding: 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .mt-back { display: flex; flex-wrap: wrap; gap: var(--mt-s4); font-size: 15px; font-weight: 600; }
 
@@ -111,6 +109,7 @@
 .mt-main li { margin: 0 0 var(--mt-s2); }
 .mt-main li > ul, .mt-main li > ol { margin: var(--mt-s2) 0 0; }
 .mt-main blockquote { padding-left: var(--mt-s4); border-left: 3px solid var(--mt-rule-soft); color: var(--mt-ink-2); }
+.mt-main a { overflow-wrap: anywhere; }   /* long web addresses, on a narrow screen */
 .mt-main code { font-family: var(--mt-mono); font-size: .875em; background: var(--mt-paper-lo); padding: 1px 4px; overflow-wrap: anywhere; }
 
 /* Equations: written out as readable text, set in a panel with an ink rule, as in a printed method. */
@@ -146,7 +145,6 @@
   .mt-foot { max-width: none; margin: 10px 0 0; padding: 4px 0 0; font-size: 9px; }
   .mt-mast { max-width: none; padding: 0; }
   .mt-hub { font-size: 10px; }
-  .mt-no { min-width: 20px; padding: 0 4px; }
   .mt-tag { font-size: 9px; }
   .mt-main { max-width: none; padding: 0; }
   .mt-main h1 { font-size: 22px; margin: 8px 0 12px; }

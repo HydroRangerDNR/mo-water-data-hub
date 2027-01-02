@@ -5,13 +5,13 @@ common.py do not do:
 
   1. fetch_json_polite: download JSON the way busy public servers prefer,
      compressed (so less data crosses the Internet) and with a pause when a
-     server says "too many requests". Every pause is counted, so the nightly
+     server says "too many requests". Every pause is counted, so the run's
      log shows whether we ever came close to a server's limit.
   2. add_data_date: write the date the data describe (for example the date
      of a drought map) into a saved file's metadata, next to the source and
      retrieval date that common.py already writes.
   3. central_today: today's date in Missouri (Central time), because the
-     nightly job runs on computers that keep time in UTC.
+     data refresh runs on computers that keep time in UTC.
 
 Python's built-in standard library only; nothing extra to install.
 """

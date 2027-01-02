@@ -1,6 +1,6 @@
 """
-Checks on the county file. If any check fails, the nightly job turns red
-and the new data is not saved, so the website keeps the last good copy.
+Checks on the county file. If any check fails, this source keeps its last good
+files.
 
 Three kinds of checks, as the build plan requires:
   counts - the right number of records
@@ -45,7 +45,7 @@ class TestCensusCounties(unittest.TestCase):
         retrieved = datetime.strptime(
             self.data["metadata"]["retrieved_utc"], "%Y-%m-%dT%H:%M:%SZ"
         ).replace(tzinfo=timezone.utc)
-        # Refreshed every 30 days, plus 2 days of slack for a missed night.
+        # Refreshed every 30 days, plus 2 days of slack for a missed run.
         self.assertLess(datetime.now(timezone.utc) - retrieved, timedelta(days=32))
 
 

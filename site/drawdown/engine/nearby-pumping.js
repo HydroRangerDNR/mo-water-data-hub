@@ -14,7 +14,7 @@
 import { squaresAround } from "./wells.js";
 import { milesBetween, feetFrom } from "./site.js";
 import { drawdown } from "./drawdown.js";
-import { groupOf, GROUPS } from "./names.js";
+import { groupOf, GROUPS, withCommas } from "./names.js";
 
 export const PUMPING_INDEX = "data/pumping/index.json";
 export const PUMPING_RADIUS_MI = 10;          // how far to look when the caller does not say
@@ -29,7 +29,7 @@ export const noteNoneNear = (radius_mi, noRate = 0) =>
   "The only public pumping rates found are for community water system wells and a few wells reported to the U.S. Energy Information Administration. " + NOT_COVERED;
 
 const milesWords = (mi) => (+mi === 1 ? "1 mile" : `${+(+mi).toFixed(2)} miles`);
-const plural = (n, one, many) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+const plural = (n, one, many) => `${withCommas(n)} ${n === 1 ? one : many}`;
 const sourceOf = (sources, id) => sources.find((s) => s.id === id) ?? sources[id] ?? { id, title: "not available", link: null, period: null };
 
 /** The note when wells were found: how many, from which sources, and what is left out. */

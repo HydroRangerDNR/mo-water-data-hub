@@ -54,7 +54,7 @@ export function makeSpots(box, { onPick }) {
   discs.addEventListener("focusin", (e) => { const b = name(e); if (b && +b.dataset.id !== picked) onPick(+b.dataset.id); });
   // Arrow keys go to the nearest spot in that direction.
   discs.addEventListener("keydown", (e) => {
-    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], b = name(e); if (!way || !b) return; e.preventDefault(); let best = null, least = Infinity;
+    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], b = name(e); if (!way || !b || e.altKey || e.ctrlKey || e.metaKey) return; e.preventDefault(); let best = null, least = Infinity;
     for (const o of discs.children) { if (o === b || o.disabled) continue; const dx = o.dataset.x - b.dataset.x, dy = o.dataset.y - b.dataset.y, along = dx * way[0] + dy * way[1], off = Math.abs(dx * way[1]) + Math.abs(dy * way[0]), far = along + 1.5 * off; if (along > view.cell * 0.3 && off < along * 1.8 && far < least) { least = far; best = o; } }
     best?.focus({ preventScroll: true });
   });

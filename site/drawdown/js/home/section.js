@@ -1,12 +1,13 @@
-// Figure 8.3: section A-A', a slice through the state along one latitude, drawn with the land's true height above sea level.
+// Figure 3: section A-A', a slice through the state along one latitude, drawn with the land's true height above sea level.
 // The rock comes from the same lens layers as the block (data/lens); the ground height from the tool's value grid (data/grid,
-// field ground_ft), so the section and the site screen stand on the same ground. Its files load only when the figure comes
-// near the window.
+// field ground_ft, cut to this one line by tools/make_slim_files.mjs), so the section and the site screen stand on the same
+// ground. The heights load only when the figure comes near the window.
 //
 //   const section = makeSection(el, ground, { lat, tags });
 //   section.setLayers(layers)                  once the rock layers are here
 //   section.draw({ depth, x, width })          x(lon) gives the drawing's pixel across; width = the drawing's width
 import { whole, safe } from "../lib/format.js";
+import { put } from "../lib/put.js";
 import { FLOOR_FT } from "./solid.js";
 import { rockStyles, svgPattern } from "./tiles.js";
 import { pumpSymbol, milesPerDegLon } from "./frame.js";
@@ -15,7 +16,7 @@ import { FONT } from "./names.js";
 import { LONGER } from "./questions.js";
 import { serif } from "./inks.js";
 
-const DATA = new URL("../../data/", import.meta.url).href, NONE = 65535;
+const NONE = 65535;
 /** Feet of height per pixel, as a share of the width: the same depth stretch as the printed plate's section. */
 const FT_PER_WIDTH = 8000;
 const SMOOTH = 2;                                         // beds are averaged over five cells (about 4 miles), as drafted sections are
@@ -33,28 +34,27 @@ function smooth(pts) {
   return d;
 }
 
-/** The ground height of each lens cell along one row, from the value grid's squares. Gives a Map of lens column -> feet. */
-async function groundAlong(lat, lensIndex, cols) {
-  const index = await (await fetch(DATA + "grid/index.json")).json(), per = index.cells_per_degree, side = index.cells_per_square;
-  const row = Math.floor((lat - index.lat0) * per), listed = new Set(index.squares.map((s) => s.join("_"))), need = new Map();
-  for (const c of cols) { const lon = lensIndex.lon0 + (c + 0.5) / lensIndex.cells_per_degree, gc = Math.floor((lon - index.lon0) * per), name = `${Math.floor(row / side)}_${Math.floor(gc / side)}`; if (listed.has(name)) need.set(c, { name, at: (row % side) * side + (gc % side) }); }
-  const files = new Map(await Promise.all([...new Set([...need.values()].map((n) => n.name))].map(async (name) => {
-    const r = await fetch(`${DATA}grid/${name}.json`); if (!r.ok) throw new Error(`Could not load grid square ${name}`);
-    return [name, (await r.json()).fields.ground_ft.split(",")];
-  })));
-  const out = new Map(); for (const [c, n] of need) { const v = files.get(n.name)?.[n.at]; if (v !== undefined && v !== "") out.set(c, +v); }
-  return out;
+/** The ground height of each lens cell along the section. Gives a Map of lens column -> feet. */
+async function groundAlong(lat) {
+  const r = await fetch(new URL("./made/section_ground.json", import.meta.url)); if (!r.ok) throw new Error("Could not load the ground heights");
+  const ground = await r.json(); if (ground.lat !== lat) throw new Error(`The ground heights are for latitude ${ground.lat}, not ${lat}`);
+  return new Map(ground.cells.map((c, i) => [c, ground.ground_ft[i]]).filter(([, feet]) => feet !== null));
+}
+
+/** Keeps words off each other: taken = the boxes [left, top, right, bottom] already used; free = nothing there yet; take = use it. */
+function room(used = []) {
+  const taken = [...used]; return { taken, free: (x0, y0, x1, y1) => !taken.some((b) => x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]), take: (...b) => taken.push(...b) };
 }
 
 export function makeSection(el, ground, { lat, tags = [] }) {
   const { grid, county, index, shapes } = ground, codes = [...index.layers.codes, "SOIL"], styles = rockStyles(index.layers.codes);
   const row = Math.floor((lat - grid.lat0) * grid.per), cols = []; for (let c = 0; c < grid.cols; c++) if (county[row * grid.cols + c] !== 255) cols.push(c);
-  let layers = null, heights = null, failed = false, asked = false, last = "", job = null;
+  let layers = null, heights = null, failed = false, asked = false, last = "", job = null, plate = null, plateFor = "";
   el.innerHTML = `<p class="wait">Loading the section.</p>`;
 
   /** Loads the ground heights once, when the figure is near the window. */
-  function load() { if (asked) return job; asked = true; job = groundAlong(lat, index, cols).then((h) => { heights = h; }).catch((error) => { console.error(error); failed = true; }); return job; }
-  const watch = new IntersectionObserver((seen) => { if (seen.some((s) => s.isIntersecting)) { watch.disconnect(); load().then(() => { last = ""; el.dispatchEvent(new CustomEvent("section-ready")); }); } }, { rootMargin: "400px" });
+  function load() { if (asked) return job; asked = true; job = groundAlong(lat).then((h) => { heights = h; }).catch((error) => { console.error(error); failed = true; }); return job; }
+  const watch = new IntersectionObserver((seen) => { if (seen.some((s) => s.isIntersecting)) { watch.disconnect(); load().then(() => { last = plateFor = ""; el.dispatchEvent(new CustomEvent("section-ready")); }); } }, { rootMargin: "400px" });
   watch.observe(el);
 
   /** The beds of every column along the line, with land height, averaged over a few cells. */
@@ -72,12 +72,18 @@ export function makeSection(el, ground, { lat, tags = [] }) {
     });
   }
 
-  /** Draws the section. Only redraws when the depth, the width or the data changed. */
+  /** Draws the section. The rock, the land and the scales are drawn once for each size; a new depth moves only the cut's line and the words that keep clear of it. */
   function draw({ depth, x, width, aligned = true }) {
-    const key = [Math.round(depth), Math.round(width), !!heights, !!layers, failed, Math.round(x(-92))].join("|"); if (key === last) return; last = key;
+    const size = [Math.round(width), !!heights, !!layers, failed, Math.round(x(-92))].join("|"), key = Math.round(depth) + "|" + size; if (key === last) return; last = key;
     if (failed) { el.innerHTML = `<p class="wait">The ground heights for this section did not load. Reload the page to try again.</p>`; return; }
     if (!heights || !layers) { if (!el.querySelector(".wait")) el.innerHTML = `<p class="wait">Loading the section.</p>`; return; }
-    const list = columns(); if (list.length < 3) { el.innerHTML = `<p class="wait">Not available: no ground heights along this line.</p>`; return; }
+    if (plateFor !== size) { plate = drawPlate({ x, width, aligned }); plateFor = size; }
+    if (plate) drawCut(plate, depth);
+  }
+
+  /** Everything that stays while the cut moves. Gives what drawCut needs, or null when there is nothing to draw. */
+  function drawPlate({ x, width, aligned }) {
+    const list = columns(); if (list.length < 3) { el.innerHTML = `<p class="wait">Not available: no ground heights along this line.</p>`; return null; }
     const xs = list.map((k) => x(k.lon)), half = (xs[1] - xs[0]) / 2, xa = xs[0] - half, xb = xs.at(-1) + half;
     // Height is drawn at a fixed share of the plan's width, so the stretch is the same at every window size.
     const pxPerDeg = x(-91) - x(-92), pxFt = pxPerDeg * (shapes.east - shapes.west) / FT_PER_WIDTH;
@@ -103,9 +109,7 @@ export function makeSection(el, ground, { lat, tags = [] }) {
       if (codes[u] !== "SOIL") tops.set(u, [...(tops.get(u) ?? []), run]);
     }
     g.push("</g>");
-    const land = list.map((k, i) => [xs[i], Y(k.ground)]), cut = list.map((k, i) => [xs[i], Y(k.ground - depth)]);
-    g.push(`<path class="ground" d="${smooth(land)}"/>`);
-    if (depth > 0) g.push(`<path class="cut-halo" d="${smooth(cut)}"/><path class="cut" d="${smooth(cut)}"/>`);
+    g.push(`<path class="ground" d="${smooth(list.map((k, i) => [xs[i], Y(k.ground)]))}"/><g class="cuts"></g>`);
     g.push(`<rect class="frame" x="${f(xa)}" y="${f(T)}" width="${f(xb - xa)}" height="${f(H - T)}"/>`);
     // Heights above and below sea level, every 500 feet.
     for (let e = Math.ceil(botFt / 500) * 500; e <= topFt; e += 500) {
@@ -114,7 +118,7 @@ export function makeSection(el, ground, { lat, tags = [] }) {
       if (e === 0) g.push(`<path class="datum" d="M${f(xa)} ${f(y)}H${f(xb)}"/>`);
     }
     // Words on the section: its ends, the places it passes, the cut, and the beds where they are thick enough to hold a name.
-    const taken = [], free = (x0, y0, x1, y1) => !taken.some((b) => x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]), take = (...b) => taken.push(...b);
+    const { taken, free, take } = room();
     const at = (lon) => { let i = 0, far = Infinity; list.forEach((k, j) => { const d = Math.abs(k.lon - lon); if (d < far) { far = d; i = j; } }); return { x: xs[i], y: Y(list[i].ground), i, inside: far < 0.03 }; };
     g.push(`<text class="end" x="${f(xa - 11)}" y="${f(T - 12)}" text-anchor="end">A</text><text class="end" x="${f(xb + 11)}" y="${f(T - 12)}">A′</text>`);
     pen.font = `600 13px ${FONT}`;
@@ -131,11 +135,21 @@ export function makeSection(el, ground, { lat, tags = [] }) {
     }
     const river = "Mississippi River"; pen.font = `italic 400 14px ${serif()}`; const rw = pen.measureText(river).width;
     if (free(xb - rw - 4, T - 24, xb, T - 4)) { g.push(`<text class="tag river" x="${f(xb - 4)}" y="${f(T - 9)}" text-anchor="end">${river}</text>`); take([xb - rw - 4, T - 24, xb, T - 4]); }
+    const stretch = Math.round(pxFt * milesPerDegLon(lat) * 5280 / pxPerDeg / 10) * 10;          // how many times taller than distance
+    el.innerHTML = `<svg class="plate-sec" width="${f(width)}" height="${f(H + 10)}" viewBox="0 0 ${f(width)} ${f(H + 10)}" role="img" aria-label="Section A to A prime across Missouri along latitude ${lat.toFixed(2)} north, from the ground down to ${whole(-botFt)} feet below sea level">${g.join("")}<g class="words"></g></svg>`;
+    el.dataset.stretch = stretch; el.dataset.aligned = aligned ? "yes" : "no";
+    return { list, xs, xa, xb, Y, tops, taken, cuts: el.querySelector(".cuts"), words: el.querySelector(".words") };
+  }
+
+  /** The dashed line of the cut with its words, and the names of the beds, which keep clear of it. */
+  function drawCut({ list, xs, xa, xb, Y, tops, taken, cuts, words }, depth) {
+    const { free, take } = room(taken), cut = list.map((k, i) => [xs[i], Y(k.ground - depth)]), line = depth > 0 ? smooth(cut) : "", g = [];
+    put(cuts, depth > 0 ? `<path class="cut-halo" d="${line}"/><path class="cut" d="${line}"/>` : "");
     if (depth > 0) {
-      const words = `${whole(depth)} feet below the land`; pen.font = `650 12.5px ${FONT}`; const w = pen.measureText(words).width;
+      const said = `${whole(depth)} feet below the land`; pen.font = `650 12.5px ${FONT}`; const w = pen.measureText(said).width;
       // Where the cut line is flattest over the width of its words, in the western half where the land is plain.
       let best = null; for (let i = 0; i < list.length; i++) { const x0 = xs[i], j = xs.findIndex((v) => v > x0 + w); if (j < 0 || x0 > (xa + xb) / 2) break; const ys = cut.slice(i, j + 1).map((p) => p[1]), lift = Math.min(...ys) - 10, bend = Math.max(...ys) - Math.min(...ys); if (!free(x0, lift - 13, x0 + w, lift + 3)) continue; if (!best || bend < best.bend) best = { x: x0, y: lift, bend }; }
-      if (best) { g.push(`<text class="pl" x="${f(best.x)}" y="${f(best.y)}">${words}</text>`); take([best.x - 3, best.y - 13, best.x + w + 3, best.y + 4]); }
+      if (best) { g.push(`<text class="pl" x="${f(best.x)}" y="${f(best.y)}">${said}</text>`); take([best.x - 3, best.y - 13, best.x + w + 3, best.y + 4]); }
     }
     // Bed names: for each unit, the stretch of its band where the band is thickest over the whole width of the name.
     pen.font = `600 12.5px ${FONT}`;
@@ -157,10 +171,8 @@ export function makeSection(el, ground, { lat, tags = [] }) {
       if (named.has(p.u) || !free(p.x - 4, p.y - 10, p.x + p.w + 4, p.y + 8)) continue;
       g.push(`<text class="bed" x="${f(p.x)}" y="${f(p.y + 4.5)}">${safe(p.name)}</text>`); take([p.x - 4, p.y - 10, p.x + p.w + 4, p.y + 8]); named.add(p.u);
     }
-    const stretch = Math.round(pxFt * milesPerDegLon(lat) * 5280 / pxPerDeg / 10) * 10;          // how many times taller than distance
-    el.innerHTML = `<svg class="plate-sec" width="${f(width)}" height="${f(H + 10)}" viewBox="0 0 ${f(width)} ${f(H + 10)}" role="img" aria-label="Section A to A prime across Missouri along latitude ${lat.toFixed(2)} north, from the ground down to ${whole(-botFt)} feet below sea level">${g.join("")}</svg>`;
-    el.dataset.stretch = stretch; el.dataset.aligned = aligned ? "yes" : "no";
+    put(words, g.join(""));
   }
 
-  return { setLayers(l) { layers = l; last = ""; }, draw, load, get stretch() { return +el.dataset.stretch || null; }, get ready() { return !!heights && !!layers; }, stop() { watch.disconnect(); } };
+  return { setLayers(l) { layers = l; last = plateFor = ""; }, draw, load, get stretch() { return +el.dataset.stretch || null; }, get ready() { return !!heights && !!layers; }, stop() { watch.disconnect(); } };
 }

@@ -4,7 +4,7 @@ import { loadSite, placeAlong, milesBetween, feetFrom } from "./site.js";
 import { assess } from "./assess.js";
 import { suggestWell, tryAquifer } from "./likely.js";
 import { columnAt } from "./column.js";
-import { groupOf, GROUPS } from "./names.js";
+import { groupOf, GROUPS, withCommas } from "./names.js";
 
 export const REACHES = [2, 5, 10];            // miles the reader can choose
 export const RINGS = 4;                       // rings of spots around the well: 6 + 12 + 18 + 24 = 60 spots
@@ -84,7 +84,7 @@ export async function tryHere(well, ask, { get }) {
   const { row, col } = site.grid.cellOf(well.lat, well.lon), saline = site.grid.at("saline_flag", row, col), rows = [own];
   for (const group of new Set(column.map((l) => groupOf(l.code)).filter((g) => g && g !== own.group))) {
     const top = column.find((l) => groupOf(l.code) === group), empty = { group, unit: top.code, depth_ft: null, drop: null, hit: null, drops: [], reached: 0, same: 0, others: 0 };
-    if (top.top_ft >= DEEPEST_FT) { rows.push({ ...at, id: "in-" + group, ...empty, group_name: GROUPS[group].name, state: "no_answer", why: `It starts ${top.top_ft.toLocaleString("en-US")} ft down, deeper than this page goes.` }); continue; }
+    if (top.top_ft >= DEEPEST_FT) { rows.push({ ...at, id: "in-" + group, ...empty, group_name: GROUPS[group].name, state: "no_answer", why: `It starts ${withCommas(top.top_ft)} ft down, deeper than this page goes.` }); continue; }
     const one = tryAquifer(site, column, group, { gpm: ask.rate_gpd / 1440, days: ask.days, saline }); if (!one) continue;
     const question = { ...ask, lat: well.lat, lon: well.lon, depth_ft: Math.min(one.depth_ft, DEEPEST_FT) }; let unit = null, result = assess(question, site);
     if (result.well?.group !== group) { unit = one.unit; result = assess({ ...question, unit }, site); }        // the depth alone can point to a neighbor layer, so the aquifer is named

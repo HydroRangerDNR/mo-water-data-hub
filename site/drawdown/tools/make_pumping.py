@@ -20,7 +20,7 @@ Two public sources give such rates for wells at known places (data/pumping/READM
      community water system: average daily consumption (million gallons a day) and the share of its water that is its
      own groundwater. The system's own-groundwater amount is spread evenly over its active wells, whose places come from
      DNR's public drinking water wells map (the same wells data/wells already shows). Emergency wells are left out.
-  2. U.S. Energy Information Administration (EIA) thermoelectric cooling water data, through the hub's own nightly copy
+  2. U.S. Energy Information Administration (EIA) thermoelectric cooling water data, through the hub's own daily copy
      (site/data/power_plants.geojson). A plant counts only when its reported cooling water source names wells or an
      aquifer and nothing else, so the whole withdrawal is groundwater. EIA gives the plant's place, not its wells', so the
      withdrawal is placed at the plant.
@@ -46,7 +46,7 @@ from datetime import date
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent                 # site/drawdown
-HUB_PLANTS = APP.parent / "data" / "power_plants.geojson"     # the hub's nightly EIA copy
+HUB_PLANTS = APP.parent / "data" / "power_plants.geojson"     # the hub's daily EIA copy
 OUT = APP / "data" / "pumping"
 
 CENSUS_EDITION = 2026

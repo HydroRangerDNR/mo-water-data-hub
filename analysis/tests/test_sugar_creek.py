@@ -8,8 +8,9 @@ The reference records are: streamgages Missouri River above Parkville
 Nap D-21b (MO12001, 27.5 down); nearest observation wells Independence
 (3.1 miles) and Atherton (9.8 miles); Jackson County; watershed 10300101.
 
-Flow and water-level numbers change daily, so the test checks records, IDs
-and distances, which do not. The live river trace is replayed from a
+The data files are the saved copy (saved_data.py). Flow and water-level
+numbers change with each copy, so the test checks records, IDs and distances,
+which do not. The live river trace is replayed from a
 recorded copy (fixtures/sugar_creek_live.json) so the test is repeatable.
 """
 
@@ -18,8 +19,8 @@ import unittest
 from pathlib import Path
 
 from analysis import query
+from analysis.tests.saved_data import DATA
 
-DATA = Path(__file__).resolve().parents[2] / "site" / "data"
 FIXTURE = Path(__file__).parent / "fixtures" / "sugar_creek_live.json"
 SITE = {"lat": 39.13274, "lon": -94.43694, "gpd": 1_000_000, "radius_mi": 2, "trace_mi": 30}
 
@@ -57,7 +58,7 @@ class TestSugarCreekMatchesReference(unittest.TestCase):
         values = {row["item"]: row["value"] for row in rows_of(self.report, "location")}
         self.assertEqual(values["County"], "Jackson County")
         self.assertIn("10300101", values["Watershed (8-digit)"])
-        self.assertEqual(values["Stream the site drains to"], "Missouri River")
+        self.assertEqual(values["River or stream at the point"], "The Missouri River")
 
     def test_streamgages_match_reference(self):
         expected = {"USGS-06821250": ("Upstream", 26.5), "USGS-06893000": ("Upstream", 9.9),
@@ -152,4 +153,6 @@ class TestEdgeCases(unittest.TestCase):
         data.update({f"{layer}/index.json": index for layer, index in indexes.items()})
         report = json.loads(query.run_query(site, data, {}))
         self.assertTrue(report["ok"])
-        self.assertTrue(any("of the search radius is in Missouri" in line for line in report["headline"]))
+        said = [b["text"] for b in report["body"]["uses"] if "text" in b]
+        self.assertTrue(any("of the search circle is in Missouri" in line for line in said), said)
+        self.assertIn("Wells outside Missouri are not counted.", next(a for a in report["answers"] if a["id"] == "uses")["facts"])

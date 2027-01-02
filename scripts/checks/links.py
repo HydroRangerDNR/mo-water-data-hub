@@ -1,5 +1,5 @@
 """
-links: the links in the site's pages and in the docs work, and the two plate lists match.
+links: the links in the site's pages and in the docs work, and the two tab lists match.
 
 1. Every HTML page under site/ (vendor code, fonts, map pieces and tests left
    out): each link, stylesheet, script and image that points to a file of the
@@ -9,11 +9,11 @@ links: the links in the site's pages and in the docs work, and the two plate lis
    pages' own screens (read by their scripts), so only the page is checked.
    Files only the published site has (the background map, py/analysis/,
    data/history/) are allowed.
-2. The ES modules of Plate 8 and the packet (site/drawdown/, site/packet/):
+2. The ES modules of Drawdown and the packet (site/drawdown/, site/packet/):
    every relative import must name a file that exists.
 3. README.md and docs/**/*.md: every relative link must point to a file in
    the repository, and a "#section" must be a heading of that file.
-4. The hub's plate index (site/index.html) and Plate 8's spine
+4. The hub's plate index (site/index.html) and Drawdown's spine
    (site/drawdown/index.html) list the same plates, names and places, in the
    same order.
 5. When the lychee link checker is installed, .github/scripts/check_links.sh
@@ -192,7 +192,7 @@ class NavLinks(HTMLParser):
 
 
 def plate_list(root, page):
-    """The page's plate list as (words, place): the nav that links to both the hub's Plate 1 and Plate 8."""
+    """The page's plate list as (words, place): the nav that links to both the hub's Overview and Drawdown."""
     text = checklib.read_text(root / page)
     if text is None:
         return None
@@ -206,7 +206,9 @@ def plate_list(root, page):
                 continue
             path, fragment = resolved
             fragment = "" if fragment in ("", "/") else fragment
-            words = re.sub(r"^Plate\s+", "", words)
+            # A tab is compared by its name. A leading number ("Plate 4", "4") is not part of the name; that no
+            # number shows is checked in the browser (tests/ui/test_v12_hub.py and test_v12_drawdown.py).
+            words = re.sub(r"^(?:Plate\s+)?\d+\.?\s+", "", words)
             words = re.sub(r"\s+Draft$", "", words, flags=re.I)
             rows.append((words, f"{path}#{fragment}" if fragment else path))
         places = {place for _, place in rows}

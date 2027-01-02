@@ -1,10 +1,10 @@
-// The engraved block (Figure 8.4): the ground under the well drawn as a printed atlas figure, in the approved D1 look.
+// The engraved block (Figure 1): the ground under the well drawn as a printed atlas figure, in the approved D1 look.
 // The front face is a section cut through the well; the top face is the land behind it, with rivers, rings and wells;
 // the right face is the rock the cut leaves standing. The drop is drafted on the cut: gold hatching for the water the
 // pumping takes, a dotted line for the high end of the likely range. Every number comes from the engine's result.
 //
-//   const block = mountBlock(host, { onWell, onRead, onDepth, onMove });
-//   block.paint({ site, result, curve, day, view, bearing, half, selected, pinned, keyTop, checkMile, towns });
+//   const block = mountBlock(host, { onWell, onRead, onDepth, onMove, depthAsked });   depthAsked(): the well's depth last asked for
+//   block.paint({ site, result, curve, day, view, bearing, half, selected, pinned, keyTop, room, checkMile, towns });
 //   block.info  ->  { across_mi, exag, ve, from, to, field }   for the words under the figure
 //
 // view "cut" draws the block at an angle (the cutaway); "front" draws the cut face alone, straight on.
@@ -12,21 +12,23 @@
 import { layersAt, LOOSE } from "../../engine/column.js";
 import { placeAlong, feetFrom } from "../../engine/site.js";
 import { makeField, fieldDrops, reachNeeded } from "../../engine/drawdown.js";
-import { whole, feet, feetShort, miles, safe, bearingWord, range as rangeWords } from "../lib/format.js";
+import { whole, feet, feetShort, miles, mileWords, safe, bearingWord, countyLabel } from "../lib/format.js";
 import { layerName, UNIT_ORDER } from "../lib/rocks.js";
-import { wellKind, wallTicks } from "../lib/symbols.js";
+import { wallTicks } from "../lib/symbols.js";
 import { readCurve, ringsFor } from "./block.js";
+import { put } from "../lib/put.js";
+import { pinnedDrop } from "./sheet-math.js";
+import { wellNote } from "./plan.js";
+import { rangeless } from "./findings.js";
 import { INK, INK2, PAPER_HI, RED, HYDRO, TAKEN, TAKEN_FILL, HIGH_FILL, rockInk, patterns, hatch, stipple, line, smooth, arrow, label, wellSymbol, pumpSymbol, wellFill, textWidth, SANS, touches } from "./engrave.js";
 
 export const HALVES = [1, 2.5, 5, 10];                  // miles from the well to each end of the cut
 const NICE = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000];
 const STEPS = 40, SIDE_STEPS = 20;                      // stations along the cut, and along the right face
+const LEAST_FACE = 200;                                 // the cut is never drawn less tall than this, in pixels
 const LEAN_X = 0.5185, LEAN_Y = -0.2778;                // the receding side, per mile of depth into the block, as parts of a mile across (D1: 14 and -7.5 against 27)
 const rad = (d) => d * Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), f1 = (v) => v.toFixed(1);
 const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-/** "Vernon County" from the engine's "Vernon"; the independent city keeps its own name ("St. Louis city"). */
-export const countyWords = (name) => (!name ? "" : /\bcity$/i.test(name) ? name : `${name} County`);
-const KIND_WORDS = { domestic: "Home well", multi_family: "Shared home well", observation: "Observation well", public_supply: "Public supply well", high_yield: "High-yield well", other: "Well" };
 
 // ---- the ground: measured once per place, direction and size --------------------------------------------------
 
@@ -63,23 +65,32 @@ function floorDepth(result, relief = 0) {
   const need = Math.max(result.scenario.depth_ft, result.well.aquifer_bot_ft ?? 0), last = result.column.at(-1)?.bot_ft ?? need;
   return Math.max(200, need * 1.12, Math.min(last + 20, Math.max(need * 1.5, relief * 1.45)));
 }
-/** Cuts every bed at the floor of the block. Beds wholly below it drop out. */
+/** A line of rock with every bed cut at the floor of the block. Beds wholly below it drop out. */
 function floorAt(run, floorE) {
-  for (const u of Object.values(run.units)) u.bot.forEach((b, i) => { if (b === null) return; u.bot[i] = Math.max(b, floorE); u.top[i] = Math.max(u.top[i], floorE); });
+  const cut = (list) => list.map((v) => (v === null ? null : Math.max(v, floorE)));
+  return { ...run, units: Object.fromEntries(Object.entries(run.units).map(([code, u]) => [code, { top: cut(u.top), bot: cut(u.bot) }])) };
+}
+
+let lastLines = { key: "" };
+/** The rock along the cut and along the right face, and the rivers turned to the cut. They do not depend on the well's depth, so the last ones are kept. */
+function linesOf(site, { point, bearing, half }, bedrock_ft) {
+  const key = [bearing, half, bedrock_ft].join();
+  if (lastLines.site === site && lastLines.key === key) return lastLines;
+  const step = 2 * half / STEPS, front = rockAlong(site, placeAlong(point, half, bearing + 180), bearing, STEPS, step, bedrock_ft === null ? null : { at: STEPS / 2, ft: bedrock_ft });
+  front.mi = front.mi.map((m) => m - half);
+  const side = rockAlong(site, placeAlong(point, half, bearing), bearing - 90, SIDE_STEPS, half / SIDE_STEPS, null);
+  // The engine's site files hold the rivers near the well as lines of longitude and latitude.
+  const rivers = (site.streams ?? []).map((s) => ({ name: s.name, order: s.order ?? 3, lines: (s.lines ?? []).map((ln) => ln.map(([lon, lat]) => toCut({ point, bearing }, lat, lon))) }));
+  return (lastLines = { site, key, front, side, rivers });
 }
 
 /** Measures the ground for one place, direction and size. */
-export function groundOf(site, result, { bearing, half }) {
-  const point = site.point, groundFt = result.place.ground_ft, step = 2 * half / STEPS, G = { point, bearing, half, groundFt };
-  G.front = rockAlong(site, placeAlong(point, half, bearing + 180), bearing, STEPS, step, result.scenario.bedrock_ft === null ? null : { at: STEPS / 2, ft: result.scenario.bedrock_ft });
-  G.front.mi = G.front.mi.map((m) => m - half);
-  G.side = rockAlong(site, placeAlong(point, half, bearing), bearing - 90, SIDE_STEPS, half / SIDE_STEPS, null);
-  const known = [...G.front.ground, ...G.side.ground].filter((v) => v !== null);
+function groundOf(site, result, { bearing, half }) {
+  const point = site.point, groundFt = result.place.ground_ft, G = { point, bearing, half, groundFt }, { front, side, rivers } = linesOf(site, G, result.scenario.bedrock_ft);
+  const known = [...front.ground, ...side.ground].filter((v) => v !== null);
   G.highest = known.length ? Math.max(...known, groundFt) : groundFt;
   G.deep = floorDepth(result, G.highest - Math.min(...known, groundFt)); G.floorE = groundFt - G.deep;
-  floorAt(G.front, G.floorE); floorAt(G.side, G.floorE);
-  // Rivers near the well, turned to the cut. The engine's site files hold them as lines of longitude and latitude.
-  G.rivers = (site.streams ?? []).map((s) => ({ name: s.name, order: s.order ?? 3, lines: (s.lines ?? []).map((ln) => ln.map(([lon, lat]) => toCut(G, lat, lon))) }));
+  G.front = floorAt(front, G.floorE); G.side = floorAt(side, G.floorE); G.rivers = rivers;
   G.walls = (result.method?.boundaries ?? []).filter((b) => b.kind === "wall").map((b) => wallLine(G, b));
   return G;
 }
@@ -101,13 +112,16 @@ export function fitExag(G, result, before, curve = null) {
 
 // ---- where things stand on the figure ----------------------------------------------------------------------------
 
-/** Scales and positions for one width, view and the room kept above the key. */
-function frame(G, { W, view, keyTop, narrow }) {
+/**
+ * Scales and positions for one width, view and the room kept above the key. room = the height the window leaves for the
+ * whole figure: the cut is drawn at the width's own height, and less tall when that would run past the bottom of the
+ * window (never under LEAST_FACE, so the rock stays readable in a very low window, which then scrolls).
+ */
+function frame(G, { W, view, keyTop, narrow, room = Infinity }) {
   const cut = view === "cut", keyW = narrow ? 0 : clamp(W * 0.27, 232, 266), x0 = narrow ? 14 : 24, right = W - keyW - (narrow ? 14 : 22);
-  const SX = (right - x0) / (2 * G.half + (cut ? LEAN_X * G.half : 0)), OX = cut ? LEAN_X * SX : 0, OY = cut ? LEAN_Y * SX : 0;
-  const faceH = clamp(W * (cut ? 0.34 : 0.4), narrow ? 200 : 230, cut ? 370 : 420), top = G.highest + (G.highest - G.floorE) * 0.02, SZ = faceH / (top - G.floorE);
-  const F = { W, view, cut, narrow, keyW, x0, SX, OX, OY, SZ, top, y0: 0, half: G.half };
-  F.X = (mi) => x0 + (mi + G.half) * SX; F.Y = (e) => F.y0 + (top - e) * SZ;
+  const SX = (right - x0) / (2 * G.half + (cut ? LEAN_X * G.half : 0)), OX = cut ? LEAN_X * SX : 0, OY = cut ? LEAN_Y * SX : 0, top = G.highest + (G.highest - G.floorE) * 0.02;
+  const F = { W, view, cut, narrow, keyW, x0, SX, OX, OY, SZ: 1, top, y0: 0, half: G.half };
+  F.X = (mi) => x0 + (mi + G.half) * SX; F.Y = (e) => F.y0 + (top - e) * F.SZ;
   // The land on top of the block is drawn as a plane through its edges: the cut's own ground line at the front, a straight
   // back edge, so wells, rivers and rings sit on it, not above or below it, even where the cut's ground rises or falls.
   const at = (list, i) => list[clamp(i, 0, list.length - 1)] ?? G.groundFt;
@@ -115,12 +129,19 @@ function frame(G, { W, view, keyTop, narrow }) {
   const back = (x) => at(G.front.ground, 0) + (at(G.side.ground, SIDE_STEPS) - at(G.front.ground, 0)) * (x + G.half) / (2 * G.half);
   F.landE = (x, y) => front(x) + clamp(y / G.half, 0, 1) * (back(x) - front(x));
   F.P = (x, y, e = F.landE(x, y)) => [F.X(x) + y * OX, F.Y(e) + y * OY];
-  // Room above: the land rising behind the cut, the label over the well, and the box beside the figure (keyTop).
-  const groundY = F.Y(G.groundFt), tops = [groundY - (cut ? 72 : 48)];
-  if (cut) { G.side.ground.forEach((g, i) => g !== null && tops.push(F.Y(g) + G.side.mi[i] * OY - 6)); tops.push(F.Y(G.front.ground[0] ?? G.groundFt) + G.half * OY - 6); }
-  F.y0 = Math.max(6 - Math.min(...tops), narrow ? 0 : (keyTop ?? 0) + 34 - groundY);
-  F.H = Math.ceil(F.Y(G.floorE) + (narrow ? 44 : 48));
-  F.ve = SZ / (SX / 5280);
+  /** Sets the figure up with a cut faceH pixels tall. */
+  const setTall = (faceH) => {
+    F.SZ = faceH / (top - G.floorE); F.y0 = 0;
+    // Room above: the land rising behind the cut, the label over the well, and the box beside the figure (keyTop).
+    const groundY = F.Y(G.groundFt), tops = [groundY - (cut ? 72 : 48)];
+    if (cut) { G.side.ground.forEach((g, i) => g !== null && tops.push(F.Y(g) + G.side.mi[i] * OY - 6)); tops.push(F.Y(G.front.ground[0] ?? G.groundFt) + G.half * OY - 6); }
+    F.y0 = Math.max(6 - Math.min(...tops), narrow ? 0 : (keyTop ?? 0) + 34 - groundY);
+    F.H = Math.ceil(F.Y(G.floorE) + (narrow ? 44 : 48));
+  };
+  let faceH = clamp(W * (cut ? 0.34 : 0.4), narrow ? 200 : 230, cut ? 370 : 420); setTall(faceH);
+  // The land and the labels above the cut do not shrink in step with it, so the height is found in a few passes.
+  for (let pass = 0; pass < 4 && F.H > room && faceH > LEAST_FACE; pass++) { faceH = Math.max(LEAST_FACE, faceH - (F.H - room)); setTall(faceH); }
+  F.ve = F.SZ / (SX / 5280);
   return F;
 }
 
@@ -164,9 +185,10 @@ function drawGround(G, F, id) {
     ringsFor(half).forEach((r, i, all) => { const arc = Array.from({ length: 61 }, (_, k) => F.P(r * Math.cos(k * Math.PI / 60), r * Math.sin(k * Math.PI / 60))); out.push(`<path d="${line(arc)}" fill="none" stroke="${INK}" stroke-width=".9"${i === all.length - 1 ? ' stroke-dasharray="4 3"' : ""}/>`); });
     out.push("</g>");
     // The face the cut leaves standing at the right, shaded as an engraver shades the side away from the light.
-    for (const s of bedShapes(G.side, half / SIDE_STEPS / 2, (m) => F.X(half) + m * F.OX, (m, e) => F.Y(e) + m * F.OY, true)) out.push(`<path d="${s.d}" fill="${rockInk(s.code).fill}" stroke="${rockInk(s.code).fill}" stroke-width=".5"/><path d="${s.d}" fill="url(#${id}s-${s.code})"/>`);
     const rf = [...backTop, [F.X(half) + half * F.OX, F.Y(G.floorE) + half * F.OY], [F.X(half), F.Y(G.floorE)]], rfd = line(rf, true);
-    out.push(`<path d="${rfd}" fill="url(#${id}shade)"/><path d="${rfd}" fill="none" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/><path d="${pd}" fill="none" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`);
+    out.push(`<clipPath id="${id}side"><path d="${rfd}"/></clipPath><g clip-path="url(#${id}side)">`);          // the beds are drawn half a step past each end, so none shows a gap there
+    for (const s of bedShapes(G.side, half / SIDE_STEPS / 2, (m) => F.X(half) + m * F.OX, (m, e) => F.Y(e) + m * F.OY, true)) out.push(`<path d="${s.d}" fill="${rockInk(s.code).fill}" stroke="${rockInk(s.code).fill}" stroke-width=".5"/><path d="${s.d}" fill="url(#${id}s-${s.code})"/>`);
+    out.push(`</g><path d="${rfd}" fill="url(#${id}shade)"/><path d="${rfd}" fill="none" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/><path d="${pd}" fill="none" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`);
   }
   // The front face: the section through the well.
   out.push(`<g clip-path="url(#${id}front)">`);
@@ -210,6 +232,11 @@ function dropsAlong(G, result, curve, field, day) {
   }
   const one = xs.map((x) => keep(readCurve(curve.mi, curve.p50, x))); return { xs, west: one, east: one };
 }
+/** The drop at a distance between two drafted spots: straight from one to the next, so the pointer reads the line that is drawn. */
+function dropAt(xs, list, mi) {
+  const i = xs.findIndex((v) => v >= mi); if (i <= 0) return list[i < 0 ? list.length - 1 : 0];
+  return list[i - 1] + (list[i] - list[i - 1]) * (mi - xs[i - 1]) / (xs[i] - xs[i - 1]);
+}
 /** Sets up the drop field along the cut when a river, valley wall or second well makes the drop differ by direction. */
 /** aquifer: the values the drop is worked out with; the statewide map's middle values unless the screen leads with another run. */
 function fieldFor(G, result, aquifer = null) {
@@ -224,7 +251,7 @@ function fieldFor(G, result, aquifer = null) {
   catch (error) { console.warn("The cut is drawn the same in every direction:", error.message); return null; }
 }
 
-/** The cone of depression, drafted: the water taken in gold hatching, the high end dotted, the level before pumping dashed. */
+/** The cone of depression, drafted: the water taken in gold hatching, the high end dotted, the level before pumping dashed. ghost(bearing, miles) = the pinned answer's drop, or null. */
 function drawWater(G, F, result, drops, { range, curve, ghost, id }) {
   const out = [], level = G.groundFt - result.well.static_ft, yl = F.Y(level), floor = F.Y(G.floorE) - 1, k = F.exag * F.SZ;
   const at = (x, d) => [F.X(x), Math.min(yl + d * k, floor)];
@@ -237,18 +264,18 @@ function drawWater(G, F, result, drops, { range, curve, ghost, id }) {
     }
     const taken = [...ordered, [ordered.at(-1)[0], yl], [ordered[0][0], yl]];
     out.push(`<path d="${line(taken, true)}" fill="${TAKEN_FILL}"/><path d="${line(taken, true)}" fill="url(#${id}taken)"/><path d="${smooth(ordered)}" fill="none" stroke="${INK}" stroke-width="1.7"/>`);
-    if (ghost) { const g = drops.xs.map((x) => at(sgn * x, readCurve(ghost.mi, ghost.p50, x))); out.push(`<path d="${smooth(sgn < 0 ? g.reverse() : g)}" fill="none" stroke="${INK2}" stroke-width="1.3" stroke-dasharray="6 3"/>`); }
+    if (ghost) { const g = drops.xs.map((x) => at(sgn * x, ghost(G.bearing + (sgn < 0 ? 180 : 0), x))); out.push(`<path d="${smooth(sgn < 0 ? g.reverse() : g)}" fill="none" stroke="${INK2}" stroke-width="1.3" stroke-dasharray="6 3"/>`); }
   }
   out.push(`<path d="M${f1(F.X(-G.half))} ${f1(yl)}H${f1(F.X(G.half))}" stroke="${HYDRO}" stroke-width="1.5" stroke-dasharray="8 4"/></g>`);
   return { svg: out.join(""), yl, at };
 }
 
 /** Neighbor wells on the land, and those close to the cut hanging at their true depth on the face. */
-function drawNeighbors(G, F, result, selected) {
+function drawNeighbors(G, F, result, selected, dropOf) {
   const out = [], limit = result.scenario.limit_ft, near = G.half * 0.1, groundAt = (x) => { const i = clamp(Math.round((x + G.half) / (2 * G.half) * STEPS), 0, STEPS); return G.front.ground[i] ?? G.groundFt; };
   const list = [...result.neighbors].sort((a, b) => !!a.drop - !!b.drop || (a.id === selected) - (b.id === selected));
   for (const n of list) {
-    const [x, y] = toCut(G, n.lat, n.lon), fill = n.id === selected ? "#F1D38A" : wellFill(n, limit), r = n.drop ? 3 : 2.6, tag = ` data-id="${safe(n.id)}"`;
+    const [x, y] = toCut(G, n.lat, n.lon), fill = n.id === selected ? "#F1D38A" : wellFill(n, limit, dropOf(n)), r = n.drop ? 3 : 2.6, tag = ` data-id="${safe(n.id)}"`;
     if (Math.abs(x) > G.half) continue;
     if (F.cut && y > G.half * 0.015 && y < G.half) { const [px, py] = F.P(x, y); out.push(`<g class="nb"${tag}>${wellSymbol(n.kind, px, py, { r, fill, width: n.id === selected ? 1.8 : 0.9 })}</g>`); }
     if (Math.abs(y) <= near && n.depth_ft) {
@@ -280,7 +307,8 @@ function drawColumn(G, F, result) {
   out.push(`<rect x="${cx}" y="${f1(ct)}" width="${cw}" height="${f1(cb - ct)}" fill="none" stroke="${INK}" stroke-width="1.1"/><path d="M${cx - 4} ${f1(o0)}h-4V${f1(o1)}h4" fill="none" stroke="${RED}" stroke-width="1.6"/>`);
   out.push(label(cx + cw / 2, ct - 10, "At your well", "bk-s", { anchor: "middle", halo: false }));
   // Spread the names so no two touch, then draw elbows from each band to its name.
-  const gap = 30, want = layers.map((c) => (y(c.top_ft) + y(c.bot_ft)) / 2), ys = [...want];
+  // 30 px apart, or closer (never under 26, two lines of words) when a less tall figure has many layers.
+  const gap = clamp((F.H - 26 - ct) / Math.max(1, layers.length - 1), 26, 30), want = layers.map((c) => (y(c.top_ft) + y(c.bot_ft)) / 2), ys = [...want];
   for (let pass = 0; pass < 200; pass++) {
     for (let i = 1; i < ys.length; i++) if (ys[i] - ys[i - 1] < gap) { const push = (gap - (ys[i] - ys[i - 1])) / 2; ys[i] += push; ys[i - 1] -= push; }
     for (let i = 0; i < ys.length; i++) ys[i] = clamp(ys[i], ct + 4, Math.max(ct + 4, F.H - 22));
@@ -293,14 +321,15 @@ function drawColumn(G, F, result) {
   return out.join("");
 }
 
-/** Words on the figure, each placed clear of the others, with a leader drawn from the point it names. */
-function drawWords(G, F, result, water, well, drops, { range, curve, checkMile, field, worstLine = false }) {
+/** Words on the figure, each placed clear of the others, with a leader drawn from the point it names. worstLine: the name of the dotted line when the county run leads (js/site/lead.js lowTName). */
+function drawWords(G, F, result, water, well, drops, { range, curve, checkMile, field, worstLine = null }) {
   const out = [], taken = [], s = result.scenario, w = result.well, half = G.half, faceL = F.X(-half) + 4, faceR = F.X(half) - 4, floor = F.Y(G.floorE) - 4;
   const box = (x, y, text, font, anchor) => { const wd = textWidth(text, font); return { x: anchor === "end" ? x - wd : anchor === "middle" ? x - wd / 2 : x, y: y - 11, w: wd, h: 15 }; };
   const free = (b) => !taken.some((t) => touches(t, b)) && b.x >= faceL && b.x + b.w <= faceR && b.y + b.h <= floor;          // words on the cut stay on the cut
   // The well's name, up and to the left of the pump.
   // The well's name, up and to the left of the pump; to the right when the left has no room (a narrow screen).
-  const county = countyWords(result.place.county), name = county ? `Your well, ${county}` : "Your well", ly = well.wg - (F.cut ? 64 : 40);
+  // On a phone a long county name has room on neither side: the caption under the figure still gives it.
+  const county = countyLabel(result.place.county), long = `Your well, ${county}`, wide = textWidth(long, `650 13px ${SANS}`), name = county && (well.wx - 46 - wide >= 4 || well.wx + 46 + wide <= F.W - 4) ? long : "Your well", ly = well.wg - (F.cut ? 64 : 40);
   const right = well.wx - 46 - textWidth(name, `650 13px ${SANS}`) < 4, sign = right ? 1 : -1, lx = well.wx + sign * 40;
   out.push(`<path d="M${f1(well.wx + sign * 7)} ${f1(well.wg - 27)}L${f1(lx - sign * 4)} ${f1(ly + 4)}H${f1(lx + sign * 2)}" fill="none" stroke="${INK}" stroke-width=".9"/>${label(lx + sign * 6, ly + 8, name, "bk-l", { anchor: right ? "start" : "end" })}`);
   taken.push(box(lx + sign * 6, ly + 8, name, `650 13px ${SANS}`, right ? "start" : "end"), { x: well.wx - 10, y: well.wg - 34, w: 20, h: 34 });
@@ -316,7 +345,7 @@ function drawWords(G, F, result, water, well, drops, { range, curve, checkMile, 
   taken.push(box(ox, oy - 4, o1, `650 13px ${SANS}`, "end"), box(ox, oy + 11, o2, `500 12px ${SANS}`, "end"));
   // The high end of the range, when it is drawn.
   if (range) {
-    const hx = -0.16 * half, hy = water.at(hx, readCurve(curve.mi, curve.p90, -hx))[1], tx = F.X(-0.4 * half) - 4, t = worstLine ? "Worst case (low T)" : "High end of the range", b = box(tx, hy + 40, t, `500 12px ${SANS}`, "end");
+    const hx = -0.16 * half, hy = water.at(hx, readCurve(curve.mi, curve.p90, -hx))[1], tx = F.X(-0.4 * half) - 4, t = worstLine || "High end of the range", b = box(tx, hy + 40, t, `500 12px ${SANS}`, "end");
     if (hy < floor - 30 && free(b)) { out.push(arrow(F.X(-0.4 * half), hy + 30, F.X(hx) - 2, hy + 3) + label(tx, hy + 40, t, "bk-s", { anchor: "end" })); taken.push(b); }
   }
   // The drop read at each ring, and at the reader's own distance. Not with a field: the drop there differs by direction.
@@ -337,7 +366,7 @@ function drawWords(G, F, result, water, well, drops, { range, curve, checkMile, 
     }
   }
   // Valley walls on the cut, by name.
-  if (field) for (const wl of G.walls) { const mid = [(wl.a[0] + wl.b[0]) / 2, (wl.a[1] + wl.b[1]) / 2]; if (F.cut && Math.abs(mid[0]) < half && mid[1] > 0 && mid[1] < half) { const [px, py] = F.P(...mid); out.push(label(px + 6, py - 6, wl.name, "bk-s")); } }
+  if (field) for (const wl of G.walls) { const mid = [(wl.a[0] + wl.b[0]) / 2, (wl.a[1] + wl.b[1]) / 2]; if (F.cut && Math.abs(mid[0]) < half && mid[1] > 0 && mid[1] < half) { const [px, py] = F.P(...mid); out.push(label(px + 6, py - 6, wl.name, "bk-s")); taken.push(box(px + 6, py - 6, wl.name, `500 12px ${SANS}`, "start")); } }
   // The land behind: rings, a town or two, and which way is which.
   if (F.cut) out.push(topWords(G, F, result, taken, box));
   return out.join("");
@@ -350,7 +379,7 @@ function drawWords(G, F, result, water, well, drops, { range, curve, checkMile, 
  * readable); a word with no clear spot is left out rather than drawn over another word.
  */
 function topWords(G, F, result, taken, box) {
-  const out = [], half = G.half, font = `500 12px ${SANS}`, pins = pinBoxes(G, F, result);
+  const out = [], half = G.half, font = `500 12px ${SANS}`, { pins } = F;
   const inside = (b) => b.x >= 2 && b.x + b.w <= F.W - 2 && b.y >= 2;
   const pinsUnder = (b) => pins.filter((p) => touches(p, b, 1)).length;
   /** The spot of a list with no word under it and the fewest pins, or null. */
@@ -404,41 +433,49 @@ function drawTowns(G, F, towns) {
 // ---- the figure on the page ------------------------------------------------------------------------------------------
 
 let made = 0;
-export function mountBlock(host, { onWell = () => {}, onRead = () => {}, onDepth = () => {}, onMove = () => {} } = {}) {
+export function mountBlock(host, { onWell = () => {}, onRead = () => {}, onDepth = () => {}, onMove = () => {}, depthAsked = () => last.result.scenario.depth_ft } = {}) {
   const id = `eb${++made}`;
-  host.insertAdjacentHTML("beforeend", `<svg class="block" role="img"><g class="g-ground"></g><g class="g-water"></g><g class="g-frame"></g><g class="g-marks"></g><g class="g-probe"></g></svg><p class="hovertip" role="status" hidden></p>`);
-  const svg = host.querySelector("svg.block"), [gGround, gWater, gFrame, gMarks, gProbe] = svg.children, tip = host.querySelector(".hovertip");
-  let G = null, F = null, groundKey = "", frameKey = "", exag = null, fieldKey = "", field = null, last = null, info = null;
+  host.insertAdjacentHTML("beforeend", `<svg class="block" role="img"><g class="g-ground"></g><g class="g-water"></g><g class="g-frame"></g><g class="g-towns"></g><g class="g-wells"></g><g class="g-well"></g><g class="g-column"></g><g class="g-words"></g><g class="g-probe"></g></svg><p class="hovertip" role="status" hidden></p>`);
+  const svg = host.querySelector("svg.block"), [gGround, gWater, gFrame, gTowns, gWells, gWell, gColumn, gWords, gProbe] = svg.children, tip = host.querySelector(".hovertip");
+  let G = null, F = null, groundKey = "", frameKey = "", wellsKey = "", marks = new Map(), lastFills = [], exag = null, fieldKey = "", field = null, last = null, info = null;
 
-  /** Draws the figure for a state. Cheap parts are drawn every time; the ground only when the place, direction, size or depth needs it. */
+  /** Draws the figure for a state. The ground is worked out again only when the place, direction, size or depth needs it, and the neighbor wells when one of them looks different; of the rest, only what changed is written to the page. */
   function paint(state) {
-    const { site, result, curve, day, view, bearing, half, selected, pinned, keyTop, checkMile, towns, W, aquifer = null, worstLine = false } = state; last = state;
+    const { site, result, curve, day, view, bearing, half, selected, pinned, keyTop, room, checkMile, towns, W, aquifer = null, worstLine = null, dropOf = (n) => n.drop?.p50 } = state; last = state;
     if (!site || !result?.ok && !result?.still) return;
     const need = Math.round(Math.max(result.scenario.depth_ft, result.well.aquifer_bot_ft ?? 0) / 10), gk = [site.point.lat, site.point.lon, bearing, half, need, result.scenario.bedrock_ft, result.place.ground_ft].join();
     if (gk !== groundKey) { if (!groundKey.startsWith(`${site.point.lat},${site.point.lon},`)) exag = null; groundKey = gk; G = groundOf(site, result, { bearing, half }); frameKey = ""; fieldKey = ""; }          // the drop scale is kept while the well deepens, so the cone does not jump
-    const narrow = W < 620, fk = [gk, W, view, Math.round(keyTop ?? 0), narrow].join();
-    if (fk !== frameKey) { frameKey = fk; F = frame(G, { W, view, keyTop, narrow }); F.id = id; svg.setAttribute("viewBox", `0 0 ${W} ${F.H}`); svg.setAttribute("width", W); svg.setAttribute("height", F.H); gGround.innerHTML = drawGround(G, F, id); gFrame.innerHTML = drawFrame(G, F); }
+    const narrow = W < 620, fk = [gk, W, view, Math.round(keyTop ?? 0), Math.round(room ?? 0), narrow].join();
+    if (fk !== frameKey) { frameKey = fk; wellsKey = ""; F = frame(G, { W, view, keyTop, narrow, room }); F.id = id; svg.setAttribute("viewBox", `0 0 ${W} ${F.H}`); svg.setAttribute("width", W); svg.setAttribute("height", F.H); gGround.innerHTML = drawGround(G, F, id); gFrame.innerHTML = drawFrame(G, F); }
     exag = fitExag(G, result, exag, curve); F.exag = exag;
     const k = JSON.stringify([gk, result.method.draw_lines ?? result.method.boundaries, aquifer ?? [result.values.T.p50, result.values.S.p50], result.scenario.days, result.scenario.rate_gpd, result.scenario.others]);
     if (k !== fieldKey) { fieldKey = k; field = fieldFor(G, result, aquifer); }
-    const range = day === null && !field && !result.still, drops = dropsAlong(G, result, curve, field, day), near = pinned && Math.hypot(pinned.scenario.lat - site.point.lat, pinned.scenario.lon - site.point.lon) < 0.05 && pinned.result.ok ? pinned.result.profile : null;
+    const range = day === null && !field && !result.still && !rangeless(result), drops = dropsAlong(G, result, curve, field, day), near = pinned && Math.hypot(pinned.scenario.lat - site.point.lat, pinned.scenario.lon - site.point.lon) < 0.05 && pinned.result.ok ? pinnedDrop(pinned) : null;
     const water = drawWater(G, F, result, drops, { range, curve, ghost: near, id }), well = drawWell(G, F, result);
-    gWater.innerHTML = water.svg;
-    gMarks.innerHTML = drawTowns(G, F, towns) + drawNeighbors(G, F, result, selected) + well.svg + drawColumn(G, F, result) + drawWords(G, F, result, water, well, drops, { range, curve, checkMile, field: !!field, worstLine });
+    put(gWater, water.svg); put(gTowns, drawTowns(G, F, towns)); put(gWell, well.svg); put(gColumn, drawColumn(G, F, result));
+    paintNeighbors(result, selected, dropOf, fk);
+    put(gWords, drawWords(G, F, result, water, well, drops, { range, curve, checkMile, field: !!field, worstLine }));
     F.water = water; F.well = well; F.drops = drops;
     const from = bearingWord(bearing + 180), to = bearingWord(bearing);
-    svg.setAttribute("aria-label", `${view === "cut" ? "Cutaway" : "Section"} of the ground at the well, ${miles(2 * half)} miles across, cut ${from} to ${to}, with the drop in water level drawn on the cut. ${result.headline?.answer ?? ""}`);
+    svg.setAttribute("aria-label", `${view === "cut" ? "Cutaway" : "Section"} of the ground at the well, ${miles(2 * half)} miles across, cut ${from} to ${to}, with the drop in water level drawn on the cut. ${result.still ? result.headline?.answer ?? "" : `${cap1(mileWords(checkMile))} away the water drops ${feet(readCurve(curve.mi, curve.p50, checkMile))} feet.`}`);          // the number on the screen, as in 3D
     info = { across_mi: 2 * half, exag, ve: F.ve, from, to, field: !!field, range, well: { x: well.wx, bottom: well.wb, top: well.wg - 22 }, height: F.H };
+  }
+
+  /**
+   * The neighbor wells. There can be hundreds, so they are drawn again only when they stand elsewhere, one is picked, or one
+   * gains or loses its drop. A step of a dial, or of the film (dropOf gives the day's drop), takes some of them past the reader's number or back: those change color in place.
+   */
+  function paintNeighbors(result, selected, dropOf, frameKey) {
+    const s = result.scenario, fills = result.neighbors.map((n) => wellFill(n, s.limit_ft, dropOf(n))), key = [frameKey, selected, s.radius_mi, JSON.stringify(s.others), result.neighbors.map((n) => (n.drop ? 1 : 0)).join("")].join("|");
+    if (key !== wellsKey) {
+      wellsKey = key; F.pins = pinBoxes(G, F, result); gWells.innerHTML = drawNeighbors(G, F, result, selected, dropOf); marks = new Map();
+      for (const g of gWells.querySelectorAll(".nb")) marks.set(g.dataset.id, [...(marks.get(g.dataset.id) ?? []), g.lastElementChild]);          // a well can stand both on the land and on the cut
+    } else result.neighbors.forEach((n, i) => { if (fills[i] !== lastFills[i] && n.id !== selected) for (const mark of marks.get(n.id) ?? []) mark.setAttribute("fill", fills[i]); });
+    lastFills = fills;
   }
 
   // ---- reading the figure with the pointer: names of wells, and the drop anywhere on the cut ----------------------
   const neighbor = (el) => { const g = el.closest?.(".nb"); return g && last?.result.neighbors.find((n) => n.id === g.dataset.id); };
-  /** What a neighbor well is, in words. */
-  function wellWords(n) {
-    const r = last.result, head = `${n.name ? safe(n.name) + ", " : ""}${KIND_WORDS[n.kind] ?? wellKind(n.kind).name}, ${miles(n.dist_mi)} mi ${n.bearing}`;
-    const deep = n.depth_ft ? `${whole(n.depth_ft)} ft deep` : "depth not on record";
-    return `<b>${head}</b>. ${deep}. ${n.drop ? `Drops ${feet(n.drop.p50)} ft (${rangeWords(n.drop).replace(" ft", "")}).${n.drop.p50 > r.scenario.limit_ft ? ` More than your ${r.scenario.limit_ft} ft.` : ""}` : safe(n.why_not ?? "Not estimated.")}`;
-  }
   /** Miles along the cut under the pointer, when it is on the cut face. */
   function onFace(x, y) {
     if (!F || !G) return null; const mi = (x - F.x0) / F.SX - G.half;
@@ -448,10 +485,10 @@ export function mountBlock(host, { onWell = () => {}, onRead = () => {}, onDepth
   function show(html, x, y) { tip.innerHTML = html; tip.hidden = false; const w = tip.offsetWidth, left = clamp(x + 14, 4, (F?.W ?? 400) - w - 4); tip.style.transform = `translate(${f1(left)}px, ${f1(Math.max(0, y - tip.offsetHeight - 12))}px)`; }
   svg.addEventListener("pointermove", (e) => {
     if (drag) return; const [x, y] = at(e), n = neighbor(e.target);
-    if (n) { gProbe.innerHTML = ""; return show(wellWords(n), x, y); }
+    if (n) { gProbe.innerHTML = ""; return show(wellNote(n, last.result, last.day === null ? null : { day: last.day, drop: last.dropOf(n) }), x, y); }
     const mi = onFace(x, y);
     if (mi === null || !F?.drops || last.result.still) { tip.hidden = true; gProbe.innerHTML = ""; return; }
-    const list = mi < 0 ? F.drops.west : F.drops.east, i = F.drops.xs.findIndex((v) => v >= Math.abs(mi)), d = list[Math.max(0, i)] ?? 0, [px, py] = F.water.at(mi, d), way = Math.abs(mi) < 0.02 ? "" : ` ${bearingWord(mi < 0 ? G.bearing + 180 : G.bearing)}`;
+    const list = mi < 0 ? F.drops.west : F.drops.east, d = dropAt(F.drops.xs, list, Math.abs(mi)), [px, py] = F.water.at(mi, d), way = Math.abs(mi) < 0.02 ? "" : ` ${bearingWord(mi < 0 ? G.bearing + 180 : G.bearing)}`;
     gProbe.innerHTML = `<path d="M${f1(px)} ${f1(F.water.yl)}V${f1(py)}" stroke="${INK}" stroke-width=".8" stroke-dasharray="2 2"/><circle cx="${f1(px)}" cy="${f1(py)}" r="4" fill="#F1D38A" stroke="${INK}" stroke-width="1.3"/>`;
     show(`<b>${miles(Math.abs(mi))} mi${way}: ${feetShort(d)} ft</b>. Click to read the drop here.`, x, y);
   });
@@ -477,11 +514,13 @@ export function mountBlock(host, { onWell = () => {}, onRead = () => {}, onDepth
   bit.addEventListener("pointermove", (e) => {
     if (!drag) return; const raw = drag.d + (e.clientY - drag.y) * drag.k, step = drag.k > 1.5 ? 10 : 5, d = clamp(Math.round(raw / step) * step, 20, 3500);
     const l = last.result.column.find((q) => d > q.top_ft && d <= q.bot_ft) ?? last.result.column.at(-1); show(`<b>${whole(d)} ft</b>, ${safe(layerName(l))}`, info.well.x, info.well.bottom);
-    if (d !== last.result.scenario.depth_ft) onDepth(d);
+    if (d !== depthAsked()) onDepth(d);          // the answer drawn can be a step behind the hand
   });
   const letGo = () => { drag = null; tip.hidden = true; };
   bit.addEventListener("pointerup", letGo); bit.addEventListener("pointercancel", letGo);
-  bit.addEventListener("keydown", (e) => { const d = last.result.scenario.depth_ft, by = depthStep(d), k = { ArrowDown: by, ArrowUp: -by, PageDown: by * 5, PageUp: -by * 5 }[e.key]; if (k) { e.preventDefault(); onDepth(clamp(d + k, 20, 3500)); } });
+  /** With Alt, Ctrl or Cmd held a key is the browser's: Alt and the left arrow is Back, which undoes a moved well. */
+  const browsers = (e) => e.altKey || e.ctrlKey || e.metaKey;
+  bit.addEventListener("keydown", (e) => { const d = depthAsked(), by = depthStep(d), k = { ArrowDown: by, ArrowUp: -by, PageDown: by * 5, PageUp: -by * 5 }[e.key]; if (k && !browsers(e)) { e.preventDefault(); onDepth(clamp(d + k, 20, 3500)); } });
   /** The land under the pointer, from the top of the block. */
   const landUnder = (x, y) => {
     if (!F?.cut) return null; let e = G.groundFt, back = 0, along = 0;
@@ -493,7 +532,7 @@ export function mountBlock(host, { onWell = () => {}, onRead = () => {}, onDepth
   const set = () => { cap.classList.remove("carried"); delete cap.dataset.where; const to = carry?.to; if (carry && to && carry.moved > 3) onMove(to.lat, to.lon); else grips(); carry = null; };
   cap.addEventListener("pointerup", set); cap.addEventListener("pointercancel", () => { carry = null; set(); });
   cap.addEventListener("keydown", (e) => {
-    const k = { ArrowUp: ["y", 1], ArrowDown: ["y", -1], ArrowRight: ["x", 1], ArrowLeft: ["x", -1] }[e.key]; if (!k) return; e.preventDefault(); steps[k[0]] += k[1] * 0.1;
+    const k = { ArrowUp: ["y", 1], ArrowDown: ["y", -1], ArrowRight: ["x", 1], ArrowLeft: ["x", -1] }[e.key]; if (!k || browsers(e)) return; e.preventDefault(); steps[k[0]] += k[1] * 0.1;
     cap.dataset.where = `${Math.abs(steps.x).toFixed(1)} mi ${bearingWord(steps.x < 0 ? G.bearing + 180 : G.bearing)}, ${Math.abs(steps.y).toFixed(1)} mi ${bearingWord(steps.y < 0 ? G.bearing + 90 : G.bearing - 90)}`;
     clearTimeout(wait); wait = setTimeout(() => { const to = fromCut(G, steps.x, steps.y); steps = { x: 0, y: 0 }; delete cap.dataset.where; onMove(to.lat, to.lon); }, 550);
   });

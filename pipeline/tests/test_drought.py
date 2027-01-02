@@ -1,6 +1,6 @@
 """
-Checks on the two drought files. If any check fails, the nightly job turns
-red and the new data is not saved, so the website keeps the last good copy.
+Checks on the three drought files. If any check fails, this source keeps its
+last good files.
 
   counts - all 115 Missouri counties; at most one area per drought level
   fields - exactly the contract's fields, percents that add up
@@ -14,6 +14,9 @@ red and the new data is not saved, so the website keeps the last good copy.
   headlines - "main drought category" wording (None when most of the
               county has none), dates written "Dec 15, 2026", changes to
               1 decimal and never -0.0
+  new maps - a map is used only once it is released and all its parts are
+              there, a Thursday run acts only on a newer one, and the files
+              never go back to an older one
   reference week - the map of Dec 15, 2026: Taney County improved (its
               D4 share fell from 84% to 51%) and St. Louis County reads
               None; checked only while that map is the latest
@@ -22,12 +25,14 @@ red and the new data is not saved, so the website keeps the last good copy.
 import math
 import re
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from unittest import mock
 
 from pipeline.common import DATA_DIR
 from pipeline.hub_tabs import sentence_date
 from pipeline.sources import drought
-from pipeline.tests.helpers import age_days, load
+from pipeline.tests.helpers import age_days, download_day, load
 
 COUNTY_FIELDS = {"none", "d0", "d1", "d2", "d3", "d4", "map_date",
                  # Added for the hub's Drought tab.
@@ -74,7 +79,7 @@ class TestDroughtByCounty(unittest.TestCase):
     def test_dates(self):
         self.assertLess(age_days(self.data), drought.REFRESH_DAYS + 2)
         map_date = date.fromisoformat(self.data["metadata"]["data_date"])
-        self.assertLessEqual(date.today() - map_date, timedelta(days=MAX_MAP_AGE_DAYS))
+        self.assertLessEqual(download_day(self.data) - map_date, timedelta(days=MAX_MAP_AGE_DAYS))
         # Drought Monitor maps are always dated on a Tuesday.
         self.assertEqual(map_date.weekday(), 1)
 
@@ -233,6 +238,15 @@ class TestDroughtTabFields(unittest.TestCase):
         self.assertEqual(drought.percent_text(99.99), "more than 99.9%")
         self.assertEqual(drought.percent_text(100), "100.0%")
         self.assertEqual(drought.percent_text(0), "0.0%")
+        # An exact half goes up, as on the page (percent() in site/js/components.js): Pulaski County's D3
+        # share on the Dec 29, 2026 map was 70.25. Python's own rounding gives 70.2, 0.1 and 84.3.
+        for value, text in ((70.25, "70.3%"), (0.15, "0.2%"), (84.35, "84.4%"), (70.24, "70.2%")):
+            self.assertEqual(drought.percent_text(value), text)
+
+    def test_an_index_of_exactly_a_half_goes_up(self):
+        # Pemiscot County, Dec 1, 2026: 104.5, which the Drought Monitor's own table gives as 105.
+        self.assertEqual(drought.severity_index({"none": 0, "d0": 95.5, "d1": 4.5, "d2": 0, "d3": 0, "d4": 0}), 105)
+        self.assertEqual(drought.severity_index({"none": 20.2, "d0": 55.1, "d1": 24.7, "d2": 0, "d3": 0, "d4": 0}), 105)
 
 
 class TestDroughtReferenceWeek(unittest.TestCase):
@@ -313,6 +327,96 @@ class TestDroughtState(unittest.TestCase):
         self.assertEqual(self.data["metadata"]["data_date"], self.table["metadata"]["data_date"])
         self.assertEqual(self.weeks[-1]["map_date"], self.table["metadata"]["data_date"])
         self.assertLess(age_days(self.data), drought.REFRESH_DAYS + 2)
+
+
+class TestNewestWholeMap(unittest.TestCase):
+    """Which weekly map is used, on made-up statistics (no download)."""
+
+    OLD, NEW = "2026-12-22", "2026-12-29"
+    THURSDAY = date(2026, 12, 31)
+
+    def setUp(self):
+        full = {f"29{n:03d}": {} for n in range(drought.COUNTY_COUNT)}
+        self.statistics = {"counties": {self.OLD: dict(full), self.NEW: dict(full)},
+                           "levels": {self.OLD: dict(full), self.NEW: dict(full)},
+                           "state": [{"map_date": self.OLD}, {"map_date": self.NEW}]}
+        self.map_files = {self.OLD, self.NEW}
+        for patch in (mock.patch.object(drought, "download_map", lambda day: {"map": day, "features": []} if day in self.map_files else None),
+                      mock.patch("builtins.print")):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def newest(self, hour=7, minute=47, after=""):
+        now = datetime.combine(self.THURSDAY, datetime.min.time()).replace(hour=hour, minute=minute)
+        return drought.newest_whole_map(self.statistics, now, after)[0]
+
+    def test_not_used_before_its_release(self):
+        # The daily run, about 6:30 AM on Thursday: the files may be up, the map is not released.
+        self.assertEqual(self.newest(6, 30), self.OLD)
+        self.assertIsNone(self.newest(6, 30, after=self.OLD))
+        self.assertEqual(self.newest(7, 30), self.NEW)
+
+    def test_a_part_still_missing_keeps_the_map_before(self):
+        whole = self.statistics
+        for part, without in (("counties", {**whole["counties"], self.NEW: {"29001": {}}}),
+                              ("levels", {self.OLD: whole["levels"][self.OLD]}),
+                              ("state", whole["state"][:1])):
+            with self.subTest(part=part):
+                self.statistics = {**whole, part: without}
+                self.assertEqual(self.newest(), self.OLD)
+                self.assertIsNone(self.newest(after=self.OLD))
+        self.statistics, self.map_files = whole, {self.OLD}
+        self.assertEqual(self.newest(), self.OLD)
+        self.assertIsNone(self.newest(after=self.OLD))
+
+    def built(self, saved):
+        """The map date build() writes to each file, when site/data/ holds the map of `saved`. Empty: it wrote nothing."""
+        written = {}
+        def fill(counties, *_):
+            for row in counties.values():
+                row.update({"dm_label": "None", "climate_division": None})
+        with mock.patch.multiple(
+                drought, saved_map_date=lambda: saved, central_now=lambda: datetime(2027, 1, 1, 6, 30),
+                download_statistics=lambda today: self.statistics, add_hub_fields=fill,
+                write_geojson=lambda name, *_, **__: Path(name), write_json=lambda name, *_, **__: Path(name),
+                add_data_date=lambda path, day: written.update({path.name: day})):
+            drought.build()
+        return written
+
+    def test_build_never_goes_back_to_an_older_map(self):
+        # Friday: the site shows the new map, and one part of it is missing at the source for a while.
+        every_file = (drought.MAP_FILE, drought.STATE_FILE, drought.COUNTY_FILE)
+        whole = self.statistics
+        self.assertEqual(self.built(saved=self.NEW), dict.fromkeys(every_file, self.NEW))
+        outages = {
+            "one county": ({**whole, "counties": {**whole["counties"], self.NEW: {"29001": {}}}}, {self.OLD, self.NEW}),
+            "the week in the county table": ({**whole, "counties": {self.OLD: whole["counties"][self.OLD]}}, {self.OLD, self.NEW}),
+            "the week level by level": ({**whole, "levels": {self.OLD: whole["levels"][self.OLD]}}, {self.OLD, self.NEW}),
+            "Missouri's own row": ({**whole, "state": whole["state"][:1]}, {self.OLD, self.NEW}),
+            "the national map": (whole, {self.OLD})}
+        for missing, (self.statistics, self.map_files) in outages.items():
+            with self.subTest(missing=missing):
+                with self.assertRaisesRegex(RuntimeError, "missing at the source"):  # the saved files are kept (last_good.py)
+                    self.built(saved=self.NEW)
+                # A site that still shows the older map, or has none yet, gets the older one.
+                for saved in (self.OLD, ""):
+                    self.assertEqual(self.built(saved), dict.fromkeys(every_file, self.OLD))
+
+    def test_a_thursday_run_acts_only_on_a_newer_map(self):
+        now = datetime(2026, 12, 31, 7, 47)
+        for saved, answer in ((self.OLD, True), (self.NEW, False), ("", True)):
+            with self.subTest(saved=saved), mock.patch.multiple(
+                    drought, saved_map_date=lambda: saved, central_now=lambda: now,
+                    download_statistics=lambda today: self.statistics):
+                self.assertIs(drought.newer_map_is_out(), answer)
+
+    def test_build_with_no_map_at_all_writes_nothing(self):
+        self.map_files = set()
+        with mock.patch.object(drought, "download_statistics", lambda today: self.statistics), \
+                mock.patch.object(drought, "central_now", lambda: datetime(2026, 12, 31, 7, 47)), \
+                mock.patch.object(drought, "write_geojson") as write_map, self.assertRaises(RuntimeError):
+            drought.build()
+        write_map.assert_not_called()
 
 
 class TestDroughtMap(unittest.TestCase):

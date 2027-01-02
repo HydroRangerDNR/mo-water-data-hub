@@ -11,10 +11,12 @@
 // out with the engine's own well-function code (engine/drawdown.js makeField and fieldDropsForDraws) and the same
 // values, wells, rivers, walls and thinning. Before anything is drawn from them, they are checked against the engine's
 // own county numbers at every ring and at the reading distance. Only when they agree are they used; otherwise the cone
-// is drawn through the engine's ring values alone and the time player keeps the statewide map's film (and says so).
+// is drawn through the engine's ring values alone, on the last day of pumping only, and the time player keeps the statewide
+// map's film and says so (dayShown).
 import { makeField, fieldDropsForDraws, reachNeeded } from "../../engine/drawdown.js";
 import { thinnedDrop } from "../../engine/thinning.js";
 import { feetFrom } from "../../engine/site.js";
+import { feet, countyLabel } from "../lib/format.js";
 
 /** How close the drops worked out here must come to the engine's county numbers: 0.2 percent, or 0.0005 ft. */
 const AGREE = { share: 0.002, floor: 0.0005 };
@@ -38,8 +40,42 @@ export function leadOf(result) {
   };
 }
 
+/**
+ * What the low-T case is called. The workbook calls it "Worst case (low T)", but low T does not always give the larger drop
+ * at a distance: where it gives less, "worst" would be wrong, so it goes by "Low-T case". A screen shows it at several
+ * distances (under the big number, in the table From above, as a drawn line) and calls it by one name everywhere: one
+ * distance with less, the reading distance or a ring, is enough. A ring where both drops are printed the same (under 0.01 ft,
+ * for example) does not count, as no reader can see a difference there.
+ * m = result.mgs_method. onDay: on another day than the last day of pumping, the two drops [low T, central] at a distance.
+ */
+export const WORST_CASE = "Worst case (low T)", LOW_T_CASE = "Low-T case";
+export function lowTName(m, onDay = null) {
+  const low = m.worst?.rings ?? [], rings = m.central?.rings ?? [];
+  const here = onDay?.(m.central.at_mi) ?? [m.worst?.drop_ft_at_check, m.central?.drop_ft_at_check];
+  const less = here[0] < here[1] || rings.map((r, i) => onDay?.(r.mi) ?? [low[i]?.drop_ft, r.drop_ft]).some(([a, b]) => a < b && feet(a) !== feet(b));
+  return less ? LOW_T_CASE : WORST_CASE;
+}
+
+/**
+ * The drop 1 mile away by the county workbook's central values: { drop, note }. It is the county run's own number, with this
+ * place's river, walls, thinning and wells, so every sheet and panel gives the one the answer gives. result.workbook holds a
+ * simpler run (one well, no river or walls); only where there is no county run is that one given, with the note that says so.
+ */
+export function workbookMile(result) {
+  const m = result.mgs_method, own = m?.values_used?.row_key === result.workbook.key ? m.central?.rings?.find((r) => r.mi === 1)?.drop_ft : null;
+  return Number.isFinite(own) ? { drop: own, note: "" } : { drop: result.workbook.drop_1mi, note: result.workbook.note };
+}
+/** One of the engine's sentences that gives that drop (result.workbook.text, or the caution made from it), with the number of workbookMile. */
+export function workbookWords(result, text) {
+  const { drop, note } = workbookMile(result), said = text.replace(/(central values give ).+?( feet at 1 mile)/, `$1${feet(drop)}$2`);
+  return said !== text && note ? `${said} ${note}` : said;
+}
+
+/** A caution as the screen gives it. Two of them quote drops of the statewide map: where the county run leads, they say so, as the big number is another. */
+export const cautionWords = (result, c) => (!leadOf(result) ? c.text : c.text.replace("If it holds water back, ", "By the statewide map, if it holds water back, ").replace("decides much of this answer: ", "decides much of this answer. By the statewide map the drop is "));
+
 /** "the Vernon County Bedrock row", for sentences that say where the big number comes from. */
-export const rowWords = (lead) => `the ${lead.used.county} County ${lead.used.slot} row`;
+export const rowWords = (lead) => `the ${countyLabel(lead.used.county)} ${lead.used.slot} row`;
 
 const kept = new WeakMap();          // one set of worked-out drops per result
 
@@ -104,8 +140,7 @@ function asCurve(mi, central, worst, ringCount, exact) {
 /**
  * The drawn curve of the county run: p50 is the central value, p90 the worst case (low T), p10 the central value again
  * (the county method gives its range at the reading distance only). day null or the last day of pumping: the engine's
- * ring values, exact. Other days: worked out here, or null when the check above did not pass (the caller then draws the
- * statewide map's day and says so).
+ * ring values, exact. Other days: worked out here, or null when the check above did not pass (no screen asks then: dayShown).
  */
 export function leadCurve(result, site, lead, day = null) {
   const w = workedOut(result, site, lead), D = result.scenario.days;
@@ -132,6 +167,16 @@ export function leadOnDay(result, site, lead, day) {
 
 /** True when the cone and the time player can follow the county run on every day. */
 export const leadFilms = (result, site, lead) => workedOut(result, site, lead).ok;
+
+/**
+ * The day the answer and the drawings show: the film's, or null for the day the pump stops. Where the county run leads but
+ * cannot be worked out for other days, they stay on that day and only the time player moves (js/site/time.js). Otherwise
+ * the big number would jump to the statewide map's and back.
+ */
+export function dayShown({ result, site, day }) {
+  const lead = day === null ? null : leadOf(result);
+  return lead && !leadFilms(result, site, lead) ? null : day;
+}
 
 /**
  * Only the engine's ring values: used where the drops worked out here do not match them (a field of several wells, for

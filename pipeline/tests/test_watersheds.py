@@ -1,7 +1,6 @@
 """
 Checks on the two watershed files (8-digit subbasins and 12-digit
-subwatersheds). If any check fails, the nightly job turns red and the new
-data is not saved, so the website keeps the last good copy.
+subwatersheds). If any check fails, this source keeps its last good files.
 
 Checks:
   counts   - a sensible number of watersheds
@@ -79,7 +78,7 @@ class TestWatersheds(unittest.TestCase):
             self.assertEqual(set(feature["properties"]), {"huc12", "name", "huc8"})
 
     def test_dates(self):
-        # Refreshed every 90 days, plus 2 days of slack for a missed night.
+        # Refreshed every 90 days, plus 2 days of slack for a missed run.
         limit = watersheds.REFRESH_DAYS + 2
         for document in (self.huc8, self.huc12):
             self.assertLessEqual(age_days(document), limit)

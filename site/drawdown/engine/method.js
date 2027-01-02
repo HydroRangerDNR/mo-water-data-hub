@@ -2,7 +2,7 @@
 // and walls that shape the answer. The second half of this file runs the workbook's own method on the well with the county
 // values (the DNR county workbook, reviewed by Missouri Geological Survey staff) and writes result.mgs_method.
 import { feetFrom, placeAlong, valleyAt } from "./site.js";
-import { UNITS, GROUPS, LOOSE_GROUPS, EVIDENCE, WORKBOOK_FIRST, groupOf, riverName, feetText, tText, sText } from "./names.js";
+import { UNITS, GROUPS, LOOSE_GROUPS, EVIDENCE, WORKBOOK_FIRST, groupOf, countyName, riverName, feetText, tText, sText, withCommas } from "./names.js";
 import { linesWithBed, MIDDLE_BED } from "./riverbed.js";
 import { karstStorageRuns, disagreement as ruleG, siteTestNeeded, storagePlausible, PLAUSIBLE_S } from "./rules.js";
 import { wellBases, judgeWell, comparisonWords, STATUS, methodNotes as droughtNotes } from "./drought.js";
@@ -434,7 +434,7 @@ export function countyMethod(prep, { gpm, real, rings_mi, read_mi, check, site, 
  * The wells a site test lists but does not count (rule I asks about the proposed withdrawal), in one sentence, or null.
  */
 function listedApart(drought) {
-  const parts = [], wells = (n) => `${n.toLocaleString("en-US")} ${n === 1 ? "well" : "wells"}`;
+  const parts = [], wells = (n) => `${withCommas(n)} ${n === 1 ? "well" : "wells"}`;
   if (drought.short_before_pumping) parts.push(`${wells(drought.short_before_pumping)} already at or below the estimated pump at drought water levels before any new pumping`);
   if (drought.short_from_existing_pumping) parts.push(`${wells(drought.short_from_existing_pumping)} that the nearby public pumping alone takes to the estimated pump`);
   return parts.length ? `Not counted for the site test, because this withdrawal does not cause it: ${parts.join("; ")}.` : null;
@@ -450,8 +450,8 @@ function reasonWells(labels) {
   for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1);
   const shown = [...counts].slice(0, REASONS_NAMED);
   const left = labels.length - shown.reduce((sum, [, n]) => sum + n, 0);
-  return [...shown.map(([label, n]) => (n > 1 ? `${label} (${n.toLocaleString("en-US")} wells)` : label)),
-    ...(left > 0 ? [`${left.toLocaleString("en-US")} other ${left === 1 ? "well" : "wells"}`] : [])];
+  return [...shown.map(([label, n]) => (n > 1 ? `${label} (${withCommas(n)} wells)` : label)),
+    ...(left > 0 ? [`${withCommas(left)} other ${left === 1 ? "well" : "wells"}`] : [])];
 }
 
 /**
@@ -474,7 +474,7 @@ function droughtBlock(prep, { highAt, nearAt, h, site }) {
     total.set(w.id, most); if (nearAt) alone.set(w.id, existing);
   });
   const wells = prep.base.map((b) => judgeWell(b, { drop: total.has(b.id) ? total.get(b.id) : null, existing: alone.has(b.id) ? alone.get(b.id) : null }));
-  const count = (n) => n.toLocaleString("en-US"), all = wells.length, done = prep.comparable.length, by = (status) => wells.filter((w) => w.status === status).length;
+  const count = withCommas, all = wells.length, done = prep.comparable.length, by = (status) => wells.filter((w) => w.status === status).length;
   const note = !site.drought ? "Drought comparison not available: the drought levels file is not loaded."
     : !all ? "Drought comparison not available: no well on record in the same aquifer is reached by this method within the search radius."
     : !done ? `Drought comparison not available for any of the ${count(all)} neighboring wells in the same aquifer: none has both a drought water level and an estimated pump depth (each well's note says which is missing).`
@@ -515,7 +515,7 @@ function disagreementOf(prep, { drop, at, check, values, read_mi, site }) {
   if (row.disagreement) {
     // The workbook's own sentence, in plain case (values.js plainNote), up to its first full stop (a decimal point is not one).
     const said = (row.basis ?? "").match(/Disagreement:(?:[^.]|\.(?=\d))*\./i)?.[0] ?? null, against = comparisonOf(row);
-    const flag = `The DNR county workbook flags the ${site.county} County ${row.slot} row as a DISAGREEMENT between its local tests and ${against ? against.what : "the model or map value"}${said ? ` ("${said}")` : ""}.`;
+    const flag = `The DNR county workbook flags the ${countyName(site.county)} ${row.slot} row as a DISAGREEMENT between its local tests and ${against ? against.what : "the model or map value"}${said ? ` ("${said}")` : ""}.`;
     if (against) {
       const label = against.model ? `the USGS Ozark model's county median (${row.model?.layer ?? "its aquifer layer"})` : `${against.what} the workbook compares with`;
       const model = { T: six(against.T), drop_ft_at_check: drop(at, "model"), source: against.model ? "usgs_model_county_median" : "county_workbook_basis", label, how: against.how, cell: against.cell };
@@ -533,18 +533,18 @@ function disagreementOf(prep, { drop, at, check, values, read_mi, site }) {
 
 /** The method notes: plain sentences saying which values each number used, how the two sources relate, and every rule run. */
 function countyNotes({ prep, site, values, read_mi, worst, central, highest, split, karst, drought, nearby_pumping, site_test, pumping }) {
-  const notes = [], add = (text) => { if (text) notes.push(text); }, where = `${milesWords(read_mi)} away after ${prep.days.toLocaleString("en-US")} day${prep.days === 1 ? "" : "s"}`;
+  const notes = [], add = (text) => { if (text) notes.push(text); }, where = `${milesWords(read_mi)} away after ${withCommas(prep.days)} day${prep.days === 1 ? "" : "s"}`;
   const book = site.workbook ?? {}, row = prep.row;
   if (!book.available) add(book.note);
   if (row) {
-    add(`Values used: the ${site.county} County ${row.slot} row of ${lower(WORKBOOK_FIRST)} (values ${book.values_version}): ${row.aquifer}, method ${row.method}, evidence rating ${row.rating} of 5, where 1 is strongest: ${lower(row.rating_words ?? "not available")}. These county values set the worst case, the central value and its range, the evidence rating and the site-test check.`);
+    add(`Values used: the ${countyName(site.county)} ${row.slot} row of ${lower(WORKBOOK_FIRST)} (values ${book.values_version}): ${row.aquifer}, method ${row.method}, evidence rating ${row.rating} of 5, where 1 is strongest: ${lower(row.rating_words ?? "not available")}. These county values set the worst case, the central value and its range, the evidence rating and the site-test check.`);
     add("The statewide map (the rock and sand values built from tested wells, driller logs and published USGS models) is run at this point as the second answer, with its 400-draw range.");
   } else if (book.available) {
-    add(`Values used: the statewide map. The county values (${lower(WORKBOOK_FIRST)}, values ${book.values_version}) have no ${prep.missing_row ? "complete " : ""}row for ${site.county ? `${site.county} County` : "this place"} and the aquifer this well uses, so the statewide map's 10th percentile, median and 90th percentile here stand in for the low, central and high values, and its evidence rating is used.`);
+    add(`Values used: the statewide map. The county values (${lower(WORKBOOK_FIRST)}, values ${book.values_version}) have no ${prep.missing_row ? "complete " : ""}row for ${site.county ? countyName(site.county) : "this place"} and the aquifer this well uses, so the statewide map's 10th percentile, median and 90th percentile here stand in for the low, central and high values, and its evidence rating is used.`);
   }
   add(`How the two sources relate: the county values are screening values for a whole county and aquifer, set by the workbook's rules from published tests, pump tests and models. The statewide map changes from place to place. Neither replaces a site aquifer test: MoDNR's pump-test guidance (PUB3025) says transmissivity values "are only locally accurate, and cannot be applied to other locations."`);
   if (prep.typed) add("The main answer uses the values you typed. The county runs keep the county values, so the two can be set side by side.");
-  if (prep.longSand && prep.three.S.low < prep.three.S.central) add(`For long pumping in river sand the workbook's calculator says to rely on its central and high columns: the low storage (S ${sText(prep.three.S.low)}) holds only while clay keeps the sand under pressure, in the first days. Pumping here lasts ${prep.days.toLocaleString("en-US")} days, so the central storage (S ${sText(prep.three.S.central)}) takes its place in the worst case and the pairings.`);
+  if (prep.longSand && prep.three.S.low < prep.three.S.central) add(`For long pumping in river sand the workbook's calculator says to rely on its central and high columns: the low storage (S ${sText(prep.three.S.low)}) holds only while clay keeps the sand under pressure, in the first days. Pumping here lasts ${withCommas(prep.days)} days, so the central storage (S ${sText(prep.three.S.central)}) takes its place in the worst case and the pairings.`);
   add(`Worst case (low T): ${valuesWords(worst)} give ${feetText(worst.drop_ft_at_check)} ft ${where}.`);
   const high = prep.cases[2];
   add(`Central value: ${valuesWords(central)} give ${feetText(central.drop_ft_at_check)} ft, with a range of ${feetText(central.range.low_ft)} to ${feetText(central.range.high_ft)} ft between the high-T case (${valuesWords(high)}) and the low-T case.`);
@@ -556,7 +556,7 @@ function countyNotes({ prep, site, values, read_mi, worst, central, highest, spl
   if (split.block?.also) add(split.block.also.text);
   if (karst) add(`${karst.note} At ${milesWords(read_mi)}: ${feetText(karst.low_S.drop_ft_at_check)} ft with the low storage, ${feetText(karst.high_S.drop_ft_at_check)} ft with the high storage, both with the central T ${tText(karst.T)} ft²/day.`);
   add(pumping.note);
-  if (nearby_pumping.available) add(`Each nearby well is taken as pumping its average rate for the same ${prep.days.toLocaleString("en-US")} days as the new well, as the workbook's calculator adds wells. With the central values they add ${feetText(nearby_pumping.total_added_ft)} ft ${milesWords(read_mi)} away. The worst case and the central value above are for the new well alone, and each is also given with the nearby pumping added; the high case at each neighboring well includes it. For the site test a well counts only when the new well's high case, with this pumping added, reaches its estimated pump and this pumping alone does not.`);
+  if (nearby_pumping.available) add(`Each nearby well is taken as pumping its average rate for the same ${withCommas(prep.days)} days as the new well, as the workbook's calculator adds wells. With the central values they add ${feetText(nearby_pumping.total_added_ft)} ft ${milesWords(read_mi)} away. The worst case and the central value above are for the new well alone, and each is also given with the nearby pumping added; the high case at each neighboring well includes it. For the site test a well counts only when the new well's high case, with this pumping added, reaches its estimated pump and this pumping alone does not.`);
   add(drought.note);
   for (const line of site.drought ? droughtNotes(site.drought) : []) add(line);
   add(site_test.note);

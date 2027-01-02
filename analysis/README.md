@@ -1,7 +1,7 @@
 # analysis/
 
 The point query steps, written as plain Python, so the same code runs in the
-nightly job's tests and in the visitor's browser (through Pyodide):
+data refresh job's tests and in the visitor's browser (through Pyodide):
 
 1. Describe the scenario (withdrawal points, end use, amount to compare,
    peak rate, months, source and transport as described)
@@ -35,4 +35,5 @@ Files:
   point-in-polygon), `grid.py` (which grid squares to download).
 
 The result's fields are listed in `docs/SURVEY_CONTRACT.md`; the methods
-are in `docs/METHODS.md`. Tests are in `tests/`.
+are in `docs/METHODS.md`. Tests are in `tests/`; they run on a saved copy of
+the data (`tests/saved_data.py`), so a refresh never changes their answers.

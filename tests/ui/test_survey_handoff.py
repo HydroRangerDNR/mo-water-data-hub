@@ -22,10 +22,10 @@ accepted:
      figure on top of each other);
   2. checks the "Open in Drawdown" address against ARCHITECTURE 7.2, follows
      it, and checks that Plate 8 lands on its site screen with the strip of
-     carried values and "Return to Plate 7", that Plate 8's engine result
+     carried values and "Return to the survey", that Plate 8's engine result
      has the same worst case, central value, range, rating and site test,
      and that the same central number shows on the site screen;
-  3. follows "Return to Plate 7" and checks that the survey is back (the
+  3. follows "Return to the survey" and checks that the survey is back (the
      form as it was, the report, section 7.4 with the same number, focus on
      its heading);
   4. opens the printable report (report.html) and checks section 7.4 there,
@@ -347,7 +347,7 @@ def flow_chart_zero(page, base):
     """HubGraphics.flowContext draws a gage with a record low of 0 cfs, on either scale."""
     page.goto(base + "index.html#/survey")
     accept_agreement(page)
-    page.wait_for_function("window.HubGraphics && typeof window.HubGraphics.flowContext === 'function'")
+    page.wait_for_function("() => window.HubGraphics && typeof window.HubGraphics.flowContext === 'function'")
     for name, case in FLOW_ZERO_CASES.items():
         got = page.evaluate("""(c) => {
           const days = [];
@@ -386,7 +386,8 @@ def scenario(page, context, base, key, key_blank, watch, shots):
     section = page.inner_text("#group-drawdown")
     check("HubDraft.DRAWDOWN is the brief's sentence", page.evaluate("window.HubDraft.DRAWDOWN") == SENTENCE)
     check("7.4 shows the drawdown draft sentence word for word", SENTENCE in section)
-    text = box.get("text", "")
+    # Section 5 leads with the answer; the worst case, the rating's figures and the site test's reasons are in Appendix B5.
+    text = box.get("text", "") + page.evaluate("document.querySelector('[data-survey-drawdown-full]').textContent")
     check("7.4 shows the worst case (low T)", "Worst case (low T)" in text and f"{feet_text(key['worst'])} ft" in text and same(box.get("worstFt"), key["worst"]),
           f"shown {box.get('worstFt')}, answer key {key['worst']}")
     wanted_range = f"range {feet_text(key['low'])} to {feet_text(key['high'])} ft"
@@ -398,12 +399,12 @@ def scenario(page, context, base, key, key_blank, watch, shots):
     check("7.4 shows the evidence rating", "Evidence rating" in text and f"{key['rating']} of 5" in text and box.get("rating") == str(key["rating"]))
     test_words = "Needed" if key["site_test"] else "Not called for"
     check("7.4 shows the site-test flag", "Site test" in text and test_words in text and box.get("siteTest") == ("needed" if key["site_test"] else "not needed"))
-    figures = page.evaluate("""() => { const b = document.querySelector('[data-survey-drawdown]');
+    figures = page.evaluate("""() => { const b = document.querySelector('#report-body');
       const fig = (sel) => { const s = b.querySelector(sel); const f = s && s.closest('figure.at-figure'); return f ? (f.querySelector('.at-caption__no') || {}).textContent : null; };
       return { map: fig('svg.sd-map'), profile: fig('svg.sd-profile'), rings: b.querySelectorAll('svg.sd-map .sd-map__ring').length,
                wells: b.querySelectorAll('svg.sd-map .sd-map__well').length, lines: b.querySelectorAll('svg.sd-profile .sd-profile__central, svg.sd-profile .sd-profile__worst').length }; }""")
     check("7.4 has a numbered ring map and drop profile",
-          bool(figures["map"] and figures["profile"] and figures["map"].startswith("Figure 7.") and figures["profile"].startswith("Figure 7."))
+          bool(figures["map"] and figures["profile"] and re.fullmatch(r"Figure \d+\.", figures["map"]) and re.fullmatch(r"Figure \d+\.", figures["profile"]))
           and figures["rings"] == 4 and figures["wells"] == key["wells"] and figures["lines"] == 2, json.dumps(figures))
 
     survey = page.evaluate("window.HubSurvey.current()")
@@ -411,7 +412,7 @@ def scenario(page, context, base, key, key_blank, watch, shots):
     link = page.evaluate("window.HubSurveyDrawdown.openLink(window.HubSurvey.current())")
     expected = (f"drawdown/index.html#/site?lat=38.0191&lon=-94.2937&depth=1050&rate=1000000&days=180"
                 f"&from=survey&back={quote(address, safe='')}")
-    check("openLink follows ARCHITECTURE 7.2", link == expected and address == "#/survey?lat=38.01910&lon=-94.29370&section=7.4", f"{link} (address {address})")
+    check("openLink follows ARCHITECTURE 7.2", link == expected and address == "#/survey?lat=38.01910&lon=-94.29370&gpd=1000000&radius=2&trace=30&drawdown=yes&depth=1050&days=180&section=drawdown", f"{link} (address {address})")
     go = page.get_by_role("link", name="Open in Drawdown")
     check("7.4 has \"Open in Drawdown\" with that address", go.count() == 1 and go.first.get_attribute("href") == link, str(go.first.get_attribute("href") if go.count() else None))
 
@@ -424,6 +425,13 @@ def scenario(page, context, base, key, key_blank, watch, shots):
         shot(page, shots, f"survey_74_{width}x{height}", "#group-drawdown")
     page.set_viewport_size({"width": 1440, "height": 900})
 
+    # Appendix B5, folded until opened, holds the rest of what the engine says.
+    page.evaluate("document.querySelector('#group-tables').open = true")
+    page.wait_for_timeout(300)
+    problems = page.evaluate(MEASURE, {"selector": "#group-tables-b5", "minPx": 11})
+    check("Appendix B5, the drawdown in full, is legible at 1440x900", not problems, "; ".join(problems))
+    page.evaluate("document.querySelector('#group-tables').open = false")
+
     # 2. Open in Drawdown: Plate 8's site screen with the strip, and the same numbers.
     go.first.click()
     state = wait_plate8(page)
@@ -431,10 +439,10 @@ def scenario(page, context, base, key, key_blank, watch, shots):
           f"{page.url} {state and state['status']}")
     strip = page.inner_text("#arrive") if page.query_selector("#arrive:not([hidden])") else ""
     check("Plate 8 shows the strip of carried values",
-          all(t in strip for t in ("From Plate 7", "38.0191, -94.2937", "1,000,000 gallons a day", "180 days", "1,050 ft deep")) and "filled in here" not in strip, strip)
+          all(t in strip for t in ("From the Site survey", "38.0191, -94.2937", "1,000,000 gallons a day", "180 days", "1,050 ft deep")) and "filled in here" not in strip, strip)
     back = page.query_selector("#arrive a[data-return]")
-    check("Plate 8 shows \"Return to Plate 7\" to the survey's own address",
-          bool(back) and "Return to Plate 7" in back.inner_text() and back.get_attribute("href") == "../index.html" + address,
+    check("Plate 8 shows \"Return to the survey\" to the survey's own address",
+          bool(back) and "Return to the survey" in back.inner_text() and back.get_attribute("href") == "../index.html" + address,
           back.get_attribute("href") if back else "no link in the strip")
     m = state and state["m"]
     check("Plate 8's engine gives the same worst case, central value, range, rating and site test",
@@ -445,7 +453,7 @@ def scenario(page, context, base, key, key_blank, watch, shots):
           "no element of the site screen names the central value with that number")
     shot(page, shots, "plate8_from_survey", full=False)
 
-    # 3. Return to Plate 7: the survey as it was, at section 7.4.
+    # 3. Return to the survey: the survey as it was, at section 7.4.
     page.click("#arrive a[data-return]")
     page.wait_for_url(re.compile(r"/index\.html#/survey\?"), timeout=60000)
     box = box_state(page)
@@ -454,9 +462,9 @@ def scenario(page, context, base, key, key_blank, watch, shots):
       lon: document.querySelector('#lon').value, gpd: document.querySelector('#gpd').value, dd: document.querySelector('#drawdown').checked,
       depth: document.querySelector('#dd-depth').value, days: document.querySelector('#dd-days').value,
       focus: document.activeElement && document.activeElement.id, hash: location.hash })""")
-    check("Return to Plate 7 restores the survey",
+    check("Return to the survey restores the survey",
           restored["report"] and restored["lat"] == "38.01910" and restored["lon"] == "-94.29370" and restored["gpd"] == "1,000,000"
-          and restored["dd"] and restored["depth"] == "1,050" and restored["days"] == "180" and "section=7.4" in restored["hash"],
+          and restored["dd"] and restored["depth"] == "1,050" and restored["days"] == "180" and "section=drawdown" in restored["hash"],
           json.dumps(restored))
     check("the restored survey shows 7.4 with the same central value, its heading in focus",
           box.get("state") == "ready" and same(box.get("centralFt"), key["central"]) and restored["focus"] == "group-drawdown-h",
@@ -466,11 +474,11 @@ def scenario(page, context, base, key, key_blank, watch, shots):
     page.goto(base + "report.html")
     accept_agreement(page)
     pbox = box_state(page)
-    ptext = page.inner_text("#r-group-drawdown") if page.query_selector("#r-group-drawdown") else ""
+    ptext = "".join(page.inner_text(part) for part in ("#r-group-drawdown", "#r-group-tables-b5") if page.query_selector(part))
     check("the print view has section 7.4 with its sentence and results",
           pbox.get("state") == "ready" and SENTENCE in ptext and "Worst case (low T)" in ptext and f"{feet_text(key['central'])} ft" in ptext
           and wanted_range in ptext and "Evidence rating" in ptext and "Site test" in ptext and same(pbox.get("centralFt"), key["central"])
-          and page.query_selector("#r-group-drawdown svg.sd-map") is not None and page.query_selector("#r-group-drawdown svg.sd-profile") is not None,
+          and page.query_selector("#r-group-drawdown svg.sd-map") is not None and page.query_selector("#r-group-tables-b5 svg.sd-profile") is not None,
           f"state {pbox.get('state')}: {ptext[:200]}")
     # About a Letter sheet's width, with the print styles.
     page.set_viewport_size({"width": 760, "height": 1000})
@@ -492,7 +500,7 @@ def scenario(page, context, base, key, key_blank, watch, shots):
     check("with a blank depth, the address leaves depth out", "depth=" not in link and "rate=1000000" in link and "days=180" in link, link)
     check("with a blank depth, 7.4 uses the engine's suggested depth",
           box.get("state") == "ready" and box.get("depthFt") == str(key_blank["depth"]) and same(box.get("centralFt"), key_blank["central"])
-          and f"{key_blank['depth']:,}-foot well (the depth the drawdown engine suggests here)" in box.get("text", ""),
+          and f"{key_blank['depth']:,}-foot well here (the depth the tool suggests)" in page.evaluate("document.querySelector('[data-survey-drawdown-full]').textContent"),
           f"depth {box.get('depthFt')}, central {box.get('centralFt')}; answer key {key_blank['depth']} ft, {key_blank['central']}")
     page.get_by_role("link", name="Open in Drawdown").first.click()
     state = wait_plate8(page)

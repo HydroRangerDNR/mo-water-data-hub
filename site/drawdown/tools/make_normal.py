@@ -5,11 +5,12 @@ Makes data/normal/: what the water level does in a usual year in Missouri's publ
 Two steps, run from the app folder:
     python3 tools/make_normal.py get  <download folder>     asks USGS for the daily records (kept, never asked for twice)
     python3 tools/make_normal.py pack <download folder>     drops bad data by the rules below and writes the small files
+Then run tools/make_drought_levels.mjs: the drought levels are worked out from these files, so the two are rebuilt together.
 
 All depths are feet from the ground DOWN to the water, so a bigger number means LOWER water.
 Source: USGS Water Data APIs, https://api.waterdata.usgs.gov (daily values, parameter 72019, depth to water below land surface).
 """
-import json, math, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import http.client, json, math, re, subprocess, sys, time, urllib.parse, urllib.request
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
@@ -19,7 +20,6 @@ from scipy.stats import norm, rankdata
 
 APP = Path(__file__).resolve().parent.parent
 API = "https://api.waterdata.usgs.gov/ogcapi/v1/collections/"
-OLDER = "https://waterservices.usgs.gov/nwis/dv/"   # the older USGS service: the same records, many wells in one request
 DEPTH = "72019"                                # USGS number for "depth to water, feet below land surface"
 BOX = "-96.3,35.5,-88.6,41.1"                  # the same box the Hub asks for
 NEAR_LINE_MI = 35                              # wells farther than this from Missouri are not used
@@ -29,20 +29,29 @@ KINDS = {"00003": "daily average", "00001": "deepest of the day", "31200": "one 
 
 # ---- step 1: get --------------------------------------------------------------------------------------------
 
-class Busy(Exception):
-    """USGS said: too many requests this hour."""
+# What a failed request can raise: an error answer, no connection, a dropped one or a slow one (all OSError); a reply cut short; a reply that is not whole JSON text.
+REQUEST_FAILED = (OSError, http.client.HTTPException, ValueError)
+WELLS_AT_ONCE = 10                             # wells in one request: without a key USGS allows about 1,000 requests an hour from one address
 
 
-def ask(url, tries=4, plain=False):
-    """One request to USGS. A failed one is tried again after a wait. "Too many requests" is respected: this service is not asked again."""
-    for n in range(tries):
+def wait_asked(error):
+    """How many seconds USGS asks us to wait after "too many requests": its Retry-After header, or 60 if it gives none. Never over an hour."""
+    text = error.headers.get("Retry-After") or ""
+    return min(3600, int(text) + 5) if text.isdigit() else 60
+
+
+def ask(url, tries=4, pauses=5):
+    """One request to USGS. A failed one is tried again after a wait. "Too many requests" is respected: we wait as long as USGS asks, up to five times, then stop. Run the step again later: wells already kept are not asked for twice."""
+    while tries:
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "water-level-reader"}), timeout=180) as reply:
-                return reply.read().decode() if plain else json.load(reply)
-        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
-            if isinstance(error, urllib.error.HTTPError) and error.code == 429: raise Busy(url)
-            if isinstance(error, urllib.error.HTTPError) and error.code in (400, 404): raise
-            wait = 20 * (n + 1); print("   waiting", wait, "s:", error, flush=True); time.sleep(wait)
+                return json.load(reply)
+        except REQUEST_FAILED as error:
+            code = getattr(error, "code", None)
+            if code in (400, 404) or code == 429 and not pauses: raise
+            if code == 429: pauses -= 1; wait = wait_asked(error)
+            else: tries -= 1; wait = 20 * (4 - tries)
+            print("   waiting", wait, "s:", error, flush=True); time.sleep(wait)
     raise RuntimeError("USGS did not answer: " + url)
 
 
@@ -55,27 +64,12 @@ def ask_all(collection, **what):
     return found
 
 
-def days_from_newer(well):
-    """A well's full daily record from the newer service: rows of [day, depth, kind, series, approval, marks]."""
-    rows = ask_all("daily", monitoring_location_id=well, parameter_code=DEPTH, properties="time,value,statistic_id,time_series_id,approval_status,qualifier")
-    return [[p["time"][:10], p["value"], p["statistic_id"], p["time_series_id"], p["approval_status"], p["qualifier"]] for p in (r["properties"] for r in rows)]
-
-
-def days_from_older(wells):
-    """The same rows from the older service, for up to ten wells in one request: {well: rows}."""
-    text = ask(OLDER + "?" + urllib.parse.urlencode({"format": "rdb", "sites": ",".join(w.replace("-", ":", 1) for w in wells), "startDT": "1900-01-01", "parameterCd": DEPTH, "siteStatus": "all"}), plain=True)
-    found, head = {w: [] for w in wells}, []
-    for line in text.splitlines():
-        cells = line.split("\t")
-        if line.startswith("#") or len(cells) < 5: continue
-        if cells[0] == "agency_cd": head = cells; continue
-        if cells[0].endswith("s") and cells[1].endswith("s"): continue            # the line of column widths
-        for n in range(3, len(cells) - 1, 2):                                      # pairs of columns: value, marks
-            series, _, kind = head[n].split("_")
-            if cells[n] == "": continue
-            marks = cells[n + 1].split(":"); number = cells[n].replace(".", "", 1).replace("-", "", 1).isdigit()
-            said = [{">": "GREATERTHAN", "<": "LESSTHAN", "e": "ESTIMATED"}.get(m, m) for m in marks[1:]]
-            found[f"{cells[0]}-{cells[1]}"].append([cells[2], cells[n] if number else None, kind, series, "Approved" if marks[0] == "A" else "Provisional", said or None])
+def daily_records(wells):
+    """The full daily record of a few wells in one request: {well: rows of [day, depth, kind, series, approval, marks]}. A well with no record gets no rows."""
+    found = {w: [] for w in wells}
+    for record in ask_all("daily", monitoring_location_id=",".join(wells), parameter_code=DEPTH, properties="monitoring_location_id,time,value,statistic_id,time_series_id,approval_status,qualifier"):
+        p = record["properties"]
+        found[p["monitoring_location_id"]].append([p["time"][:10], p["value"], p["statistic_id"], p["time_series_id"], p["approval_status"], p["qualifier"]])
     return found
 
 
@@ -107,13 +101,8 @@ def get(folder):
     print(len(ids), "wells with daily records in the box;", len(near), "in Missouri or within", NEAR_LINE_MI, "miles")
     save = lambda well, rows: (folder / f"day_{well}.json").write_text(json.dumps(rows))
     left = [w for w in near if not (folder / f"day_{w}.json").exists()]
-    try:
-        while left: save(left[0], days_from_newer(left[0])); print(len(left), left.pop(0), flush=True)
-    except Busy:
-        print("The newer service is at its hourly limit. The older one gives the same records, ten wells at a time.", flush=True)
-        for i in range(0, len(left), 10):
-            for well, rows in days_from_older(left[i:i + 10]).items(): save(well, rows); print(well, len(rows), flush=True)
-            time.sleep(3)
+    for i in range(0, len(left), WELLS_AT_ONCE):
+        for well, rows in daily_records(left[i:i + WELLS_AT_ONCE]).items(): save(well, rows); print(well, len(rows), flush=True)
 
 
 # ---- step 2: pack -------------------------------------------------------------------------------------------

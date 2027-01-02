@@ -1,0 +1,17 @@
+{
+  "about": "Made-up flow targets, in the form of pipeline/reference/navigation_targets.json. Used only to test the checks in navigation_targets.py, so a mistake in the real table never fails those tests.",
+  "as_of": "2026-12-22",
+  "note": "Made-up targets for tests.",
+  "service_levels_cfs": {"full_service": 300, "minimum_service": 200},
+  "targets": [
+    {"location": "Sioux City, Iowa", "full_service_cfs": 290, "minimum_service_cfs": 190, "season_opening": "03-23", "season_closing": "11-22"},
+    {"location": "Omaha, Nebraska", "full_service_cfs": 290, "minimum_service_cfs": 190, "season_opening": "03-25", "season_closing": "11-24"},
+    {"location": "Nebraska City, Nebraska", "full_service_cfs": 310, "minimum_service_cfs": 210, "season_opening": "03-26", "season_closing": null},
+    {"location": "Kansas City, Missouri", "full_service_cfs": 320, "minimum_service_cfs": 220, "season_opening": "03-28", "season_closing": "11-27"}
+  ],
+  "season_at_mouth": {"opening": "04-01", "closing": "12-01"},
+  "citations": [
+    {"title": "Made-up manual", "publisher": "Made-up publisher", "revision": "1", "where": "Table 1", "supports": "Every value here", "url": "https://www.example.test/manual.pdf", "checked": "2026-12-22"}
+  ],
+  "not_verified": []
+}

@@ -14,7 +14,7 @@ escape in CSS, and a \\u2014 escape in a JavaScript string. In JavaScript a
 regular expression, or replace, split, includes, indexOf, test) or in a
 comment.
 
-Public source data are not edited (ARCHITECTURE section 7.4): the nightly data
+Public source data are not edited (ARCHITECTURE section 7.4): the daily data
 in site/data/ and the drawdown tool's public records in site/drawdown/data/
 (all but notes/, values/, value_sources.json and county_workbook.json, which
 this project writes). A source file with an em dash is listed, not failed; the

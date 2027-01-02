@@ -147,6 +147,7 @@ class StandInRequest {
     this.method = init.method || input.method || "GET";
     this.mode = init.mode || input.mode || "cors";
     this.headers = new Headers(init.headers || input.headers || {});
+    this.destination = init.destination || "";
   }
 }
 
@@ -189,7 +190,7 @@ const context = {
   location: new URL("sw.js", SCOPE),
   addEventListener: (type, listener) => { listeners[type] = listener; },
   skipWaiting: async () => {},
-  clients: { claim: async () => {} },
+  clients: { claim: async () => {}, get: async (page) => ({ url: new URL(page, SCOPE).href }) }, // a page's id here is its address
   caches: {
     open: async (name) => openCache(name),
     keys: async () => [...stores.keys()],
@@ -208,13 +209,14 @@ async function lifecycle(type) {
   await Promise.all(waits);
 }
 
-async function ask(path, { mode = "cors", headers = {}, connected = true } = {}) {
+async function ask(path, { mode = "cors", headers = {}, connected = true, destination = "", page = "" } = {}) {
   online = connected;
   const savedBefore = everSaved.length;
+  const networkBefore = network.length;
   const waits = [];
   let answer = null;
-  const request = new StandInRequest(new URL(path, SCOPE).href, { mode, headers });
-  listeners.fetch({ request, respondWith: (promise) => { answer = Promise.resolve(promise); }, waitUntil: (promise) => waits.push(promise) });
+  const request = new StandInRequest(new URL(path, SCOPE).href, { mode, headers, destination });
+  listeners.fetch({ request, clientId: page, respondWith: (promise) => { answer = Promise.resolve(promise); }, waitUntil: (promise) => waits.push(promise) });
   const result = { responded: answer !== null };
   if (answer) {
     try {
@@ -228,6 +230,7 @@ async function ask(path, { mode = "cors", headers = {}, connected = true } = {})
   }
   await Promise.allSettled(waits);
   result.savedDuring = everSaved.slice(savedBefore);
+  result.askedInternet = network.length > networkBefore;
   online = true;
   return result;
 }
@@ -271,6 +274,10 @@ SW_CASES = [
     ["plate style, offline", "css/plates/drought.css", {"connected": False}],
     ["packet module, offline", "packet/receipt.js", {"connected": False}],
     ["hub data, offline", "data/lakes.geojson", {"connected": False}],
+    ["packet module for Drawdown, online", "packet/recheck.js", {"destination": "script", "page": "drawdown/index.html#/site"}],
+    ["packet module for Drawdown, offline", "packet/recheck.js", {"destination": "script", "page": "drawdown/index.html", "connected": False}],
+    ["guard for Drawdown's Worker, online", "js/worker-guard.js", {"destination": "script", "page": "drawdown/js/answer-worker.js"}],
+    ["packet module for the hub, online", "packet/recheck.js", {"destination": "script", "page": "index.html#/survey"}],
 ]
 # Hub requests answered from the saved copy when offline.
 HUB_OFFLINE_CASES = ["hub top, offline", "hub page, offline", "survey report, offline", "review packet, offline",
@@ -357,7 +364,7 @@ class ServiceWorkerBehaviourTests(unittest.TestCase):
                 self.assertIn("default-src 'none'", result["headers"]["content-security-policy"], name)
                 self.assertIn(OFFLINE_SENTENCE, result["body"], name)
                 self.assertIn(hub_drawdown_sentence(), result["body"], name)
-                self.assertIn("<h1>Plate 8. Drawdown</h1>", result["body"], name)
+                self.assertIn("<h1>Drawdown (draft)</h1>", result["body"], name)
                 self.assertIn('href="/hub/index.html"', result["body"], name)
                 self.assertNotIn("\u2014", result["body"], name)
                 self.assertEqual(result["savedDuring"], [], name)
@@ -370,6 +377,15 @@ class ServiceWorkerBehaviourTests(unittest.TestCase):
                 self.assertEqual(result.get("status"), 200, f"{name}: {result}")
                 self.assertTrue(result["body"].startswith("network copy of "), name)
                 self.assertNotIn("/drawdown", result["body"], name)
+
+    def test_drawdown_gets_the_newest_hub_scripts(self):
+        # Just after a publish Drawdown's own scripts are the new ones while the saved copy is still the old one.
+        run = self.runs["published"]
+        for name in ("packet module for Drawdown, online", "guard for Drawdown's Worker, online"):
+            self.assertTrue(run["results"][name]["askedInternet"], name)
+            self.assertEqual(run["results"][name]["savedDuring"], [], f"{name}: the saved copy must stay all one version")
+        self.assertEqual(run["results"]["packet module for Drawdown, offline"].get("status"), 200)
+        self.assertFalse(run["results"]["packet module for the hub, online"]["askedInternet"])
 
 
 # ---- 3. The offline zip -------------------------------------------------------------------------
@@ -514,7 +530,7 @@ class ServerNoticeTests(unittest.TestCase):
         self.assertEqual(serve_offline.DRAWDOWN_OFFLINE, OFFLINE_SENTENCE)
         self.assertIn(f'<p class="draft">{hub_drawdown_sentence()}</p>', notice)
         self.assertIn(f'<p class="lead">{OFFLINE_SENTENCE}</p>', notice)
-        self.assertIn("<h1>Plate 8. Drawdown</h1>", notice)
+        self.assertIn("<h1>Drawdown (draft)</h1>", notice)
         self.assertIn('<a href="/index.html">', notice)
         self.assertTrue(notice.isascii())
 
@@ -534,7 +550,7 @@ class ServerNoticeTests(unittest.TestCase):
         for path in ("/nothing.js", "/drawdown.html", "/data/drawdown/x.json"):
             status, _, body = self.ask(path)
             self.assertEqual(status, 404, path)
-            self.assertNotIn(b"Plate 8", body, path)
+            self.assertNotIn(b"Drawdown (draft)", body, path)
 
     def test_hub_still_served(self):
         status, _, body = self.ask("/index.html")
@@ -618,13 +634,13 @@ class ReadmeTests(unittest.TestCase):
 
     def test_offline_readme_for_the_person_using_the_copy(self):
         text = plain((OFFLINE / "README-OFFLINE.txt").read_text(encoding="utf-8"))
-        self.assertIn("Plate 8, Drawdown, and section 7.4 of the Site survey (drawdown) need an internet connection", text)
+        self.assertIn("Drawdown and the drawdown section of the Site survey need an internet connection", text)
         self.assertIn(OFFLINE_SENTENCE, text)
         self.assertIn(hub_drawdown_sentence(), text)
 
     def test_maintainer_readme(self):
         text = plain((OFFLINE / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("Plate 8 (Drawdown) and section 7.4 of the Site survey need an internet connection", text)
+        self.assertIn("Drawdown and the drawdown section of the Site survey need an internet connection", text)
         self.assertIn("leaves out `site/drawdown/` whole", text)
         self.assertIn(OFFLINE_SENTENCE, text)
         self.assertIn(hub_drawdown_sentence(), text)

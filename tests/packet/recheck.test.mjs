@@ -11,8 +11,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { packetHtml } from "../../site/packet/packet.js";
 import {
-  compareRuns, renderComparison, comparisonHtml, summarizeComparison, formatValue, labelFor, flatten,
+  compareRuns, renderComparison, comparisonHtml, summarizeComparison, formatValue, formatResult, labelFor, flatten,
   roundSignificant, formatMade, escapeHtml, ROUNDING_RULE, NOT_AVAILABLE, GROUPS,
 } from "../../site/packet/recheck.js";
 
@@ -356,4 +357,41 @@ test("names from a receipt never read an object's built-in parts", () => {
   assert.equal(labelFor("results", ["depth_ft"]), "Well depth (feet)");
   assert.equal(labelFor("results", ["reach_mi"]), "Reach (miles)");
   assert.equal(labelFor("inputs", ["river"]), "River setting");
+});
+
+// ---- A Site survey's drawdown part --------------------------------------------------------------
+
+/** A survey run with its drawdown part, in the words of version 1.1. */
+function surveyRun() {
+  return {
+    kind: "survey", title: "Missouri River, Jackson County", made: "2026-12-30T22:15:00Z", engine_version: "2.0.0", values_version: null,
+    inputs: { lat: 39.13274, lon: -94.43694, gpd: 1000000, drawdown: { enabled: true, depth_ft: null, days: 180, days_basis: "default" } },
+    results: { section_7_4: { worst_ft: 0.00337, central_ft: 0.000519, central_low_ft: 0, central_high_ft: 0.15 } },
+    labels: { "results.section_7_4": "Section 7.4, drawdown", "inputs.drawdown.enabled": "Section 7.4, drawdown, included",
+      "inputs.drawdown.depth_ft": "Section 7.4: well depth entered (feet)", "results.section_7_4.worst_ft": "Section 7.4: worst case (low T), drop at the reading distance (feet)" },
+    data_dates: {}, sources: [{ name: "The DNR county workbook", note: "Section 7.4" }],
+  };
+}
+const LINKS = { r: "x", sum: "1", receipt: "https://example.org/#r=x", recheck: "https://example.org/#r=x&recheck=1" };
+
+test("a survey's drops too small to measure say so, as a drawdown run's do", () => {
+  for (const key of ["worst_ft", "section_7_4.worst_ft", "section_7_4.central_low_ft", "section_7_4.also_second_ft"]) assert.equal(formatResult(0.00337, { mode: "rounded", key }), "less than 0.01", key);
+  assert.equal(formatResult(0.15, { mode: "rounded", key: "section_7_4.central_high_ft" }), "0.15");
+  assert.equal(formatResult(0.00337, { mode: "rounded", key: "amount_cfs" }), "0.00337");   // not a drop
+  const html = packetHtml(surveyRun(), LINKS, { draft: "DRAFT." });
+  assert.equal(html.split("<td>less than 0.01</td>").length - 1, 3);
+  assert.doesNotMatch(html, /0\.00337|0\.000519/);
+});
+
+test("the packet of a receipt from version 1.1 uses today's words for the drawdown part", () => {
+  const html = packetHtml(surveyRun(), LINKS, { draft: "DRAFT." });
+  assert.doesNotMatch(html, /7\.4/);
+  for (const words of ["Drawdown included", "Drawdown: well depth entered (feet)", "The DNR county workbook. Drawdown"]) assert.ok(html.includes(words), words);
+});
+
+test("a note, such as which service did not answer, is read before the count of changes", () => {
+  const rows = compareRuns(savedRun(), savedRun());
+  const html = comparisonHtml(rows, { note: "The <b>river</b> service did not answer." });
+  assert.ok(html.indexOf("The &lt;b&gt;river&lt;/b&gt; service") > 0 && html.indexOf("The &lt;b&gt;river") < html.indexOf("items changed"));
+  assert.doesNotMatch(comparisonHtml(rows), /rc__said/);   // none given, none drawn
 });

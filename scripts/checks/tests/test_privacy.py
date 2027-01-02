@@ -278,6 +278,18 @@ class PrivacyInCommitsNotYetPushed(helpers.CheckCase):
         self.commit("notes without the name")
         self.assertAnswer("privacy", "FAIL", contains=["site/drawdown/tools/sweep_notes.md (a version in a commit"])
 
+    def test_surname_alone_in_the_survey_tests_copy_of_source_data_passes(self):
+        copy = "analysis/tests/fixtures/site/data/power_plants.geojson"
+        self.write(copy, json.dumps({"features": [{"properties": {"name": "Quarterfield Energy Center"}}]}))
+        self.commit("a saved copy of public data")
+        self.assertAnswer("privacy", "PASS")
+        self.write(copy, json.dumps({"features": [{"properties": {"name": NAME}}]}))
+        self.commit("a full name in it")
+        self.assertAnswer("privacy", "FAIL", contains=[copy, "holds a staff name or an internal term"])
+        self.write("analysis/tests/fixtures/made_up.json", json.dumps({"note": "from Quarterfield"}))
+        self.commit("a surname in a fixture that is not public data")
+        self.assertAnswer("privacy", "FAIL", contains=["analysis/tests/fixtures/made_up.json"])
+
     def test_name_in_a_commit_message(self):
         self.commit(f"values from {NAME}'s workbook")
         output = self.assertAnswer("privacy", "FAIL", contains=["the message of commit", "reword it before pushing"])

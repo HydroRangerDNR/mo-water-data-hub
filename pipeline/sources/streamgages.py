@@ -17,9 +17,9 @@ gages near a site and downstream of it, with
       "daily mean"     the mean of the latest complete day (most gages), or
       "latest reading" the gage's newest reading (usually every 15
                        minutes), used when the gage publishes no daily
-                       mean or its newest daily mean is two or more days
-                       older than its newest reading (15 of 493 gages
-                       in December 2026),
+                       mean, or has none for the newest full day and its
+                       last one is two or more days older than its newest
+                       reading (15 of 493 gages in December 2026),
   - how that flow compares with past flows on the same calendar day
     (its percentile, and a plain class such as "Below normal"). USGS
     builds those statistics from daily means, so only a daily mean is
@@ -41,14 +41,51 @@ Where it comes from (all public, no key or account needed):
   - USGS GageStats (part of StreamStats): published low-flow statistics,
     including the 7Q10, for each gage.
 
+The newest full day is the newest finished day USGS has posted for nearly
+every gage (newest_full_day below). It is normally yesterday, but USGS posts
+yesterday's daily means between about 2:05 and 2:50 AM Central, so a run
+before then works from the day before. Daily means of a later day, posted for
+only some gages, wait for the next run, so all gages show the same day. Flow
+can be negative: USGS publishes a negative daily mean for a day when water
+ran backward past a gage.
+
 Which gages are listed: every gage in the area that reported a flow in the
 last 30 days. "active" is true when it reported within the last 7 days;
 false means the gage is temporarily not reporting (ice, equipment, repairs)
 and the flow shown is its last one, with its date.
 
+The latest reading. Beside the daily mean, each gage has its newest reading
+(most gages send one every 15 minutes, some every hour):
+  - latest_cfs: flow, cubic feet per second,
+  - latest_stage_ft: stage (gage height), feet above the gage's own zero,
+    which can be below zero,
+  - latest_time: when it was measured, in UTC ("2026-12-31T18:45:00Z").
+The rules (latest_reading below):
+  - A reading more than 24 hours old is left out.
+  - A gage affected by ice, backwater or equipment trouble has no number:
+    null, never 0 and never an older reading.
+  - One time covers both numbers. It is the flow's time, and the stage is
+    given only if measured within 15 minutes of it. With no flow, it is the
+    stage's time.
+  - A gage with two stage sensors (above and below a dam) gets the one at
+    the same place as its flow. If that sensor is silent, or USGS does not
+    say which it is, the stage is null, never the other sensor's.
+A reading is never ranked against past years, and it does not change
+flow_cfs, flow_date, percentile or the look-backs.
+
+This source also runs by itself, every 4 hours between the daily runs:
+    python -m pipeline.build_all --run gages
+It writes this file, the gage histories and the manifest, nothing else. If
+USGS does not answer, or answers with far fewer gages, flows or readings
+than the last file has, the run stops with an error before it writes, so the
+last good file stays in place.
+
 The hub's Streamflow tab also uses
   - county: the county USGS records for the gage, with its state
-    ("Jackson County, MO", "Johnson County, KS").
+    ("Jackson County, MO", "Johnson County, KS"). A gage in Missouri that
+    stands over 0.1 mile outside that county gets the county it is in, by the
+    outlines in missouri_counties_detailed.geojson: three River Des Peres
+    gages in the City of St. Louis, which USGS files under St. Louis County.
   - in_missouri: true when the gage is inside the Missouri state line
     (inside the state outline or a Missouri county outline saved in
     site/data/). Statewide headlines count only these gages; the map may
@@ -60,22 +97,23 @@ The hub's Streamflow tab also uses
     8-digit watershed the gage is in.
   - lb_today, lb_1wk, lb_1mo, lb_3mo, lb_6mo, lb_1yr: daily mean flow (cfs)
     "today" and 7, 30, 91, 182 and 365 days earlier. "Today" is the file's
-    data date: the latest full day most gages have reported (normally
-    yesterday). lb_today is the daily mean of exactly that day, so it is
-    the same number the history chart shows for that day, and empty for a
-    gage with no daily mean that day. The others are the daily mean nearest
-    their date within 3 days, else empty.
+    data date: the newest full day (see above). lb_today is the daily mean
+    of exactly that day, so it is the same number the history chart shows
+    for that day, and empty for a gage with no daily mean that day. The
+    others are the daily mean nearest their date within 3 days, else empty.
   - site/data/history/gages/<id>.json: the daily mean flow for the last
     400 days, for every listed gage that publishes daily means.
 
-The 400 days of daily means are kept in pipeline/cache/ between nightly
-runs, so a normal night downloads only the last 30 days (the same request
-the latest-flow list has always needed); the full 400 days (about 200,000
-values in four requests, under a minute) are downloaded on a first run,
-after a lost cache, and every 30 days to pick up USGS corrections.
+The 400 days of daily means and the gages' names and places are kept in
+pipeline/cache/ between runs, so a normal run downloads only the last 30
+days (the same request the latest-flow list has always needed). The full 400
+days (about 200,000 values in four requests, under a minute) are downloaded
+on a first run, after a lost cache, and every 30 days to pick up USGS
+corrections.
 """
 
 import json
+import math
 import time
 import urllib.error
 import urllib.request
@@ -83,15 +121,16 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 
 from pipeline.common import DATA_DIR, USER_AGENT, write_geojson
-from pipeline.hub_tabs import (HISTORY_DAYS, empty_lookbacks, is_in_missouri, load_missouri_shapes,
-                               load_watersheds, lookback_values, watershed_labels,
-                               write_history_files)
+from pipeline.hub_tabs import (HISTORY_DAYS, county_where_it_stands, empty_lookbacks, is_in_missouri,
+                               load_county_outlines, load_missouri_shapes, load_watersheds,
+                               lookback_values, watershed_labels, write_history_files)
 from pipeline.source_tools import (RATE_LIMIT_PAUSES, add_data_date, central_today,
                                    fetch_json_polite, to_central_date)
-from pipeline.usgs_water_data import (CACHE_DIR, STATE_ABBREVIATIONS, bbox_text, collection_items,
-                                      county_label, daily_values_with_history,
-                                      day_of_year_normals, monitoring_locations, number_or_none,
-                                      percentile_class, percentile_for_day, pick_normals)
+from pipeline.usgs_water_data import (CACHE_DIR, STATE_ABBREVIATIONS, bbox_text, county_label,
+                                      daily_values_with_history, day_of_year_normals,
+                                      latest_readings, number_or_none, percentile_class,
+                                      percentile_for_day, pick_normals,
+                                      saved_monitoring_locations, sensor_places, whole_percentile)
 
 SOURCE = {
     "name": "Streamgage flows, flow percentiles and 7Q10 low flows",
@@ -102,14 +141,16 @@ SOURCE = {
 OUTPUT_FILE = "streamgages.geojson"
 CHECK_FILE = OUTPUT_FILE
 
-# Flows change every day; download them every night.
+# Daily means change every day, and the latest readings all day long.
 REFRESH_DAYS = 1
+REFRESH_NOTE = "About every 4 hours"
 # The chart histories are not kept in the repository (see .gitignore), so this
 # source also runs whenever its history folder is missing.
 NEEDS_FOLDERS = ["history/gages"]
 
-# USGS code for stream discharge (flow), and for a daily mean value.
+# USGS codes for stream discharge (flow), stage, and a daily mean value.
 DISCHARGE = "00060"
+STAGE = "00065"
 DAILY_MEAN = "00003"
 
 # What flow_cfs is: a complete day's mean, or the gage's newest reading.
@@ -122,6 +163,44 @@ NOT_RANKED = "Not ranked"
 LISTED_IF_REPORTED_WITHIN_DAYS = 30
 # A gage that reported within this many days counts as active.
 ACTIVE_IF_REPORTED_WITHIN_DAYS = 7
+
+# USGS has posted a finished day for nearly every gage once it has at least
+# this share of the records of the best day of the last 30. In December 2026
+# a finished day had 480 to 488 records, and the evening before USGS posted it, 55.
+FULL_DAY_SHARE = 0.9
+
+# A latest reading older than this is left out.
+LATEST_READING_MAX_AGE = timedelta(hours=24)
+# A sensor silent for longer than this is taken to have been removed. Until
+# then it still counts as one of the gage's sensors, so a gage with sensors
+# above and below a dam is never mistaken for a gage with one.
+SENSOR_REMOVED_AFTER = timedelta(days=365)
+# Flow and stage share one time, so they must be measured this close together.
+SAME_READING_WITHIN = timedelta(minutes=15)
+# Values outside these limits are instrument errors and are left out (the flow
+# limits cover daily means too). Flow can be negative where water backs up;
+# the Mississippi's record flows are about 1,000,000 cfs. At a few lakes the
+# "stage" is feet above sea level.
+PLAUSIBLE_FLOW_CFS = (-100_000, 2_000_000)
+PLAUSIBLE_STAGE_FT = (-100, 2_000)
+
+# Checks made before anything is written, so a bad answer from USGS leaves
+# the last good file in place. At least this many gages:
+MIN_GAGES = 100
+# At least this share of what the last file has: its gages, its gages with a
+# daily mean, and its gages with a reading. USGS must also send, on an
+# average day, records for this share of the gages with a daily mean.
+MIN_SHARE_OF_LAST_FILE = 0.8
+# For the latest flow and the latest stage the share is lower, because ice can
+# take many of them away in a day or two.
+MIN_SHARE_OF_LAST_NUMBERS = 0.5
+# No more than this share of the gages that had water may now read exactly 0.
+MOST_GAGES_GONE_DRY = 0.1
+# And at least this share of the gages listed, whatever the last file had. On
+# December 31, 2026, 492 of 493 had a reading, 484 a flow and 491 a stage. On
+# the coldest days of February 2021 and January 2026, about 45% of the gages
+# had a flow that ice or an estimate did not touch.
+MIN_SHARE_WITH = {"latest_time": 0.5, "latest_cfs": 0.3, "latest_stage_ft": 0.3}
 
 # USGS GageStats: one gage per request, so the 7Q10 values are kept in
 # pipeline/cache/ and each gage is looked up again only every 180 days.
@@ -143,7 +222,8 @@ GAGESTATS_LOOKUP_TIMEOUT_SECONDS = 15
 # Stop looking up for the night after this many failures in a row.
 GAGESTATS_FAILURES_TO_STOP = 2
 
-# The two gages the checks always expect to see.
+# Two long-running Missouri River gages (Kansas City and Napoleon). The run
+# warns when one is silent, and the tests check what the file says of them.
 SANITY_GAGES = ("USGS-06893000", "USGS-06894650")
 
 
@@ -153,33 +233,42 @@ def build():
     today = central_today()
     print(f"Streamgages: downloading flows (today in Missouri is {today})")
 
-    history = daily_flow_history(today)
+    last_file = last_file_gages()
+    history, full_day = daily_flow_history(
+        today, min_per_day=daily_mean_count(last_file.values()) * MIN_SHARE_OF_LAST_FILE)
     daily = latest_daily_flows(history, today)
     print(f"  {len(daily)} gages with a daily mean flow in the last "
-          f"{LISTED_IF_REPORTED_WITHIN_DAYS} days")
-    readings = latest_continuous_flows(today)
+          f"{LISTED_IF_REPORTED_WITHIN_DAYS} days; the newest full day is {full_day}")
+    area_readings = recent_readings()
+    readings = latest_continuous_flows(area_readings)
     print(f"  {len(readings)} gages with a reading in the last 7 days")
 
-    # Use the daily mean (the value USGS ranks against past years) unless the
-    # gage has no daily mean, or a much newer reading. Each flow remembers
-    # which kind it is, for flow_kind and for the ranking below.
+    # Use the daily mean (the value USGS ranks against past years) if it is
+    # the newest full day's. An older one is used only if the gage has no much
+    # newer reading. Each flow remembers which kind it is, for flow_kind and
+    # for the ranking below.
     flows = {}
     for site in set(daily) | set(readings):
         day_value = daily.get(site)
         reading = readings.get(site)
-        if day_value and (not reading or day_value["date"] >= reading["date"] - timedelta(days=1)):
+        if day_value and (not reading or day_value["date"] == full_day
+                          or day_value["date"] >= reading["date"] - timedelta(days=1)):
             flows[site] = {**day_value, "kind": FLOW_DAILY_MEAN}
         else:
             flows[site] = {**reading, "kind": FLOW_LATEST_READING}
 
-    places = monitoring_locations(flows, ["monitoring_location_name", "drainage_area",
-                                          "county_name", "state_code", "hydrologic_unit_code"])
+    places = saved_monitoring_locations(
+        flows, ["monitoring_location_name", "drainage_area", "county_name", "state_code",
+                "hydrologic_unit_code"], "streamgage_locations", today)
     print(f"  names and drainage areas for {len(places)} gages")
 
     normals = day_of_year_normals(list(flows), DISCHARGE, "streamgage_normals", today)
     low_flows = seven_day_ten_year_low_flows(sorted(flows), today)
     watersheds = load_watersheds(today)
     missouri = load_missouri_shapes()
+    counties = load_county_outlines()
+    places_of_sensors = places_of_paired_sensors(area_readings)
+    now = datetime.now(timezone.utc)
     # Gages whose USGS state record disagrees with the outline test, for the log.
     state_disagreements = []
 
@@ -209,20 +298,27 @@ def build():
                 "q7_10_cfs": low_flows.get(site),
                 "active": flow["date"] >= today - timedelta(days=ACTIVE_IF_REPORTED_WITHIN_DAYS),
                 # Added for the hub's Streamflow tab.
-                "county": county_label(props),
+                "county": county_where_it_stands(lon, lat, county_label(props), counties if in_missouri else []),
                 # Added for the statewide map: inside the Missouri state line?
                 "in_missouri": in_missouri,
                 **watershed_labels(lon, lat, watersheds, props.get("hydrologic_unit_code")),
                 **empty_lookbacks(),  # filled in below, once the data date is known
                 # Added so a reader can tell a daily mean from a single reading.
                 "flow_kind": flow["kind"],
+                # Added for the hub's Streamflow tab: the newest reading and its time.
+                **latest_reading(area_readings.get(site, {}), now, places_of_sensors),
             },
             "geometry": {"type": "Point", "coordinates": [round(lon, 5), round(lat, 5)]},
         })
 
-    # Stop with an error rather than publish a nearly empty map.
-    if len(features) < 100:
-        raise RuntimeError(f"Only {len(features)} streamgages found; expected about 500")
+    # Stop with an error, before anything is written, rather than publish a
+    # nearly empty map or one without fresh readings.
+    check_enough_gages([f["properties"] for f in features], last_file.values())
+    check_not_all_dry({f["properties"]["id"]: f["properties"] for f in features}, last_file)
+    for gage in SANITY_GAGES:
+        if not any(f["properties"]["id"] == gage and f["properties"]["active"] for f in features):
+            print(f"::warning title=A Missouri River gage is silent::{gage} has sent no flow for over "
+                  f"{ACTIVE_IF_REPORTED_WITHIN_DAYS} days. The other gages are not affected.")
 
     # The data date is the day most gages' flows describe.
     dates = Counter(f["properties"]["flow_date"] for f in features)
@@ -246,7 +342,11 @@ def build():
     history_count, history_bytes = write_history_files("gages", histories, labels, SOURCE, "cfs", today)
 
     with_pct = sum(1 for f in features if f["properties"]["percentile"] is not None)
-    latest_readings = sum(1 for f in features if f["properties"]["flow_kind"] == FLOW_LATEST_READING)
+    showing_latest = sum(1 for f in features if f["properties"]["flow_kind"] == FLOW_LATEST_READING)
+    gages = [f["properties"] for f in features]
+    with_latest = {name: count_with(gages, name) for name in ("latest_cfs", "latest_stage_ft", "latest_time")}
+    print(f"  readings in the last 24 hours: {with_latest['latest_time']} gages, "
+          f"{with_latest['latest_cfs']} with a flow and {with_latest['latest_stage_ft']} with a stage")
     with_7q10 = sum(1 for f in features if f["properties"]["q7_10_cfs"] is not None)
     with_county = sum(1 for f in features if f["properties"]["county"])
     with_huc8 = sum(1 for f in features if f["properties"]["huc8"])
@@ -258,7 +358,7 @@ def build():
           f"{'; '.join(state_disagreements) or 'none'}")
     seconds = time.monotonic() - started
     print(f"Streamgages: saved {len(features)} gages to {path.name} (data date {data_date}); "
-          f"{latest_readings} showing a latest reading instead of a daily mean (not ranked); "
+          f"{showing_latest} showing a latest reading instead of a daily mean (not ranked); "
           f"{with_pct} with a percentile, {with_7q10} with a 7Q10, {with_county} with a county, "
           f"{with_huc8} with a watershed, {with_today} with a flow today and {with_year} a year ago; "
           f"{history_count} history files ({history_bytes / 1e6:.1f} MB); "
@@ -266,20 +366,113 @@ def build():
     return {"file": OUTPUT_FILE, "records": len(features), **SOURCE}
 
 
-def daily_flow_history(today):
+def last_file_gages():
+    """The gages in the last saved file, as {gage: its fields}; empty if there is none."""
+    path = DATA_DIR / OUTPUT_FILE
+    try:
+        with open(path, encoding="utf-8") as f:
+            return {feature["properties"]["id"]: feature["properties"]
+                    for feature in json.load(f)["features"]}
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+def daily_mean_count(gages):
+    """How many of these gages (their fields) show a daily mean in flow_cfs."""
+    return sum(1 for gage in gages if gage.get("flow_kind") == FLOW_DAILY_MEAN)
+
+
+def count_with(gages, name):
+    """How many of these gages (their fields) have a value in one field."""
+    return sum(1 for gage in gages if gage.get(name) is not None)
+
+
+def check_enough_gages(gages, last_gages):
     """
-    Daily mean flow of every gage in the area for the last 400 days, as
-    {gage: {"00003": {"time_series_id": ..., "values": {date: cfs}}}}.
+    Stop the run if USGS sent far fewer gages, daily means or latest readings
+    than the last file has, or too few latest readings for the gages listed.
+    Both arguments are lists of gages' fields.
+    """
+    for what, count, last_count, share in (
+            ("streamgages", len(gages), len(last_gages), MIN_SHARE_OF_LAST_FILE),
+            ("streamgages with a daily mean", daily_mean_count(gages), daily_mean_count(last_gages),
+             MIN_SHARE_OF_LAST_FILE),
+            ("streamgages with a reading in the last 24 hours", count_with(gages, "latest_time"),
+             count_with(last_gages, "latest_time"), MIN_SHARE_OF_LAST_FILE),
+            ("streamgages with a latest flow", count_with(gages, "latest_cfs"),
+             count_with(last_gages, "latest_cfs"), MIN_SHARE_OF_LAST_NUMBERS),
+            ("streamgages with a latest stage", count_with(gages, "latest_stage_ft"),
+             count_with(last_gages, "latest_stage_ft"), MIN_SHARE_OF_LAST_NUMBERS)):
+        needed = math.ceil(last_count * share)
+        if count < needed:
+            raise RuntimeError(
+                f"Only {count} {what}; expected at least {needed} (the last file has {last_count}). "
+                f"Nothing was saved. If the drop is real, delete site/data/{OUTPUT_FILE} and run again.")
+    if len(gages) < MIN_GAGES:
+        raise RuntimeError(f"Only {len(gages)} streamgages; expected at least {MIN_GAGES}. Nothing was saved.")
+    for name, share in MIN_SHARE_WITH.items():
+        count = count_with(gages, name)
+        if count < len(gages) * share:
+            raise RuntimeError(f"Only {count} of {len(gages)} streamgages have a {name} from the last 24 hours; "
+                               f"expected at least {share:.0%}. Nothing was saved.")
+
+
+def check_not_all_dry(gages, last_gages):
+    """
+    Stop the run if over 10 percent of the gages that had water in the last
+    file now read exactly 0: that many streams do not dry up between two runs,
+    so USGS has sent zeros in place of flows. Both arguments are {gage: its
+    fields}.
+    """
+    for name in ("flow_cfs", "latest_cfs"):
+        had_water = [gage for gage, last in last_gages.items() if (last.get(name) or 0) > 0]
+        now_zero = sum(gages[gage][name] == 0 for gage in had_water if gage in gages)
+        if now_zero > len(had_water) * MOST_GAGES_GONE_DRY:
+            raise RuntimeError(f"{now_zero} of the {len(had_water)} streamgages that had a {name} above 0 in the last "
+                               f"file now read exactly 0; expected at most {MOST_GAGES_GONE_DRY:.0%}. Nothing was "
+                               f"saved. If that is real, delete site/data/{OUTPUT_FILE} and run again.")
+
+
+def daily_flow_history(today, min_per_day=0):
+    """
+    Daily mean flow of every gage in the area for the last 400 days, up to
+    the newest full day, and that day:
+        ({gage: {"00003": {"time_series_id": ..., "values": {date: cfs}}}}, full_day)
     Kept in pipeline/cache/streamgage_daily_values.json between runs, so a
-    normal night downloads only the last 30 days.
+    normal night downloads only the last 30 days. Stops with an error if
+    USGS sends fewer than min_per_day records for an average day.
     """
-    return daily_values_with_history(
+    posted = Counter()
+    history = daily_values_with_history(
         "streamgage_daily_values",
         {"bbox": bbox_text(), "parameter_code": DISCHARGE, "statistic_id": DAILY_MEAN},
         today,
         recent_days=LISTED_IF_REPORTED_WITHIN_DAYS,
         keep_days=HISTORY_DAYS + 5,
+        min_per_day=min_per_day,
+        posted=posted,
     )
+    full_day = newest_full_day(posted, today)
+    if full_day is None:
+        raise RuntimeError("USGS sent no daily mean flows. Nothing was saved.")
+    for statistics in history.values():
+        for series in statistics.values():
+            series["values"] = {day: cfs for day, cfs in series["values"].items()
+                                if day <= full_day and within(cfs, PLAUSIBLE_FLOW_CFS) is not None}
+    return history, full_day
+
+
+def newest_full_day(posted, today):
+    """
+    The newest day USGS has posted for nearly every gage (FULL_DAY_SHARE),
+    from {date: records posted}. Blank records with a remark are among those
+    counted, so a hard freeze does not look like a day still being posted.
+    None if nothing is posted.
+    """
+    first_day = today - timedelta(days=LISTED_IF_REPORTED_WITHIN_DAYS)
+    recent = {day: count for day, count in posted.items() if day >= first_day}
+    enough = FULL_DAY_SHARE * max(recent.values(), default=0)
+    return max((day for day, count in recent.items() if count >= enough), default=None)
 
 
 def latest_daily_flows(history, today):
@@ -302,32 +495,102 @@ def latest_daily_flows(history, today):
     return latest
 
 
-def latest_continuous_flows(today):
+def recent_readings():
     """
-    The latest reading (usually every 15 minutes) of every gage in the area.
-    Used for the few gages that publish readings but no daily mean.
+    The newest reading of every flow and stage sensor in the area that has
+    reported in the last year, in one request (see
+    usgs_water_data.latest_readings). Nearly all are minutes old. The old
+    ones are never published; they show which gages have a second sensor.
+    """
+    since = datetime.now(timezone.utc) - SENSOR_REMOVED_AFTER
+    return latest_readings({"bbox": bbox_text(), "parameter_code": f"{DISCHARGE},{STAGE}"}, since)
+
+
+def latest_continuous_flows(readings):
+    """
+    The newest flow reading of each gage that sent one in the last 7 days,
+    with its Missouri calendar date. Used as flow_cfs for the few gages that
+    publish readings but no daily mean.
     """
     since = datetime.now(timezone.utc) - timedelta(days=ACTIVE_IF_REPORTED_WITHIN_DAYS)
-    records = collection_items("latest-continuous", {
-        "bbox": bbox_text(),
-        "parameter_code": DISCHARGE,
-        "datetime": since.strftime("%Y-%m-%dT%H:%M:%SZ") + "/..",
-        "properties": "monitoring_location_id,time_series_id,time,value",
-        "skipGeometry": "true",
-    })
     latest = {}
-    for record in records:
-        props = record["properties"]
-        value = number_or_none(props.get("value"))
-        if value is None:
-            continue
-        moment = datetime.fromisoformat(props["time"].replace("Z", "+00:00"))
-        site = props["monitoring_location_id"]
-        day = to_central_date(moment)
-        if site not in latest or day > latest[site]["date"]:
-            latest[site] = {"value": value, "date": day,
-                            "time_series_id": props.get("time_series_id")}
+    for site, by_parameter in readings.items():
+        flows = [r for r in by_parameter.get(DISCHARGE, [])
+                 if r["time"] >= since and within(r["value"], PLAUSIBLE_FLOW_CFS) is not None]
+        if flows:
+            newest = max(flows, key=lambda r: r["time"])
+            latest[site] = {"value": newest["value"], "date": to_central_date(newest["time"]),
+                            "time_series_id": newest["time_series_id"]}
     return latest
+
+
+def places_of_paired_sensors(readings):
+    """
+    For gages with more than one flow or stage sensor (two in December 2026,
+    both at dams): where each sensor sits. If USGS does not answer this one
+    small question, those gages simply get no stage.
+    """
+    paired = [site for site, by_parameter in readings.items()
+              if any(len(sensors) > 1 for sensors in by_parameter.values())]
+    try:
+        return sensor_places(paired, [DISCHARGE, STAGE])
+    except RuntimeError as error:
+        print(f"  no sensor places for {', '.join(paired)}: {error}")
+        return {}
+
+
+def latest_reading(by_parameter, now, places_of_sensors):
+    """
+    A gage's latest_cfs, latest_stage_ft and latest_time (the rules are at
+    the top of this file). by_parameter is the gage's entry in
+    recent_readings(); now is the current moment.
+    """
+    flow_sensors = by_parameter.get(DISCHARGE, [])
+    flow = only_fresh(flow_sensors, now)
+    # Choose the stage sensor before looking at how old its reading is, so a
+    # silent sensor is never replaced by the one on the other side of the dam.
+    stage = only_fresh(stages_where_flow_is_measured(
+        by_parameter.get(STAGE, []), flow_sensors, places_of_sensors), now)
+
+    cfs = within(flow and flow["value"], PLAUSIBLE_FLOW_CFS)
+    feet = within(stage and stage["value"], PLAUSIBLE_STAGE_FT)
+    moment = None
+    if cfs is not None:
+        moment = flow["time"]
+        if feet is not None and abs(stage["time"] - moment) > SAME_READING_WITHIN:
+            feet = None
+    elif feet is not None:
+        moment = stage["time"]
+    return {"latest_cfs": tidy_number(cfs), "latest_stage_ft": tidy_number(feet),
+            "latest_time": moment and moment.strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def only_fresh(sensors, now):
+    """
+    The one sensor that reported in the last 24 hours, or None if none or
+    more than one did. A time in the future is an error and does not count.
+    """
+    fresh = [r for r in sensors if now - LATEST_READING_MAX_AGE <= r["time"] <= now]
+    return fresh[0] if len(fresh) == 1 else None
+
+
+def stages_where_flow_is_measured(stages, flows, places_of_sensors):
+    """
+    A gage's stage sensors, without those at another place than its flow
+    sensor. None are left if USGS does not say where the flow is measured.
+    A gage with one stage sensor keeps it: there is nothing to choose.
+    """
+    if len(stages) < 2:
+        return stages
+    flow_places = {places_of_sensors.get(r["time_series_id"]) for r in flows}
+    if len(flow_places) != 1 or None in flow_places:
+        return []
+    return [s for s in stages if places_of_sensors.get(s["time_series_id"]) in flow_places]
+
+
+def within(value, limits):
+    """The value if it lies between the limits, else None."""
+    return value if value is not None and limits[0] <= value <= limits[1] else None
 
 
 def flow_percentile(flow, normals):
@@ -340,8 +603,7 @@ def flow_percentile(flow, normals):
     if flow["kind"] != FLOW_DAILY_MEAN:
         return None
     series = pick_normals(normals, flow.get("time_series_id"))
-    percentile = percentile_for_day(flow["value"], flow["date"], series)
-    return None if percentile is None else round(percentile)
+    return whole_percentile(percentile_for_day(flow["value"], flow["date"], series))
 
 
 def tidy_number(value):
@@ -361,7 +623,7 @@ def seven_day_ten_year_low_flows(site_ids, today):
 
     GageStats answers one gage per request, so answers are kept in
     pipeline/cache/gagestats_7q10.json and refreshed every 180 days. If that
-    cache is not kept, last night's published values are reused, so the
+    cache is not kept, the last published values are reused, so the
     file never loses 7Q10 values it already had.
 
     GageStats (part of USGS StreamStats) has had long outages, during which
@@ -391,7 +653,7 @@ def seven_day_ten_year_low_flows(site_ids, today):
     from_cache = len(site_ids) - len(due)
 
     def values_now():
-        """The 7Q10 of every gage: the cached answer, else last night's published value."""
+        """The 7Q10 of every gage: the cached answer, else the last published value."""
         values = {}
         for site in site_ids:
             if site in cache["sites"]:
@@ -470,16 +732,7 @@ def gagestats_problem(station_code):
 
 def previous_published_7q10():
     """The 7Q10 values in the last published streamgages file, if there is one."""
-    path = DATA_DIR / OUTPUT_FILE
-    if not path.exists():
-        return {}
-    try:
-        with open(path, encoding="utf-8") as f:
-            document = json.load(f)
-        return {feature["properties"]["id"]: feature["properties"].get("q7_10_cfs")
-                for feature in document.get("features", [])}
-    except (OSError, ValueError, KeyError):
-        return {}
+    return {gage: fields.get("q7_10_cfs") for gage, fields in last_file_gages().items()}
 
 
 def seven_q_ten_from_station(station):

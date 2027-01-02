@@ -119,6 +119,7 @@
         "29229"
       ],
       "area_note": "Counties the order names; it also declares a drought alert for any county that later enters severe, extreme or exceptional drought on the U.S. Drought Monitor.",
+      "later_counties_from": 2,
       "states_emergency_under_44_100": false,
       "extends": null,
       "extended_by": [
@@ -211,6 +212,7 @@
         "29223"
       ],
       "area_note": "Counties the order names as continuing in severe or extreme drought; it extends EO 22-04 as a whole.",
+      "later_counties_from": null,
       "states_emergency_under_44_100": false,
       "extends": "EO 22-04",
       "extended_by": [],
@@ -349,6 +351,7 @@
         "29217"
       ],
       "area_note": "Counties the order names; it also declares a drought alert for any county that later enters moderate, severe, extreme or exceptional drought on the U.S. Drought Monitor.",
+      "later_counties_from": 1,
       "states_emergency_under_44_100": false,
       "extends": null,
       "extended_by": [
@@ -540,6 +543,7 @@
         "29227"
       ],
       "area_note": "Counties the order names as continuing in moderate, severe or extreme drought; it extends EO 23-05 as a whole.",
+      "later_counties_from": null,
       "states_emergency_under_44_100": false,
       "extends": "EO 23-05",
       "extended_by": [],
@@ -700,6 +704,7 @@
         "29227"
       ],
       "area_note": "Counties the order names as then in moderate or severe drought; it extends EO 23-05 as a whole, and adds counties placed in Warning or Emergency on the county list of the plan's Climate and Weather Subcommittee.",
+      "later_counties_from": null,
       "states_emergency_under_44_100": false,
       "extends": "EO 23-05",
       "extended_by": [],
@@ -894,6 +899,7 @@
         "29229"
       ],
       "area_note": "Counties the order names; it also declares a drought alert for any county that later enters moderate, severe, extreme or exceptional drought on the U.S. Drought Monitor.",
+      "later_counties_from": 1,
       "states_emergency_under_44_100": false,
       "extends": null,
       "extended_by": [],
@@ -1084,6 +1090,7 @@
         "29229"
       ],
       "area_note": "Counties the order names; it also declares a drought alert for any county that later enters moderate, severe, extreme or exceptional drought on the U.S. Drought Monitor.",
+      "later_counties_from": 1,
       "states_emergency_under_44_100": false,
       "extends": null,
       "extended_by": [
@@ -1318,6 +1325,7 @@
         "29229"
       ],
       "area_note": "The 85 counties and the City of St. Louis named in EO 25-29 plus the 21 counties this order adds; counties that later enter moderate or worse drought on the U.S. Drought Monitor are also declared.",
+      "later_counties_from": 1,
       "states_emergency_under_44_100": false,
       "extends": "EO 25-29",
       "extended_by": [
@@ -1444,6 +1452,7 @@
         "29227"
       ],
       "area_note": "Counties the order names as then in at least moderate drought; it extends EO 25-34 as a whole, and counties that later enter moderate or worse drought on the U.S. Drought Monitor are also declared.",
+      "later_counties_from": 1,
       "states_emergency_under_44_100": false,
       "extends": "EO 25-34",
       "extended_by": [],

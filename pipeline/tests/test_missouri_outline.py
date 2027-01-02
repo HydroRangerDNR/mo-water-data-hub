@@ -1,7 +1,6 @@
 """
-Checks on the Missouri state outline. If any check fails, the nightly job
-turns red and the new data is not saved, so the website keeps the last
-good copy.
+Checks on the Missouri state outline. If any check fails, this source keeps
+its last good files.
 
   count    - exactly one feature, the state
   fields   - only the name, "Missouri"; a polygon shape
@@ -56,7 +55,7 @@ class TestMissouriOutline(unittest.TestCase):
         self.assertIn(self.feature["geometry"]["type"], ("Polygon", "MultiPolygon"))
 
     def test_date(self):
-        # Refreshed every 365 days, plus 2 days of slack for a missed night.
+        # Refreshed every 365 days, plus 2 days of slack for a missed run.
         self.assertLessEqual(age_days(self.data), missouri_outline.REFRESH_DAYS + 2)
 
     def test_size(self):

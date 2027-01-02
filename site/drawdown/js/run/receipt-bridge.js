@@ -16,9 +16,15 @@
 // Owner: survey-packet.
 import { readReceipt, receiptLinks, linksFor, runAddress, siteUrl, ReceiptError, receiptChecksum, CHECK_NUMBER_NOTE } from "../../../packet/receipt.js";
 import { openPacket } from "../../../packet/packet.js";
-import { compareRuns, renderComparison, flatten, labelFor, formatValue, formatMade } from "../../../packet/recheck.js";
+import * as hubRecheck from "../../../packet/recheck.js";
+import "../../../js/scroll-boxes.js";   // window.HubScrollBoxes
 import { store, readAddress } from "../store.js";
 import { drawdownRun, inputsOf, siteAddress, inputsProblem } from "./run-of.js";
+
+// A browser that saved the hub before version 1.2 answers packet/recheck.js from that copy for the first seconds after a
+// publish. It has no formatResult, and an import of that name would stop the whole screen.
+const { compareRuns, renderComparison, flatten, labelFor, formatValue, formatMade } = hubRecheck;
+const formatResult = hubRecheck.formatResult ?? formatValue;
 
 const METHODS = new URL("../../methods.html", import.meta.url).href;
 const PANEL_ID = "rt-open";
@@ -44,8 +50,8 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
-/** The run of the result on screen, or null while there is none. */
-const runNow = () => drawdownRun(store.get(), { methods: METHODS });
+/** The run of the result on screen, or null while there is none. An answer still on its way is worked out first, so that the run's values and its results belong together. */
+function runNow() { if (store.asked()) store.run(); return drawdownRun(store.get(), { methods: METHODS }); }
 
 /** Inputs that differ between two input sets, by the comparison's own rule (packet/recheck.js). */
 const inputsDiffer = (a, b) => compareRuns({ kind: "drawdown", inputs: a ?? {}, results: {} }, { kind: "drawdown", inputs: b ?? {}, results: {} })
@@ -82,8 +88,8 @@ async function openReceipt(r) {
   }
   if (session !== mine) return;
   if (saved.kind !== "drawdown") {
-    // A Site survey's receipt: it opens on Plate 7, with the same receipt.
-    update({ phase: "error", message: "This run receipt is for a Site survey, not a drawdown site result. It opens on Plate 7.", other: { href: siteUrl(runAddress("survey", r)), text: "Open it on Plate 7, Site survey" }, baseline: inputsKey() });
+    // A Site survey's receipt: it opens on the Site survey, with the same receipt.
+    update({ phase: "error", message: "This run receipt is for a Site survey, not a drawdown site result. It opens on the Site survey.", other: { href: siteUrl(runAddress("survey", r)), text: "Open it on the Site survey" }, baseline: inputsKey() });
     return;
   }
   const problem = inputsProblem(saved.inputs);
@@ -156,6 +162,7 @@ function drawPanel() {
     panel = el("section", { id: PANEL_ID, class: "rt-open", "aria-labelledby": "rt-open-h" });
     const say = host.querySelector(":scope > .say");
     if (say) say.after(panel); else host.prepend(panel);
+    window.HubScrollBoxes.watch(panel);   // the comparison takes a Tab stop while it is too wide for the screen
   }
   if (panel.dataset.drawn === String(drawn)) return;
   panel.dataset.drawn = String(drawn);
@@ -211,14 +218,14 @@ function keyResults(saved) {
   if (!items.length) return null;
   return el("dl", { class: "rt-open__key", "aria-label": "Key saved results" }, items.map((key) => el("div", {},
     el("dt", { text: labelFor("results", [key], saved.labels) }),
-    el("dd", { text: formatValue(results[key], { mode: "rounded", key }) }))));
+    el("dd", { text: formatResult(results[key], { mode: "rounded", key }) }))));
 }
 
 /** A two-column table (item, saved value) of one part of the saved run, every value set as text. */
 function itemsTable(group, part, labels, title, mode) {
   const rows = flatten(part || {}).map(({ path, value }) => el("tr", {},
     el("th", { scope: "row", text: labelFor(group, path, labels) }),
-    el("td", { text: formatValue(value, { mode, key: path.join(".") }) })));
+    el("td", { text: formatResult(value, { mode, key: path.join(".") }) })));
   return el("table", { class: "rt-table" },
     el("caption", { text: title }),
     el("thead", {}, el("tr", {}, el("th", { scope: "col", text: "Item" }), el("th", { scope: "col", text: "Saved value" }))),

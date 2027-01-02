@@ -5,7 +5,7 @@ analysis-offline-tests: the Site survey's analysis tests and the offline-package
     python -m unittest discover -s offline/tests -t .
 
 The offline tests include the service worker's file lists and the check that
-the offline zip leaves out Plate 8 (offline/tests/, owned by the offline task).
+the offline zip leaves out Drawdown (offline/tests/, owned by the offline task).
 Both folders must have tests, and every test must pass or skip itself.
 
 One analysis test times a whole Site survey run with the wall clock

@@ -1,5 +1,5 @@
 // Puts one figure on a note page: its title, the drawing, its controls, a key and how to read it, with its number
-// ("Figure 1.") at the start of the caption, as on every figure of Plate 8.
+// ("Figure 1.") at the start of the caption, as on every figure of Drawdown.
 import { INK, WHITE, WATER, PALE, AREA } from "./draw.js";
 import { safe } from "../lib/format.js";
 import { rockSwatch } from "../lib/rocks.js";

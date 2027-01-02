@@ -96,10 +96,13 @@ export function pumpSymbol(x, y, s = 1) {
     + `<circle cx="${f1(x)}" cy="${f1(y)}" r="${(1.9 * s).toFixed(2)}" fill="${RED}"/>`;
 }
 
-/** The fill of a neighbor well's symbol: blue for the same aquifer, red past the reader's own number, paper for the rest. */
-export function wellFill(n, limit_ft) {
+/**
+ * The fill of a neighbor well's symbol: blue for the same aquifer, red past the reader's own number, paper for the rest.
+ * drop: the well's drop on the day shown, in feet; when the pump stops unless given.
+ */
+export function wellFill(n, limit_ft, drop = n.drop?.p50) {
   if (!n.drop) return PAPER_HI;
-  return n.drop.p50 > limit_ft ? RED : HYDRO;
+  return drop > limit_ft ? RED : HYDRO;
 }
 
 // Figures measure their words so labels can be set clear of each other. The fonts are the screen's own (css/site.css).
@@ -124,5 +127,5 @@ export function ticks(top, count = 4) {
   const step = niceCeil(top / count), out = []; for (let v = 0; v < top + step * 0.999; v += step) out.push(+v.toFixed(6)); return out;
 }
 
-/** A figure number and caption, in the plate's manner: "Figure 8.4. The ground ...". */
-export const caption = (n, text) => `<b>Figure 8.${n}.</b> ${text}`;
+/** A figure number and caption, counted fresh on each screen: "Figure 1. The ground ...". */
+export const caption = (n, text) => `<b>Figure ${n}.</b> ${text}`;

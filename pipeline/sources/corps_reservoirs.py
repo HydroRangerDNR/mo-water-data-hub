@@ -20,29 +20,33 @@ for the Corps lakes on the rivers that flow through or into Missouri,
     state, so the site shows it first.
 
 The lakes and the Corps' names for their data series are listed below in
-LAKES. Gavins Point is required; if any other lake's value is missing that
-night it is left empty (null) and the rest are still published.
+LAKES. Gavins Point is required. Any other lake that does not answer keeps its
+last values, with their date, for up to 10 days, and its place on the map
+(keep_last_values). A single value that is missing is left empty (null). If
+fewer than 70 percent of the lakes answer, nothing is saved.
 
 Two guards keep one bad night at the Corps from stopping the whole refresh:
   - A value outside the range a lake can really have (an outflow below zero
-    or of a million cfs or more, a lake level outside 200 to 2,000 feet) is
-    skipped, the same way as a value the Corps itself marks "rejected", and
-    the latest good value in the last 10 days is used instead. (In the
-    2026-12-23 nightly run the Corps sent a Norfork Lake outflow of about -1e39 cfs.)
+    or of a million cfs or more, a lake level outside 200 to 2,000 feet,
+    storage or a percent full of 0 or less) is skipped, the same way as a
+    value the Corps itself marks "rejected", and the latest good value in
+    the last 10 days is used instead. (In the
+    2026-12-23 run the Corps sent a Norfork Lake outflow of about -1e39 cfs.)
   - The downloads stop after TIME_BUDGET_SECONDS. Lakes not read by then
-    are left empty. (In the 2026-12-29 run the Corps' service timed out over and
-    over and the nightly job ran into GitHub's one-hour limit.)
+    did not answer. (In the 2026-12-29 run the Corps' service timed out over and
+    over and the data refresh ran into GitHub's one-hour limit.)
 
 No key or account is needed.
 """
 
+import json
 import time
 import urllib.parse
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from pipeline.common import write_json
-from pipeline.source_tools import add_data_date, fetch_json_polite, to_central_date
+from pipeline.common import DATA_DIR, write_json
+from pipeline.source_tools import add_data_date, central_today, fetch_json_polite, to_central_date
 
 SOURCE = {
     "name": "Corps of Engineers reservoir releases, lake levels and storage (CWMS Data API)",
@@ -53,7 +57,7 @@ SOURCE = {
 OUTPUT_FILE = "corps_reservoirs.json"
 CHECK_FILE = OUTPUT_FILE
 
-# Releases change daily; download every night.
+# Releases change daily; download every day.
 REFRESH_DAYS = 1
 
 CWMS = "https://cwms-data.usace.army.mil/cwms-data/"
@@ -71,11 +75,20 @@ ACRE_FEET_PER_CUBIC_METER = 1 / 1233.48183754752
 # (lowest allowed, highest allowed), the highest not included.
 OUTFLOW_RANGE_CFS = (0, 1_000_000)
 POOL_RANGE_FT = (200, 2000)
+# These lakes are never empty: storage of 0 is a failed sensor, and so is a
+# percent of 0 or less, which is what storage of 0 works out to. The upper
+# limits are far above anything these lakes can hold, floods included.
+STORAGE_RANGE_AF = (1, 100_000_000)
+PERCENT_RANGE = (0.01, 100_000)
 
 # Stop asking the Corps for more values after this many seconds, so a slow
-# or broken service cannot hold up the whole nightly job. A normal night
-# takes 30 to 65 seconds. Lakes not read in time are left empty.
+# or broken service cannot hold up the whole data refresh. A normal run
+# takes 30 to 65 seconds. Lakes not read in time keep their last values.
 TIME_BUDGET_SECONDS = 300
+
+# The run stops, and the last good file stays in place, if fewer than this
+# share of the lakes answer with a release.
+MIN_SHARE_REPORTING = 0.7
 
 
 def nwk_lake(name, code):
@@ -161,12 +174,19 @@ def build():
         time.sleep(0.2)  # a short pause between lakes, to be polite
     if time.monotonic() >= deadline:
         print(f"::warning title=Corps reservoirs::The Corps' data service was slow; downloads stopped "
-              f"after {TIME_BUDGET_SECONDS} seconds and lakes not read by then are left empty")
+              f"after {TIME_BUDGET_SECONDS} seconds and lakes not read by then keep their last values")
 
     gavins = next(item for item in items if item["mainstem"])
     if gavins["outflow_cfs"] is None:
         # Gavins Point's release is the one value the report must have.
         raise RuntimeError("No recent Gavins Point outflow from the Corps' data service")
+    # Counted before anything is kept from the last file: these lakes answered.
+    reporting = sum(item["outflow_cfs"] is not None for item in items)
+    if reporting < len(items) * MIN_SHARE_REPORTING:
+        raise RuntimeError(f"Only {reporting} of {len(items)} lakes sent a release. Nothing was saved.")
+    last_items = last_file_items()
+    for item in items:
+        keep_last_values(item, last_items.get(item["name"]), central_today())
 
     path = write_json(OUTPUT_FILE, items, SOURCE, record_count=len(items))
     dates = Counter(item["value_date"] for item in items if item["value_date"])
@@ -179,6 +199,33 @@ def build():
     print(f"Corps reservoirs: saved {len(items)} lakes to {path.name} (data date {data_date}); "
           f"{time.monotonic() - started:.0f} s")
     return {"file": OUTPUT_FILE, "records": len(items), **SOURCE}
+
+
+def last_file_items():
+    """{lake name: its record} from the last saved file; empty if there is none."""
+    try:
+        with open(DATA_DIR / OUTPUT_FILE, encoding="utf-8") as f:
+            return {item["name"]: item for item in json.load(f)["data"]}
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+def keep_last_values(item, last, today):
+    """
+    Fill a lake that sent neither a release nor a level from the last saved
+    file (last is its record there, or None): its values, with the day they
+    describe, unless that is over LOOK_BACK_DAYS ago. A lake that sent one of
+    them keeps nothing, because one date covers all its values. A dam does not
+    move, so a missing place is always filled.
+    """
+    if last is None:
+        return
+    if item["lat"] is None:
+        item.update(lat=last["lat"], lon=last["lon"])
+    oldest = (today - timedelta(days=LOOK_BACK_DAYS)).isoformat()
+    if item["value_date"] is None and (last["value_date"] or "") >= oldest:
+        item.update({field: last[field] for field in ("outflow_cfs", "pool_elev_ft", "storage_pct", "value_date")})
+        print(f"  {item['name']}: did not answer; its values of {last['value_date']} are kept")
 
 
 def read_lake(lake, deadline):
@@ -197,11 +244,11 @@ def read_lake(lake, deadline):
 
     storage_pct = None
     if lake["percent"] and in_time():
-        published = latest_value(lake["office"], lake["percent"])
+        published = latest_value(lake["office"], lake["percent"], allowed=PERCENT_RANGE)
         if published:
             storage_pct = published["value"]
     elif lake["storage"] and in_time():
-        storage = latest_value(lake["office"], lake["storage"])
+        storage = latest_value(lake["office"], lake["storage"], allowed=STORAGE_RANGE_AF)
         if storage and in_time():
             storage_pct = conservation_percent(lake, storage["value"])
     if storage_pct is not None:

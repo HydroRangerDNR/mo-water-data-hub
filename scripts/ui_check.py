@@ -23,7 +23,7 @@ The first-visit agreement box is accepted before checking unless
 
 Run from the top folder of the repository, for example:
     python3 scripts/ui_check.py "index.html#/overview" "drawdown/index.html" \\
-        --text "Plate 1" --shots /tmp/shots
+        --text "Drawdown" --shots /tmp/shots
 
 Exit status 0 means every check passed on every address and size.
 Needs Python Playwright with Chromium (installed on the build machine and

@@ -4,7 +4,7 @@ import { getFile } from "../store.js";
 import { feet, whole, mileWords, miles, directionWord, plural, safe, longDate } from "../lib/format.js";
 import { nearestWells, layDrop, timesWords, againstLowest, lowestYear, yearRows, isNorth, NEAR_MI } from "../../engine/normal.js";
 import { readCurve, curveOf } from "./block.js";
-import { twoAnswers } from "./findings.js";
+import { twoAnswers, noRange } from "./findings.js";
 import { leadOf } from "./lead.js";
 import { drawFigure, reachOf, shortDay, yearWords } from "./deeper-normal-figure.js";
 import { caption as numbered, notAvailable, colorsOf } from "./deeper-common.js";
@@ -20,7 +20,7 @@ const nameOf = (well) => safe(well.state && well.state !== "Missouri" ? `${well.
 const NO_DROP = { none: true, p10: 0, p50: 0, p90: 0, second: null };
 /** How far and which way a measured well stands from this place, as it reads in a sentence: "6 miles northwest". */
 const awayOf = (well) => `${mileWords(+well.dist_mi.toFixed(well.dist_mi < 1 ? 1 : 0) || 0.1)} ${directionWord(well.direction)}`;
-const PAGE = `<div class="n-say" aria-live="polite"></div><div class="n-pick" role="group" aria-label="Measured well to compare with"></div>
+const PAGE = `<div class="n-say" data-says aria-live="off"></div><div class="n-pick" role="group" aria-label="Measured well to compare with"></div>
   <figure class="n-figure" hidden><div class="n-draw"></div><div class="n-year"><button class="line" data-turn="-1">Earlier year</button><p></p><button class="line" data-turn="1">Later year</button></div>
   <figcaption></figcaption></figure><div class="n-facts"></div><div class="n-more"></div>`;
 
@@ -93,7 +93,7 @@ export function mount(el, { store }) {
     const had = document.activeElement?.closest?.(".years") && el.contains(document.activeElement);
     chart = drawFigure(draw, { well, months: file.months, rows, drop: measure }, { year, colors: colorsOf(el), say: (r) => { const w = yearWords(r, measure, shortDay); return safe(`${w.head}. ${w.text}`); }, onYear });
     showYear(year); if (had) draw.querySelector('[data-year][tabindex="0"]')?.focus();
-    const [one, two] = draw.clientWidth < 700 ? ["Top", "Below"] : ["Left", "Right"]; caption.innerHTML = `${captionStart(well, measure)} ${one}: the blue bar is a usual year, standing where the water usually goes. ${measure.none ? "The lowest on record hangs" : "The drop and the lowest on record hang"} from the well's usual level, the middle of its last five years. The upright ${measure.none ? "mark shows" : "marks show"} how far a quiet and a restless year go, each one year in ten${measure.none ? "" : leadOf(shown.result) ? ", and the range of the drop by the DNR county workbook's values" : ", and the likely range of the drop"}.${reachOf(well, measure).cut ? " The arrow means that range goes on below the picture." : ""} ${two}: every month since ${yearOf(well.first)}, on the same scale. Dark line: monthly average. Shading: the month's highest and lowest day. Years run October to September. Click a year to keep it; the picture never moves.`;
+    const [one, two] = draw.clientWidth < 700 ? ["Top", "Below"] : ["Left", "Right"], bare = measure.none || noRange(shown.result, measure); caption.innerHTML = `${captionStart(well, measure)} ${one}: the blue bar is a usual year, standing where the water usually goes. ${measure.none ? "The lowest on record hangs" : "The drop and the lowest on record hang"} from the well's usual level, the middle of its last five years. The upright ${bare ? "mark shows" : "marks show"} how far a quiet and a restless year go, each one year in ten${bare ? "" : leadOf(shown.result) ? ", and the range of the drop by the DNR county workbook's values" : ", and the likely range of the drop"}.${reachOf(well, measure).cut ? " The arrow means that range goes on below the picture." : ""} ${two}: every month since ${yearOf(well.first)}, on the same scale. Dark line: monthly average. Shading: the month's highest and lowest day. Years run October to September. Click a year to keep it; the picture never moves.`;
   }
   /** The first sentence of the caption: what the figure is, and where. */
   function captionStart(well, measure) {
@@ -101,7 +101,7 @@ export function mount(el, { store }) {
   }
   function showYear(year) {
     const r = shown.rows.find((q) => q.water_year === year), w = yearWords(r, shown.measure, shortDay); yearBar.querySelector("p").innerHTML = `<b>${w.head}.</b> ${w.text}`;
-    const i = shown.rows.indexOf(r); yearBar.querySelector('[data-turn="-1"]').disabled = i === 0; yearBar.querySelector('[data-turn="1"]').disabled = i === shown.rows.length - 1;
+    const i = shown.rows.indexOf(r); yearBar.querySelector('[data-turn="-1"]').setAttribute("aria-disabled", i === 0); yearBar.querySelector('[data-turn="1"]').setAttribute("aria-disabled", i === shown.rows.length - 1);          // not disabled: that would drop the keyboard
   }
   /** look = under the pointer or the keyboard; keep = clicked or stepped to; leave = back to the kept year. */
   function onYear(year, how) {

@@ -1,11 +1,11 @@
 // The pumping well itself: which aquifer it reaches, where it is open, and the resting water level. capacity.js says whether it can make the amount.
-import { GROUPS, LOOSE_GROUPS, groupOf } from "./names.js";
+import { GROUPS, LOOSE_GROUPS, groupOf, withCommas } from "./names.js";
 import { percentile } from "./ensemble.js";
 import { MAP_MISS_FT, SAND_LAYERS } from "./column.js";
 
 export const UNCONFINED_SAND = ["ALV", "SEL", "DRF"];
 const median = (list) => percentile(Float64Array.from(list).sort(), 0.5);
-const feet = (v) => Math.round(v).toLocaleString("en-US");
+const feet = (v) => withCommas(Math.round(v));
 
 /** Thickness of a whole aquifer group in the column, feet. */
 const thicknessOf = (column, group) => column.filter((l) => GROUPS[group].units.includes(l.code)).reduce((sum, l) => sum + l.bot_ft - l.top_ft, 0);

@@ -70,12 +70,12 @@ def page(title, head, body, scripts):
 
 def good_files():
     """Path -> text of the clean made-up repository."""
-    hub_nav = ('<nav aria-label="Hub sections"><a href="#/overview"><span class="hidden">Plate </span>1 Overview</a>'
-               '<a href="#/survey"><span class="hidden">Plate </span>7 Site survey</a>'
-               '<a href="drawdown/index.html"><span class="hidden">Plate </span>8 Drawdown <span>Draft</span></a>'
+    hub_nav = ('<nav aria-label="Hub sections"><a href="#/overview">Overview</a>'
+               '<a href="#/survey">Site survey</a>'
+               '<a href="drawdown/index.html">Drawdown <span>Draft</span></a>'
                '<a href="#/about">About</a></nav>')
-    spine = ('<nav class="plates"><a href="../index.html#/overview">1 Overview</a><a href="../index.html#/survey">7 Site survey</a>'
-             '<a href="#/" aria-current="page">8 Drawdown <span>Draft</span></a><a href="../index.html#/about">About</a></nav>')
+    spine = ('<nav class="plates"><a href="../index.html#/overview">Overview</a><a href="../index.html#/survey">Site survey</a>'
+             '<a href="#/" aria-current="page">Drawdown <span>Draft</span></a><a href="../index.html#/about">About</a></nav>')
     return {
         "README.md": "# Made-up hub\n\nDRAFT. A test copy.\n\nSee [how to run it](docs/HOW_TO_RUN.md#start-here) and [the top](#made-up-hub).\n",
         "docs/HOW_TO_RUN.md": "# How to run\n\n## Start here\n\nOpen `site/index.html`.\n",
@@ -108,7 +108,7 @@ def good_files():
             '<script src="../js/draft.js"></script>\n<script src="../js/agreement.js"></script>\n<script type="module" src="packet.js"></script>'),
         "site/packet/packet.js": "const sentence = globalThis.HubDraft.DRAWDOWN;\nexport default sentence;\n",
         "site/drawdown/index.html": page(
-            "Plate 8", '<link rel="stylesheet" href="../css/agreement.css">', f'{spine}\n<p class="draft" id="draft"></p>',
+            "Drawdown (draft)", '<link rel="stylesheet" href="../css/agreement.css">', f'{spine}\n<p class="draft" id="draft"></p>',
             '<script src="../js/draft.js"></script>\n<script src="../js/agreement.js"></script>\n<script type="module" src="js/main.js"></script>'),
         "site/drawdown/methods.html": page(
             "Methods", '<link rel="stylesheet" href="../css/agreement.css">', f"<p>{DRAWDOWN}</p>",

@@ -1,8 +1,7 @@
 """
 Checks on the karst files: springs and sinkholes (grid squares in
 site/data/karst/) and losing streams (losing_streams.geojson). If any check
-fails, the nightly job turns red and the new data is not saved, so the
-website keeps the last good copy.
+fails, this source keeps its last good files.
 
 Checks:
   counts - a sensible number of springs, sinkholes and stream segments
@@ -106,7 +105,7 @@ class TestKarst(unittest.TestCase):
         self.assertEqual(on_disk, set(self.index["cells"]))
 
     def test_dates(self):
-        # Refreshed every 90 days, plus 2 days of slack for a missed night.
+        # Refreshed every 90 days, plus 2 days of slack for a missed run.
         limit = karst.REFRESH_DAYS + 2
         for document in (self.index, self.streams):
             self.assertLessEqual(age_days(document), limit)

@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 
 KIND = "mo-water-data-hub-survey"
 VERSION = 1
-ENGINE_VERSION = "2.0.0 (2026-12-22)"
+ENGINE_VERSION = "2.2.0 (2027-01-01)"
 
 
 def _rounded(value, places=2):
@@ -47,6 +47,10 @@ def summary_of(result):
     facts["flow.gage"] = flow.get("gage_id")
     facts["flow.today_cfs"] = flow.get("today_cfs")
     facts["flow.today_date"] = flow.get("today_date")
+    low = result.get("low_flow") or {}
+    facts["low_flow.cfs"] = float(f"{low['cfs']:.3g}") if low.get("cfs") is not None else None
+    facts["low_flow.source"] = low.get("source") or low.get("reason")
+    facts["low_flow.date"] = low.get("date")
     profile = graphics.get("profile") or {}
     facts["river.name"] = profile.get("river_name")
     facts["river.records_on_trace"] = len([i for i in profile.get("items", []) if i.get("kind") != "site"]) \
@@ -63,7 +67,8 @@ def summary_of(result):
         facts["drawdown.nearest_high_ft"] = section.get("high_ft")
     for card in graphics.get("evidence") or []:
         if card["cite"] == ".12":
-            facts["declarations.facts"] = " ".join(f["text"] for f in card["facts"])
+            # (A fixed fact says what the subsection is about; it never changes, so it is not a finding.)
+            facts["declarations.facts"] = " ".join(f["text"] for f in card["facts"] if not f.get("fixed"))
     headline = result.get("headline") or []
     facts["drought.site"] = next((line for line in headline if line.startswith("Drought category")), None)
     return facts

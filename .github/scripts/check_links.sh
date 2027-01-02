@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check the links in README.md, docs/*.md and every published web page in
-# site/: the hub (site/index.html) and its report (site/report.html), Plate 8
+# site/: the hub (site/index.html) and its report (site/report.html), Drawdown
 # (site/drawdown/index.html), the methods page (site/drawdown/methods.html)
 # and the review packet (site/packet/packet.html).
 #
@@ -40,7 +40,7 @@ echo "Step 0: the pages to check."
 inputs="$(lychee --config "$config" --dump-inputs "${pages[@]}" | sed "s#^${repo}/##")"
 echo "$inputs"
 for page in "${must_check[@]}"; do
-  if ! printf '%s\n' "$inputs" | grep -Fxq "$page"; then
+  if ! grep -Fxq "$page" <<< "$inputs"; then
     echo "$page is not among the pages lychee reads. Check the patterns above and exclude_path in $config."
     exit 1
   fi

@@ -12,15 +12,23 @@
     evidenceBoard(cards)    the statute's conditions, quoted, with the facts
                             the survey holds for each and one link to the
                             section that holds them (no ratings)
+    stateInset(outline, points, bandMiles)
+                            a small outline of Missouri with the 30-mile band
+                            inside it and the points as dots
 
-  The survey's drawdown section (Plate 7, section 7.4) is drawn by the
-  drawdown engine shared with Plate 8 (js/survey-drawdown.js), not here:
-  the Python drawdown screening and its three pictures were retired from
-  the survey (DEC-86); analysis/drawdown.py and its tests stay.
+  HubGraphics.words writes the numbers of the survey's sentences on the page,
+  the same way analysis/words.py does (tests/ui/test_v12_survey.py checks both).
 
-  Each picture is one of Plate 7's numbered figures: its caption starts
-  with an empty "Figure 7.N." mark (class at-caption__no) that js/render.js
-  and the atlas helpers (HubAtlas.renumber) fill in reading order.
+  The survey's drawdown section is drawn by the drawdown engine
+  (js/survey-drawdown.js), not here: the Python drawdown screening and its
+  three pictures were retired from the survey (DEC-86); analysis/drawdown.py
+  and its tests stay.
+
+  Each picture is one of the report's numbered figures: its caption starts
+  with an empty "Figure N." mark (class at-caption__no) that numberFigures
+  (js/render.js) fills in reading order, then the picture's title, then a
+  plain sentence saying what it shows here. Its tables follow it; the page
+  moves them to Appendix B (js/render.js).
 
   The rules every picture follows (WCAG 2.2 AA and the project's rules):
   - Each picture is a <figure>. Its <figcaption> says what is shown, the
@@ -84,11 +92,24 @@
     return v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: a < 10 ? 2 : 1 }).replace(/^-/, "−");
   }
 
-  /* Flow in cubic feet per second: whole numbers from 100 up, else decimals. */
+  /* Flow in cubic feet per second: whole numbers from 100 up, else decimals (2 figures under 1, so 0.0024 never reads as 0). */
   function fmtCfs(v) {
     if (!isNum(v)) return NOT_AVAILABLE_TEXT;
     if (v === 0) return "0";   // a dry day reads "0", not "0.00"
+    if (v > 0 && v < 1) return sig(v, 2, true);
     return fmt(v, v >= 100 ? 0 : v >= 10 ? 1 : 2);
+  }
+
+  /*
+    A number on an axis, with as many decimals as the step between the axis's
+    lines needs (0.2, 0.4, 0.6; 2.5, 5.0, 7.5), so no two lines read the same
+    and only zero reads "0". On a logarithmic axis a line's own value is its step.
+  */
+  function axisText(v, step) {
+    if (v === 0) return "0";
+    let digits = 0;
+    while (digits < 6 && Math.abs(step * 10 ** digits - Math.round(step * 10 ** digits)) > 1e-6 * step * 10 ** digits) digits += 1;
+    return fmt(v, digits);
   }
 
   /* A YYYY-MM-DD date as "Dec 21, 2026" (format.js does this for the whole
@@ -124,6 +145,53 @@
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
   }
+
+  /*
+    The survey's number words, the same as analysis/words.py: a sentence
+    gives 2 figures ("33 billion gallons a day"), a table 3. A small real
+    value never reads as 0.
+  */
+  const GALLONS_PER_CFS_DAY = 646317;
+  /* v to this many significant figures, with commas: 11310 gives "11,000". keepZeros keeps "19.0". */
+  function sig(v, figures, keepZeros = false) {
+    if (!isNum(v)) return NOT_AVAILABLE_TEXT;
+    if (v === 0) return "0";
+    const size = Math.floor(Math.log10(Math.abs(v)));
+    const rounded = Number(v.toPrecision(figures));
+    const places = Math.max(0, figures - 1 - Math.floor(Math.log10(Math.abs(rounded))));
+    return rounded.toLocaleString("en-US", { minimumFractionDigits: keepZeros ? places : 0, maximumFractionDigits: Math.max(places, figures - 1 - size, 0) }).replace(/^-/, "−");
+  }
+  const words = Object.freeze({
+    /* A flow for a sentence: 3 figures from 100 up, 2 below. */
+    cfs: (v) => sig(v, isNum(v) && Math.abs(v) >= 100 ? 3 : 2),
+    /* A flow in gallons a day: "33 billion", "57 million", "23,000". */
+    gallons(flow, figures = 2) {
+      if (!isNum(flow)) return NOT_AVAILABLE_TEXT;
+      const amount = Number((flow * GALLONS_PER_CFS_DAY).toPrecision(figures));
+      for (const [size, word] of [[1e9, " billion"], [1e6, " million"]]) if (Math.abs(amount) >= size) return sig(amount / size, figures, figures > 2) + word;
+      return sig(amount, figures);
+    },
+    /* How many times the amount a flow is: "about 11,000 times". */
+    times: (flow, amount) => `about ${sig(flow / amount, 2)} times`,
+    /* The amount as a share of a flow: "1 part in 33,000", "1.8%", "44 times the flow". */
+    share(amount, flow) {
+      if (!isNum(amount) || !isNum(flow)) return NOT_AVAILABLE_TEXT;
+      if (flow < 0) return "not compared: the flow is below zero";
+      if (amount === 0) return "0%";
+      if (flow === 0) return "more than all of it";
+      const part = amount / flow;
+      if (part >= 0.995) return `${sig(part, 2)} times the flow`;
+      return part >= 0.01 ? `${sig(100 * part, 2, true)}%` : `1 part in ${sig(1 / part, 2)}`;
+    },
+    /* A measured distance with its unit: "0.1 mile", "85.1 miles" (analysis/words.py miles). */
+    miles(v) {
+      if (!isNum(v)) return NOT_AVAILABLE_TEXT;
+      if (v > 0 && v < 0.05) return "under 0.1 mile";
+      return `${fmt(v, 1)} mile${v > 0 && v < 1.05 ? "" : "s"}`;
+    },
+    /* A count with its noun: "1 well", "22 wells". */
+    count: (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`,
+  });
 
   /* A short unique id for each figure, so ids never repeat on a page. */
   let idCount = 0;
@@ -233,6 +301,9 @@
       `<text class="hg-${style} hg-lbl" ${at}>${esc(text)}</text>`;
   }
 
+  /* An axis label's own value, kept in the drawing so a test can check the words against it. */
+  const axisValue = (v) => ` data-axis-value="${Number(v.toPrecision(6))}"`;
+
   /* Several lines set one under the other, each with its halo. */
   function labelBlock(lines, anchor, x, y, ground, step = 15) {
     return lines.map(([style, text], i) => label(x, y + i * step, text, style, anchor, ground)).join("");
@@ -280,14 +351,6 @@
             if (segmentHitsBox(L.points[i - 1], L.points[i], r)) { n += 1; break; }
           }
         }
-        const grown = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
-        for (const o of boxes) if (boxesOverlap(grown, o)) n += 1;
-        if (frame && (b[0] < frame[0] || b[1] < frame[1] || b[2] > frame[2] || b[3] > frame[3])) n += 100;
-        return n;
-      },
-      /* Like hits, but counting only boxes and the frame (lines may pass under a label's halo). */
-      boxHits(b, pad = 2) {
-        let n = 0;
         const grown = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
         for (const o of boxes) if (boxesOverlap(grown, o)) n += 1;
         if (frame && (b[0] < frame[0] || b[1] < frame[1] || b[2] > frame[2] || b[3] > frame[3])) n += 100;
@@ -392,17 +455,15 @@
     document.fonts.addEventListener?.("loadingdone", () => { widthCache.clear(); redrawAll(); });
   }
 
-  /* The caption: title, what is shown with its date (serif italic, the
-     date in navy), then the source. It is the figure's first child. */
-  function caption(id, title, what, asOf, source) {
+  /* The caption: the figure's number and title, a sentence saying what it
+     shows here, the date of its data (navy), then the source. It is the
+     figure's first child. */
+  function caption(id, title, lead, asOf, source) {
     const cap = el("figcaption", { id: `${id}-cap`, class: "hg-cap at-caption" });
-    // "Figure 7.N." is written in later, once the figure is on the page.
+    // "Figure N." is written in later, once the figure is on the page.
     cap.append(el("span", { class: "hg-cap__title" }, [el("b", { class: "at-caption__no hg-cap__no" }), title]));
-    const line = el("span", { class: "hg-cap__what" }, [what]);
-    if (asOf) {
-      line.append(document.createTextNode(", "));
-      line.append(el("time", { datetime: asOf, text: dayLong(asOf) }));
-    }
+    const line = el("span", { class: "hg-cap__what" }, [lead]);
+    if (asOf) line.append(" Data of ", el("time", { datetime: asOf, text: dayLong(asOf) }), ".");
     cap.append(line);
     cap.append(el("span", { class: "hg-cap__source", text: `Source: ${source || NOT_AVAILABLE_TEXT}.` }));
     return cap;
@@ -419,8 +480,7 @@
     const block = el("div", { class: `hg-block hg-block--${o.kind}` });
     const fig = el("figure", { class: `hg-figure hg-figure--${o.kind}`, id });
     block.append(fig);
-    fig.append(caption(id, o.title, o.what, o.asOf, o.source));
-    if (o.screening) fig.append(el("p", { class: "hg-screening", text: o.screening }));
+    fig.append(caption(id, o.title, o.lead, o.asOf, o.source));
     const plot = el("div", { class: "hg-plot" });
     fig.append(plot);
     const summaryId = `${id}-sum`;
@@ -440,7 +500,10 @@
     live.add(state);
     if (resizer) resizer.observe(plot);
     if (o.key) fig.append(o.key);
-    fig.append(el("p", { class: "hg-summary", id: summaryId, text: o.summary }));
+    // The drawing in a paragraph, for screen readers: the caption, the key and the table tell everyone else.
+    fig.append(el("p", { class: "hg-summary visually-hidden", id: summaryId, text: o.summary }));
+    // What a reader needs to read the drawing right stays with it; the other notes follow the tables.
+    if (o.readNote) fig.append(el("p", { class: "hg-note hg-note--read", text: o.readNote }));
     for (const t of o.tables || []) if (t) block.append(t);
     if (o.note) block.append(el("p", { class: "hg-note", text: o.note }));
     return block;
@@ -552,7 +615,7 @@
 
   // ---- 6. The border ruler ------------------------------------------------------------
 
-  const ROLE_NAMES = { withdrawal: "Withdrawal point", end_use: "End use, as entered" };
+  const ROLE_NAMES = { withdrawal: "Withdrawal point", end_use: "Place of use" };
 
   /*
     borderRuler(block): one ruler of distance from Missouri's state line.
@@ -568,6 +631,9 @@
     const band = isNum(block.band_miles) ? block.band_miles : 30;
     const points = block.points.map((p) => ({ ...p, signed: isNum(p.miles_to_line) ? (p.inside_missouri ? -p.miles_to_line : p.miles_to_line) : null }));
     const drawn = points.filter((p) => p.signed !== null);
+    // "This point" when only one withdrawal was entered; else the point's own label.
+    const alone = points.filter((p) => p.role !== "end_use").length === 1;
+    const pointName = (p) => (p.role === "end_use" ? ROLE_NAMES.end_use : alone ? "This point" : p.label || ROLE_NAMES[p.role] || "Point");
 
     // One line of words for each point, used in the picture and the summary:
     // which side of the line it is on and how far ("6.72 mi inside Missouri").
@@ -638,11 +704,11 @@
         };
         const order = inside ? ["end", "start", "middle"] : ["start", "end", "middle"];
         const c = countyText(p);
-        const words = [["strong", p.label || ROLE_NAMES[p.role] || "Point"], ["note", sideText(p)]];
-        if (c) words.push(["note", c]);
-        if (p.near_threshold) words.push(["note", `within 1 mi of the ${fmt(band)}-mile line`]);
+        const said = [["strong", pointName(p)], ["note", sideText(p)]];
+        if (c) said.push(["note", c]);
+        if (p.near_threshold) said.push(["note", `within 1 mi of the ${fmt(band)}-mile line`]);
         // The lines of the label wrapped to a width, each line in its style.
-        const linesAt = (width) => words.flatMap(([style, text]) => wrap(text, style, width).map((t) => [style, t]));
+        const linesAt = (width) => said.flatMap(([style, text]) => wrap(text, style, width).map((t) => [style, t]));
         const options = order.map((anchor) => {
           const width = Math.max(40, Math.min(narrow ? 170 : 270, room[anchor]));
           const x = anchor === "end" ? Math.min(mx + 6, right) : anchor === "start" ? Math.max(mx - 6, left) : mx;
@@ -694,15 +760,17 @@
       s += `<path d="M${xb0.toFixed(1)} ${bandTop}V${axisY}M${xb1.toFixed(1)} ${bandTop}V${axisY}" stroke="${C.navy}" stroke-width="1" stroke-dasharray="5 4" fill="none"/>`;
       // Missouri's state line, from the top of the drawing to the ruler, and the two sides named at the top.
       s += `<line x1="${xLine.toFixed(1)}" y1="22" x2="${xLine.toFixed(1)}" y2="${axisY}" stroke="${C.navy}" stroke-width="2.5"/>`;
-      s += label(xLine - 8, 14, "Inside Missouri", "label", "end", "#fff");
-      s += label(xLine + 8, 14, "Outside Missouri", "label", "start", "#fff");
+      // (The short form where the full words would run past the drawing's edge.)
+      const sideName = (words, room) => (textWidth(words, "label") <= room ? words : words.split(" ")[0]);
+      s += label(xLine - 8, 14, sideName("Inside Missouri", xLine - 10), "label", "end", "#fff");
+      s += label(xLine + 8, 14, sideName("Outside Missouri", W - xLine - 10), "label", "start", "#fff");
       // The ruler: ticks every 10 miles in the true-scale part (20 when crowded).
       s += `<line class="hg-axis" x1="${padL}" y1="${axisY}" x2="${W - padR}" y2="${axisY}" stroke="${C.inkSoft}" stroke-width="1"/>`;
       const stepMi = perMile * 10 >= 34 ? 10 : perMile * 20 >= 34 ? 20 : 50;
       for (let d = -Math.floor(L.core / stepMi) * stepMi; d <= R.core + 1e-9; d += stepMi) {
         const x = X(d);
         s += `<line x1="${x.toFixed(1)}" y1="${axisY}" x2="${x.toFixed(1)}" y2="${axisY + 5}" stroke="${C.inkSoft}" stroke-width="1"/>`;
-        s += label(x, axisY + 18, d === 0 ? "0" : fmt(Math.abs(d)), "tick", "middle", "#fff");
+        s += label(x, axisY + 18, d === 0 ? "0" : fmt(Math.abs(d)), "tick", "middle", "#fff", axisValue(Math.abs(d)));
       }
       // Break marks where a side is squeezed.
       const breakMark = (x) => `<path d="M${(x - 5).toFixed(1)} ${axisY + 5}l4 -10M${(x + 1).toFixed(1)} ${axisY + 5}l4 -10" stroke="${C.inkSoft}" stroke-width="1.2" fill="none"/>` +
@@ -729,7 +797,7 @@
 
     // The table: every number on the ruler, and the points' coordinates.
     const rows = points.map((p) => ({ cells: [
-      p.label || ROLE_NAMES[p.role] || "Point",
+      pointName(p),
       ROLE_NAMES[p.role] || p.role || NOT_AVAILABLE_TEXT,
       p.signed === null ? NOT_AVAILABLE_TEXT : p.inside_missouri ? "Inside" : "Outside",
       fmtMi(p.miles_to_line),
@@ -747,52 +815,66 @@
       ["Point", "Role", "Side of the state line", "Miles to the line", `Within ${fmt(band)} mi`, `Within 1 mi of the ${fmt(band)}-mi mark`, "County", "Miles to the nearest county line", "Within 0.25 mi of a county line", "Latitude, longitude"],
       rows, { numeric: [3, 7] });
     const summary = `A ruler of distance from Missouri's state line, inside Missouri to the left and outside to the right, with a band ${fmt(band)} miles wide on each side of the line. ` +
-      points.map((p) => `${p.label || ROLE_NAMES[p.role]}: ${sideText(p)}${countyText(p) ? `, ${countyText(p)}` : ""}.`).join(" ");
+      points.map((p) => `${pointName(p)}: ${sideText(p)}${countyText(p) ? `, ${countyText(p)}` : ""}.`).join(" ");
     const C0 = palette();
     const kid = nextId("hgk");
     const key = keyList([
       [keySwatch(symbol("site", 11, 8, 14, C0)), "Withdrawal point"],
-      [keySwatch(symbol("end_use", 11, 8, 14, C0)), "End use, as entered"],
+      ...(points.some((p) => p.role === "end_use") ? [[keySwatch(symbol("end_use", 11, 8, 14, C0)), ROLE_NAMES.end_use]] : []),
       [keySwatch(`<line x1="11" y1="1" x2="11" y2="15" stroke="${C0.navy}" stroke-width="2.5"/>`), "Missouri's state line"],
       [keySwatch(`<defs><pattern id="${kid}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="${C0.navy}" stroke-width="1.2" stroke-opacity="0.4"/></pattern></defs><rect x="2" y="2" width="18" height="12" fill="url(#${kid})" stroke="${C0.navy}" stroke-dasharray="3 2"/>`), `${fmt(band)} miles each side of the line`],
     ], "Key to the ruler");
-    return figure({ kind: "border", title, what: "Withdrawal and end use measured to Missouri's state line", asOf: block.as_of, source: block.source, summary, note: block.note, key, tables: [t], draw });
+    const main = points[0];
+    const lead = `${pointName(main)} is ${main.signed === null ? `at a distance ${NOT_AVAILABLE_TEXT}` : `${words.miles(main.miles_to_line)} ${main.inside_missouri ? "inside" : "outside"} the state line`}. ` +
+      `The band runs ${fmt(band)} miles each side.`;
+    return figure({ kind: "border", title, lead, asOf: block.as_of, source: block.source, summary, note: block.note, key, tables: [t], draw });
   }
 
   // ---- 7. The river profile --------------------------------------------------------------
 
-  const KIND_NAMES = { site: "Site", gage: "Streamgage", dam: "Dam", power_plant: "Power plant", lake: "Lake", confluence: "River joins" };
+  const KIND_NAMES = { site: "This point", gage: "Streamgage", dam: "Dam", power_plant: "Power plant", lake: "Lake", confluence: "Bigger river" };
   const TOP_KINDS = new Set(["site", "gage", "lake"]);
 
   /*
     riverProfile(block): the river as a straight strip, upstream at left and
-    downstream at right, the site at river mile 0. Streamgages and lakes sit
-    above the river, power plants, dams and joining rivers below, each on a
+    downstream at right, the site at river mile 0. Where it runs into a bigger
+    river (block.joins) that river comes in from below and the strip turns
+    into it: a wider band, with the bigger river's name. The strip's own name
+    stands only on the stretch that has it. A stream that begins within the
+    trace is drawn from there. Streamgages and lakes sit
+    above the river, power plants, dams and the bigger river's name below, each on a
     short vertical stem at its river mile, with its name and detail on a
     vertical leader, read outward from the site. Features of one kind closer
     than a symbol's width share one symbol and one label ("2 dams", "29.0
     and 29.1 mi downstream"); a feature of another kind that close sits one
     step farther from the river. A label that finds no clear spot shows its
-    number from the table instead.
+    number from the table instead, and a feature with no room for that either
+    is named, with its river miles, on a line under the ruler.
+    block.away_mi: the point is that far from the stream (null when it is beside
+    it), so the strip marks the place on the stream nearest to it.
   */
   function riverProfile(block) {
     const title = "Along the river";
     if (!block || !Array.isArray(block.items)) return notAvailable(title, block && block.note, "profile");
     const up = isNum(block.upstream_mi) ? block.upstream_mi : 30;
     const down = isNum(block.downstream_mi) ? block.downstream_mi : 30;
-    const items = block.items.filter((it) => isNum(it.river_mi)).slice().sort((a, b) => a.river_mi - b.river_mi);
+    const joins = (block.joins || []).filter((j) => isNum(j.river_mi) && j.river_mi <= down).map((j) => ({ ...j, kind: "confluence" }));
+    const items = [...block.items.filter((it) => isNum(it.river_mi)), ...joins].sort((a, b) => a.river_mi - b.river_mi);
     items.forEach((it, i) => { it.__no = i + 1; });
-    const river = block.river_name || "River";
+    const river = block.river_name || "Traced stream", riverInText = block.river_name || "traced stream";
     const siteItem = items.find((it) => it.kind === "site");
-    const amountText = isNum(block.amount_cfs) ? `Amount ${fmtCfs(block.amount_cfs)} cfs` : null;
+    const amountText = isNum(block.amount_cfs) ? `This amount: ${fmtCfs(block.amount_cfs)} cfs` : null;
+    const far = isNum(block.away_mi), siteName = far ? "Nearest place to this point" : KIND_NAMES.site;
 
     /* Draw the river strip at a given width (W pixels). */
     function draw(W, id) {
       const C = palette();
       const narrow = W < NARROW;
       const padL = 16, padR = 26;
-      // Where a river mile sits across the strip (upstream at left).
+      // Where a river mile sits across the strip (upstream at left), and where the traced line begins.
       const X = (mi) => padL + (mi + up) / (up + down) * (W - padL - padR);
+      const xTop = X(-Math.min(up, isNum(block.upstream_traced_mi) ? block.upstream_traced_mi : up));
+      const xJoin = joins.length ? X(joins[0].river_mi) : null;
       const RY = 0, SYM = 16, symOff = 21, tierStep = SYM + 6;
 
       // 1. Marks. Features of the same kind closer than one symbol's width
@@ -828,7 +910,7 @@
       const PLURAL_NAMES = { gage: "streamgages", dam: "dams", power_plant: "power plants", lake: "lakes" };
       const maxW = narrow ? 150 : 230;
       const wordsOf = (m) => {
-        if (m.site) return { name: "Site, river mile 0", detail: amountText || m.it.detail, style: "strong" };
+        if (m.site) return { name: `${siteName}, river mile 0`, detail: amountText || m.it.detail, style: "strong" };
         const n = m.g.items.length;
         if (n > 1) {
           const miles = m.g.items.map((it) => fmt(Math.abs(it.river_mi), 1));
@@ -841,7 +923,8 @@
       /* What is drawn before any label: the river, the stems, the symbols, the joining rivers. */
       const basePlacer = () => {
         const pl = makePlacer([2, -2000, W - 2, 2000]);
-        pl.line([[X(-up), RY], [X(down) + 10, RY]], 5);
+        pl.line([[xTop, RY], [X(down) + 10, RY]], 5);
+        if (xJoin !== null) pl.line([[xJoin, RY], [X(down) + 10, RY]], 8);   // the bigger river is drawn wider
         for (const m of marks) {
           if (m.site) { pl.box([m.x - 9, m.y - 9, m.x + 9, m.y + 9]); continue; }
           if (m.kind === "confluence") { pl.line([[m.x, RY + 26], [m.x + 18, RY + 3]], 1.5); continue; }
@@ -897,7 +980,7 @@
           // The full label, then the name alone, then (last resort) the item's number from the table.
           const tries = [full, [[style, name]], [["strong", String(m.it.__no)]]];
           const outward = m.site ? ["start", "end", "middle"] : m.it.river_mi < 0 ? ["end", "middle", "start"] : ["start", "middle", "end"];
-          const edge = m.site ? 10 : m.kind === "confluence" ? 3 : SYM / 2 + 3;
+          const edge = m.site ? 12 : m.kind === "confluence" ? 3 : SYM / 2 + 3;
           // For each try, the best spot and whether it would stand in the
           // way of a mark not yet labelled. The first try with a spot that
           // blocks nothing wins (a long label gives way to a shorter one
@@ -949,18 +1032,23 @@
       const minY = Math.min(RY - 40, ...placed.map((p) => p.box[1]), ...marks.map((m) => m.y - SYM));
       const maxY = Math.max(RY + 40, ...placed.map((p) => p.box[3]), ...marks.map((m) => m.y + SYM));
       const ty = -minY + 10;
-      const axisY = maxY + 28;
-      const H = axisY - minY + 10 + 46;
+      const axisY = maxY + (printing ? 18 : 28);
+      const unnamed = marks.filter((m) => !m.site && !placed.some((p) => p.m === m)).flatMap((m) => m.g.items).sort((a, b) => a.river_mi - b.river_mi)
+        .map((it) => `${it.label || "no name given"} (${KIND_NAMES[it.kind].toLowerCase()}), ${fmt(Math.abs(it.river_mi), 1)} miles ${it.river_mi < 0 ? "upstream" : "downstream"}`);
+      const under = unnamed.length ? wrap(`Also on the strip, with no room for a name: ${unnamed.join("; ")}.`, "note", W - padL - padR) : [];
+      const H = axisY - minY + 10 + 46 + (under.length ? 6 + under.length * step : 0);
       let s = `<g transform="translate(0 ${ty.toFixed(1)})">`;
-      // The site's line: dotted red from the river down to "site" on the ruler, broken around labels.
+      // The site's line: dotted red from the river down to "here" on the ruler, broken around labels.
       s += brokenVLine(X(0), RY + 10, axisY, placed.map((p) => p.box).concat(marks.filter((m) => !m.site && m.kind !== "confluence").map((m) => [m.x - SYM / 2, m.y - SYM / 2, m.x + SYM / 2, m.y + SYM / 2])),
         `stroke="${C.red}" stroke-width="1" stroke-dasharray="2 3"`);
       // The river: solid blue upstream, dashed navy downstream (as on the survey map), arrow for the flow.
-      s += `<rect x="${X(-up).toFixed(1)}" y="${RY - 4}" width="${(X(down) - X(-up)).toFixed(1)}" height="8" fill="${C.waterFill}"/>`;
-      s += `<line x1="${X(-up).toFixed(1)}" y1="${RY}" x2="${X(0).toFixed(1)}" y2="${RY}" stroke="${C.blue}" stroke-width="2.5"/>`;
+      const own = (xJoin === null ? X(down) : xJoin) - xTop;
+      s += `<rect x="${xTop.toFixed(1)}" y="${RY - 4}" width="${own.toFixed(1)}" height="8" fill="${C.waterFill}"/>`;
+      if (xJoin !== null) s += `<rect x="${xJoin.toFixed(1)}" y="${RY - 7}" width="${(X(down) - xJoin).toFixed(1)}" height="14" fill="${C.waterFill}"/>`;
+      s += `<line x1="${xTop.toFixed(1)}" y1="${RY}" x2="${X(0).toFixed(1)}" y2="${RY}" stroke="${C.blue}" stroke-width="2.5"/>`;
       s += `<line x1="${X(0).toFixed(1)}" y1="${RY}" x2="${X(down).toFixed(1)}" y2="${RY}" stroke="${C.navy}" stroke-width="2.5" stroke-dasharray="6 3"/>`;
       s += `<path d="${arrowHead(X(down) + 1, RY)}" fill="${C.navy}"/>`;
-      // Joining rivers.
+      // The bigger river, coming in from below.
       for (const m of marks) if (m.kind === "confluence") s += `<path d="M${m.x.toFixed(1)} ${RY + 26}L${(m.x + 18).toFixed(1)} ${RY + 3}" stroke="${C.water}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
       // Stems from the river to each symbol, then leaders, symbols and labels.
       for (const m of marks) {
@@ -970,10 +1058,14 @@
       for (const p of placed) if (Math.abs(p.lead[1][1] - p.lead[0][1]) > 2) s += `<line x1="${p.lead[0][0].toFixed(1)}" y1="${p.lead[0][1].toFixed(1)}" x2="${p.lead[1][0].toFixed(1)}" y2="${p.lead[1][1].toFixed(1)}" stroke="${C.navy}" stroke-width="1"/>`;
       for (const m of marks) if (m.kind !== "confluence") s += symbol(m.site ? "site" : m.kind, m.x, m.y, m.site ? 18 : SYM, C);
       for (const p of placed) s += labelBlock(p.lines, p.anchor, p.x, p.y, "#fff", step);
-      // The river's name, below the river near the upstream end, where it is clear.
-      for (let x = X(-up) + 2; x < X(down) - 60; x += 12) {
-        const bx = textBox(river, "water", "start", x, RY + 22);
-        if (placer.hits(bx, 4) === 0) { s += label(x, RY + 22, river, "water", "start", "#fff"); placer.box(bx); break; }
+      // The river's name: below its own stretch near the upstream end, where it is clear; before the line begins when it is short.
+      const nameEnd = (xJoin === null ? X(down) : xJoin) - textWidth(river, "water");
+      const spots = [];
+      for (let x = xTop + 2; x < nameEnd; x += 12) spots.push([x, RY + 22, "start"]);
+      spots.push([Math.min(xTop, X(0) - 9) - 10, RY + 4, "end"]);
+      for (const [x, y, anchor] of spots) {
+        const bx = textBox(river, "water", anchor, x, y);
+        if (bx[0] >= 2 && placer.hits(bx, 4) === 0) { s += label(x, y, river, "water", anchor, "#fff"); placer.box(bx); break; }
       }
       // Ruler in river miles.
       s += `<line x1="${X(-up).toFixed(1)}" y1="${axisY}" x2="${X(down).toFixed(1)}" y2="${axisY}" stroke="${C.inkSoft}" stroke-width="1"/>`;
@@ -982,7 +1074,7 @@
       for (let mi = -Math.floor(up / lstep) * lstep; mi <= down + 1e-9; mi += lstep) {
         const x = X(mi);
         s += `<line x1="${x.toFixed(1)}" y1="${axisY}" x2="${x.toFixed(1)}" y2="${axisY + 5}" stroke="${C.inkSoft}" stroke-width="1"/>`;
-        s += label(x, axisY + 18, mi === 0 ? "site" : fmt(Math.abs(mi)), "tick", "middle", "#fff");
+        s += label(x, axisY + 18, mi === 0 ? (far ? "0" : "here") : fmt(Math.abs(mi)), "tick", "middle", "#fff", mi === 0 ? "" : axisValue(Math.abs(mi)));
       }
       if (narrow) {
         s += label(X(-up), axisY + 36, "Upstream", "tick", "start", "#fff");
@@ -991,39 +1083,42 @@
         s += label(X(-up), axisY + 34, "River miles upstream", "tick", "start", "#fff");
         s += label(X(down), axisY + 34, "River miles downstream", "tick", "end", "#fff");
       }
+      s += labelBlock(under.map((line) => ["note", line]), "start", padL, axisY + 58, "#fff", step);
       s += `</g>`;
       return { svg: s, height: H };
     }
 
     // Table: every item along the river, in order, with its number.
-    const where = (mi) => (mi === 0 ? "At the site" : `${fmt(Math.abs(mi), 1)} ${mi < 0 ? "upstream" : "downstream"}`);
+    const where = (mi) => (mi === 0 ? (far ? "0" : "At this point") : `${fmt(Math.abs(mi), 1)} ${mi < 0 ? "upstream" : "downstream"}`);
     const rows = items.map((it) => ({ cells: [
-      `${it.__no}. ${it.kind === "site" ? "Site" : it.label || KIND_NAMES[it.kind]}`,
+      `${it.__no}. ${it.kind === "site" ? siteName : it.label || KIND_NAMES[it.kind]}`,
       KIND_NAMES[it.kind] || it.kind,
       where(it.river_mi),
       it.kind === "site" && amountText ? [amountText, it.detail && !/amount/i.test(it.detail) ? it.detail : null].filter(Boolean).join("; ") : it.detail,
     ] }));
-    const t = table(`Along the ${river}, ${fmt(up)} river miles up and ${fmt(down)} down from the site`, ["Feature", "Type", "River miles", "Detail"], rows, { numeric: [2] });
+    const t = table(`Along the ${riverInText}, ${fmt(up)} river miles up and ${fmt(down)} down from this point`, ["Feature", "Type", "River miles", "Detail"], rows, { numeric: [2] });
     const flowLine = isNum(block.today_cfs) ? `Flow ${fmtCfs(block.today_cfs)} cfs at ${block.today_gage || "the nearest gage"}${block.as_of ? ` on ${day(block.as_of)}` : ""}.` : "Flow today: not available.";
     const counts = {};
     for (const it of items) if (it.kind !== "site") counts[it.kind] = (counts[it.kind] || 0) + 1;
-    const PLURAL = { gage: "streamgages", dam: "dams", power_plant: "power plants", lake: "lakes", confluence: "rivers joining" };
-    const SINGLE = { gage: "streamgage", dam: "dam", power_plant: "power plant", lake: "lake", confluence: "river joining" };
+    const PLURAL = { gage: "streamgages", dam: "dams", power_plant: "power plants", lake: "lakes", confluence: "bigger rivers it runs into" };
+    const SINGLE = { gage: "streamgage", dam: "dam", power_plant: "power plant", lake: "lake", confluence: "bigger river it runs into" };
     const countText = Object.entries(counts).map(([k, n]) => `${n} ${(n === 1 ? SINGLE : PLURAL)[k] || k}`).join(", ");
-    const summary = `The ${river} drawn straight from ${fmt(up)} river miles upstream (left) to ${fmt(down)} downstream (right), the site at 0` +
-      `${countText ? `, with ${countText}` : ""}; each is listed in the table below with its river mile. ${flowLine}${amountText ? ` ${amountText}.` : ""}`;
+    const summary = `The ${riverInText} drawn straight from ${fmt(up)} river miles upstream (left) to ${fmt(down)} downstream (right), ${far ? "the place on it nearest to this point" : "this point"} at 0` +
+      `${countText ? `, with ${countText}` : ""}; each is listed in a table with its river mile. ${flowLine}${amountText ? ` ${amountText}.` : ""}`;
     const C0 = palette();
     const kinds = new Set(items.map((it) => it.kind));
     const keyItems = [
-      [keySwatch(symbol("site", 11, 8, 14, C0)), "Site"],
+      [keySwatch(symbol("site", 11, 8, 14, C0)), siteName],
       [keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.blue}" stroke-width="2.5"/>`), "River upstream"],
       [keySwatch(`<line x1="1" y1="8" x2="14" y2="8" stroke="${C0.navy}" stroke-width="2.5" stroke-dasharray="5 3"/><path d="${arrowHead(14, 8)}" fill="${C0.navy}"/>`), "River downstream, arrow shows the flow"],
     ];
     for (const k of ["gage", "power_plant", "dam", "lake"]) if (kinds.has(k)) keyItems.push([keySwatch(symbol(k, 11, 8, 15, C0)), KIND_NAMES[k]]);
-    if (kinds.has("confluence")) keyItems.push([keySwatch(`<path d="M4 14L18 3" stroke="${C0.water}" stroke-width="3" stroke-linecap="round"/>`), "A river joining"]);
+    if (kinds.has("confluence")) keyItems.push([keySwatch(`<path d="M4 14L18 3" stroke="${C0.water}" stroke-width="3" stroke-linecap="round"/><rect x="18" y="0" width="4" height="7" fill="${C0.waterFill}"/>`), "A bigger river; from there on, the strip follows it"]);
     const key = keyList(keyItems, "Key to the river strip");
-    key.append(el("li", { class: "hg-key__plain", text: "Features of one kind closer than a symbol's width share one symbol and one label. Where a name does not fit, the strip shows the feature's number from the table below." }));
-    return figure({ kind: "profile", title, what: `Features on the ${river} within ${fmt(up)} river miles up and ${fmt(down)} down, by river mile`, asOf: block.as_of, source: block.source, summary, note: block.note, key, tables: [t], draw });
+    // Said only where features crowd: few of them never share a symbol or go without a name.
+    if (items.length > 4) key.append(el("li", { class: "hg-key__plain", text: "Features of one kind closer than a symbol's width share one symbol and one label. Where a name does not fit, the strip shows the feature's number from the table in Appendix B2, or names it under the ruler." }));
+    // The caption's sentences are the engine's own (analysis/answers.py along_the_river), so they match page one.
+    return figure({ kind: "profile", title, lead: block.lead || "", asOf: block.as_of, source: block.source, summary, note: block.note, key, tables: [t], draw });
   }
 
   // ---- 8. Flow context -------------------------------------------------------------------
@@ -1032,21 +1127,26 @@
     flowContext(block): daily mean flow over the last year or so, drawn over
     each month's usual range at the gage (10th to 90th percentile shaded
     light, 25th to 75th darker, the median as a line), with the lowest flow
-    on record, any flow targets, and the amount of the scenario as a small
-    bar at the right. When the amount would be too small to see on an
-    ordinary (linear) scale, the scale is logarithmic, and the axis says so.
+    on record, any flow targets, and the amount of the scenario as a line
+    across the plot, so the days below it show. When the amount would be too
+    small to see on an ordinary (linear) scale, the scale is logarithmic, and
+    the axis says so.
   */
   function flowContext(block) {
     const title = "Flow against the usual range";
     if (!block || (!(block.series || []).length && !Object.keys(block.monthly || {}).length)) return notAvailable(title, block && block.note, "flow");
-    // The daily values with a date and a flow above zero, oldest first.
-    const series = (block.series || []).filter((p) => p && p.date && isNum(p.cfs) && p.cfs > 0).map((p) => ({ t: dayMs(p.date), date: p.date, cfs: p.cfs })).sort((a, b) => a.t - b.t);
+    // Every daily value, oldest first (a dry day is a real 0, drawn on the chart's bottom line).
+    const series = (block.series || []).filter((p) => p && p.date && isNum(p.cfs)).map((p) => ({ t: dayMs(p.date), date: p.date, cfs: p.cfs })).sort((a, b) => a.t - b.t);
     const monthly = block.monthly || {};
     const months = Array.isArray(block.months) && block.months.length ? block.months.map(Number) : [];
     const someMonths = months.length > 0 && months.length < 12;
     // Flow targets that have a number.
     const targets = (block.targets || []).filter((t) => isNum(t.cfs));
     const amount = isNum(block.amount_cfs) ? block.amount_cfs : null;
+    // The gage's low flow (the driest week expected in about 1 year in 10), when it is known.
+    const low = isNum(block.low_flow_cfs) ? block.low_flow_cfs : null;
+    const recordLowWhen = block.record_low_when || day(block.record_low_date);
+    const regLowWhen = block.regulated_record_low_when || day(block.regulated_record_low_date);
     const last = series[series.length - 1] || null;
     // The time span: the daily values' own span, or one calendar year.
     const year = Number(String(block.as_of || "").slice(0, 4)) || new Date().getUTCFullYear();
@@ -1076,6 +1176,7 @@
     }
     if (isNum(block.record_low_cfs)) values.push(block.record_low_cfs);
     if (regLow !== null) values.push(regLow);
+    if (low !== null) values.push(low);
     for (const t of targets) values.push(t.cfs);
     // A gage's record low (and a dry month's percentiles) can be 0 cfs: 111
     // of the 327 gages in data/gage_statistics.json have a record low of 0.
@@ -1089,14 +1190,14 @@
     const top = Math.max(...values, amount || 0, 0) || 1;
     const useLog = amount !== null ? amount / top < 0.02 : positive.length > 0 && (Math.min(...positive) / top) < 0.05;
     const zeroNote = useLog && hasZero
-      ? "Flows of 0 cfs are drawn on the bottom line of the chart: a logarithmic scale has no zero. The table gives every value." : "";
+      ? "Flows of 0 cfs are drawn on the bottom line of the chart: a logarithmic scale has no zero." : "";
 
     /* Draw the flow chart at a given width (W pixels). */
     function draw(W, id) {
       const C = palette();
       const narrow = W < NARROW;
       // The vertical scale.
-      let lo, hi, gridValues;
+      let lo, hi, gridValues, stepV = null;
       // niceUp(v): the first round number (1, 2 or 5 times a power of ten) at
       // or above v, for the top of the scale and the step between grid lines.
       const niceUp = (v) => { const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 5, 10].map((m) => m * p).find((x) => x >= v * 0.999); };
@@ -1112,11 +1213,11 @@
       } else {
         lo = 0;
         hi = niceUp(top * 1.06);
-        const stepV = niceUp(hi / 5);
+        stepV = niceUp(hi / 5);
         gridValues = [];
         for (let v = 0; v <= hi + 1e-9; v += stepV) gridValues.push(v);
       }
-      const gridText = gridValues.map((v) => fmt(v, v < 1 ? 1 : 0));
+      const gridText = gridValues.map((v) => axisText(v, stepV || v));
       const ml = Math.ceil(Math.max(...gridText.map((t) => textWidth(t, "tick")))) + 12;
       // The labels in the right margin: words on wide screens, numbers on phones.
       const refs = [];
@@ -1124,17 +1225,17 @@
       for (const t of targets) refs.push({ v: t.cfs, text: narrow ? fmtCfs(t.cfs) : `Target ${fmtCfs(t.cfs)}`, style: "note" });
       if (isNum(block.record_low_cfs)) refs.push({ v: block.record_low_cfs, text: narrow ? fmtCfs(block.record_low_cfs) : `Record low ${fmtCfs(block.record_low_cfs)}`, style: "note" });
       if (regLow !== null) refs.push({ v: regLow, text: narrow ? fmtCfs(regLow) : `Low since ${regYear ? regYear[0] : "filled"} ${fmtCfs(regLow)}`, style: "note" });
-      if (amount !== null) refs.push({ v: amount, text: narrow ? fmtCfs(amount) : `Amount ${fmtCfs(amount)}`, style: "strong", isAmount: true });
+      if (low !== null) refs.push({ v: low, text: narrow ? fmtCfs(low) : `Low flow ${fmtCfs(low)}`, style: "strong" });
+      if (amount !== null) refs.push({ v: amount, text: narrow ? fmtCfs(amount) : `This amount ${fmtCfs(amount)}`, style: "strong" });
       const mr = Math.ceil(Math.max(30, ...refs.map((r) => textWidth(r.text, r.style)))) + 26;
       const mt = 26 + (someMonths ? 10 : 0), mb = 46;
-      const ph = printing ? 200 : narrow ? 230 : 280;   // the plot's height (shorter on paper)
+      const ph = printing ? 140 : narrow ? 230 : 280;   // the plot's height (on paper, so that it fits under the river strip)
       const pw = W - ml - mr;
-      const amountGap = amount !== null ? 22 : 0;       // room at the right of the plot for the amount's bar
       const H = mt + ph + mb;
-      const yOf = (v) => (useLog ? mt + (Math.log10(hi) - Math.log10(Math.max(v, lo))) / (Math.log10(hi) - Math.log10(lo)) * ph : mt + (hi - v) / (hi - lo) * ph);
-      const Y = yOf;
-      // Where a date sits across the plot (the right end is kept for the amount's bar).
-      const X = (t) => ml + (t - t0) / Math.max(1, t1 - t0) * (pw - amountGap);
+      const Y = (v) => (useLog ? mt + (Math.log10(hi) - Math.log10(Math.max(v, lo))) / (Math.log10(hi) - Math.log10(lo)) * ph
+        : mt + (hi - Math.max(v, lo)) / (hi - lo) * ph);
+      // Where a date sits across the plot.
+      const X = (t) => ml + (t - t0) / Math.max(1, t1 - t0) * pw;
       let s = "";
       // Axis title above the plot.
       const axisTitle = useLog
@@ -1146,7 +1247,7 @@
       gridValues.forEach((v, i) => {
         const y = Y(v);
         s += `<line x1="${ml}" y1="${y.toFixed(1)}" x2="${ml + pw}" y2="${y.toFixed(1)}" stroke="${C.ruleSoft}" stroke-width="1"/>`;
-        if (lastLabelY - y >= 16) { s += label(ml - 6, y + 4, gridText[i], "tick", "end", "#fff"); lastLabelY = y; }
+        if (lastLabelY - y >= 16) { s += label(ml - 6, y + 4, gridText[i], "tick", "end", "#fff", axisValue(v)); lastLabelY = y; }
       });
       if (useLog) {
         for (let v = lo; v < hi; v *= 10) for (let m = 2; m <= 9; m++) {
@@ -1183,6 +1284,10 @@
       if (isNum(block.record_low_cfs)) s += `<line x1="${ml}" y1="${Y(block.record_low_cfs).toFixed(1)}" x2="${(ml + pw).toFixed(1)}" y2="${Y(block.record_low_cfs).toFixed(1)}" stroke="${C.ink}" stroke-width="1.25" stroke-dasharray="1.5 3"/>`;
       // The lowest flow since the reservoir system filled: a dot-dash ink line.
       if (regLow !== null) s += `<line x1="${ml}" y1="${Y(regLow).toFixed(1)}" x2="${(ml + pw).toFixed(1)}" y2="${Y(regLow).toFixed(1)}" stroke="${C.ink}" stroke-width="1.25" stroke-dasharray="8 3 1.5 3"/>`;
+      // The gage's low flow: a solid water-blue line.
+      if (low !== null) s += `<line class="hg-lowflow" x1="${ml}" y1="${Y(low).toFixed(1)}" x2="${(ml + pw).toFixed(1)}" y2="${Y(low).toFixed(1)}" stroke="${C.water}" stroke-width="2"/>`;
+      // The amount: a navy line of long dashes, under the daily flow.
+      if (amount !== null) s += `<line class="hg-amount" x1="${ml}" y1="${Y(amount).toFixed(1)}" x2="${(ml + pw).toFixed(1)}" y2="${Y(amount).toFixed(1)}" stroke="${C.navy}" stroke-width="2" stroke-dasharray="14 4"/>`;
       // The daily flow, broken where days are missing, and its last day marked.
       if (series.length) {
         let d = "", prev = null;
@@ -1193,12 +1298,6 @@
         }
         s += `<path d="${d}" fill="none" stroke="${C.navy}" stroke-width="1.75" stroke-linejoin="round"/>`;
         s += `<circle class="hg-mark" cx="${X(last.t).toFixed(1)}" cy="${Y(last.cfs).toFixed(1)}" r="4" fill="${C.navy}" stroke="#fff" stroke-width="1.5"/>`;
-      }
-      // The amount, to scale, as a small bar at the right end of the plot.
-      if (amount !== null) {
-        const xa = ml + pw - 13;
-        const yb = useLog ? mt + ph : Y(0);
-        s += `<rect class="hg-mark" x="${xa}" y="${Y(amount).toFixed(1)}" width="9" height="${Math.max(1.5, yb - Y(amount)).toFixed(1)}" fill="${C.navy}"/>`;
       }
       // Axes.
       s += `<line x1="${ml}" y1="${mt}" x2="${ml}" y2="${mt + ph}" stroke="${C.inkSoft}" stroke-width="1"/>`;
@@ -1224,8 +1323,7 @@
         if (lab[i].y > limit) lab[i].y = limit;
       }
       for (const r of lab) {
-        const fromX = r.isAmount ? ml + pw - 4 : ml + pw;
-        s += `<path d="M${fromX} ${r.y0.toFixed(1)}L${gx - 10} ${r.y0.toFixed(1)}L${gx - 3} ${r.y.toFixed(1)}" fill="none" stroke="${C.field}" stroke-width="1"/>`;
+        s += `<path d="M${ml + pw} ${r.y0.toFixed(1)}L${gx - 10} ${r.y0.toFixed(1)}L${gx - 3} ${r.y.toFixed(1)}" fill="none" stroke="${C.field}" stroke-width="1"/>`;
         s += label(gx, r.y + 4, r.text, r.style, "start", "#fff");
       }
       return { svg: s, height: H };
@@ -1234,34 +1332,35 @@
     // Key: the same lines and fills as the drawing.
     const C0 = palette();
     const keyItems = [];
-    if (series.length) keyItems.push([keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.navy}" stroke-width="1.75"/>`), "Daily mean flow"]);
+    if (series.length) keyItems.push([keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.navy}" stroke-width="1.75"/>`), "Each day's average flow"]);
     keyItems.push([keySwatch(`<rect x="1" y="1" width="20" height="14" fill="${C0.waterFill}" fill-opacity="0.45"/><rect x="1" y="4.5" width="20" height="7" fill="${C0.waterFill}"/><line x1="1" y1="8" x2="21" y2="8" stroke="${C0.waterDeep}" stroke-width="1.25"/>`),
-      "Usual range for the month: 10th to 90th percentile (light), 25th to 75th (darker), median (line)"]);
+      "Usual range for the month: 8 days in 10 (light), half of all days (darker), the middle day (line)"]);
+    if (low !== null) keyItems.push([keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.water}" stroke-width="2"/>`), `Low flow, the driest week expected in about 1 year in 10: ${fmtCfs(low)} cfs`]);
     if (targets.length) keyItems.push([keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.navy}" stroke-width="1.25" stroke-dasharray="7 4"/>`), targets.map((t) => `${t.label}, ${fmtCfs(t.cfs)} cfs`).join("; ")]);
-    if (regMonthly) keyItems.push([keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.navy}" stroke-width="1.25" stroke-dasharray="4 2.5"/>`), `Median for the month ${sinceFilled}`]);
-    if (isNum(block.record_low_cfs)) keyItems.push([keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.ink}" stroke-width="1.25" stroke-dasharray="1.5 3"/>`), `Lowest daily flow, ${wholeRecord}: ${fmtCfs(block.record_low_cfs)} cfs (${day(block.record_low_date)})`]);
-    if (regLow !== null) keyItems.push([keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.ink}" stroke-width="1.25" stroke-dasharray="8 3 1.5 3"/>`), `Lowest daily flow ${sinceFilled}: ${fmtCfs(regLow)} cfs${block.regulated_record_low_date ? ` (${day(block.regulated_record_low_date)})` : ""}`]);
-    if (amount !== null) keyItems.push([keySwatch(`<rect x="7" y="2" width="8" height="13" fill="${C0.navy}"/>`), `Amount of the scenario, ${fmtCfs(amount)} cfs, to scale`]);
-    if (someMonths) keyItems.push([keySwatch(`<rect x="1" y="5" width="20" height="5" fill="${C0.navy}"/>`), "Months in the scenario"]);
+    if (regMonthly) keyItems.push([keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.navy}" stroke-width="1.25" stroke-dasharray="4 2.5"/>`), `Middle day of the month ${sinceFilled}`]);
+    if (isNum(block.record_low_cfs)) keyItems.push([keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.ink}" stroke-width="1.25" stroke-dasharray="1.5 3"/>`), `Lowest daily flow, ${wholeRecord}: ${fmtCfs(block.record_low_cfs)} cfs (${recordLowWhen})`]);
+    if (regLow !== null) keyItems.push([keySwatch(`<line x1="1" y1="8" x2="21" y2="8" stroke="${C0.ink}" stroke-width="1.25" stroke-dasharray="8 3 1.5 3"/>`), `Lowest daily flow ${sinceFilled}: ${fmtCfs(regLow)} cfs (${regLowWhen})`]);
+    if (amount !== null) keyItems.push([keySwatch(`<line x1="0" y1="8" x2="22" y2="8" stroke="${C0.navy}" stroke-width="2" stroke-dasharray="9 4"/>`), `This amount: ${fmtCfs(amount)} cfs`]);
+    if (someMonths) keyItems.push([keySwatch(`<rect x="1" y="5" width="20" height="5" fill="${C0.navy}"/>`), "Months entered"]);
     const key = keyList(keyItems, "Key to the flow chart");
 
     // Tables: the reference values; each month's usual range; every daily value.
     const refRows = [];
-    if (last) refRows.push({ cells: ["Latest daily mean flow", fmtCfs(last.cfs), day(last.date)] });
+    if (last) refRows.push({ cells: ["Latest day", fmtCfs(last.cfs), day(last.date)] });
     if (series.length) {
       const hiP = series.reduce((a, p) => (p.cfs > a.cfs ? p : a)), loP = series.reduce((a, p) => (p.cfs < a.cfs ? p : a));
-      refRows.push({ cells: ["Highest daily mean in the chart", fmtCfs(hiP.cfs), day(hiP.date)] });
-      refRows.push({ cells: ["Lowest daily mean in the chart", fmtCfs(loP.cfs), day(loP.date)] });
+      refRows.push({ cells: ["Highest day in the chart", fmtCfs(hiP.cfs), day(hiP.date)] });
+      refRows.push({ cells: ["Lowest day in the chart", fmtCfs(loP.cfs), day(loP.date)] });
     }
     for (const t of targets) refRows.push({ cells: [t.label, fmtCfs(t.cfs), "not dated"] });
     if (regLow !== null || regMonthly) {
       // Both periods, each named, when the engine gives the later one.
-      refRows.push({ cells: [`Lowest daily flow, ${wholeRecord}`, fmtCfs(block.record_low_cfs), block.record_low_date ? day(block.record_low_date) : NOT_AVAILABLE_TEXT] });
-      refRows.push({ cells: [`Lowest daily flow ${sinceFilled}`, fmtCfs(regLow), block.regulated_record_low_date ? day(block.regulated_record_low_date) : NOT_AVAILABLE_TEXT] });
+      refRows.push({ cells: [`Lowest daily flow, ${wholeRecord}`, fmtCfs(block.record_low_cfs), recordLowWhen] });
+      refRows.push({ cells: [`Lowest daily flow ${sinceFilled}`, fmtCfs(regLow), regLowWhen] });
     } else {
-      refRows.push({ cells: ["Lowest daily flow on record", fmtCfs(block.record_low_cfs), block.record_low_date ? day(block.record_low_date) : NOT_AVAILABLE_TEXT] });
+      refRows.push({ cells: ["Lowest daily flow on record", fmtCfs(block.record_low_cfs), recordLowWhen] });
     }
-    refRows.push({ cells: ["Amount of the scenario", amount === null ? NOT_AVAILABLE_TEXT : fmtCfs(amount), "as entered"] });
+    refRows.push({ cells: ["This amount", amount === null ? NOT_AVAILABLE_TEXT : fmtCfs(amount), "as entered"] });
     const refTable = table(`Flow values at ${block.gage_label || "the gage"}, cubic feet per second`, ["Value", "Cubic feet per second", "Date"], refRows, { numeric: [1], fit: true });
     const monthRows = [];
     for (let m = 1; m <= 12; m++) {
@@ -1270,7 +1369,7 @@
       monthRows.push({ cells: [MONTHS_LONG[m - 1], fmtCfs(st.p10), fmtCfs(st.p25), fmtCfs(st.p50), fmtCfs(st.p75), fmtCfs(st.p90), months.length ? (months.includes(m) ? "Yes" : "No") : NOT_AVAILABLE_TEXT] });
     }
     const monthTable = monthRows.length ? table("Usual flow for each month (percentiles of daily mean flow), cubic feet per second",
-      ["Month", "10th percentile", "25th", "Median", "75th", "90th", "In the scenario"], monthRows, { numeric: [1, 2, 3, 4, 5], className: "hg-table--months" }) : null;
+      ["Month", "10th percentile", "25th", "Middle", "75th", "90th", "Entered"], monthRows, { numeric: [1, 2, 3, 4, 5], className: "hg-table--months" }) : null;
     // The same table for the years since the reservoir system filled, when given.
     const regRows = [];
     for (let m = 1; m <= 12 && regMonthly; m++) {
@@ -1279,7 +1378,7 @@
       regRows.push({ cells: [MONTHS_LONG[m - 1], fmtCfs(st.p10), fmtCfs(st.p25), fmtCfs(st.p50), fmtCfs(st.p75), fmtCfs(st.p90), months.length ? (months.includes(m) ? "Yes" : "No") : NOT_AVAILABLE_TEXT] });
     }
     const regTable = regRows.length ? table(`Usual flow for each month ${sinceFilled} (percentiles of daily mean flow), cubic feet per second`,
-      ["Month", "10th percentile", "25th", "Median", "75th", "90th", "In the scenario"], regRows, { numeric: [1, 2, 3, 4, 5], className: "hg-table--months-since" }) : null;
+      ["Month", "10th percentile", "25th", "Middle", "75th", "90th", "Entered"], regRows, { numeric: [1, 2, 3, 4, 5], className: "hg-table--months-since" }) : null;
     let daily = null;
     if (series.length) {
       daily = el("details", { class: "hg-details" });
@@ -1287,22 +1386,31 @@
       daily.append(table(`Daily mean flow at ${block.gage_label || "the gage"}, cubic feet per second`, ["Date", "Cubic feet per second"],
         series.map((p) => ({ cells: [day(p.date), fmtCfs(p.cfs)] })), { numeric: [1], fit: true }));
     }
-    const share = amount !== null && last ? ` The amount, ${fmtCfs(amount)} cfs, is ${fmt(amount / last.cfs * 100, amount / last.cfs * 100 < 0.01 ? 4 : 2)}% of the latest daily flow.` : "";
+    const share = amount !== null && last ? ` This amount is ${words.share(amount, last.cfs)}, compared with the latest day.` : "";
     const summary = `${series.length ? `Daily mean flow at ${block.gage_label || "the gage"} from ${day(series[0].date)} to ${day(last.date)}, ${fmtCfs(last.cfs)} cfs on the last day` : `Usual flow by month at ${block.gage_label || "the gage"}; no daily values`}, ` +
       `drawn on a ${useLog ? "logarithmic" : "linear"} scale over each month's usual range.` +
       (targets.length ? ` Targets: ${targets.map((t) => `${t.label} ${fmtCfs(t.cfs)} cfs`).join(", ")}.` : "") +
-      (isNum(block.record_low_cfs) ? ` Lowest daily flow, ${wholeRecord}: ${fmtCfs(block.record_low_cfs)} cfs (${day(block.record_low_date)}).` : "") +
-      (regLow !== null ? ` Lowest daily flow ${sinceFilled}: ${fmtCfs(regLow)} cfs${block.regulated_record_low_date ? ` (${day(block.regulated_record_low_date)})` : ""}.` : "") +
-      (regMonthly ? " A dashed line marks each month's median for those years." : "") +
-      share + (someMonths ? ` Months in the scenario: ${months.map((m) => MONTHS_LONG[m - 1]).join(", ")}.` : "");
-    const note = [zeroNote, block.note].filter(Boolean).join(" ");
-    return figure({ kind: "flow", title, what: `Daily mean flow at ${block.gage_label || "the gage"}${block.gage_id ? ` (${/^USGS/.test(block.gage_id) ? "" : "USGS "}${block.gage_id})` : ""} and its usual range by month`, asOf: block.as_of, source: block.source, summary, note, key, tables: [refTable, monthTable, regTable, daily], draw });
+      (isNum(block.record_low_cfs) ? ` Lowest daily flow, ${wholeRecord}: ${fmtCfs(block.record_low_cfs)} cfs (${recordLowWhen}).` : "") +
+      (regLow !== null ? ` Lowest daily flow ${sinceFilled}: ${fmtCfs(regLow)} cfs (${regLowWhen}).` : "") +
+      (regMonthly ? " A dashed line marks each month's middle day for those years." : "") +
+      (low !== null ? ` Low flow: ${fmtCfs(low)} cfs.` : "") +
+      share + (someMonths ? ` Months entered: ${months.map((m) => MONTHS_LONG[m - 1]).join(", ")}.` : "");
+    // The caption's sentence: how often the days shown were below the amount, and at which gage.
+    const place = block.gage_town || block.gage_label || "the gage";
+    const below = amount === null ? 0 : series.filter((p) => p.cfs < amount).length;
+    const lowestDay = series.length ? series.reduce((a, p) => (p.cfs < a.cfs ? p : a)) : null;
+    const lead = !series.length ? `The usual flow of the river at ${place}, month by month; no daily values were available.`
+      : amount === null ? `The river at ${place} on the ${words.count(series.length, "day")} shown; its lowest was ${words.cfs(lowestDay.cfs)} cfs, on ${day(lowestDay.date)}.`
+      : below ? `The river at ${place} ran below this amount on ${fmt(below)} of the ${words.count(series.length, "day")} shown.`
+      : `The river at ${place} stayed above this amount on all ${words.count(series.length, "day")} shown; its lowest was ${words.cfs(lowestDay.cfs)} cfs, on ${day(lowestDay.date)}.`;
+    return figure({ kind: "flow", title, lead, asOf: block.as_of, source: `${block.gage_label || "the gage"}${block.gage_id ? ` (${block.gage_id})` : ""}, ${block.source || NOT_AVAILABLE_TEXT}`, summary, readNote: zeroNote, note: block.note, key, tables: [refTable, monthTable, regTable, daily], draw });
   }
 
   // ---- 9. Wells by distance band ---------------------------------------------------------
 
   const TYPE_ORDER = ["domestic", "irrigation", "industrial", "high_yield", "multi_family", "other"];
-  const TYPE_NAMES = { domestic: "Domestic", irrigation: "Irrigation", industrial: "Industrial", high_yield: "High yield", multi_family: "Multi-family", other: "Other" };
+  // The records' types in everyday words (analysis/wells.py TYPE_WORDS).
+  const TYPE_NAMES = { domestic: "Home", irrigation: "Irrigation", industrial: "Industrial", high_yield: "High-yield", multi_family: "Shared", other: "Other" };
 
   /* The fill and pattern for one well type in the bar chart (a second cue
      besides color: solid, diagonal lines, dots, cross-hatch, open). */
@@ -1324,12 +1432,13 @@
   /*
     wellsByBand(block): one bar for each distance band from the site
     (0 to 1 mile, 1 to 2, 2 to 5, 5 to 10), split by well type. Counts sit
-    on small white plates inside the parts wide enough to hold them; all
-    counts are in the table. Public supply wells are never drawn as points:
-    they appear as one count for the county.
+    on small white plates inside the parts wide enough to hold them; a bar
+    with no such part has its counts in words beside it; all counts are in
+    the table. Public supply wells are not in the bars: they appear as one
+    count for the county.
   */
   function wellsByBand(block) {
-    const title = "Well records by distance from the site";
+    const title = "Wells on record by distance";
     if (!block || !Array.isArray(block.bands) || !block.bands.length) return notAvailable(title, block && block.note, "wells");
     const bands = block.bands;
     const present = new Set();
@@ -1343,6 +1452,11 @@
     };
     // A band's name, such as "2 to 5 mi".
     const bandName = (b) => `${fmt(b.from_mi)} to ${fmt(b.to_mi)} mi`;
+    // A band's counts in words, for a bar too short to hold them: "12 wells: 8 home, 3 high-yield, 1 shared".
+    const splitText = (b) => {
+      const parts = types.filter((t) => (b.counts || {})[t] > 0).map((t) => [b.counts[t], (TYPE_NAMES[t] || t).toLowerCase()]);
+      return `${words.count(totalOf(b).sum, "well")}: ${parts.length === 1 ? `${parts[0][0] > 1 ? "all " : ""}${parts[0][1]}` : parts.map(([n, name]) => `${fmt(n)} ${name}`).join(", ")}`;
+    };
     const ps = block.public_supply_by_county;
 
     /* Draw the bars at a given width (W pixels). */
@@ -1350,7 +1464,7 @@
       const C = palette();
       const narrow = W < NARROW;
       const labW = Math.ceil(Math.max(...bands.map((b) => textWidth(bandName(b), "label")))) + 12;
-      const totW = Math.ceil(Math.max(...bands.map((b) => textWidth(`${fmt(totalOf(b).sum)} records`, "note")))) + 10;
+      const totW = Math.ceil(Math.max(...bands.map((b) => textWidth(`${fmt(totalOf(b).sum)} wells`, "note")))) + 10;
       const x0 = labW, x1 = W - totW - 4;
       const maxTotal = Math.max(1, ...bands.map((b) => totalOf(b).sum));
       const per = (x1 - x0) / maxTotal;
@@ -1360,7 +1474,7 @@
       bands.forEach((b, i) => {
         const y = top + i * rowH;
         s += label(x0 - 10, y + barH / 2 + 4.5, bandName(b), "label", "end", "#fff");
-        let x = x0;
+        let x = x0, told = false;   // told: a part of the bar holds its number
         for (const t of types) {
           const v = (b.counts || {})[t];
           if (!isNum(v) || v <= 0) continue;
@@ -1371,11 +1485,13 @@
             const cx = x + (w - 1.5) / 2;
             s += `<rect x="${(cx - tw / 2 - 3).toFixed(1)}" y="${y + 3}" width="${(tw + 6).toFixed(1)}" height="${barH - 6}" fill="#fff" rx="1"/>`;
             s += `<text class="hg-label hg-lbl hg-inbar" x="${cx.toFixed(1)}" y="${y + barH / 2 + 4.5}" text-anchor="middle">${fmt(v)}</text>`;
+            told = true;
           }
           x += w;
         }
-        const tot = totalOf(b);
-        s += label(x + 6, y + barH / 2 + 4.5, `${fmt(tot.sum)} record${tot.sum === 1 ? "" : "s"}`, "note", "start", "#fff");
+        const { sum } = totalOf(b);
+        const split = sum && !told ? splitText(b) : "";
+        s += label(x + 6, y + barH / 2 + 4.5, split && x + 6 + textWidth(split, "note") <= W - 2 ? split : words.count(sum, "well"), "note", "start", "#fff");
       });
       // Scale under the bars, in records.
       const ay = top + bands.length * rowH - 4;
@@ -1384,14 +1500,14 @@
       for (let v = 0; v <= maxTotal; v += stepV) {
         const x = x0 + v * per;
         s += `<line x1="${x.toFixed(1)}" y1="${ay}" x2="${x.toFixed(1)}" y2="${ay + 5}" stroke="${C.inkSoft}" stroke-width="1"/>`;
-        s += label(x, ay + 18, fmt(v), "tick", "middle", "#fff");
+        s += label(x, ay + 18, fmt(v), "tick", "middle", "#fff", axisValue(v));
       }
-      s += label(x0, ay + 36, "Number of well records", "tick", "start", "#fff");
+      s += label(x0, ay + 36, "Number of wells on record", "tick", "start", "#fff");
       let y = ay + 50;
       // Public supply: one dashed box with the county count, never points.
       const psText = ps && isNum(ps.count)
-        ? `Public supply wells: ${fmt(ps.count)} in ${countyName(ps.county)}, counted by county only and never placed.`
-        : "Public supply wells: county count not available; never placed.";
+        ? `Public supply wells: ${fmt(ps.count)} in ${countyName(ps.county)}, counted by county and not in the bars.`
+        : "Public supply wells: county count not available.";
       const lines = wrap(psText, "note", W - x0 - 20);
       const boxH = 12 + lines.length * 15;
       s += `<rect x="${x0}" y="${y}" width="${(W - x0 - 2).toFixed(1)}" height="${boxH}" fill="#fff" stroke="${C.field}" stroke-dasharray="4 3"/>`;
@@ -1416,17 +1532,22 @@
       const tot = totalOf(b);
       return { cells: [bandName(b), ...types.map((t) => fmt((b.counts || {})[t])), tot.complete ? fmt(tot.sum) : `${fmt(tot.sum)} counted; some types not available`] };
     });
-    const t = table("Well records by distance band and type", ["Distance from the site", ...types.map((tp) => TYPE_NAMES[tp] || tp), "All records"], rows, { numeric: types.map((_, i) => i + 1).concat([types.length + 1]) });
-    const psTable = table("Public supply wells, counted by county only (never placed)", ["County", "Public supply wells"],
+    const t = table("Well records by distance band and type", ["Distance from this point", ...types.map((tp) => TYPE_NAMES[tp] || tp), "All records"], rows, { numeric: types.map((_, i) => i + 1).concat([types.length + 1]) });
+    const psTable = table("Public supply wells, counted by county", ["County", "Public supply wells"],
       [{ cells: [ps && ps.county ? countyName(ps.county) : NOT_AVAILABLE_TEXT, ps && isNum(ps.count) ? fmt(ps.count) : NOT_AVAILABLE_TEXT] }], { numeric: [1], fit: true });
     const allKnown = bands.reduce((a, b) => a + totalOf(b).sum, 0);
     const missingTypes = types.filter((tp) => bands.every((b) => !isNum((b.counts || {})[tp])));
-    const summary = `Bars of well records by distance from the site, split by type: ${fmt(allKnown)} counted within ${fmt(Math.max(...bands.map((b) => b.to_mi)))} miles, ` +
+    const summary = `Bars of wells on record by distance from this point, split by type: ${fmt(allKnown)} counted within ${fmt(Math.max(...bands.map((b) => b.to_mi)))} miles, ` +
       bands.map((b) => `${fmt(totalOf(b).sum)} at ${bandName(b)}`).join(", ") + "." +
       (missingTypes.length ? ` Counts for ${missingTypes.map((tp) => (TYPE_NAMES[tp] || tp).toLowerCase()).join(" and ")} are not available.` : "") +
-      " Every count is in the table below." +
-      (ps && isNum(ps.count) ? ` Public supply wells: ${fmt(ps.count)} in ${countyName(ps.county)}, counted by county only.` : " Public supply wells: county count not available.");
-    return figure({ kind: "wells", title, what: "Water well records in distance bands from the site, by type", asOf: block.as_of, source: block.source, summary, note: block.note, key, tables: [t, psTable], draw });
+      " Every count is in a table." +
+      (ps && isNum(ps.count) ? ` Public supply wells: ${fmt(ps.count)} in ${countyName(ps.county)}, counted by county.` : " Public supply wells: county count not available.");
+    // The caption's sentence: how many are within the search radius (given by the page) and in all.
+    const reach = Math.max(...bands.map((b) => b.to_mi));
+    const near = isNum(block.within_radius) ? `${words.count(block.within_radius, "well is", "wells are")} on record within ${block.radius_mi} mile${block.radius_mi <= 1 ? "" : "s"} and ` : "";
+    const lead = `${near}${near ? fmt(allKnown) : words.count(allKnown, "well is", "wells are")}${near ? "" : " on record"} within ${fmt(reach)} miles.` +
+      (bands.length > 1 && allKnown ? " The outer bands cover much more land." : "");
+    return figure({ kind: "wells", title, lead, asOf: block.as_of, source: block.source, summary, note: block.note, key, tables: [t, psTable], draw });
   }
 
   // ---- 10. The evidence board ------------------------------------------------------------------
@@ -1437,14 +1558,6 @@
     "staff determination": "Staff determination",
   };
   const STATUTE_URL = "https://revisor.mo.gov/main/OneSection.aspx?section=640.406";
-
-  // The report's sections by id, for the "See:" link of each entry when the
-  // page does not pass the titles (options.sections) itself.
-  const SECTION_NAMES = {
-    scenario: "Scenario and border", location: "Site location", surface: "Surface water", river: "River profile",
-    flow: "Flow context", groundwater: "Groundwater", wells: "Wells by distance", drawdown: "Drawdown screening",
-    drought: "Drought", declarations: "Drought declarations", uses: "Existing water uses", search: "Everything found",
-  };
 
   /* True when an evidence item is the statute's lead-in to the items of
      subsection 4 (cite ".4", status "context"), not an item of its own. */
@@ -1477,16 +1590,17 @@
     options:
       level     heading level of each entry (3 unless given)
       sections  { section id: title } of the page's report, for the "See:" links
+                (each fact names the section that holds it)
       intro     the statute's lead-in to the items of subsection 4 (text or
                 { cite, heading, quote }); an item with cite ".4" and status
                 "context" in the cards serves too. It is set above the first
                 ".4(...)" entry; nothing extra is drawn when there is none.
   */
   function evidenceBoard(cards, options = {}) {
-    const title = "Facts by item of § 640.406";
+    const title = "The law and the facts";
     if (!Array.isArray(cards) || !cards.length) return notAvailable(title, "This survey has no evidence entries.", "board");
     const level = clamp(Number(options.level) || 3, 2, 6);
-    const names = { ...SECTION_NAMES, ...(options.sections || {}) };
+    const names = options.sections || {};
     const intro = options.intro || cards.find(isLeadIn) || null;
     const box = el("div", { class: "hg-board" });
     const list = el("ol", { class: "hg-board__list" });
@@ -1506,22 +1620,29 @@
       const status = STATUS_TEXT[c.status] || c.status_text || c.status || NOT_AVAILABLE_TEXT;
       const side = el("div", { class: "hg-entry__side" }, [head, el("p", { class: "hg-entry__status", text: status })]);
       const main = el("div", { class: "hg-entry__main" });
-      if (c.quote) main.append(el("blockquote", { class: "hg-entry__quote", cite: STATUTE_URL }, [el("p", { text: c.quote })]));
-      // The facts that have words, as plain sentences.
-      const facts = (c.facts || []).filter((f) => f && f.text);
+      const quotes = c.quotes || (c.quote ? [c.quote] : []);
+      if (quotes.length) {
+        // The Revisor's text leaves a space before some commas ("256.400 ,"); it is closed here.
+        const box = el("blockquote", { class: "hg-entry__quote", cite: STATUTE_URL }, quotes.map((q) => el("p", { text: q.replace(/ (?=,)/g, "") })));
+        for (const note of c.quote_notes || []) box.append(el("p", { class: "hg-entry__quotenote", text: note }));
+        main.append(box);
+      }
+      // The facts, as plain sentences. One from the drawdown run is an empty,
+      // hidden line until that run has its answer (js/render.js fills it).
+      const facts = (c.facts || []).filter((f) => f && (f.text || f.from_drawdown));
       if (facts.length) {
         const ul = el("ul", { class: "hg-entry__facts", "aria-label": `Facts for ${cite}` });
-        for (const f of facts) ul.append(el("li", { text: f.text }));
+        for (const f of facts) ul.append(el("li", { text: f.text || "", "data-from-drawdown": f.from_drawdown || null, hidden: !f.text }));
         main.append(ul);
         // One link, to the section that holds most of this entry's facts.
         const counts = new Map();
-        for (const f of facts) if (f.section_id) counts.set(f.section_id, (counts.get(f.section_id) || 0) + 1);
+        for (const f of facts) if (f.section_id && f.text) counts.set(f.section_id, (counts.get(f.section_id) || 0) + 1);
         const target = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
         if (target) {
           const name = names[target[0]] || "the section";
           main.append(el("p", { class: "hg-entry__see" }, ["See: ", el("a", { href: `#${target[0]}`, text: name })]));
         }
-      } else {
+      } else if (c.status !== "staff determination") {
         main.append(el("p", { class: "hg-entry__none", text: "No facts on this item in public data." }));
       }
       li.append(side, main);
@@ -1533,10 +1654,45 @@
     return box;
   }
 
-  // ---- 11. What the rest of the site can use ----------------------------------------------------
+  // ---- 11. The small map of Missouri ---------------------------------------------------------
+
+  /*
+    stateInset(outline, points, bandMiles): a small outline of Missouri with
+    the band inside the state line shaded and each point as a red dot.
+    outline: the state's shape (missouri_outline.geojson); points: [{ lat,
+    lon }]. Null when the outline is missing. The band is the state line drawn
+    twice the band's width and cut off at the state's edge.
+  */
+  function stateInset(outline, points, bandMiles = 30) {
+    const shapes = ((outline && outline.features) || []).map((f) => f.geometry).filter(Boolean);
+    const rings = shapes.flatMap((g) => (g.type === "MultiPolygon" ? g.coordinates.flat() : g.type === "Polygon" ? g.coordinates : []));
+    if (!rings.length) return null;
+    const lons = rings.flat().map((p) => p[0]), lats = rings.flat().map((p) => p[1]);
+    const west = Math.min(...lons), north = Math.max(...lats), south = Math.min(...lats);
+    // Flat map: a degree of longitude is shorter than one of latitude, here at the state's middle.
+    const kx = Math.cos((north + south) / 2 * Math.PI / 180), W = 128, pad = 3;
+    const k = (W - 2 * pad) / ((Math.max(...lons) - west) * kx);
+    const H = Math.ceil((north - south) * k + 2 * pad);
+    const xy = ([lon, lat]) => `${(pad + (lon - west) * kx * k).toFixed(1)} ${(pad + (north - lat) * k).toFixed(1)}`;
+    const path = rings.map((ring) => `M${ring.map(xy).join("L")}Z`).join("");
+    const C = palette(), id = nextId("hgi"), bandPx = bandMiles / 69.05 * k;
+    const alone = points.length === 1;
+    const figureBox = el("div", { class: "hg-inset" });
+    figureBox.innerHTML = `<svg xmlns="${SVG_NS}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="${id}-t" focusable="false">` +
+      `<title id="${id}-t">Missouri, with the ${esc(bandMiles)}-mile band shaded and ${alone ? "this point" : "the points"} marked.</title>` +
+      `<defs><clipPath id="${id}-c"><path d="${path}"/></clipPath></defs>` +
+      `<path d="${path}" fill="${C.panel}"/>` +
+      `<g clip-path="url(#${id}-c)"><path class="hg-inset__band" d="${path}" fill="none" stroke="${C.tint}" stroke-width="${(2 * bandPx).toFixed(1)}" stroke-linejoin="round"/></g>` +
+      `<path d="${path}" fill="none" stroke="${C.navy}" stroke-width="1.2" stroke-linejoin="round"/>` +
+      points.map((p) => { const [x, y] = xy([p.lon, p.lat]).split(" "); return `<circle cx="${x}" cy="${y}" r="4" fill="${C.panel}" stroke="${C.red}" stroke-width="2.4"/>`; }).join("") + `</svg>`;
+    figureBox.append(el("p", { class: "hg-inset__words", text: `Shaded: within ${bandMiles} miles of the state line.` }));
+    return figureBox;
+  }
+
+  // ---- 12. What the rest of the site can use ----------------------------------------------------
 
   window.HubGraphics = {
-    borderRuler, riverProfile, flowContext, wellsByBand, evidenceBoard,
+    borderRuler, riverProfile, flowContext, wellsByBand, evidenceBoard, stateInset, words, axisText,
     redrawAll, layoutForPrint,
   };
 })();

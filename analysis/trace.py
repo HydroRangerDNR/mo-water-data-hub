@@ -13,7 +13,7 @@ of one piece is the first point of the next piece downstream.
 from analysis.geo import distance_miles, line_length_miles, locate_on_line
 
 
-def _pieces(flowline_collection):
+def pieces_of(flowline_collection):
     """Turn the service's GeoJSON into a list of (reach id, list of points)."""
     pieces = []
     for feature in (flowline_collection or {}).get("features", []):
@@ -32,20 +32,24 @@ def _key(point):
     return (round(point[0], 5), round(point[1], 5))
 
 
-def _chain_downstream(pieces, start_reach):
-    """Start at the site's reach and keep adding the piece that begins where the last one ends."""
-    by_start = {_key(coords[0]): coords for reach, coords in pieces}
-    start = next((coords for reach, coords in pieces if reach == start_reach), None)
-    if start is None:
-        return []
-    line = list(start)
-    used = {id(start)}
-    while True:
-        following = by_start.get(_key(line[-1]))
-        if following is None or id(following) in used:
-            return line
-        used.add(id(following))
-        line.extend(following[1:])
+def chain_of(flowline_collection, start_reach):
+    """The pieces from the site's reach down, in order, as [(reach id, points)]: each begins where the last one ends."""
+    pieces = pieces_of(flowline_collection)
+    by_start = {_key(coords[0]): (reach, coords) for reach, coords in pieces}
+    following = next((piece for piece in pieces if piece[0] == str(start_reach)), None)
+    chain = []
+    while following is not None and following not in chain:
+        chain.append(following)
+        following = by_start.get(_key(following[1][-1]))
+    return chain
+
+
+def _chain_downstream(flowline_collection, start_reach):
+    """The same pieces joined into one line."""
+    line = []
+    for _, coords in chain_of(flowline_collection, start_reach):
+        line.extend(coords[1:] if line else coords)
+    return line
 
 
 def _chain_upstream(pieces, start_reach):
@@ -72,13 +76,13 @@ def build_river_line(upstream_flowlines, downstream_flowlines, start_reach):
     the pieces could not be joined.
     """
     start_reach = str(start_reach)
-    upstream = _chain_upstream(_pieces(upstream_flowlines), start_reach)
-    downstream = _chain_downstream(_pieces(downstream_flowlines), start_reach)
+    upstream = _chain_upstream(pieces_of(upstream_flowlines), start_reach)
+    downstream = _chain_downstream(downstream_flowlines, start_reach)
     if not upstream or not downstream:
         return None
     # Both chains contain the site's own reach. Join them on it.
     start_reach_points = next(
-        coords for reach, coords in _pieces(downstream_flowlines) if reach == start_reach
+        coords for reach, coords in pieces_of(downstream_flowlines) if reach == start_reach
     )
     upstream_only = upstream[: len(upstream) - len(start_reach_points)]
     full_line = upstream_only + downstream

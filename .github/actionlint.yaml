@@ -1,0 +1,12 @@
+# Settings for actionlint, which checks the workflow files
+# (.github/scripts/test_workflows.py runs it).
+#
+# "queue" under "concurrency" has been a GitHub Actions setting since May 2026
+# (https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency),
+# but actionlint 1.7.12 does not know it yet. Only that one message is left
+# out. Delete this file once a newer actionlint knows "queue"
+# (https://github.com/rhysd/actionlint/issues/654).
+paths:
+  .github/workflows/*.yml:
+    ignore:
+      - '^unexpected key "queue" for "concurrency" section'

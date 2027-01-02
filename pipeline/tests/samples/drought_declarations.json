@@ -1,0 +1,40 @@
+{
+  "about": "Made-up drought orders, in the form of pipeline/reference/drought_declarations.json. Used only to test the checks in drought_declarations.py, so a mistake or a new order in the real list never fails those tests.",
+  "as_of": "2026-12-22",
+  "note": "Made-up orders for tests.",
+  "declarations": [
+    {
+      "id": "EO 90-01",
+      "title": "Made-up order that has ended",
+      "signed": "2026-01-05",
+      "expires": "2026-06-01",
+      "status": "expired",
+      "area": ["Adair County", "St. Louis city"],
+      "area_geoids": ["29001", "29510"],
+      "area_note": "Counties the order names; it also covers any county that later enters severe drought or worse.",
+      "later_counties_from": 2,
+      "states_emergency_under_44_100": false,
+      "extends": null,
+      "extended_by": ["EO 90-02"],
+      "summary": "A made-up drought alert for two places.",
+      "url": "https://www.sos.mo.gov/library/reference/orders",
+      "verified": "2026-12-22"
+    },
+    {
+      "id": "EO 90-02",
+      "title": "Made-up extension in force",
+      "signed": "2026-05-20",
+      "expires": "2027-06-01",
+      "status": "in force",
+      "area": "statewide",
+      "area_note": "The whole state.",
+      "later_counties_from": null,
+      "states_emergency_under_44_100": true,
+      "extends": "EO 90-01",
+      "extended_by": [],
+      "summary": "A made-up drought emergency for the whole state.",
+      "url": "https://www.sos.mo.gov/library/reference/orders",
+      "verified": "2026-12-22"
+    }
+  ]
+}

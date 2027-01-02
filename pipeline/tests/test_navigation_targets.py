@@ -1,10 +1,12 @@
 """
 Checks on the Missouri River navigation flow targets
-(navigation_targets.json). If any check fails, the nightly job turns red
-and the new data is not saved, so the website keeps the last good copy.
+(navigation_targets.json). If any check fails, this source keeps its last good
+files.
 
   published - the published file is the hand-kept table, unchanged, with
-              its checked time and metadata, and it passes every check
+              its checked time and metadata, and it passes every check. (When
+              the table has a mistake, the last good file is kept and is not
+              compared with it.)
   values    - the four locations and their full and minimum service flows
               as the 2018 Master Manual states them (Table VII-1, section
               7-03.2.1): each target is the service level (35,000 cfs full,
@@ -13,8 +15,9 @@ and the new data is not saved, so the website keeps the last good copy.
               Kansas City)
   citations - each has a title, revision, place in the document and an
               https address
-  checker   - the checks catch each kind of mistake (made-up bad tables)
-  nightly   - the source is in the nightly list, so build_all runs it
+  checker   - the checks catch each kind of mistake, tried on a made-up table
+              (samples/navigation_targets.json)
+  run list  - the source is on the list, so build_all runs it
 """
 
 import copy
@@ -22,7 +25,7 @@ import unittest
 
 from pipeline.reference_check import load_reference
 from pipeline.sources import ALL_SOURCES, navigation_targets as source
-from pipeline.tests.helpers import age_days, load
+from pipeline.tests.helpers import age_days, load, sample, skip_if_kept
 
 # Master Manual Table VII-1: target minus service level at each location.
 DIFFERENCE_FROM_SERVICE_LEVEL = {
@@ -31,6 +34,7 @@ DIFFERENCE_FROM_SERVICE_LEVEL = {
     "Nebraska City, Nebraska": 2000,
     "Kansas City, Missouri": 6000,
 }
+EDITED = "the table was edited; publish it with: python -m pipeline.build_all navigation_targets"
 
 
 class TestNavigationTargets(unittest.TestCase):
@@ -38,12 +42,16 @@ class TestNavigationTargets(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.data = load(source.OUTPUT_FILE)
-        cls.reference = load_reference(source.REFERENCE_FILE)
 
     def test_same_as_hand_kept_table(self):
+        skip_if_kept(self, self.data)
+        reference = load_reference(source.REFERENCE_FILE)
+        # After an edit, first what is wrong with the table (if anything), then that it is not published yet.
+        self.assertEqual(source.validate(reference), [])
+        self.assertTrue(source.is_published(), EDITED)
         for key in ("as_of", "note", "service_levels_cfs", "targets", "season_at_mouth",
                     "citations", "not_verified"):
-            self.assertEqual(self.data[key], self.reference[key], key)
+            self.assertEqual(self.data[key], reference[key], key)
         self.assertEqual(self.data["metadata"]["record_count"], 4)
 
     def test_checked_recently(self):
@@ -73,7 +81,7 @@ class TestNavigationTargets(unittest.TestCase):
         self.assertIn("Master Water Control Manual", self.data["citations"][0]["title"])
         self.assertIn("Table VII-1", self.data["citations"][0]["where"])
 
-    def test_in_nightly_list(self):
+    def test_on_the_run_list(self):
         self.assertIn(source, ALL_SOURCES)
 
 
@@ -81,7 +89,7 @@ class TestChecker(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.good = load_reference(source.REFERENCE_FILE)
+        cls.good = sample("navigation_targets.json")
 
     def problems_after(self, change):
         """The problems found after applying change(table copy)."""

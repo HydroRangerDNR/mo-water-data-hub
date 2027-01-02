@@ -8,7 +8,7 @@
 //   methodCsvText and methodJson   the same fields in the downloads
 // Every number is read from the result; nothing here works anything out again. A value the engine does not have is
 // written "not available" (n/a in a table), never zero.
-import { safe, feet, feetShort, whole, miles, value, plural, longDate, mileWords } from "../lib/format.js";
+import { safe, feet, feetShort, whole, miles, value, plural, longDate, mileWords, countyLabel } from "../lib/format.js";
 import { publicWords, WORKBOOK, WORKBOOK_UP, REVIEWED } from "./public.js";
 import { methodsLine } from "./sheet.js";
 import { reachCell, reachKey, listedApart } from "../lib/reach.js";
@@ -32,7 +32,7 @@ const smallTable = (cls, head, rows) => `<table class="${cls}"><thead><tr>${head
 
 /** Which values the method used, in a phrase: "the DNR county workbook's Vernon County Bedrock row". */
 function sourcePhrase(m, up = false) {
-  const u = m.values_used, county = u.county ? `${u.county} County` : "this county";
+  const u = m.values_used, county = u.county ? countyLabel(u.county) : "this county";
   const said = u.source === "county_workbook" ? `${WORKBOOK}'s ${county} ${u.slot} row` : `the statewide map, standing in because ${WORKBOOK} has no row for ${county} and this aquifer`;
   return up ? upper(said) : said;
 }
@@ -143,8 +143,8 @@ function cellsWords(cells) {
 /** What the method used, row by row: the source, the row, its cells and sources, and the versions. */
 function valuesUsedRows(r, m) {
   const u = m.values_used, county = u.source === "county_workbook";
-  const rows = [["Values used", county ? `${u.label}` : `${u.label}. ${WORKBOOK_UP} has no row for ${u.county ? `${u.county} County` : "this place"} and the aquifer this well uses.`],
-    county && ["County row", `${u.county} County, ${u.slot}: ${u.aquifer}, method ${u.method}`],
+  const rows = [["Values used", county ? `${u.label}` : `${u.label}. ${WORKBOOK_UP} has no row for ${u.county ? countyLabel(u.county) : "this place"} and the aquifer this well uses.`],
+    county && ["County row", `${countyLabel(u.county)}, ${u.slot}: ${u.aquifer}, method ${u.method}`],
     county && u.cells && ["Cells of the workbook", cellsWords(u.cells)],
     county && u.sources?.length && ["Sources of the row", u.sources.map((q) => `${q.id} ${q.name}`).join("; ")],
     ["Values version", u.values_version ?? "not available"], ["Engine version", u.engine_version ?? r.meta.engine_version ?? "not available"],

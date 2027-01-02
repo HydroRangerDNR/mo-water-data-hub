@@ -18,7 +18,8 @@ privacy: public data only, and no staff names.
    private internal-terms list (INTERNAL_TERMS_FILE, or
    ~/.config/mo-water-data-hub/internal-terms.txt, or the INTERNAL_TERMS
    setting on GitHub). Without either, this part says it did not run. Public
-   source data (site/data/, the drawdown tool's public records) fail on a full
+   source data (site/data/ and the copy of it that the survey's tests run on,
+   the drawdown tool's public records) fail on a full
    staff name or an internal term; a surname alone there is a place, dam or
    owner name from a public record and is only counted.
 4. The same names and terms in commits that no remote branch has yet (as
@@ -33,10 +34,10 @@ privacy: public data only, and no staff names.
    well reference number in any file under site/ or docs/ (it is the key to
    the owner's name and address in DNR's well service), and no private well
    (not a public water supply or observation well) with a record id or a
-   place with more than 3 decimals, in the Plate 8 well squares
+   place with more than 3 decimals, in the Drawdown well squares
    (site/drawdown/data/wells/) or in any other JSON file there. The hub's own
    rule is pipeline/sources/water_wells.py: no record ids, 3 decimals. And
-   one place per well across the site: a Plate 8 private record that matches
+   one place per well across the site: a Drawdown private record that matches
    one well in the hub's own well layer (site/data/water_wells/) must give the
    hub's place, because two different 3-decimal places for one well pin it
    to about 5 m.
@@ -91,9 +92,15 @@ def use_internal_terms_setting():
     return handle.name
 
 
+# The survey's tests run on a saved, cut-down copy of the published data files, under the same names (analysis/tests/saved_data.py).
+SAVED_COPY = "analysis/tests/fixtures/"
+
+
 def is_source_data(name):
     if name.endswith(".md"):
         return False
+    if name.startswith(SAVED_COPY + "site/data/"):
+        name = name.removeprefix(SAVED_COPY)
     if name.startswith("site/data/"):
         return True
     return name.startswith(DRAWDOWN_DATA) and not name.startswith((NOTES, "site/drawdown/data/values/")) and name not in PUBLIC_JSON

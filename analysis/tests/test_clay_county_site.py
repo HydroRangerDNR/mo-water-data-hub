@@ -4,10 +4,10 @@ in Clay County (39.1269, -94.4653), 1,000,000 gallons per day, with an end
 use near Wichita, Kansas (37.6872, -97.3301), and the drawdown screening
 turned on.
 
-It runs the query the way the web page does, with the real files in
-site/data and the river trace replayed from fixtures/clay_county_live.json.
-Parts that need a data file not yet published in site/data are skipped,
-with a message naming the file.
+It runs the query the way the web page does, with real files (the saved copy,
+saved_data.py) and the river trace replayed from fixtures/clay_county_live.json.
+Parts that need a data file not in the copy are skipped, with a message naming
+the file.
 
 Reference values (worked out separately, see test_scenario_engine.py):
 about 6.7 miles from the site to the state line, 148.6 miles from the end
@@ -26,8 +26,8 @@ import unittest
 from pathlib import Path
 
 from analysis import query
+from analysis.tests.saved_data import DATA
 
-DATA = Path(__file__).resolve().parents[2] / "site" / "data"
 FIXTURE = Path(__file__).parent / "fixtures" / "clay_county_live.json"
 SITE = {"lat": 39.1269, "lon": -94.4653, "gpd": 1_000_000, "radius_mi": 2, "trace_mi": 30,
         "end_use": {"lat": 37.6872, "lon": -97.3301}, "end_use_description": "Illustrative end use",
@@ -35,7 +35,7 @@ SITE = {"lat": 39.1269, "lon": -94.4653, "gpd": 1_000_000, "radius_mi": 2, "trac
 
 
 def have(name):
-    """True when a data file is in site/data."""
+    """True when a data file is in the saved copy."""
     return (DATA / name).exists()
 
 
@@ -104,7 +104,7 @@ class TestClayCountySite(unittest.TestCase):
         self.assertAlmostEqual(flow["amount_cfs"], 1.547, places=3)
         if not have("gage_statistics.json"):
             self.assertEqual(flow["monthly"], {})
-            self.skipTest("gage_statistics.json is not in site/data yet: monthly percentiles read not available")
+            self.skipTest("gage_statistics.json is not in the saved copy: monthly percentiles read not available")
         self.assertTrue(flow["monthly"])
         # Kansas City, checked against the full USGS daily record: the whole record's low is
         # from 1937; since the reservoir system filled (October 1967) it is 6,690 cfs in 1990.
@@ -125,7 +125,7 @@ class TestClayCountySite(unittest.TestCase):
 
     def test_navigation_targets(self):
         if not have("navigation_targets.json"):
-            self.skipTest("navigation_targets.json is not in site/data yet: targets read not available")
+            self.skipTest("navigation_targets.json is not in the saved copy: targets read not available")
         self.assertIn(41000, [t["cfs"] for t in self.graphics["flow"]["targets"]])
 
     def test_wells_by_band(self):
@@ -160,14 +160,21 @@ class TestClayCountySite(unittest.TestCase):
         self.assertEqual(cards[".4(1)"]["heading"], "Water availability: volumes and withdrawal rates")
         self.assertEqual(cards[".4(6)"]["heading"], "Conflict between out-of-state and in-state use")
         self.assertIn("Clay County", cards[".4(7)"]["facts"][0]["text"])
+        # Each fact names the report section that holds it.
         for card in cards.values():
             for item in card["facts"]:
-                self.assertIn(item["section_id"], self.sections)
+                self.assertIn(item["section_id"], ("border", "river", "uses", "groundwater", "drawdown", "drought"))
+        # The page fills these three in from the drawdown run (js/survey-drawdown.js).
+        self.assertEqual([f["from_drawdown"] for c in cards.values() for f in c["facts"] if "from_drawdown" in f],
+                         ["capacity", "answer", "neighbors"])
+        # A count of wells shows use, not supply: it is not on the water availability card.
+        self.assertFalse([f for f in cards[".4(1)"]["facts"] if "on record" in (f["text"] or "")])
+        self.assertIn("Projected in-state uses: not in public data.", [f["text"] for f in cards[".4(3)"]["facts"]])
         if not have("drought_declarations.json"):
-            self.assertIn("not available", cards[".12"]["facts"][0]["text"])
+            self.assertIn("not available", cards[".12"]["facts"][1]["text"])
 
     def test_every_new_graphic_has_a_table(self):
-        for section_id, table_id in (("scenario", "border_points"), ("river", "profile"), ("flow", "flow_context"),
+        for section_id, table_id in (("scenario", "border_points"), ("river", "profile"), ("surface", "gages"),
                                      ("wells", "wells_bands"), ("drawdown", "drawdown_wells"),
                                      ("drawdown", "drawdown_rings"), ("evidence", "evidence")):
             tables = {t["id"] for t in self.sections[section_id]["tables"]}

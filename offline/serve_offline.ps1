@@ -84,7 +84,7 @@ $drawdownNotice = @'
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plate 8. Drawdown (draft) | Missouri Water Data Hub</title>
+<title>Drawdown (draft) | Missouri Water Data Hub</title>
 <style>
 @font-face { font-family: "Archivo"; src: url("/fonts/archivo-latin.woff2") format("woff2"); font-weight: 100 900; }
 body { margin: 0; background: #EEF1F4; color: #1A2B42; font: 16px/1.5 "Archivo", system-ui, sans-serif; }
@@ -100,9 +100,9 @@ a:focus-visible { outline: 3px solid #005A92; outline-offset: 2px; }
 <body>
 <main>
 <p class="kicker">Missouri Water Data Hub</p>
-<h1>Plate 8. Drawdown</h1>
+<h1>Drawdown (draft)</h1>
 <p class="lead">Drawdown needs an internet connection; not available offline.</p>
-<p>This offline copy of the hub has every plate except this one: the drawdown tool and its data are not in it. Plate 8 and section 7.4 of the Site survey work only on the website, with an internet connection.</p>
+<p>This offline copy of the hub has every tab except this one: the drawdown tool and its data are not in it. Drawdown and the drawdown section of the Site survey work only on the website, with an internet connection.</p>
 <p class="draft">DRAFT. This drawdown tool is still being built and checked. Its results are not to be used for any purpose yet.</p>
 <p><a href="/index.html">Back to the Water Data Hub</a></p>
 </main>

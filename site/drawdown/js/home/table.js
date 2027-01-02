@@ -1,7 +1,7 @@
 // Any question as a table by county: sortable, and saved as a CSV file.
-import { safe } from "../lib/format.js";
+import { safe, withCommas } from "../lib/format.js";
 import { DRAWDOWN_DRAFT } from "../lib/draft.js";
-const show = (v) => (v === null || v === undefined ? "Not available" : typeof v === "number" ? v.toLocaleString("en-US") : safe(v));
+const show = (v) => (v === null || v === undefined ? "Not available" : typeof v === "number" ? withCommas(v) : safe(v));
 
 /** Fills `el` with a table. data = { note, columns, numbers, rows }; name = the file name. */
 export function countyTable(el, data, title, name) {

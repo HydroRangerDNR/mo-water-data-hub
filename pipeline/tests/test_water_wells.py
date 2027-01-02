@@ -1,19 +1,21 @@
 """
-Checks on the water well files. If any check fails, the nightly job turns
-red and the new data is not saved, so the website keeps the last good copy.
+Checks on the water well files. If any check fails, this source keeps its last
+good files.
 
 The most important checks here protect privacy:
   - no column name that suggests an owner, address, business or driller,
   - no well of type Public (public water supply wells are never mapped),
-  - no location given to more than 3 decimal places (about 100 meters).
+  - no location given to more than 3 decimal places (about 100 meters),
+  - the same place for a well here and in Drawdown's well squares.
 """
 
+import importlib.util
 import json
 import unittest
 from datetime import datetime, timezone
 
 from analysis.grid import cell_key
-from pipeline.common import DATA_DIR
+from pipeline.common import DATA_DIR, REPO_ROOT
 from pipeline.sources import water_wells
 from pipeline.tests.helpers import FORBIDDEN_FIELD_WORDS, age_days, load
 
@@ -30,6 +32,14 @@ def decimal_places(number):
     if "e" in text or "E" in text:
         return 99  # very small or very large: treat as too precise
     return len(text.split(".")[1].rstrip("0"))
+
+
+def privacy_look():
+    """scripts/checks/private_wells.py, the part of the privacy check about well records."""
+    spec = importlib.util.spec_from_file_location("private_wells", REPO_ROOT / "scripts/checks/private_wells.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 class TestWaterWells(unittest.TestCase):
@@ -65,6 +75,27 @@ class TestWaterWells(unittest.TestCase):
             for row in rows:
                 self.assertLessEqual(decimal_places(row[0]), 3, row)
                 self.assertLessEqual(decimal_places(row[1]), 3, row)
+
+    def test_same_places_as_the_drawdown_squares(self):
+        # The privacy check makes this look before every publish, and a
+        # mismatch stops them all, streamflow too. Here it costs only this
+        # file: last week's stays until site/drawdown/tools/make_public_wells.py
+        # has been run again.
+        private_wells = privacy_look()
+        squares = REPO_ROOT / private_wells.WELLS_DIR
+        index = json.loads((squares / "index.json").read_text(encoding="utf-8"))
+        hub = private_wells.load_hub(DATA_DIR.parents[1])
+        moved_hub = {well: [(lat + 0.001, lon) for lat, lon in places] for well, places in hub.items()}
+        problems, matched, moved = [], 0, []
+        for path in sorted(squares.glob("*_*.json")):
+            square = (path.name, private_wells.read_json(path), index["kinds"], index["sources"])
+            found, same = private_wells.cross_layer_problems(*square, hub)
+            problems += found
+            matched += same
+            moved = moved or private_wells.cross_layer_problems(*square, moved_hub)[0]
+        self.assertEqual(problems, [])
+        self.assertGreater(matched, 1000, "the two layers hold the same wells, so many must match")
+        self.assertTrue(moved, "the look finds wells that have moved")
 
     # --- fields ------------------------------------------------------------
 
@@ -134,7 +165,7 @@ class TestWaterWells(unittest.TestCase):
     # --- dates -------------------------------------------------------------
 
     def test_date(self):
-        # Refreshed every 7 days, plus 2 days of slack for missed nights.
+        # Refreshed every 7 days, plus 2 days of slack for missed runs.
         limit = water_wells.REFRESH_DAYS + 2
         self.assertLess(age_days(self.index), limit)
         self.assertLess(age_days(self.public), limit)

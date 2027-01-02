@@ -1,7 +1,8 @@
 /*
-  Keyboard-only test of the tabs and the site survey.
+  Keyboard-only test of the tabs, the site survey, chosen records and
+  Drawdown, and a check of the cards on the maps.
 
-  A person who uses only a keyboard must be able to move between the tabs
+  Part "survey". A person who uses only a keyboard must be able to move between the tabs
   and run a whole survey. This script opens the main page and, using only
   the Tab key, typing and Enter (no mouse, no map):
     1. tabs through the tab bar and checks that every tab link is reached,
@@ -25,9 +26,28 @@
        pressing Enter on it opens the printable report.
   Before step 1 it agrees to the first-visit agreement box with Enter on
   "I agree", the way a keyboard user would, and checks that the box closes.
-  Any failure stops the check with exit code 1.
+  The first failure ends this part.
+
+  The other three parts test the choices a visitor makes after a page opens,
+  which the scan (scan.mjs) does not. Each lists every fault it finds:
+    details   Drought and Lake groups, whose details are far from the table:
+              Enter on a row puts the focus on the title of its details, in
+              the window. Lakes, Streamflow and Groundwater, whose details
+              are beside the map: the focus stays on the row, in the window,
+              and the details are that row's.
+    drawdown  This site (drawdown/index.html#/site): Enter on every button,
+              one after another, leaves the focus on something that shows in
+              the window, and so does Escape in a window it opened.
+    cards     a click on each record in view opens a card that is whole
+              inside the map's frame: the Overview's counties and gages and
+              Drought's counties at desktop and phone width; lakes, gages
+              and wells at phone width (on a wide screen they open no card).
+
+  Any failure ends the check with exit code 1.
 
   Run (with the site served at SITE_URL): node keyboard.mjs
+  KEYBOARD_PARTS runs only some parts, separated by commas (default: all of
+  them, as on GitHub), for example KEYBOARD_PARTS=details,cards
 */
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -36,7 +56,7 @@ import { chromium } from "playwright";
 
 const SITE_URL = (process.env.SITE_URL || "http://127.0.0.1:8000/").replace(/\/?$/, "/");
 
-// The plate index links, read from the tab bar in site/index.html, in page order. Plate 8 (drawdown/index.html) is a
+// The tab bar's links, read from the tab bar in site/index.html, in page order. Drawdown (drawdown/index.html) is a
 // plain link to its own page, not a "#/" view, but it is a stop in the same Tab order.
 const here = dirname(fileURLToPath(import.meta.url));
 const indexHtml = readFileSync(resolve(here, "..", "..", "site", "index.html"), "utf8");
@@ -65,9 +85,10 @@ function checkOrder(stops, expected) {
   }
 }
 
-async function main() {
+// ---- Part "survey": the tabs, and a whole survey --------------------------------------------
+
+async function surveyByKeyboard(browser) {
   if (TAB_ADDRESSES.length === 0) throw new Error("Could not find the tab bar in site/index.html.");
-  const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await page.goto(SITE_URL + "index.html", { waitUntil: "load" });
   await page.waitForSelector("#app-ready", { state: "attached", timeout: 60000 });
@@ -129,7 +150,7 @@ async function main() {
     console.log(`  ${i + 1}. ${stops[i]}`);
     if (stops[i].includes("#run")) break;
   }
-  // Plate 7's scenario is a sentence whose blanks are fields, then the drawdown line, then "Change more" (closed).
+  // The scenario is a sentence whose blanks are fields, then the drawdown line, then "Change more" (closed).
   const expectedStart = ["#gpd", "#lat", "#lon", "#months-blank", "#radius", "#trace", "#pick", "#use-center", "#sample",
     "#drawdown", "#dd-depth", "#dd-days", "#edit-scenario", "#open-saved-toggle", "#run"];
   checkOrder(stops, expectedStart);
@@ -225,8 +246,220 @@ async function main() {
   await page.waitForSelector(".report-group--drawdown", { timeout: 60000 });
   console.log("Opened the printable report with Enter (with section 7.4, drawdown).");
 
-  await browser.close();
+  await page.close();
   console.log("PASS: the tabs can be used, and a whole scenario can be described and run, with the keyboard only.");
+}
+
+// ---- The parts on chosen records, Drawdown and the cards --------------------------------------
+
+const DESKTOP = { width: 1280, height: 800 };
+const PHONE = { width: 390, height: 844 };
+const LOAD_MS = 60000;
+
+/* A page of a visitor who agreed in the first-visit box on an earlier page. */
+async function agreedPage(browser, viewport) {
+  const page = await (await browser.newContext({ viewport })).newPage();
+  await page.goto(`${SITE_URL}index.html`);
+  await page.waitForSelector("#agree-dialog[open]", { timeout: LOAD_MS });
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#agree-dialog[open]", { state: "detached", timeout: 5000 });
+  return page;
+}
+
+/* Open a tab and wait until its records, which match `records`, are there. */
+async function openTab(page, tab, records) {
+  await page.goto("about:blank");   // so each tab opens afresh
+  await page.goto(`${SITE_URL}index.html#/${tab}`);
+  await page.waitForSelector(`#view-${tab} ${records}`, { state: "attached", timeout: LOAD_MS });
+  await page.waitForSelector(`#view-${tab} [aria-busy="true"]`, { state: "detached", timeout: LOAD_MS });
+  await page.waitForTimeout(500);   // the last symbols follow on the next frames
+}
+
+/* What has the focus, and whether a visitor can see it: inside the window (for a whole section of the page, its top), with nothing over it. */
+const focusNow = (page) => page.evaluate(() => {
+  const el = document.activeElement;
+  if (!el || el === document.body) return { name: "nothing", seen: false };
+  const box = el.getBoundingClientRect();
+  const over = document.elementFromPoint(box.left + Math.min(box.width / 2, 40), box.top + Math.min(box.height / 2, 20));
+  return {
+    name: (el.getAttribute("aria-label") || el.textContent || el.id).trim().replace(/\s+/g, " ").slice(0, 60),
+    title: /^H\d$/.test(el.tagName), at: Math.round(box.top),
+    seen: el.checkVisibility() && box.top >= 0 && (el.tagName === "SECTION" ? box.top + 100 : box.bottom) <= window.innerHeight && Boolean(over) && (el.contains(over) || over.contains(el)),
+  };
+});
+
+/* The focus once the page has settled: a smooth scroll gets up to 4 seconds to bring it into the window. */
+async function settledFocus(page) {
+  await page.waitForTimeout(600);
+  let now = await focusNow(page);
+  for (let i = 0; i < 20 && !now.seen; i += 1) {
+    await page.waitForTimeout(200);
+    now = await focusNow(page);
+  }
+  return now;
+}
+
+const placeOf = (now) => (now.name === "nothing" ? "the focus is lost" : `the focus is on "${now.name}", ${now.at} px down${now.seen ? "" : ", where it cannot be seen"}`);
+
+async function chosenRecords(browser) {
+  const faults = [];
+  const tabs = [["drought", true], ["groups", true], ["lakes", false], ["streamflow", false], ["groundwater", false]];
+  for (const size of [DESKTOP, PHONE]) {
+    const page = await agreedPage(browser, size);
+    for (const [tab, far] of tabs) {
+      await openTab(page, tab, ".hub-row-button");
+      const row = page.locator(`#view-${tab} .hub-row-button`).nth(4);
+      const record = (await row.textContent()).trim().replace(/\s+/g, " ");
+      await row.focus();
+      await page.keyboard.press("Enter");
+      const now = await settledFocus(page);
+      const details = (await page.locator(`#${tab}-details-title`).textContent()).trim();
+      const right = now.seen && now.title === far && now.name.startsWith(record) && details.startsWith(record);
+      const words = `${tab} at ${size.width} px, Enter on ${record}`;
+      if (right) console.log(`  ok    ${words}: the focus is on ${far ? "the title of its details" : "its row, with its details beside the map"}`);
+      else faults.push(`${words}: ${placeOf(now)}${now.title ? "" : " (not a title)"}; the details are titled "${details}"`);
+    }
+    await page.context().close();
+  }
+  return faults;
+}
+
+// The Vernon County case of the golden cases, as in scan.mjs.
+const THIS_SITE = "drawdown/index.html#/site?lat=38.0191&lon=-94.2937&depth=1050&rate=1000000&days=180";
+
+/* Put the focus on the next button of This site that is not in `done`, and give what tells it from the others, or null.
+   A button drawn again by the page is the same button, so they are told apart by their part of the page, id, kind and words
+   (the rows of a table whose buttons say the same are tried once). */
+const nextButton = (page, done) => page.evaluate((seen) => {
+  // The well named in the answer is a link that works as a button.
+  for (const el of document.querySelectorAll("#stage button, #closest a")) {
+    if (!el.checkVisibility() || el.matches(":disabled, [aria-disabled=true]") || el.tabIndex < 0) continue;
+    const part = el.closest("figure, section, nav, div[id]");
+    const key = [part ? part.id : "", el.id || Object.keys(el.dataset).join(" "), el.getAttribute("aria-label") || el.textContent.trim().replace(/\s+/g, " ")].join(" | ");
+    if (seen.includes(key)) continue;
+    el.scrollIntoView({ block: "center", behavior: "instant" });
+    el.focus({ preventScroll: true });
+    return key;
+  }
+  return null;
+}, done);
+
+/* Wait until This site has stopped changing its height (at most 20 seconds). Its parts are drawn, and the years of
+   pumping counted, as they come near the window, and that moves everything under them. */
+async function stillPage(page) {
+  for (let i = 0, same = 0, was = null; i < 100 && same < 2; i += 1) {
+    const height = await page.evaluate(() => (/Counting/.test(document.querySelector(".yrs-more")?.textContent) ? "counting" : document.documentElement.scrollHeight));
+    same = height === was && height !== "counting" ? same + 1 : 0;
+    was = height;
+    await page.waitForTimeout(200);
+  }
+}
+
+async function drawdownButtons(browser) {
+  const faults = [];
+  const page = await agreedPage(browser, DESKTOP);
+  await page.goto(`${SITE_URL}${THIS_SITE}`);
+  await page.waitForSelector("#can:not(:empty)", { timeout: LOAD_MS });
+  // Go down the page once, as a reader does, so the longer questions at its foot are drawn.
+  for (const part of ["#ask-normal .up", "#ask-years .up", "#ask-elsewhere .up"]) {
+    await page.locator(part).scrollIntoViewIfNeeded({ timeout: LOAD_MS });
+    await page.waitForTimeout(800);
+  }
+  const done = [];
+  while (done.length < 90) {
+    let key = await nextButton(page, done);
+    if (key === null) {   // the search for other spots may still be adding its answers, each with buttons of its own
+      await page.waitForSelector("[data-do=stop]", { state: "hidden", timeout: LOAD_MS });
+      key = await nextButton(page, done);
+    }
+    if (key === null) break;
+    done.push(key);
+    await page.keyboard.press("Shift");   // a reader's key press: the page stops keeping an earlier choice in view
+    await stillPage(page);
+    await page.evaluate(() => document.activeElement.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.keyboard.press("Enter");
+    let now = await settledFocus(page);
+    if (!now.seen) faults.push(`Enter on [${key}]: ${placeOf(now)}`);
+    if (await page.evaluate(() => Boolean(document.querySelector("dialog[open]")))) {
+      await page.keyboard.press("Escape");
+      now = await settledFocus(page);
+      if (!now.seen) faults.push(`Escape from the window of [${key}]: ${placeOf(now)}`);
+    }
+  }
+  console.log(`  ${done.length} buttons of This site pressed with Enter: ${done.map((key) => key.split(" | ")[2]).join("; ")}`);
+  if (done.length < 25) faults.push(`only ${done.length} buttons were found; the page has more`);
+  await page.context().close();
+  return faults;
+}
+
+/* Runs in the page: click each record in view on this tab's map. Gives how many, and the cards that are not whole. */
+function clickRecords(tab) {
+  const map = document.querySelector(`#view-${tab} .leaflet-container`);
+  const frame = map.getBoundingClientRect();
+  const inside = (b) => b.left >= frame.left && b.top >= frame.top && b.right <= frame.right && b.bottom <= frame.bottom;
+  const wrong = [];
+  let count = 0;
+  for (const symbol of [...map.querySelectorAll(".leaflet-interactive")]) {
+    const box = symbol.getBoundingClientRect();
+    const [x, y] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
+    if (!box.width || x < frame.left || x > frame.right || y < frame.top || y > frame.bottom) continue;
+    symbol.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: x, clientY: y }));
+    const card = [...map.querySelectorAll(".leaflet-popup-content-wrapper")].at(-1);   // the one before may still be fading
+    count += 1;
+    if (!card) wrong.push("a record opened no card");
+    else if (!inside(card.getBoundingClientRect())) wrong.push(card.querySelector("p, .leaflet-popup-content").textContent.trim().split(/\s{2,}/)[0].slice(0, 40));
+  }
+  return { count, wrong };
+}
+
+async function mapCards(browser) {
+  const faults = [];
+  const wide = [["overview", "drought"], ["overview", "streamflow"], ["drought"]];
+  const narrow = [...wide, ["lakes"], ["streamflow"], ["groundwater"]];
+  for (const [size, maps] of [[DESKTOP, wide], [PHONE, narrow]]) {
+    const page = await agreedPage(browser, size);
+    for (const [tab, layer] of maps) {
+      await openTab(page, tab, ".leaflet-interactive");
+      if (layer) {
+        await page.selectOption("#ov-layer", layer);
+        await page.waitForTimeout(1500);   // the layer's file, and its symbols
+      }
+      const { count, wrong } = await page.evaluate(clickRecords, tab);
+      const words = `${tab}${layer ? `, ${layer}` : ""} at ${size.width} px: `;
+      if (count < 10) faults.push(`${words}only ${count} records were found on the map`);
+      else if (wrong.length) faults.push(`${words}${wrong.length} of ${count} cards are not whole inside the map (${wrong.slice(0, 3).join("; ")})`);
+      else console.log(`  ok    ${words}${count} cards, each whole inside the map`);
+    }
+    await page.context().close();
+  }
+  return faults;
+}
+
+// ---- Run the parts --------------------------------------------------------------------------------
+
+const PARTS = {
+  survey: surveyByKeyboard,   // throws at the first fault; the others return a list
+  details: chosenRecords,
+  drawdown: drawdownButtons,
+  cards: mapCards,
+};
+
+async function main() {
+  const wanted = (process.env.KEYBOARD_PARTS || Object.keys(PARTS).join(",")).split(",").map((part) => part.trim());
+  const unknown = wanted.filter((part) => !PARTS[part]);
+  if (unknown.length) throw new Error(`Unknown part in KEYBOARD_PARTS: ${unknown.join(", ")}. The parts are: ${Object.keys(PARTS).join(", ")}.`);
+  const browser = await chromium.launch();
+  let failed = 0;
+  for (const part of wanted) {
+    const start = Date.now();
+    console.log(`\nPart "${part}"`);
+    const faults = (await PARTS[part](browser).catch((error) => [error.message])) || [];
+    for (const fault of faults) console.log(`  FAIL  ${fault}`);
+    console.log(`${faults.length ? "FAIL" : "PASS"}: part "${part}", ${Math.round((Date.now() - start) / 1000)} seconds`);
+    failed += faults.length;
+  }
+  await browser.close();
+  if (failed) throw new Error(`${failed} fault(s), listed above.`);
 }
 
 main().catch((error) => {

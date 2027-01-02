@@ -150,6 +150,24 @@ def distance_to_index(lat, lon, bundles):
     return best, best_spot
 
 
+def state_across(spot):
+    """
+    The state on the other side of Missouri's line at a spot [lon, lat] on it. Going around the line, the neighbor changes at
+    nine places: the mouths of the Des Moines and Ohio Rivers, the parallels where two neighbors meet, and the line's corners.
+    """
+    lon, lat = spot
+    if lon < -94.4 and lat > 36.4996:                          # the western line, and the Missouri River above Kansas City
+        north_line = lat > 40.56 and lon > -95.7657            # from the Missouri River east
+        return "Iowa" if north_line else "Nebraska" if lat > 40.0 else "Kansas" if lat > 36.9985 else "Oklahoma"
+    if lat > 40.3783:                                          # the northern line and the Des Moines River
+        return "Iowa"
+    if lat > 36.981:                                           # the Mississippi River down to the mouth of the Ohio
+        return "Illinois"
+    if lat < 36.001 or lon < -90.0:                            # the southern line and the St. Francis River
+        return "Arkansas"
+    return "Kentucky" if lat > 36.4975 else "Tennessee"        # the Mississippi River below the Ohio
+
+
 # ---- The state line ---------------------------------------------------------------
 
 def state_line(data):
@@ -301,6 +319,7 @@ def check_points(points, data):
             **point,
             "miles_to_line": miles,
             "line_point": spot,
+            "state_across": state_across(spot) if spot else None,
             "inside_missouri": inside,
             "near_threshold": miles is not None and abs(miles - BAND_MILES) <= NEAR_THRESHOLD_MILES,
             **county,
@@ -332,29 +351,47 @@ def _yes_no(value):
     return "not available" if value is None else ("Yes" if value else "No")
 
 
-def scenario_section(scenario, result, data):
-    """
-    The "Scenario and border" section: the scenario as described, then every
-    point's distance to the state line and its county. Distances only; the
-    statute is quoted, and nothing says which part of it applies.
-    """
-    from analysis.evidence import QUOTES
-    from analysis.query import show, source_line, table
-    amount = scenario["amount_gpd"]
-    inputs = [
-        {"item": "Amount to compare", "value": (f"{show(amount)} gallons per day ({show(scenario['amount_cfs'], 2)} cfs)"
-                                               if amount is not None else "not entered")},
-        {"item": "Peak rate", "value": (f"{show(scenario['peak_gpm'])} gallons per minute ({show(scenario['peak_cfs'], 2)} cfs)"
-                                       if scenario["peak_gpm"] is not None else "not entered")},
+def _entered_rows(req, scenario, result):
+    """What was entered, one row each (the page adds the drawdown settings, which Python never sees)."""
+    from analysis.query import show
+    points = scenario["points"]
+    others = [p for p in points if p["role"] == "withdrawal" and not p["main"]]
+    end_use = next((p for p in points if p["role"] == "end_use"), None)
+
+    def coords(point):
+        """ "38.58711, −92.17864". """
+        return f"{point['lat']:.5f}, {point['lon']:.5f}".replace("-", "\u2212")
+
+    def rate(value, unit, flow):
+        """ "1,000,000 gallons a day (1.55 cfs)", or "not entered"."""
+        return f"{show(value)} {unit} ({show(flow, 2)} cfs)" if value is not None else "not entered"
+
+    use = "; ".join(filter(None, [coords(end_use) if end_use else None, scenario["end_use_description"]]))
+    rows = [
+        {"item": "Withdrawal point", "value": coords(points[0])},
+        {"item": "Amount", "value": rate(scenario["amount_gpd"], "gallons a day", scenario["amount_cfs"])},
+        {"item": "Other withdrawal points",
+         "value": "; ".join(f"No. {p['label'].split()[-1]}: {coords(p)}" for p in others) or "none entered"},
+        {"item": "Peak rate", "value": rate(scenario["peak_gpm"], "gallons a minute", scenario["peak_cfs"])},
+        {"item": "Place of use", "value": use or "not entered"},
         {"item": "Months of use", "value": scenario["months_text"]},
-        {"item": "Source, as described", "value": scenario["source_type_text"]},
-        {"item": "Transport, as described", "value": scenario["transport_text"]},
-        {"item": "End use, as described", "value": scenario["end_use_description"] or "not entered"},
-        {"item": "Withdrawal points", "value": str(sum(1 for p in scenario["points"] if p["role"] == "withdrawal"))},
+        {"item": "Source", "value": scenario["source_type_text"]},
+        {"item": "How it would be moved", "value": scenario["transport_text"]},
+        {"item": "Search radius", "value": f"{show(req['radius_mi'], 1)} miles; well records to 10 miles"},
+        {"item": "River trace", "value": f"{show(req['trace_mi'])} river miles up and down"},
     ]
     if result["main_to_end_use_miles"] is not None:
-        inputs.append({"item": "Straight line, Withdrawal 1 to the end use",
-                       "value": show(result["main_to_end_use_miles"], 1, "miles")})
+        rows.append({"item": "Straight line, Withdrawal 1 to the place of use", "value": show(result["main_to_end_use_miles"], 1, "miles")})
+    return rows
+
+
+def scenario_section(req, scenario, result, data):
+    """
+    The "Scenario and border" tables: what was entered, then every point's
+    distance to the state line and its county. Distances only; nothing says
+    which part of the statute applies.
+    """
+    from analysis.query import source_line, table
     rows = []
     for point in result["points"]:
         other = ("the state line" if point.get("line_is_state_line") else point.get("nearest_other_county"))
@@ -372,31 +409,13 @@ def scenario_section(scenario, result, data):
     line_name = "Missouri state line" + (f" ({APPROXIMATE})" if result["line_approximate"] else "")
     county_name = "Counties" + (f" ({APPROXIMATE})" if result["county_approximate"]
                                 else ", detailed Census lines generalized to about 10 m")
-    summary = []
-    for point in result["points"]:
-        side = "inside Missouri" if point["inside_missouri"] else "outside Missouri"
-        summary.append(f"{point['label']}: {side}, {show(point['miles_to_line'], 1)} miles from the state line"
-                       + (f", in {point['county']}" if point.get("county") else "") + ".")
-    if result["line_approximate"]:
-        summary.append("Distances use the simplified state outline: approximate, simplified line.")
-    notes = [
-        f"§ 640.406.2(1): “{QUOTES['.2(1)']}”",
-        f"§ 640.406.3: “{QUOTES['.3']}”",
-        f"The band is {BAND_MILES} miles on each side of the state line. A point within {show(NEAR_THRESHOLD_MILES, 0)} mile "
-        f"of {BAND_MILES} miles, or within {NEAR_COUNTY_LINE_MILES} mile of a county line, is flagged for a check with a "
-        "survey-grade line; Census lines are not legal land descriptions.",
-        "Distances are straight-line miles on the WGS84 ellipsoid to the nearest point of the line.",
-    ]
-    if sum(1 for p in scenario["points"] if p["role"] == "withdrawal") > 1:
-        notes.append(f"§ 640.406.7: “{QUOTES['.7']}”")
-    notes += scenario["notes"]
     sources = [source_line(data, result["line_file"])] if result["line_file"] else []
     sources.append(source_line(data, result["county_file"]))
     return {
         "id": "scenario", "title": "Scenario and border",
-        "summary": summary,
+        "summary": [],
         "tables": [
-            table("scenario", "The scenario, as described", [("item", "Item"), ("value", "Value")], inputs, ""),
+            table("scenario", "What was entered", [("item", "Item"), ("value", "Value")], _entered_rows(req, scenario, result), ""),
             table("border_points", f"Distance to the {line_name}, and county ({county_name.lower()})",
                   [("label", "Point"), ("lat", "Latitude"), ("lon", "Longitude"), ("inside", "Inside Missouri"),
                    ("miles_to_line", "Miles to the state line"), ("near_threshold", f"Within 1 mile of {BAND_MILES} miles"),
@@ -404,7 +423,7 @@ def scenario_section(scenario, result, data):
                    ("nearest_other", "Nearest line is with"), ("near_county_line", "Within 0.25 mile of a county line")],
                   rows, ""),
         ],
-        "notes": notes,
+        "notes": [],
         "sources": sources,
     }
 

@@ -175,3 +175,7 @@
   #paper .sheet { box-shadow: none !important; margin: 0 !important; break-after: page; break-inside: avoid; }
   #paper .sheet:last-child { break-after: auto; }
 }
+/* High contrast modes (see the end of tokens.css): a sheet is shown as it prints, in its own ink on its own paper. */
+@media screen and (forced-colors: active) {
+  #paper .sheet, #paper svg text { forced-color-adjust: none; } #paper figure { background: none; box-shadow: none; }
+}

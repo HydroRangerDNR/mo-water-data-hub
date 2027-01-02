@@ -3,6 +3,7 @@
 import { ROCKS, UNIT_ORDER, rockPattern } from "../lib/rocks.js";
 import { wellMark, wellFill, wellKind, wallTicks } from "../lib/symbols.js";
 import { feetShort, feet, whole, miles, rounded, safe } from "../lib/format.js";
+import { hardestFirst } from "../site/findings.js";
 
 // D1's printed palette (css/tokens.css): ink, river blue, river blue printed light, the gold of the pump and of the
 // water it takes (cream with gold hatching), and the red overprint.
@@ -108,7 +109,7 @@ const endName = (deg) => ["North", "Northeast", "East", "Southeast", "South", "S
 
 /** The most affected neighbors as glasses hanging in the ground: water standing in each, and the part this pumping takes. */
 export function glasses(r, { W, H, fs = 15, pick = null, most = 12 }) {
-  const list = r.neighbors.filter((q) => q.drop).sort((a, b) => b.drop.p50 - a.drop.p50 || a.dist_mi - b.dist_mi).slice(0, Math.min(most, Math.floor(W / (fs * 3.7)))); if (!list.length) return null;
+  const list = hardestFirst(r, (q) => q.drop.p50).slice(0, Math.min(most, Math.floor(W / (fs * 3.7)))); if (!list.length) return null;
   const cw = Math.min(W / list.length, fs * 6.2), y0 = fs * 3.2, foot = fs * 2.8, deep = Math.max(...list.map((q) => q.depth_ft ?? 0), r.well.static_ft) * 1.05, k = (H - y0 - foot) / deep, id = `g${++serial}-`, right = cw * list.length;
   let s = `<defs>${goldDef(id)}${r.column.map((c) => rockPattern(c.code, fs * 0.95, id)).join("")}</defs><g opacity=".6">`;
   for (const c of r.column) if (c.top_ft < deep) s += box(0, y0 + c.top_ft * k, right, (Math.min(deep, c.bot_ft) - c.top_ft) * k, `url(#${id}${c.code})`);

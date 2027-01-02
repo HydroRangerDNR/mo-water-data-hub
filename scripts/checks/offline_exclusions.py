@@ -1,10 +1,10 @@
 """
-offline-exclusions: Plate 8 (site/drawdown/, about 170 MB) stays out of the offline copies.
+offline-exclusions: Drawdown (site/drawdown/, about 170 MB) stays out of the offline copies.
 
 1. The service worker's lists of files saved at install (the string lists in
    site/sw.js, such as APP_FILES) have nothing under drawdown/.
 2. Running site/sw.js in Node.js with a stand-in browser (sw_harness.mjs):
-   after install, activate, and requests for Plate 8 pages, scripts and data
+   after install, activate, and requests for Drawdown pages, scripts and data
    (online and with no connection), no saved copy is under drawdown/. Needs
    Node.js; without it this part is skipped on a maintainer's computer and
    fails on CI.

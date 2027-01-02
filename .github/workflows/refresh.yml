@@ -1,30 +1,67 @@
-# Nightly data refresh.
+# Data refresh.
 #
-# Every night GitHub runs this job on its own computers (not on any state
-# server). It downloads the public data, checks it, and saves any changes
-# to the repository. When it finishes, pages.yml runs every project check
-# (scripts/check_all.sh) on the new commit and publishes the website only
-# if they all pass.
+# GitHub runs this job on its own computers (not on any state server). It
+# downloads public data, checks it, and saves any changes to the repository.
+# When it finishes, pages.yml runs every project check (scripts/check_all.sh)
+# on the new commit and publishes the website only if they all pass.
 #
-# If any check fails, the job stops, nothing is saved, and the run shows
-# red on the Actions tab, so the site keeps the last good data.
+# There are three kinds of run (pipeline/build_all.py says what each does).
+# Times are Missouri's, Central time:
+#   full     every day, to be on the site by 7:00 AM. Everything that changes
+#            daily, and the slower sources that are due.
+#   gages    streamflow only, so the site has new readings about every 4
+#            hours: about 3 AM, 7 AM (the full run), 11 AM, 3, 7 and 11 PM.
+#   drought  Thursdays, after the U.S. Drought Monitor's 7:30 AM release. It
+#            looks for a newer map, and if there is none it changes nothing.
 #
-# The data is saved with the Actions token. A push made with that token
-# does not start other workflows, so checks.yml does not run on the data
-# commit by itself; the checks in pages.yml are what check it before it is
-# published. .github/scripts/test_workflows.py checks this file.
+# Why each starts before the time it is for: GitHub started the scheduled runs
+# of December 2026 35 to 56 minutes late. A refresh then takes 1 to 5 minutes
+# and a publish about 10. So 5:47 AM is on the site between about 6:35 and
+# 7:00.
+#
+# Each source is refreshed and tested on its own. One that does not answer, or
+# whose new files fail their tests, keeps its last good files, and the others
+# still publish: the run ends green, with a warning that names the source, and
+# site/data/manifest.json says so ("kept"). See pipeline/last_good.py.
+#
+# The run shows red on the Actions tab, and nothing is saved, only if
+# streamflow, lakes and drought all failed (or the ones this run tried), or if
+# the last check of all the files together fails. The site then keeps the data
+# it has. A run that finds no changed data saves and publishes nothing.
+#
+# The data is saved with the Actions token. A push made with that token does
+# not start other workflows, so checks.yml does not run on the data commit by
+# itself; the checks in pages.yml are what check it before it is published.
+# .github/scripts/test_workflows.py checks this file.
 
-name: Nightly data refresh
+name: Data refresh
+
+# The kind of run, shown in the list on the Actions tab. The same words set
+# KIND below; change both together.
+run-name: "Data refresh: ${{ inputs.kind || (github.event.schedule == '53 1,9,13,17,21 * * *' && 'gages') || (github.event.schedule == '47 7,9,12 * * 4' && 'drought') || 'full' }}"
 
 on:
+  # "timezone" makes these Missouri clock times all year, standard and daylight
+  # time alike. Odd minutes avoid the busy top of the hour on GitHub's side.
+  # No run falls between 2 and 3 AM, the hour daylight time skips in March.
+  # (The 1:53 AM run may happen twice on the November night the clocks go back.
+  # That does no harm.)
   schedule:
-    # 08:17 UTC is 2:17 AM Central Standard Time (3:17 AM during daylight time).
-    # An odd minute avoids the busy top of the hour on GitHub's side.
-    - cron: "17 8 * * *"
+    - cron: "47 5 * * *" # full
+      timezone: "America/Chicago"
+    - cron: "53 1,9,13,17,21 * * *" # gages
+      timezone: "America/Chicago"
+    - cron: "47 7,9,12 * * 4" # drought
+      timezone: "America/Chicago"
   workflow_dispatch: # lets a maintainer start a run by hand from the Actions tab
     inputs:
+      kind:
+        description: "What to refresh: full (everything due), gages (streamflow only) or drought (only if a newer map is out)"
+        type: choice
+        options: [full, gages, drought]
+        default: full
       refresh_all:
-        description: "Download every source now, even ones that are still current"
+        description: "With full: download every source now, even ones that are still current"
         type: boolean
         default: false
 
@@ -32,10 +69,13 @@ on:
 permissions:
   contents: read
 
-# Never run two refreshes at the same time.
+# One refresh at a time. "queue: max" keeps every waiting run in line. Without
+# it GitHub keeps only one waiting run and cancels it when another arrives, so
+# a full run waiting behind a gage run could be lost for the day.
 concurrency:
-  group: nightly-refresh
+  group: data-refresh
   cancel-in-progress: false
+  queue: max
 
 jobs:
   refresh:
@@ -44,9 +84,18 @@ jobs:
     permissions:
       contents: write # needed to save the refreshed data files
       actions: write  # needed by the keep-alive step below
+    env:
+      # A run started by hand says its kind. A scheduled one is known by its
+      # cron line above. Anything else is a full run.
+      KIND: ${{ inputs.kind || (github.event.schedule == '53 1,9,13,17,21 * * *' && 'gages') || (github.event.schedule == '47 7,9,12 * * 4' && 'drought') || 'full' }}
     steps:
-      - name: Get the repository files
+      # "ref" names the branch, so a run that waited in line starts from what
+      # the run before it saved. (Without it, GitHub uses the commit that was
+      # newest when this run was scheduled.)
+      - name: Get the newest files of this branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -64,64 +113,97 @@ jobs:
           key: pipeline-cache-${{ github.run_id }}
           restore-keys: pipeline-cache-
 
+      # The chart histories of lakes, wells and gages (site/data/history/) are
+      # kept in GitHub's cache, not in the repository. A gages run makes only
+      # the gage ones and a drought run none, but the checks and the site need
+      # all three, so every run starts with the ones made with this commit's
+      # data. The name holds a fingerprint of that data (see "Hand the chart
+      # histories" below). If there are none, the run makes them again.
+      - name: Get the chart histories made with this commit's data
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: site/data/history
+          key: chart-history-data-${{ hashFiles('site/data/**', '!site/data/history/**') }}
+
       # REFRESH_ALL is "--all" (rebuild everything) or empty (the usual
-      # nightly run). Written as an if, so an empty value adds no argument.
+      # case). Written as an if, so an empty value adds no argument.
+      # A gages or drought run that hangs is stopped early, so it cannot hold
+      # up the full run behind it for an hour.
+      # A source that fails here is put back as it was (pipeline/last_good.py).
+      # build_all.py ends by itself a few minutes before these limits
+      # (RUN_MINUTES), so that what it did refresh is saved.
       - name: Download and build the data files
+        timeout-minutes: ${{ env.KIND == 'full' && 50 || 20 }}
         env:
           REFRESH_ALL: ${{ inputs.refresh_all && '--all' || '' }}
         run: |
-          if [ -n "$REFRESH_ALL" ]; then
+          if [ "$KIND" = full ] && [ -n "$REFRESH_ALL" ]; then
             python -m pipeline.build_all --all
           else
-            python -m pipeline.build_all
+            python -m pipeline.build_all --run "$KIND"
           fi
 
+      # Sets "changed" to true or false. A new download time alone is not a
+      # change. When it is false, the steps below that save data are skipped.
+      - name: See whether any data changed
+        id: data
+        run: python -m pipeline.data_changes
+
+      # Kept even when a later check fails, but not when nothing changed.
       - name: Keep the look-up tables for the next run
-        if: always()
+        if: always() && steps.data.outputs.changed != 'false'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: pipeline/cache
           key: pipeline-cache-${{ github.run_id }}
 
+      # Each source's own tests have passed by now. This last check runs every
+      # test on all the files together.
+      # After a full run every test counts (CHECK_DATA_AGE=1), but for the
+      # date tests of a source whose last good files were kept. A gages or
+      # drought run leaves the other sources as they were. Their newest values
+      # are judged by the day they were downloaded, so what passed this
+      # morning passes tonight. And once a source is overdue, its date tests
+      # are reported as SKIP: if lakes could not be refreshed for some days,
+      # streamflow still can be. A source this run downloaded is never
+      # overdue, so its tests count. See scripts/checks/pipeline_tests.py. It
+      # does not show what passing tests print (made-up outage warnings).
       - name: Check the data (counts, fields and dates)
-        run: python -m unittest discover -s pipeline/tests -t . -v
+        if: steps.data.outputs.changed == 'true'
+        env:
+          CHECK_DATA_AGE: ${{ env.KIND == 'full' && '1' || '0' }}
+          CHECK_CHARTS: "1" # every run must hand over the chart histories
+        run: python scripts/checks/pipeline_tests.py
 
-      # The chart histories (site/data/history/) change every day, so they are
-      # not saved to the repository. They go to GitHub's cache instead. This
-      # runs only after the data checks pass, so a failed night never hands
-      # over bad histories.
+      # The chart histories change every day, so they are not saved to the
+      # repository. They go to GitHub's cache instead. This runs only after
+      # the data checks pass, so a failed run never hands over bad histories.
       # The cache name holds a fingerprint of the data files (site/data/
       # without the histories), which are exactly the files the next step
-      # commits. So the checks (checks.yml) and the publish job (pages.yml)
-      # find the histories made with a commit's data by working out the same
-      # fingerprint from that commit. On a night with no new data the name
-      # already exists; GitHub keeps the earlier copy, shows a warning, and
-      # the job goes on.
+      # commits. So the checks (checks.yml), the publish job (pages.yml) and
+      # the next refresh find the histories made with a commit's data by
+      # working out the same fingerprint from that commit.
       - name: Hand the chart histories to the checks and the publish job
+        if: steps.data.outputs.changed == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: site/data/history
           key: chart-history-data-${{ hashFiles('site/data/**', '!site/data/history/**') }}
 
       # Saved with the Actions token: this push does not start checks.yml.
-      # pages.yml checks this commit before publishing it.
+      # pages.yml checks this commit before publishing it. The script pulls
+      # with rebase first, in case someone pushed while this run was working.
       - name: Save changed data files to the repository
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/data
-          if git diff --cached --quiet; then
-            echo "No data changed."
-          else
-            git commit -m "data: nightly refresh $(date -u +%Y-%m-%d)"
-            git push
-          fi
+        if: steps.data.outputs.changed == 'true'
+        run: bash .github/scripts/save_data.sh "$KIND" "$GITHUB_RUN_ID" "$GITHUB_REF_NAME"
 
       # GitHub pauses scheduled jobs in a public repository after 60 days with
       # no activity. This step tells GitHub to keep this job switched on. It
-      # runs even if an earlier step failed.
-      - name: Keep the nightly schedule switched on
-        if: always()
+      # runs once a day, even if an earlier step failed, and if it fails itself
+      # the data is still published.
+      - name: Keep the schedule switched on
+        if: always() && env.KIND == 'full'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/refresh.yml/enable"

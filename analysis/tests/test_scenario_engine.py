@@ -24,9 +24,8 @@ import unittest
 from pathlib import Path
 
 from analysis import border, drawdown, evidence, flow, query, review, scenario, wells
+from analysis.tests.saved_data import DATA
 
-ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "site" / "data"
 FIXTURES = Path(__file__).parent / "fixtures"
 QUOTES_FILE = FIXTURES / "wpa_640_406_quotes.txt"
 
@@ -41,12 +40,12 @@ CLAY_SITE_TO_JACKSON_LINE = 0.0994       # on the simplified county lines
 
 
 def load(names):
-    """Read data files from site/data by name (only those that exist)."""
+    """Read data files from the saved copy by name (only those that exist)."""
     return {name: json.loads((DATA / name).read_text()) for name in names if (DATA / name).exists()}
 
 
 def survey_data(site, scenario_extra=None):
-    """The data files the web page would download for a site (what exists in site/data)."""
+    """The data files the web page would download for a site (what is in the saved copy)."""
     indexes = {layer: json.loads((DATA / layer / "index.json").read_text()) for layer in query.GRID_LAYERS}
     files = query.files_needed(site["lat"], site["lon"], site["radius_mi"], indexes, scenario_extra)
     data = load(files)
@@ -109,7 +108,7 @@ class TestBorderDistances(unittest.TestCase):
 
     def test_detailed_line_is_used_when_present(self):
         if not (DATA / "missouri_line.geojson").exists():
-            self.skipTest("missouri_line.geojson is not in site/data yet; the simplified outline is tested above")
+            self.skipTest("missouri_line.geojson is not in the saved copy; the simplified outline is tested above")
         data = load(["missouri_line.geojson", "missouri_outline.geojson", "missouri_counties.geojson"])
         result = border.check_points([point("P", "withdrawal", *CLAY_SITE)], data)
         self.assertFalse(result["line_approximate"])
@@ -257,7 +256,7 @@ class TestDrawdownAtClayCountySite(unittest.TestCase):
     def test_default_case(self):
         result = self.run_case({"enabled": True})
         if not self.data.get("rivers.geojson"):
-            self.skipTest("rivers.geojson is not in site/data")
+            self.skipTest("rivers.geojson is not in the saved copy")
         self.assertEqual(result["aquifer"], "Missouri River alluvium")
         self.assertEqual(result["days"], 180)
         self.assertTrue(result["river_boundary"])
@@ -287,7 +286,7 @@ class TestDrawdownAtClayCountySite(unittest.TestCase):
         # the Old Channel Missouri River, which the Clay-Jackson county line follows. The well
         # keeps its estimate, and its row carries the note for staff.
         if not self.data.get("rivers.geojson"):
-            self.skipTest("rivers.geojson is not in site/data")
+            self.skipTest("rivers.geojson is not in the saved copy")
         result = self.run_case({"enabled": True})
         nearest = result["wells"][0]
         self.assertFalse(nearest["across_river"])
@@ -353,7 +352,7 @@ class TestEvidenceQuotes(unittest.TestCase):
         """Read a quotes file: one subsection and its exact words in double quotes per line."""
         found = {}
         for line in path.read_text(encoding="utf-8").splitlines():
-            match = re.match(r'^(\.[0-9()]+) "(.*)"$', line)
+            match = re.match(r'^(\.[0-9()]+(?: \w+)?) "(.*)"$', line)
             if match:
                 found[match.group(1)] = match.group(2)
         return found
@@ -375,9 +374,11 @@ class TestEvidenceQuotes(unittest.TestCase):
 
     def test_every_card_has_its_exact_quote_and_a_fixed_status(self):
         expected_status = {".4(2)": "not in public data", ".4(4)": "not in public data",
-                           ".4(5)": "not in public data", ".4(6)": "staff determination"}
+                           ".4(5)": "not in public data", ".4(6)": "staff determination",
+                           ".5(1)": "staff determination", ".9": "not in public data", ".2(2)": "not in public data"}
         cites = [cite for cite, _, _ in evidence.CARDS]
-        self.assertEqual(cites, [".2(1)", ".3", ".4(1)", ".4(2)", ".4(3)", ".4(4)", ".4(5)", ".4(6)", ".4(7)", ".12"])
+        self.assertEqual(cites, [".2(1)", ".2(2)", ".3", ".4(1)", ".4(2)", ".4(3)", ".4(4)", ".4(5)", ".4(6)", ".4(7)",
+                                 ".5(1)", ".7", ".9", ".12"])
         for cite, heading, status in evidence.CARDS:
             self.assertEqual(status, expected_status.get(cite, "public facts"), cite)
 
@@ -443,6 +444,26 @@ class TestScenarioInputs(unittest.TestCase):
         self.assertAlmostEqual(found["peak_cfs"], 900 / 448.831, places=6)
         self.assertEqual(len(found["notes"]), 2)  # the months left out, and the transport answer
 
+    def notes(self, gpd=1_000_000, **entered):
+        found, problems = scenario.read_scenario(entered, 39.0, -94.0, gpd)
+        self.assertEqual(problems, [])  # a contradiction never stops the survey
+        return found["notes"]
+
+    def test_entries_that_disagree_get_a_plain_note(self):
+        self.assertEqual(self.notes(peak_gpm=10), [
+            "The peak rate entered, 10 gallons a minute, is 14,400 gallons over a whole day, less than the 1,000,000 gallons a day entered."])
+        self.assertEqual(self.notes(months=[7], pumping_days=365), [
+            "The 365 days of pumping entered are more than the 31 days in the months of use (Jul)."])
+        self.assertEqual(self.notes(withdrawals=[{"lat": 39.0, "lon": -94.0}, {"lat": 38.5, "lon": -94.0}, [38.50001, -94.0]]), [
+            "Withdrawal 2 is at the same place as Withdrawal 1.", "Withdrawal 4 is at the same place as Withdrawal 3."])
+
+    def test_entries_that_agree_get_none(self):
+        self.assertEqual(self.notes(peak_gpm=694), [])  # 1,000,000 gallons a day, rounded
+        self.assertEqual(self.notes(gpd=None, peak_gpm=10), [])
+        self.assertEqual(self.notes(months=[6, 7], pumping_days=61), [])
+        self.assertEqual(self.notes(pumping_days=366), [])  # all year
+        self.assertEqual(self.notes(withdrawals=[[39.001, -94.0]], end_use={"lat": 39.0, "lon": -94.0}), [])  # used where it is taken
+
     def test_too_many_points_and_bad_end_use_are_problems(self):
         _, problems = scenario.read_scenario({"withdrawals": [{"lat": 39, "lon": -94}] * 5,
                                               "end_use": {"lat": "x", "lon": 1}}, 39.0, -94.0, None)
@@ -478,7 +499,7 @@ class TestMissingOptionalFiles(unittest.TestCase):
         sections = {s["id"]: s for s in report["sections"]}
         self.assertIn("not available", " ".join(sections["declarations"]["summary"]))
         flow_tables = {t["id"]: t for t in sections["flow"]["tables"]}
-        flow_rows = flow_tables["flow_context"]["rows"]
+        flow_rows = {t["id"]: t for t in sections["surface"]["tables"]}["gages"]["rows"]
         self.assertTrue(flow_rows)
         for row in flow_rows:
             self.assertIsNone(row["low_p10_cfs"])
@@ -490,7 +511,7 @@ class TestMissingOptionalFiles(unittest.TestCase):
         self.assertIn("not available", report["graphics"]["flow"]["note"])
         self.assertIn("approximate, simplified line", report["graphics"]["border"]["note"].lower())
         card = next(c for c in report["graphics"]["evidence"] if c["cite"] == ".12")
-        self.assertIn("not available", card["facts"][0]["text"])
+        self.assertIn("not available", card["facts"][1]["text"])
 
     def test_published_files_are_read(self):
         data = copy.deepcopy(self.base)
@@ -515,16 +536,17 @@ class TestMissingOptionalFiles(unittest.TestCase):
              "area": ["Jackson County"], "states_emergency_under_44_100": False}]}
         scenario_site = {**self.site, "months": [6, 7, 8]}
         report = json.loads(query.run_query(scenario_site, data, self.live))
-        kansas_city = next(g for g in report["sections"][4]["tables"][0]["rows"] if g["id"] == "USGS-06893000")
+        by_id = {s["id"]: s for s in report["sections"]}
+        gages = next(t for t in by_id["surface"]["tables"] if t["id"] == "gages")["rows"]
+        kansas_city = next(g for g in gages if g["id"] == "USGS-06893000")
         self.assertEqual(kansas_city["low_p10_cfs"], 26000)  # June is the lowest of Jun, Jul, Aug
         self.assertEqual(kansas_city["low_p10_month"], "Jun")
-        self.assertAlmostEqual(kansas_city["amount_pct_low_p10"], 0.00595, places=5)
-        flow_tables = {t["id"]: t for t in report["sections"][4]["tables"]}
+        self.assertEqual(kansas_city["share_p10"], "1 part in 17,000")   # 1.547 of 26,000 cfs
+        flow_tables = {t["id"]: t for t in by_id["flow"]["tables"]}
         lows = {r["item"]: r for r in flow_tables["flow_record"]["rows"] if r["gage"] == kansas_city["name"]}
         self.assertEqual(lows["Lowest daily flow, whole record (1928-2025)"]["cfs"], 1500)
         since = lows["Lowest daily flow since the reservoir system filled (Oct 1967-2025)"]
-        self.assertEqual((since["cfs"], since["date"]), (6690, "1990-12-27"))
-        self.assertAlmostEqual(since["amount_pct"], 0.0231, places=4)
+        self.assertEqual((since["cfs"], since["when"], since["share"]), (6690, "Dec 27, 1990", "1 part in 4,300"))
         # Percentiles for the chosen months, for both periods.
         periods = [(r["period"], r["month"]) for r in flow_tables["flow_months"]["rows"] if r["gage"] == kansas_city["name"]]
         self.assertEqual(periods, [("Whole record (1928-2025)", "Jun"), ("Whole record (1928-2025)", "Jul"),
@@ -532,11 +554,10 @@ class TestMissingOptionalFiles(unittest.TestCase):
                                    ("Since the reservoir system filled (Oct 1967-2025)", "Jun"),
                                    ("Since the reservoir system filled (Oct 1967-2025)", "Jul"),
                                    ("Since the reservoir system filled (Oct 1967-2025)", "Aug")])
-        notes = " ".join(report["sections"][4]["notes"])
+        notes = " ".join(by_id["flow"]["notes"])
         self.assertIn("Made-up note about 1967.", notes)
         self.assertIn("Long records include years before upstream dams changed flows", notes)
-        self.assertIn("about 10% of days", notes)
-        self.assertIn("Today's flow is provisional", notes)
+        self.assertIn("Today's flow is provisional", report["graphics"]["flow"]["note"])
         graphic = report["graphics"]["flow"]
         self.assertEqual(graphic["months"], [6, 7, 8])
         self.assertEqual(len(graphic["monthly"]), 12)
@@ -549,7 +570,10 @@ class TestMissingOptionalFiles(unittest.TestCase):
         self.assertEqual(graphic["regulated_record_low_label"],
                          "Lowest daily flow since the reservoir system filled (Oct 1967-2025)")
         self.assertEqual(len(graphic["regulated_monthly"]), 12)
-        self.assertEqual(graphic["regulated_low_p10_cfs"], 36000)  # June since 1967
+        # The flow table beside the amount uses the years since the reservoirs filled: June again, 36,000 cfs.
+        beside = next(b["table"] for b in report["body"]["river"] if "table" in b)["rows"]
+        dry = next(r for r in beside if r["flow"].startswith("A dry day in the driest month"))
+        self.assertEqual((dry["when"], dry["cfs"]), ("June days, October 1967 to 2025", "36,000"))
         self.assertEqual([t["cfs"] for t in graphic["targets"]], [41000, 35000])
         declarations = next(s for s in report["sections"] if s["id"] == "declarations")
         rows = declarations["tables"][0]["rows"]
@@ -582,7 +606,9 @@ class TestNeutralWording(unittest.TestCase):
             if section["id"] in ("scenario", "river", "flow", "wells", "drawdown", "declarations", "evidence"):
                 texts += section["summary"] + [n for n in section["notes"] if not any(q in n for q in quotes)]
         for card in report["graphics"]["evidence"]:
-            texts += [card["heading"], card["status_text"]] + [f["text"] for f in card["facts"]]
+            # A fixed fact says what a subsection is about ("not a new application"); it says nothing of the survey.
+            texts += [card["heading"], card["status_text"]] + [
+                f["text"] for f in card["facts"] if f["text"] and not f.get("fixed")]
         words = re.compile(r"\b(exempt\w*|approv\w*|meets?|fail\w*|pass(es|ed)?|requests?|applications?|compliant)\b",
                            re.IGNORECASE)
         for text in texts:

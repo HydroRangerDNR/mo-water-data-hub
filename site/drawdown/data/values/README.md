@@ -81,6 +81,10 @@ and leaves `reproduction.json` and `reproduction.md` out of step with it. The ou
 deterministic: rows in workbook order, fixed key order and formatting, and `made` from `--made`, which defaults to
 the review date. Running it again on the same workbook changes nothing.
 
+The screens open one county at a time, from `data/county_values/<county>.json`: the same rows and the same words about
+the whole file, cut by `node site/drawdown/tools/make_slim_files.mjs`. Run it after this file changes; the engine tests
+check that the two agree.
+
 The workbook itself is never committed, because its Pump Tests sheet holds per-well internal test analyses. Its
 tests run where the workbook is present:
 

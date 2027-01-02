@@ -12,7 +12,7 @@
 // Owner: survey-packet.
 
 import { RECEIPT_FORMAT, ReceiptError, readReceipt, receiptFrom, receiptLinks, linksFor, receiptChecksum, normalizeRun, encodeRun, packetAddress, siteUrl, CHECK_NUMBER_NOTE } from "./receipt.js";
-import { flatten, labelFor, formatValue, formatMade, escapeHtml, plainText, SIGNIFICANT_FIGURES } from "./recheck.js";
+import { flatten, labelFor, formatValue, formatResult, formatMade, todaysLabels, escapeHtml, plainText, SIGNIFICANT_FIGURES } from "./recheck.js";
 
 const KIND_NAMES = { survey: "Site survey", drawdown: "Drawdown site result" };
 // What leaves the browser, by kind of run. A drawdown run is worked out from
@@ -54,7 +54,7 @@ function itemsTable(group, part, { mode, labels, head, empty }) {
   const items = flatten(part || {});
   if (!items.length) return `<p class="packet-empty">${escapeHtml(empty)}</p>`;
   const rows = items.map(({ path, value }) => `<tr><th scope="row">${escapeHtml(labelFor(group, path, labels))}</th>` +
-    `<td>${escapeHtml(formatValue(value, { mode, key: path.join(".") }))}</td></tr>`).join("");
+    `<td>${escapeHtml(formatResult(value, { mode, key: path.join(".") }))}</td></tr>`).join("");
   return `<table class="packet-table"><thead><tr><th scope="col">${escapeHtml(head[0])}</th><th scope="col">${escapeHtml(head[1])}</th></tr></thead>` +
     `<tbody>${rows}</tbody></table>`;
 }
@@ -80,7 +80,7 @@ function sourcesList(sources) {
     const href = s.url ? safeHref(s.url) : null;
     const named = href ? `<a href="${escapeHtml(href)}" rel="noopener">${name}</a>` : name;
     const date = s.date ? `, ${escapeHtml(s.date)}` : "";
-    const note = s.note ? `. ${escapeHtml(s.note)}` : "";
+    const note = s.note ? `. ${escapeHtml(s.note === "Section 7.4" ? "Drawdown" : s.note)}` : "";   // the old words (todaysLabels)
     const address = href ? `<span class="packet-print-only packet-source-url">${escapeHtml(href)}</span>` : "";
     return `<li>${named}${date}${note}${address}</li>`;
   }).join("");
@@ -98,7 +98,7 @@ export function packetHtml(run, links, { draft = draftSentence() } = {}) {
   const kindName = KIND_NAMES[run.kind] || "Run";
   const title = run.title ? `${kindName}: ${plainText(run.title)}` : kindName;
   const made = formatMade(run.made);
-  const labels = run.labels || null;
+  const labels = todaysLabels(run.labels || null);
   const draftLine = `<p class="packet-draft" data-draft-sentence>${escapeHtml(draft)}</p>`;
   const versions = `<table class="packet-table"><tbody>` +
     `<tr><th scope="row">Engine version</th><td>${escapeHtml(formatValue(run.engine_version))}</td></tr>` +
@@ -153,7 +153,8 @@ export function packetHtml(run, links, { draft = draftSentence() } = {}) {
         `<a class="packet-button" href="${escapeHtml(links.recheck)}">Re-check with today's data</a></p>` +
       `</div>` +
       `<div class="packet-print-only">` +
-        `<p class="packet-receipt__label">Receipt link</p><p class="packet-receipt__print">${receipt}</p>` +
+        // A link, so a saved PDF opens the run with a click: copied out of a PDF, the text picks up the page foot and is refused.
+        `<p class="packet-receipt__label">Receipt link</p><p class="packet-receipt__print"><a href="${receipt}">${receipt}</a></p>` +
         `<p>To check this run again with today's data, open the receipt link and choose "Re-check with today's data", ` +
         `or open it with &amp;recheck=1 added to the end.</p>` +
       `</div>` +

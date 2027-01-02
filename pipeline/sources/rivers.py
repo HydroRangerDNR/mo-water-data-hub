@@ -132,8 +132,8 @@ def build():
         raise RuntimeError(f"Rivers: only {len(features)} river lines; expected well over {MIN_FEATURES}")
 
     # Check the size before saving (the lines make up nearly all of the
-    # file). If it is too big for the map, stop: the nightly job turns red,
-    # last night's file stays, and someone raises MIN_ORDER or SIMPLIFY_DEGREES.
+    # file). If it is too big for the map, stop: the data refresh turns red,
+    # the last file stays, and someone raises MIN_ORDER or SIMPLIFY_DEGREES.
     size = len(json.dumps(features, separators=(",", ":")))
     if size > MAX_FILE_BYTES:
         raise RuntimeError(f"Rivers: the river lines come to {size / 1e6:.1f} MB, over the "

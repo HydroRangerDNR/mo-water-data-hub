@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Every check of the Missouri Water Data Hub, in one run.
 #
-#   bash scripts/check_all.sh                     run all 14 checks, in order
+#   bash scripts/check_all.sh                     run all 16 checks, in order
 #   bash scripts/check_all.sh --only links,disclaimers
 #                                                 run only the named checks
 #   bash scripts/check_all.sh --list              list the checks and what each looks at
@@ -24,25 +24,38 @@
 #                     workbook tests and the staff-name scan
 #   CHECK_RUN_SWEEP=1 golden-cases reruns the 115-county sweep (about 10
 #                     minutes; GitHub Actions sets it)
-#   CHECK_DATA_AGE=1  pipeline-tests counts the ten data-date tests even when
-#                     the committed data is over a day old (pages.yml sets it
-#                     for the publish after a nightly refresh)
+#   CHECK_DATA_AGE=1  pipeline-tests counts every data-date test, even for a
+#                     source that is overdue for a refresh, unless its last
+#                     good files were kept (set for a full refresh and the
+#                     publish after it)
+#   CHECK_CHARTS=1    pipeline-tests fails when site/data/history/ is missing
+#                     (set for every refresh and the publish after it)
 #   CHECK_LYCHEE=0    links leaves lychee to a CI job of its own
+#   BROWSER_TESTS_AT_ONCE
+#                     how many files browser-tests runs side by side (default
+#                     2; 1 is slower but easier on a busy computer)
 #   INTERNAL_TERMS_FILE, INTERNAL_TERMS
 #                     the private internal-terms list for the privacy check
 #                     (default ~/.config/mo-water-data-hub/internal-terms.txt)
 #   PYTHON            the Python to use (default python3, else python)
 # On CI (CI or GITHUB_ACTIONS set) a missing Node.js or lychee is a FAIL,
-# not a SKIP, so the checks there always run in full.
+# not a SKIP, so the checks there always run in full. The one exception is
+# browser-tests: there the ui-tests job runs it (.github/workflows/checks.yml).
 set -uo pipefail
+
+# As a hook, this runs with Git's own settings in the environment (GIT_DIR and others). They would make the practice
+# repositories of some tests write to this repository instead of their own, so they are taken out first.
+# shellcheck disable=SC2046  # one name per word is what unset needs
+if command -v git >/dev/null 2>&1; then unset $(git rev-parse --local-env-vars); fi
 
 top="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$top" || exit 2
 
 # name|what it looks at (the order is ARCHITECTURE.md section 10, with
-# packet-tests beside the other Node.js tests).
+# packet-tests beside the other Node.js tests; then the two added in
+# version 1.2).
 CHECKS=(
-  "pipeline-tests|the nightly data pipeline's tests (history tests SKIP when site/data/history/ is absent)"
+  "pipeline-tests|the data pipeline's tests (history tests SKIP when site/data/history/ is absent)"
   "analysis-offline-tests|the Site survey analysis tests and the offline-package and app-file tests"
   "engine-tests|the drawdown engine's node --test tests, with the golden math cases"
   "packet-tests|the review packet and run receipt tests (node --test tests/packet/)"
@@ -56,6 +69,8 @@ CHECKS=(
   "privacy|public data only: the values file, drawdown notes, private well records, staff names and internal terms"
   "links|links in the site pages and docs, module imports, and the hub and Plate 8 plate lists"
   "methods-page|scripts/make_methods_page.py --check (the printable methods page is up to date)"
+  "browser-tests|every tests/ui/test_*.py in Chromium (SKIP without Playwright; on GitHub the ui-tests job runs them)"
+  "v12-coverage|every version 1.2 change item has a guard that exists (scripts/checks/V12_COVERAGE.md)"
 )
 
 names=()
@@ -119,6 +134,8 @@ for name in "${selected[@]}"; do
   script="scripts/checks/${name//-/_}.py"
   out="$scratch/$name.txt"
   start=$SECONDS
+  # Someone watching a terminal should know why nothing is printed for a while.
+  if [ "$name" = "browser-tests" ] && [ -t 1 ]; then echo "      browser-tests can take most of an hour on a small or busy computer ..."; fi
   if [ -f "$script" ]; then
     "$PYTHON" "$script" > "$out" 2>&1
     code=$?

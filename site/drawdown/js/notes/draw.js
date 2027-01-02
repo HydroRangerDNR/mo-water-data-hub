@@ -39,7 +39,7 @@ export const rock = (code) => `url(#rock-${code})`;
 /** A labeled slider under a figure. Calls change(value) as it moves. */
 export function slider(holder, { label, min, max, step, value, show, change, log = false }) {
   const to = (v) => (log ? 1000 * Math.log(v / min) / Math.log(max / min) : v), from = (t) => (log ? Math.round(min * (max / min) ** (t / 1000) / step) * step : +t), row = document.createElement("label");
-  row.className = "nt-slider"; row.innerHTML = `<span>${safe(label)}</span><input type="range" min="${log ? 0 : min}" max="${log ? 1000 : max}" step="${log ? 1 : step}"><output></output>`;
+  row.className = "nt-slider"; row.innerHTML = `<span>${safe(label)}</span><input type="range" min="${log ? 0 : min}" max="${log ? 1000 : max}" step="${log ? 1 : step}"><output aria-live="off"></output>`;          // the slider says the same words itself
   const [, input, out] = row.children;
   const paint = (v) => { out.textContent = show(v); input.setAttribute("aria-valuetext", show(v)); input.style.setProperty("--fill", (100 * (to(v) - +input.min) / (+input.max - +input.min)) + "%"); };
   input.value = to(value); paint(value);

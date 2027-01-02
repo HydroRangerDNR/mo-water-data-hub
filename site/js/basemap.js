@@ -49,10 +49,12 @@ const BASEMAP_MAX_DATA_ZOOM = 13;
 const BASEMAP_AREA = [[35.5, -96.3], [41.1, -88.6]];
 
 // Credit line shown in the corner of the map. OpenStreetMap's license
-// requires this credit and a link to its copyright page.
+// requires this credit and a link to its copyright page. Kept short, in the
+// words Protomaps gives for its maps, so it covers no lake's name on a small
+// laptop; the About page names the contributors.
 const BASEMAP_CREDIT =
-  '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ' +
-  '<a href="https://protomaps.com">Protomaps</a>';
+  '<a href="https://protomaps.com">Protomaps</a> ' +
+  '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
 /*
   The look. Every color the background map uses, by its job. DESIGN.md
@@ -237,9 +239,7 @@ const BASEMAP_HOME_URL = "data/missouri_outline.geojson";
 // Room kept between a base-map name and the frame or the plate's lettering, in pixels.
 const BASEMAP_LABEL_ROOM = 4;
 // The plate's own lettering on a map: what a base-map name must keep clear of.
-// (The wheel hint is left out: it shows only while the pointer is on the
-// map, on its own paper.)
-const BASEMAP_PLATE_LETTERING = ".at-maplabel, .leaflet-control:not(.map-wheel-hint), .at-statename.is-shown, .ov-river-name";
+const BASEMAP_PLATE_LETTERING = ".at-maplabel, .leaflet-control, .at-statename.is-shown, .ov-river-name";
 
 /* Missouri's outline as rings of [lon, lat], or [] when the file is not published. */
 let basemapHomeRings = null;
@@ -442,7 +442,7 @@ function basemapStateNames(map, atlas) {
     // data symbols drawn over the veil (records just across the state
     // line): a state name sits where no symbol covers its letters.
     const taken = [
-      ...letteringBoxes(map.getContainer(), ".at-maplabel, .leaflet-control:not(.map-wheel-hint), .ov-river-name"),
+      ...letteringBoxes(map.getContainer(), ".at-maplabel, .leaflet-control, .ov-river-name"),
       ...symbolBoxes(map.getContainer()),
     ];
     // Missouri's line, so a name sits inside its own state, clear of it.
@@ -509,7 +509,7 @@ function symbolBoxes(container) {
 /*
   Lay the names out again whenever the map or the plate's lettering
   moves: after a pan or a zoom, a resize, and when a plate sets, moves or
-  removes its own names (a different date on Plate 2, a chosen record).
+  removes its own names (a different date on Lakes, a chosen record).
   The state names are placed first, so the town names keep clear of them.
   Quick changes in a row are taken together (one layout per 200 ms).
 */
@@ -536,7 +536,9 @@ function relayoutOnChange(map, labelLayer, states, atlas) {
     new MutationObserver((records) => {
       if (records.some((r) => {
         const el = r.target.nodeType === 1 ? r.target : r.target.parentElement;
-        return el && el.closest(watched);
+        const pane = el && el.closest(watched);
+        // A symbol only raised above its neighbors (the pointer is on it) moves no name.
+        return pane && !(r.type === "attributes" && pane.matches(".leaflet-marker-pane"));
       })) again();
     }).observe(map.getContainer(), { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "class"] });
   }

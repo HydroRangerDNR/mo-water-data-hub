@@ -1,6 +1,6 @@
 """
-Checks on the power plants file. If any check fails, the nightly job turns
-red and the new data is not saved, so the website keeps the last good copy.
+Checks on the power plants file. If any check fails, this source keeps its
+last good files.
 """
 
 import unittest
@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 from pipeline.common import DATA_DIR
 from pipeline.sources import power_plants
-from pipeline.tests.helpers import FORBIDDEN_FIELD_WORDS, age_days, load
+from pipeline.tests.helpers import FORBIDDEN_FIELD_WORDS, age_days, check_no_column_went_blank, load
 
 CONTRACT_FIELDS = {
     "plant_id", "name", "primary_fuel", "capacity_mw", "cooling_water_source",
@@ -44,6 +44,9 @@ class TestPowerPlants(unittest.TestCase):
     def test_only_contract_fields(self):
         for p in self.props:
             self.assertEqual(set(p), CONTRACT_FIELDS)
+
+    def test_no_column_went_blank(self):
+        check_no_column_went_blank(self, power_plants.OUTPUT_FILE)
 
     def test_no_forbidden_field_names(self):
         for field in CONTRACT_FIELDS:

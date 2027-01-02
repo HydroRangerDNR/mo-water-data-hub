@@ -2,12 +2,12 @@
 The grid used to split large point layers into small files.
 
 Statewide layers such as well records (about 200,000 points) are too big
-for a visitor's browser to download all at once. The nightly job splits them
+for a visitor's browser to download all at once. The data refresh splits them
 into grid squares a quarter of a degree on a side (about 17 miles by 14
 miles in Missouri). The browser then downloads only the squares that touch
 the search radius.
 
-The nightly job and the browser both use this file, so they always agree on
+The data refresh and the browser both use this file, so they always agree on
 which square a point belongs to.
 """
 

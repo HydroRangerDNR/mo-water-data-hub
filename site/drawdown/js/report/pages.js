@@ -18,14 +18,19 @@ const make = (html) => { const t = document.createElement("template"); t.innerHT
 /**
  * The first sheet: the finding in one sentence, the range, the county method's four numbers (worst case, central value with its
  * range, evidence rating, site test), the map, and beside the map's key, where the methods are written out. The rating is in
- * the four numbers, so the facts under them leave it out.
+ * the four numbers, so the facts under them leave it out. The map's place is left empty: drawMap fills it.
  */
-function firstSheet(r, w, { map, wells, states }, level = 0) {
-  const over = overlay(r, { ...PRINT_MAP, wells, states, fs: 11.5 }), facts = (level > 2 ? [] : level ? [w.many] : [w.many, w.many ? "" : `${w.wellHead}.`, w.solve]).filter(Boolean);
+function firstSheet(r, w, { wells }, level = 0) {
+  const facts = (level > 2 ? [] : level ? [w.many] : [w.many, w.many ? "" : `${w.wellHead}.`, w.solve]).filter(Boolean);
   return `<div class="first"><h1>${safe(w.finding).replace(/(lowers water )(.*?)( at | by well tests, or )/, "$1<b>$2</b>$3").replace(/( by well tests, or )(.*?)( by the )/, "$1<b>$2</b>$3").replace(/a [\d,]+-foot/, (t) => `<span class="one-line">${t}</span>`)}</h1><p class="ranges">${safe(w.ranges)}</p>${methodStrip(r, { size: level > 1 ? "short" : "full" })}
   <p class="hard">${safe(w.hardest)} ${safe(w.overLine)}</p>${w.after ? `<p class="hard">${safe(w.after)}</p>` : ""}
   ${facts.length ? `<ul class="facts">${facts.map((t) => `<li>${safe(t)}</li>`).join("")}</ul>` : ""}
-  <div class="mapline"><div class="themap" style="width:${PRINT_MAP.W}px;height:${PRINT_MAP.H}px">${layered(map, over)}</div><div class="aside"><h2>${safe(w.mapHead)}</h2>${legendHtml(r, legend(r, wells))}${methodsLine()}<p class="credit">Map: © OpenStreetMap contributors, USGS, Mapzen, U.S. Census Bureau</p></div></div></div>`;
+  <div class="mapline"><div class="themap" style="width:${PRINT_MAP.W}px;height:${PRINT_MAP.H}px"></div><div class="aside"><h2>${safe(w.mapHead)}</h2>${legendHtml(r, legend(r, wells))}${methodsLine()}<p class="credit">Map: © OpenStreetMap contributors, USGS, Mapzen, U.S. Census Bureau</p></div></div></div>`;
+}
+
+/** The map on the first sheet. It has a mark for every well, and its box has a size of its own, so it changes no fit: it is drawn once, when the sheets are chosen. */
+function drawMap(made, r, { map, wells, states }) {
+  made.paper.querySelector(".first .themap").innerHTML = layered(map, overlay(r, { ...PRINT_MAP, wells, states, fs: 11.5 })); return made;
 }
 
 /**
@@ -36,9 +41,9 @@ export function buildPages(r, given) {
   if (given.kind === "brief") return onePage(r, given);
   // Set once with room and, when the last sheet is mostly empty, once a little closer; the closer one is kept only when it saves a sheet.
   const easy = setPages(r, given, false), last = easy.paper.lastElementChild.querySelector(".body"), end = last.lastElementChild;
-  if (easy.sheets < 4 || !end || end.offsetTop + end.offsetHeight > last.clientHeight * 0.6) return done(easy);
-  easy.paper.remove(); const close = setPages(r, given, true); if (close.sheets < easy.sheets) return done(close);
-  close.paper.remove(); (given.into ?? document.body).append(easy.paper); return done(easy);
+  if (easy.sheets < 4 || !end || end.offsetTop + end.offsetHeight > last.clientHeight * 0.6) return done(drawMap(easy, r, given));
+  easy.paper.remove(); const close = setPages(r, given, true); if (close.sheets < easy.sheets) return done(drawMap(close, r, given));
+  close.paper.remove(); (given.into ?? document.body).append(easy.paper); return done(drawMap(easy, r, given));
 }
 /** The finished paper, with any staff name left in words from other files replaced. */
 function done(made) { scrubNames(made.paper); return made; }
@@ -54,7 +59,7 @@ function onePage(r, given) {
   return done({ paper, sheets: 1 });
 }
 function setPages(r, given, tight) {
-  const { site, sectionAt, map, wells, states, notes, hindcast, checkMile, cutaway, citations, next } = given, full = given.kind === "full", paper = newPaper(given, tight);
+  const { site, sectionAt, wells, notes, hindcast, checkMile, cutaway, citations, next } = given, full = given.kind === "full", paper = newPaper(given, tight);
   const { words: w, list } = parts(r, { site, sectionAt, W: 684, fs: 12.5, checkMile, notes, hindcast, full, cutaway, citations, next }), sheets = []; let body = null;
   const fresh = () => { const s = make(`<section class="sheet" aria-label="Report sheet"><svg class="strip" aria-hidden="true"></svg>${sheetHead(w)}<div class="body"></div><footer class="sfoot"><p class="foot-set"><b>Screening estimate.</b> ${safe(w.run)}. ${safe(w.settings)} ${safe(PUBLISHER)}.</p><p class="count"></p></footer></section>`); paper.append(s); sheets.push(s); body = s.querySelector(".body"); return body; };
   const spills = () => body.scrollHeight > body.clientHeight + 0.5;
@@ -64,7 +69,7 @@ function setPages(r, given, tight) {
   // with the county numbers in a few words, then without the note on many wells (the finding says it too). A long first page also draws the map a little smaller, the whole of it at one
   // scale, so no ring, name or north arrow is cut off; at most MAP_SHRINK px, so the map's words stay 9 px or more.
   fresh();
-  for (let level = 0; level < 4; level++) { body.replaceChildren(make(firstSheet(r, w, { map, wells, states }, level))); if (body.scrollHeight - body.clientHeight <= MAP_SHRINK) break; }
+  for (let level = 0; level < 4; level++) { body.replaceChildren(make(firstSheet(r, w, { wells }, level))); if (body.scrollHeight - body.clientHeight <= MAP_SHRINK) break; }
   const over = Math.min(MAP_SHRINK, Math.ceil(body.scrollHeight - body.clientHeight)), frame = body.querySelector(".themap");
   if (over > 0) { const k = (PRINT_MAP.H - over) / PRINT_MAP.H; frame.style.width = Math.floor(PRINT_MAP.W * k) + "px"; frame.style.height = Math.floor(PRINT_MAP.H * k) + "px"; }
   fresh();

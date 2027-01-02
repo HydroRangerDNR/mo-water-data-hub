@@ -24,12 +24,12 @@ in, the chart histories (data/history/) and the background map
 (basemap/missouri.pmtiles). If the map or the histories are missing, the
 package is still made, with a warning.
 
-Plate 8, Drawdown (site/drawdown/, about 170 MB with its data and map), is
-never in the package: Plate 8 and section 7.4 of the Site survey need an
+Drawdown (site/drawdown/, about 170 MB with its data and map), is
+never in the package: Drawdown and section 7.4 of the Site survey need an
 internet connection. The folder is left out whole, and the build stops
 with an error if any drawdown/ file would still enter the zip (checked
 twice: on the list of files before writing, and on the finished zip). In
-the package, the local server answers Plate 8's addresses with a short
+the package, the local server answers Drawdown's addresses with a short
 notice instead (serve_offline.py, serve_offline.ps1).
 
 Standard library only.
@@ -69,7 +69,7 @@ LEFT_OUT = {
 }
 LEFT_OUT_FOLDERS = {"__pycache__", ".git"}
 
-# Plate 8, Drawdown: its folder in site/ (the first part of a path). Left
+# Drawdown: its folder in site/ (the first part of a path). Left
 # out whole, with everything in it. See the note at the top.
 DRAWDOWN_FOLDER = "drawdown"
 
@@ -99,7 +99,7 @@ def fail(message):
 
 def in_drawdown(relative):
     """True for a path inside site/ (such as "drawdown/index.html") that is
-    in Plate 8's folder. Any capitalization counts, because on Windows
+    in Drawdown's folder. Any capitalization counts, because on Windows
     "Drawdown/" and "drawdown/" are the same folder."""
     parts = PurePosixPath(str(relative).replace("\\", "/")).parts
     return bool(parts) and parts[0].lower() == DRAWDOWN_FOLDER
@@ -111,7 +111,7 @@ def site_files(site):
     (file on disk, path inside site/ with "/" between folders).
 
     Left out: sw.js (LEFT_OUT), __pycache__ and .git folders anywhere, and
-    Plate 8's whole drawdown/ folder, which is not even opened (it holds
+    Drawdown's whole drawdown/ folder, which is not even opened (it holds
     thousands of files that would never be used).
     """
     found = []
@@ -138,7 +138,7 @@ def refuse_drawdown(relatives):
 
 
 def check_package(output):
-    """Stop with an error if the finished zip holds anything from Plate 8's
+    """Stop with an error if the finished zip holds anything from Drawdown's
     folder (read back from the zip itself). The faulty zip is deleted, so
     it cannot be published by mistake."""
     prefix = f"{TOP}/site/"
@@ -212,7 +212,7 @@ def build(site, output):
             add_bytes(archive, f"{TOP}/{place}", data, runnable=source in RUNNABLE)
             count += 1
 
-        # 2. The website, file by file (never Plate 8's drawdown/ folder).
+        # 2. The website, file by file (never Drawdown's drawdown/ folder).
         for path, relative in files:
             stored = path.suffix.lower() in ALREADY_COMPRESSED
             archive.write(path, f"{TOP}/site/{relative}",

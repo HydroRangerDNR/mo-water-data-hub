@@ -1,5 +1,5 @@
 """
-engine-tests: the drawdown engine's own tests (Plate 8 and survey section 7.4 share this engine).
+engine-tests: the drawdown engine's own tests (Drawdown and survey section 7.4 share this engine).
 
     cd site/drawdown/engine && node --test
 
@@ -9,7 +9,7 @@ Node.js; without it the check skips on a maintainer's computer and fails on CI.
 
 Three tests measure how much processor time a piece of work takes
 (TIMING_TESTS). A heavily loaded computer can push one past its limit once,
-which would stop a push or a nightly publish for no fault in the code. When
+which would stop a push or a publish for no fault in the code. When
 those are the only failures, they are run again, once, on their own; the
 check passes only if they pass then, and says which test was retried.
 """

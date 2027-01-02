@@ -12,11 +12,14 @@ the statute requires.
 
 Why by hand: the orders are published as documents, not as data, so a
 person reads each order and types its facts into the reference file. This
-script never changes those facts. Each run it
+script never changes those facts (but see "in force" below). Each run it
   1. checks the reference file (required fields, real YYYY-MM-DD dates,
      https web addresses, allowed status words, county names that match
-     the Census county names, and that "in force" and "expired" agree with
-     today's date) and stops, publishing nothing, if anything is wrong;
+     the Census county names, that "expired" agrees with today's date, and
+     that as_of is not before the day any order was verified)
+     and stops, publishing nothing new, if anything is wrong. An order
+     still marked "in force" after the end date written in it is published
+     as "expired", with a warning to look for an extension;
   2. looks at the first page of the governor's public list of executive
      orders and, if an order mentioning drought is not in the reference
      file yet, prints a warning for a person to read and add it (the
@@ -36,6 +39,10 @@ declarations: one record per order, with
   area                           "statewide" or a list of Census county names
   area_geoids                    the 5-digit county codes of area (same order)
   area_note                      what the area list covers
+  later_counties_from            1 if the order also covers any county that
+                                 later enters moderate drought (D1) or worse,
+                                 2 if severe (D2) or worse, null if area_note
+                                 says no such thing
   states_emergency_under_44_100  "Order's text declares a state of emergency
                                  citing section 44.100": true only if the
                                  order's text both declares a state of
@@ -56,7 +63,7 @@ from datetime import date
 from pipeline.common import DATA_DIR, USER_AGENT
 from pipeline.reference_check import (check_https_url, check_iso_date, check_required,
                                       check_text, iso_date_or_none, load_reference,
-                                      stop_if_problems, write_checked_copy)
+                                      same_as_published, stop_if_problems, write_checked_copy)
 from pipeline.source_tools import central_today
 
 SOURCE = {
@@ -69,7 +76,7 @@ REFERENCE_FILE = "drought_declarations.json"
 OUTPUT_FILE = "drought_declarations.json"
 CHECK_FILE = OUTPUT_FILE
 
-# Checked every night, so a passed end date or a new order is noticed soon.
+# Checked every day, so a passed end date or a new order is noticed soon.
 REFRESH_DAYS = 1
 
 # The governor's public list of executive orders, newest first.
@@ -79,8 +86,12 @@ GOVERNOR_ORDERS_URL = "https://governor.mo.gov/actions/executive-orders"
 STATUSES = ("in force", "expired", "rescinded", "not verified")
 
 # Fields every declaration must have.
-REQUIRED_FIELDS = ("id", "title", "signed", "expires", "status", "area",
+REQUIRED_FIELDS = ("id", "title", "signed", "expires", "status", "area", "later_counties_from",
                    "states_emergency_under_44_100", "summary", "url", "verified")
+
+# How area_note says an order also covers counties entering drought later, and later_counties_from for each.
+LATER_COUNTIES = re.compile(r"\blater enters? (moderate|severe)\b")
+LATER_LEVELS = {"moderate": 1, "severe": 2}
 
 # An order number as the list writes it: "EO 25-29".
 ORDER_ID = re.compile(r"^EO \d{2}-\d{2}$")
@@ -96,7 +107,10 @@ def build():
     """Check the hand-kept list and publish it. Returns a summary."""
     today = central_today()
     print("Drought declarations: checking the hand-kept list")
-    document = load_reference(REFERENCE_FILE)
+    document, ended = with_ended_orders_expired(load_reference(REFERENCE_FILE), today)
+    for order in ended:
+        warn(f"{order} is marked in force in pipeline/reference/{REFERENCE_FILE}, but its end date has passed. It is "
+             "published as expired. Look for an extension or rescission and update the list.")
     counties = county_codes()
     stop_if_problems(validate(document, counties, today), REFERENCE_FILE)
 
@@ -109,13 +123,40 @@ def build():
              f"pipeline/reference/{REFERENCE_FILE}. Read the order and add it if it belongs.")
 
     declarations = document["declarations"]
-    body = {"as_of": document["as_of"], "note": document["note"], "declarations": declarations}
-    path = write_checked_copy(OUTPUT_FILE, body, SOURCE, len(declarations),
+    path = write_checked_copy(OUTPUT_FILE, published_fields(document), SOURCE, len(declarations),
                               data_date=document["as_of"])
     in_force = sum(1 for d in declarations if d["status"] == "in force")
     print(f"Drought declarations: published {len(declarations)} orders "
           f"({in_force} in force) to {path.name}")
     return {"file": OUTPUT_FILE, "records": len(declarations), **SOURCE}
+
+
+def published_fields(document):
+    """What the published file takes from the list."""
+    return {name: document[name] for name in ("as_of", "note", "declarations")}
+
+
+def is_published():
+    """False if the list was edited since it was published. Every kind of run then checks and publishes it (build_all.py)."""
+    return same_as_published(OUTPUT_FILE, lambda day: published_fields(
+        with_ended_orders_expired(load_reference(REFERENCE_FILE), day)[0]))
+
+
+def with_ended_orders_expired(document, today):
+    """
+    A copy of the list in which an order marked "in force" whose own end date
+    has passed is "expired", and the ids of those orders. An order ends on its
+    date whether or not a person has updated the list by then.
+    """
+    def ended(order):
+        expires = iso_date_or_none(order.get("expires"))
+        return order.get("status") == "in force" and expires is not None and expires < today
+
+    orders = document.get("declarations")
+    if not isinstance(orders, list):  # validate() reports it
+        return document, []
+    return ({**document, "declarations": [{**order, "status": "expired"} if ended(order) else order for order in orders]},
+            [order.get("id") for order in orders if ended(order)])
 
 
 def county_codes():
@@ -163,9 +204,29 @@ def validate(document, counties, today):
         check_dates_and_status(problems, where, record, today)
         check_emergency_flag(problems, where, record)
         check_area(problems, where, record, counties)
+        check_later_counties(problems, where, record)
 
+    check_as_of(problems, document, today)
     check_links(problems, declarations)
     return problems
+
+
+def check_as_of(problems, document, today):
+    """
+    The list cannot have been checked before its newest order was read, or on
+    a day still to come. The survey shows the orders in force on as_of, so an
+    order added without moving as_of would be published and then left out.
+    """
+    as_of = iso_date_or_none(document.get("as_of"))
+    if not as_of:  # check_iso_date() reports it
+        return
+    if as_of > today:
+        problems.append(f"the list: as_of {as_of} is in the future")
+    for record in document["declarations"]:
+        verified = iso_date_or_none(record.get("verified"))
+        if verified and verified > as_of:
+            problems.append(f"{record.get('id')}: verified on {verified}, after as_of ({as_of}); move as_of to the day "
+                            "the whole list was last checked")
 
 
 def check_summary(problems, where, summary):
@@ -234,6 +295,14 @@ def check_area(problems, where, record, counties):
         problems.append(f"{where}: area_geoids do not match the county names in area")
 
 
+def check_later_counties(problems, where, record):
+    """later_counties_from must say what area_note says: the survey reads the field, a person reads the note."""
+    found = LATER_COUNTIES.search(record.get("area_note") or "")
+    expected = LATER_LEVELS[found.group(1)] if found else None
+    if record.get("later_counties_from") != expected:
+        problems.append(f"{where}: later_counties_from is {record.get('later_counties_from')!r}, but area_note says {expected!r}")
+
+
 def check_links(problems, declarations):
     """An extension names the order it extends, and that order lists the extension back."""
     by_id = {d.get("id"): d for d in declarations}
@@ -282,5 +351,5 @@ def orders_not_in_list(document):
 
 
 def warn(message):
-    """Print a warning that GitHub also shows on the nightly run's summary page."""
+    """Print a warning that GitHub also shows on the run's summary page."""
     print(f"::warning title=Drought declarations::{message}")

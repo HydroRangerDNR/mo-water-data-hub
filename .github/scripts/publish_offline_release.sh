@@ -34,7 +34,7 @@ notes="Offline download package of the Missouri Water Data Hub, made $today from
 
 Download **$name** (about $size_mb MB), unzip it, then double-click **Start Water Data Hub.bat** (Windows) or run **start.sh** (Mac or Linux). README-OFFLINE.txt inside explains the rest.
 
-The data in the package are as of the day it was made. A new package replaces this one each time the site is published (every night)."
+The data in the package are as of the day it was made. A new package replaces this one each time the site is published, several times a day."
 
 # 1. The release, the first time.
 if ! gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
